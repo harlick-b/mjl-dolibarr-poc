@@ -2738,3 +2738,26 @@ checks passed across responsive layout, long-list scrolling with a fixed header,
 pending read cleanup, session revocation and logout return navigation. Targeted ESLint, Prettier,
 `git diff --check` and the production build passed; the build retains the existing
 large-chunk warning.
+
+### Security response headers — 2026-11-25
+
+The API and served frontend now share explicit referrer, MIME-sniffing and browser
+capability policies. The frontend additionally enforces a same-origin Content
+Security Policy that blocks inline scripts, plugins and framing while preserving
+the existing calculated styles, protected blob previews and PWA worker. An HTTPS
+authentication policy adds one-year HSTS and upgrades insecure subresources;
+local HTTP does neither. HSTS does not claim subdomains or preload status.
+The CDN-backed Swagger UI and ReDoc pages are disabled while the OpenAPI JSON
+contract remains available. A matching HTML referrer directive changes the PWA
+shell revision so the deployed service worker can offer the hardened shell.
+
+The focused frontend HTTP checks passed 2/2 after the final source formatting.
+Ruff and strict mypy passed for the affected backend files. The production Vite
+PWA build passed with its existing large-chunk warning, and its generated HTML
+contains only same-origin external script and stylesheet references. A combined
+frontend/health run was interrupted after the frontend checks passed because the
+existing absent-PostgreSQL health scenario did not complete within 90 seconds;
+it was not presented as a health-suite pass.
+No real-browser CSP console, protected preview or service-worker update journey
+was run. Starlette's outer unhandled-error response and any future separate
+frontend ingress still need their own header verification.

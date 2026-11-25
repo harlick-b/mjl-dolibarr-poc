@@ -24,6 +24,7 @@ from app.core.config import database_url as read_database_url
 from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
+from app.core.security_headers import security_headers
 from app.partner_portal.routes import router as partner_portal_router
 from app.planning.finance.disbursement import router as disbursement_router
 from app.planning.finance.funding import router as funding_router
@@ -60,7 +61,13 @@ def create_app(
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(title="MJL Foundation", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="MJL Foundation",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+    )
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(access_router)
@@ -79,7 +86,11 @@ def create_app(
     app.include_router(audit_history_router)
     app.include_router(partner_portal_router)
     if frontend_directory is not None:
-        app.mount("/", FrontendFiles(frontend_directory), name="frontend")
+        app.mount(
+            "/",
+            FrontendFiles(frontend_directory, secure=bool(policy and policy.secure)),
+            name="frontend",
+        )
 
     def log_database_failure(error: SQLAlchemyError) -> None:
         # Do not log exception text, SQL, parameters, cookies or connection URLs.
@@ -172,10 +183,11 @@ def create_app(
                     log_database_failure(error)
                     response = failure(request, 503, "service_unavailable")
                 response.headers["Cache-Control"] = "no-store"
-                response.headers["Referrer-Policy"] = "no-referrer"
-                response.headers["X-Content-Type-Options"] = "nosniff"
             else:
                 response = await call_next(request)
+            response.headers.update(
+                security_headers(secure=bool(policy and policy.secure))
+            )
             return response
         finally:
             request_id.reset(token)

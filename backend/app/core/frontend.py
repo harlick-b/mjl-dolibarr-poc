@@ -4,11 +4,13 @@ from pathlib import Path
 from starlette.responses import JSONResponse, Response
 from starlette.types import Receive, Scope, Send
 
+from app.core.security_headers import security_headers
+
 
 class FrontendFiles:
     """Read-only ASGI adapter for one immutable Vite build."""
 
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, secure: bool = False):
         if not directory.is_dir() or not (directory / "index.html").is_file():
             raise ValueError("Frontend build directory is unavailable")
         self.files = {
@@ -17,6 +19,7 @@ class FrontendFiles:
             if path.is_file()
         }
         self.index = self.files["/index.html"]
+        self.secure = secure
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         assert scope["type"] == "http"
@@ -44,9 +47,7 @@ class FrontendFiles:
             "Cache-Control": "public, max-age=31536000, immutable"
             if path.startswith("/assets/")
             else "no-cache",
-            "Referrer-Policy": "no-referrer",
-            "X-Content-Type-Options": "nosniff",
-            "X-Frame-Options": "DENY",
+            **security_headers(browser_document=True, secure=self.secure),
         }
         await Response(
             content=b"" if method == "HEAD" else content,

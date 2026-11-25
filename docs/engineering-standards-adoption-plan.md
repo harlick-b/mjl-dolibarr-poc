@@ -909,3 +909,32 @@ checks passed for desktop/mobile bounds, long-list scrolling with a fixed header
 close/focus behavior, pending read cleanup, session revocation and logout return navigation. Targeted
 ESLint, Prettier, `git diff --check` and the production build passed; the build
 retains the existing large-chunk warning.
+
+### Browser response security adaptation — 2026-11-25
+
+One backend policy now owns the response headers shared by the API and the served
+Vite application. Normal responses and handled failures set `Referrer-Policy: no-referrer`,
+`X-Content-Type-Options: nosniff` and a `Permissions-Policy` that disables unused
+device capabilities. HTTPS-configured environments also set a one-year HSTS
+policy; `includeSubDomains` and preload remain excluded because their effect
+extends beyond this application's verified host.
+
+The served browser application enforces a same-origin CSP. Scripts, API
+connections, fonts, forms and the PWA worker remain same-origin; objects and
+embedding are denied. `blob:` is limited to the existing protected file preview
+seams. Inline styles remain allowed because React timeline placement uses
+calculated style attributes, while inline scripts remain forbidden. Secure
+environments also upgrade insecure subresource requests. Existing document
+preview CSPs remain more restrictive.
+
+FastAPI's CDN-backed Swagger UI and ReDoc pages are disabled so they cannot add
+third-party scripts or inline initialization outside the application CSP. The
+OpenAPI JSON contract remains available. The source HTML also carries the same
+referrer policy, which changes the precached shell revision so existing PWA
+clients can receive the hardened response instead of retaining an unchanged old
+shell indefinitely.
+
+Starlette's outer response for an otherwise unhandled server exception does not
+pass through the application middleware. Its baseline headers and any separate
+production frontend ingress remain deployment verification items rather than
+claims established by this combined demo-staging topology.

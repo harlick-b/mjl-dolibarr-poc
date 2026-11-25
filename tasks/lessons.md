@@ -229,6 +229,9 @@ implementation boundaries; [README](../README.md) owns setup.
 - When CI generates a host file for a non-root container bind mount, verify its
   mode with the actual image user. A protective runner `umask` can make the file
   unreadable inside the container even though the same mount works locally.
+- A response-header change does not revise HTML already stored by a Workbox
+  precache. Change the shell content or its explicit revision and verify the
+  service-worker update, or existing clients can retain the old headers.
 
 - A dialog form rendered through a React portal still bubbles submit events to
   its React parent. Stop propagation when creating a reference from another form,
