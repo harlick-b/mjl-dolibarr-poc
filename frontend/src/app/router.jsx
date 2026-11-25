@@ -69,8 +69,8 @@ import {
 } from '@tanstack/react-query'
 import { HelmetProvider } from 'react-helmet-async'
 import { Toaster, toast } from 'sonner'
-import { RestClientProvider } from '@/shared/api/RestClientProvider'
-import { api } from '@/shared/api/rest-client'
+import { RestClientProvider } from '@/context/RestClientProvider'
+import { api } from '@/helpers/RestClient'
 import {
   createRootRoute,
   createRoute,

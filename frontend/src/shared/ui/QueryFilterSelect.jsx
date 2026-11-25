@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useAPI } from '@/shared/api/RestClientProvider'
+import useAPI from '@/hooks/useAPI'
 import { useAccess } from '@/features/auth/session/access-verification'
 import { Select } from '@/shared/ui/select'
 import { Button } from '@/shared/ui/button'

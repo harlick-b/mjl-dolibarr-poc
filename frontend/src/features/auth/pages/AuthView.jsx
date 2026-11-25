@@ -22,7 +22,7 @@ import {
 } from '@tanstack/react-router'
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { sessionKey } from '../session/auth'
-import { useAPI } from '@/shared/api/RestClientProvider'
+import useAPI from '@/hooks/useAPI'
 import { strings } from '@/locales/fr/AuthView'
 import { strings as common } from '@/locales/fr/common'
 import { OtpInput } from '../components/OtpInput'

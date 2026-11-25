@@ -7,7 +7,7 @@ import {
   createAccessCoordinator,
   useAccess,
 } from './access-verification'
-import { ApiError } from '@/shared/api/rest-client'
+import { ApiError } from '@/helpers/RestClient'
 
 afterEach(() => sessionStorage.clear())
 

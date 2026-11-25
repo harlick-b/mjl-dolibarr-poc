@@ -1,4 +1,4 @@
-import { api } from '@/shared/api/rest-client'
+import { api } from '@/helpers/RestClient'
 
 export const sessionKey = ['auth', 'session']
 

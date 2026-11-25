@@ -1,0 +1,20 @@
+{
+  "frontend-shared": [
+    {
+      "source": "frontend/src/shared/api/rest-client.js",
+      "destination": "frontend/src/helpers/RestClient/index.js"
+    },
+    {
+      "source": "frontend/src/shared/api/rest-client.test.js",
+      "destination": "frontend/src/helpers/RestClient/rest-client.test.js"
+    },
+    {
+      "source": "frontend/src/shared/api/rest-client-adapter.test.js",
+      "destination": "frontend/src/helpers/RestClient/rest-client-adapter.test.js"
+    },
+    {
+      "source": "frontend/src/shared/api/RestClientProvider.jsx",
+      "destination": "frontend/src/context/RestClientProvider.jsx"
+    }
+  ]
+}

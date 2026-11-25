@@ -31,7 +31,7 @@ import {
 } from '@/shared/lib/format'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { activityLocation } from '@/shared/lib/activity-navigation'
-import { useAPI } from '@/shared/api/RestClientProvider'
+import useAPI from '@/hooks/useAPI'
 import { RetryableError } from '@/shared/ui/RetryableError'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
 import { AgentNames } from '@/shared/ui/AgentNames'

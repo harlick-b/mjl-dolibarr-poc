@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { RestClient } from './rest-client'
+import { RestClient } from './index'
 
 test('a protected 401 masks access before its response body completes', async () => {
   const requestFailed = vi.fn()

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
-import { useAPI } from '@/shared/api/RestClientProvider'
+import useAPI from '@/hooks/useAPI'
 import { useSessionQuery } from '@/features/auth/session/SessionProvider'
 import { sessionKey } from '@/features/auth/session/auth'
 import { Modal } from '@/shared/ui/BusinessModal'

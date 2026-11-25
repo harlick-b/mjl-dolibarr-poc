@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAPI } from '@/shared/api/RestClientProvider'
+import useAPI from '@/hooks/useAPI'
 import { useAccess } from '@/features/auth/session/access-verification'
 import { Modal } from '@/shared/ui/BusinessModal'
 import { Button } from '@/shared/ui/button'

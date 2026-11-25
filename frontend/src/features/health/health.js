@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import { api } from '@/shared/api/rest-client'
+import { api } from '@/helpers/RestClient'
 
 export const healthQuery = queryOptions({
   queryKey: ['health', 'ready'],

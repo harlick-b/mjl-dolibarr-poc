@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- one logout context and its consumer. */
 import { createContext, useContext, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { useAPI } from '@/shared/api/RestClientProvider'
+import useAPI from '@/hooks/useAPI'
 import { useAccess, broadcastAuthenticationChange } from './access-verification'
 import { PageLoading } from '@/shared/ui/PageLoading'
 import { FallbackState } from '@/shared/ui/FallbackState'

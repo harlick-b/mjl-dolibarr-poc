@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SessionProvider } from '@/features/auth/session/SessionProvider'
-import { RestClientProvider } from '@/shared/api/RestClientProvider'
+import { RestClientProvider } from '@/context/RestClientProvider'
 import { ActivityBriefModal } from './ActivityBriefModal'
 
 beforeEach(() => {

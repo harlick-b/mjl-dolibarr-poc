@@ -2761,3 +2761,27 @@ it was not presented as a health-suite pass.
 No real-browser CSP console, protected preview or service-worker update journey
 was run. Starlette's outer unhandled-error response and any future separate
 frontend ingress still need their own header verification.
+
+### Shared frontend API ownership — 2026-11-25
+
+The existing Axios-backed RestClient and its focused tests now live under
+`src/helpers/RestClient/`. The provider/context live under `src/context/`, and
+consumers obtain the unchanged `{ api }` interface from `src/hooks/useAPI.js`.
+Every direct consumer import moved with the owner; no compatibility forwarding
+module, second transport, API path, response contract, access behavior or Activity
+presentation changed.
+
+An explicit manifest and dry-run script validated the four file moves before
+applying `git mv`. `npm run test:unit --
+src/helpers/RestClient/rest-client.test.js
+src/helpers/RestClient/rest-client-adapter.test.js src/app/app.test.jsx
+src/features/auth/auth.test.jsx
+src/features/planning/components/ActivityBriefModal.test.jsx
+src/features/partner-portal/partner-documents.test.jsx` passed 62 tests across the
+six selected files. ESLint, Prettier, the production build and `git diff --check`
+passed. ESLint retains the existing access-coordinator Hooks warning, and the
+build retains the existing large-chunk warning. No backend or database check ran
+because this batch changes frontend ownership only. Independent review found no
+implementation or contract defect. After the evidence was corrected to include the
+exact command, the reviewer independently reproduced all 62 passing tests and
+cleared the batch with no remaining blocking or medium finding.

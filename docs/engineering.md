@@ -78,13 +78,15 @@ frontend/
   src/
     main.jsx                # Browser entry point
     app/                    # Router/providers, PWA updates and global styles
+    context/                # RestClient provider and context
+    helpers/RestClient/     # Axios transport and focused tests
+    hooks/useAPI.js         # Shared RestClient consumer hook
     features/
       auth/                 # components/, pages/, session/ and lib/
       planning/             # components/, pages/ and lib/
       access/ execution/
       notifications/ audit/ partner-portal/ health/
     shared/
-      api/                  # REST transport and provider
       ui/                   # Reused controls, forms and modal
       lib/                  # Display, pagination and class-name helpers
     locales/fr/             # Page/control dictionaries and common labels

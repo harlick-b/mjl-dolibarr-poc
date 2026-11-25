@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { authorization, isKnownRole } from './authorization'
-import { ApiError } from '@/shared/api/rest-client'
+import { ApiError } from '@/helpers/RestClient'
 
 const SESSION_KEY = ['auth', 'session']
 const LOGOUT_HOLD_KEY = 'mjl.logout-pending'

@@ -9,8 +9,8 @@ import {
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { expect, test, vi } from 'vitest'
-import { RestClientProvider } from '@/shared/api/RestClientProvider'
-import { RestClient } from '@/shared/api/rest-client'
+import { RestClientProvider } from '@/context/RestClientProvider'
+import { RestClient } from '@/helpers/RestClient'
 import { ActivityDocuments } from './PlanningView'
 
 test.each([
