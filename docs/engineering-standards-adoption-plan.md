@@ -1,7 +1,8 @@
 # Engineering standards adoption plan
 
 Drafted 2026-11-18. Status: Steps 1–3 and the Step 4 transport slice are
-complete; Step 4 structure work remains.
+complete. The Activity design handoff is committed; Step 4 structure work is
+next under the revised bounded-move strategy recorded below.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -413,6 +414,61 @@ aliases, test resolution, component-generator paths, CSS imports and relevant
 startup references together. Preserve CSS loading order and approved token values;
 update the documented token path when its file moves.
 
+#### Revised structural migration strategy — 2026-11-25
+
+Perform the structure work on a dedicated `refactor/standards-layout` branch
+created from a clean, committed checkpoint. Use a deterministic move script backed
+by an explicit source-to-destination manifest; do not infer destinations from
+folder names or rewrite source contents heuristically. The script must provide a
+dry run, verify that every source exists, reject duplicate or occupied destinations,
+use `git mv` for each accepted mapping and stop on the first error. Review the
+manifest before execution. The script is a temporary migration aid and does not
+become permanent application infrastructure.
+
+The manifest may move only complete files whose responsibility already matches
+their target owner. It must not disguise a semantic split as a rename. In
+particular, existing combined route/service modules move only when they already
+have one target responsibility; separating HTTP orchestration, serializers,
+actor-scoped queries and transaction-owning controllers remains part of the
+relevant resource slice.
+
+Execute and commit the relocation in bounded batches that each return the branch
+to a working state:
+
+1. Move shared frontend infrastructure, beginning with RestClient, its provider
+   and `useAPI`; update all direct consumers without forwarding modules.
+2. Move only the application shell and shared frontend owners required by the
+   Partner pilot after their exact placement is reviewed. Route-level feature
+   folders, including Activity, move with their later resource slices; feature-local
+   components and helpers then remain nested under their final `pages/<Feature>/`
+   owner. Preserve the current Activity design, route behavior, CSS order and
+   localized presentation.
+3. Move backend entry/configuration owners and update every runtime, migration and
+   operator reference in the same batch.
+
+Resource-specific backend files, frontend pages and endpoint tests move during
+Steps 5–6, one resource slice at a time. The Partner responsibility split and its
+API/client contract migration remain one Step 5 commit/rollback unit; they do not
+expand the Step 4 structural branch into behavior or contract changes.
+
+Do not leave a committed batch with broken imports while waiting for a later
+repair. For each batch, fix imports plus non-import references such as Vite and
+component-generator configuration, Docker/ASGI entry points, Alembic model
+registration, CLI module paths, test discovery and README setup commands. Search
+for obsolete live paths after the move; remove them rather than adding compatibility
+wrappers or duplicate owners. Preserve dated command and path evidence as it was
+executed; add a relocation note when needed instead of rewriting historical results.
+
+Use focused import/collection, behavior, lint, formatting and build checks for the
+affected batch. Run broader checks only when a shared move creates a concrete
+cross-feature risk. A backend entry/configuration batch must also verify both
+documented application launch/import paths, Alembic head and model discovery, and
+candidate-appropriate startup/migration behavior on disposable PostgreSQL. Each
+batch receives the required independent review and fixes before its commit is
+treated as complete. A passing relocation batch establishes path compatibility
+only; it does not establish that a later resource-contract or responsibility split
+is complete.
+
 Introduce Axios under the shared RestClient/provider/useAPI interface. A bounded
 compatibility contract may preserve existing callers while direct request
 ownership moves to Axios. Do not maintain a second generic client. Separate
@@ -648,7 +704,7 @@ close callback. Specification review reported no behavior finding.
 | Current-work commit checkpoint                     | Complete at `f6e65cd`; worktree was clean immediately after the commit.                                                                                                                                                                      |
 | Complete rule inventory and per-resource contracts | Baseline rule matrix and Partner pilot contract recorded; remaining resources are inventoried immediately before their slice.                                                                                                                |
 | Runtime baseline and migration compatibility       | Step 3 complete on disposable PostgreSQL. The 19-test baseline set, 5-test editable-date set, affected 2-test invariant rerun and exact `0038`→`0039` cutover are recorded above. Broad runs, skips and historical failures remain explicit. |
-| Application implementation                         | Baseline repairs are committed. The independently reviewed Step 4 Axios transport preserves current caller contracts; structure moves and the Partner pilot remain.                                                                          |
+| Application implementation                         | Baseline repairs and the independently reviewed Step 4 Axios transport are committed. The Activity design handoff is committed. Step 4 structure moves now use the reviewed branch/manifest/bounded-batch strategy; the Partner pilot remains. |
 | Earlier conversational plan review                 | Bounded review of supplied source excerpts; not direct repository or implementation review.                                                                                                                                                  |
 | Step 2 independent review                          | No blocking content finding from the exact candidate supplied to the reviewer. The reviewer lacked direct filesystem/tool access and could not independently rerun the reported checks.                                                      |
 | Step 3 independent review                          | Complete. The reviewer-cleared baseline repair is `3d58d3a`; the editable-date review found one integrity gap, then cleared the corrected candidate committed as `f6964f2`.                                                                  |
