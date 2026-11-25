@@ -2785,3 +2785,26 @@ because this batch changes frontend ownership only. Independent review found no
 implementation or contract defect. After the evidence was corrected to include the
 exact command, the reviewer independently reproduced all 62 passing tests and
 cleared the batch with no remaining blocking or medium finding.
+
+### Frontend application-shell ownership — 2026-11-25
+
+The browser entry now lives at `src/index.jsx`; router/PWA ownership and their
+tests live under `src/App/`; route destinations live in `src/data/Urls.js`; and
+the unchanged global stylesheet lives at `src/assets/tailwind.css`. All direct
+imports plus the HTML entry, Vite configuration and shadcn CSS path moved with
+those owners. Route values, navigation, PWA behavior, design tokens, APIs, access
+rules and Activity presentation are unchanged.
+
+The `frontend-shell` manifest dry run validated eight moves before applying
+`git mv`. `npm run test:unit -- src/App/app.test.jsx
+src/App/pwa-update.test.jsx src/App/state-handling.test.jsx
+src/shared/lib/activity-navigation.test.js
+src/features/auth/session/navigation.test.js
+src/features/auth/session/page-catalog.test.js` passed 39 tests across six files.
+ESLint, CSS lint, Prettier, the production PWA build and `git diff --check` passed.
+Lint retains the existing access-coordinator Hooks warning and the build retains
+the existing large-chunk warning. No backend or database check ran because this
+batch changes frontend ownership only. Independent review found no implementation,
+route, PWA, design or business defect. It required three dated test commands to
+retain their original paths and gain explicit relocation notes. Re-review cleared
+the corrected batch with no remaining blocking or medium finding.

@@ -4,7 +4,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { RestClientProvider } from '@/context/RestClientProvider'
 import { ActivityDocuments } from '@/features/planning/pages/PlanningView'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 
 const list = (data) => ({
   object: 'list',

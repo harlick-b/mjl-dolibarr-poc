@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 
 export const activitySections = new Set([
   'realization',

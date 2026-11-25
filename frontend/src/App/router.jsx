@@ -1,4 +1,4 @@
-import { AuthUrls, Urls } from '@/app/urls'
+import { AuthUrls, Urls } from '@/data/Urls'
 import { WorkspaceOverview } from '@/features/dashboard/WorkspaceOverview'
 import { ProfileView } from '@/features/auth/pages/ProfileView'
 import {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 
 function openUpdatedLogin(path) {
   window.location.replace(path)

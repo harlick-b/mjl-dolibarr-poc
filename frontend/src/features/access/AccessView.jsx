@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { Select } from '@/shared/ui/select'
 import { ListFilters } from '@/shared/ui/ListFilters'
 import { EmptyTable } from '@/shared/ui/EmptyContent'

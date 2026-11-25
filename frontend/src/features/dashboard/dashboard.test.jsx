@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { expect, test, vi } from 'vitest'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 
 test('dashboard attention titles and actions link to their activity workflow', async () => {
   const list = (data) => ({

@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 
 const empty = { object: 'list', count: 0, data: [], next: null, previous: null }
 const project = {

@@ -11,7 +11,7 @@ writes.
 
 ## Implementation seams
 
-- `frontend/src/app/urls.js` owns route destinations and TanStack route patterns.
+- `frontend/src/data/Urls.js` owns route destinations and TanStack route patterns.
   Production links, redirects, route registration and programmatic navigation use
   `Urls` rather than route string literals. API endpoint strings remain owned by
   the REST callers.

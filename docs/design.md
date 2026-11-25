@@ -21,7 +21,7 @@ decorative or repeated logo placements.
 
 Inter is packaged locally through @fontsource, weights 400/500/600/700, with
 Arial, Helvetica, sans-serif fallbacks. Browser rendering does not depend on a
-remote font service. Runtime mapping lives in frontend/src/app/tailwind.css; changes
+remote font service. Runtime mapping lives in frontend/src/assets/tailwind.css; changes
 to approved values require explicit user authorization. No generated token file
 or separate design manifest is required.
 

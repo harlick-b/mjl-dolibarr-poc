@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 
 export async function loadAuthProof(path, { context, abortController }) {
   let proof

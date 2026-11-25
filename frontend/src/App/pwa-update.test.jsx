@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { PwaUpdate } from './PwaUpdate'
 
 const state = vi.hoisted(() => ({

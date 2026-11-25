@@ -1,8 +1,8 @@
 # Engineering standards adoption plan
 
-Drafted 2026-11-18. Status: Steps 1–3, the Step 4 transport slice and the shared
-frontend ownership batch are complete. The Activity design handoff is committed;
-Step 4 application-shell and backend entry/configuration work remains.
+Drafted 2026-11-18. Status: Steps 1–3, the Step 4 transport slice, shared frontend
+ownership and application-shell ownership are complete. The Activity design
+handoff is committed; Step 4 backend entry/configuration work remains.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -92,7 +92,7 @@ checks and review condition. The baseline inventory is:
 | FE-001   | Standards and staged adoption are now linked from onboarding. Existing deviations migrate deliberately.                                                                                                                                                                                                      | Do not claim repository-wide compliance from a single pilot.                                                                                                          | Step 2 compliant.                                                                                                     |
 | FE-002   | Current `src/app`, `features` and `shared` layout differs from the exact target. Move only coherent owners into `App`, `pages`, `components`, `hooks`, `context`, `helpers`, `data`, `lib`, `locales` and `assets`.                                                                                          | Preserve CSS order, aliases, PWA entry and tests; avoid empty scaffolding.                                                                                            | Steps 4–7 pending.                                                                                                    |
 | FE-003   | Current JavaScript/JSX naming is largely compatible; imports still reflect the old layout. Apply component/helper naming and direct shared imports during moves.                                                                                                                                             | ESLint plus review must catch barrel cycles, deprecated paths and stale aliases.                                                                                      | Ongoing.                                                                                                              |
-| FE-004   | Browser paths live in `app/urls.js`; API strings are repeated in screens. Move to `data/Urls.js`, add `data/ApiUrls.js`, and migrate affected callers with their resource.                                                                                                                                   | Preserve Router parsing, back/forward and route guards. API path changes require paired backend/client updates.                                                       | Shared structure and each resource slice.                                                                             |
+| FE-004   | Browser paths now live in `data/Urls.js`; API strings remain repeated in screens. Add `data/ApiUrls.js` and migrate affected callers with their resource.                                                                                                                                                    | Preserve Router parsing, back/forward and route guards. API path changes require paired backend/client updates.                                                       | Browser route ownership complete; API resources move per slice.                                                       |
 | FE-005   | Tailwind/shadcn/Lucide and the approved MJL design are established. Existing structured forms use local accessible components rather than React Hook Form/Zod. Preserve current forms while moving them; use the standard default for genuinely new structured forms.                                        | Compare populated/empty/error/dialog/narrow states; do not alter tokens or drop dirty input.                                                                          | Approved local pattern; ongoing design checks.                                                                        |
 | FE-006   | One RestClient/provider/useAPI seam with access-generation protection now uses Axios while preserving the current parsed-body caller contract. RestClient, its provider/context and `useAPI` now have their final standard owners.                                                                           | Verify credentials, CSRF, cancellation, trusted URLs, blobs and expiry before migrating resources. No second generic client.                                          | Step 4 transport and shared ownership complete.                                                                       |
 | FE-007   | Current reads and writes return parsed bodies. Migrate deliberately to standard method distinctions and Axios response handling, resource by resource.                                                                                                                                                       | Temporary compatibility must be bounded and removed; never leak credential-bearing Axios errors.                                                                      | Partner pilot then Step 6.                                                                                            |
@@ -552,6 +552,34 @@ src/features/partner-portal/partner-documents.test.jsx` passed 62 tests across
   corrected command with 62 passing tests and cleared the candidate with no
   remaining blocking or medium finding.
 
+Application-shell ownership batch, 2026-11-25: the manifest script moved the
+browser entry to `src/index.jsx`, the router/PWA owners and their tests to
+`src/App/`, the route catalog to `src/data/Urls.js` and the unchanged global CSS
+to `src/assets/tailwind.css`. Imports, Vite, the HTML entry, shadcn configuration
+and live guide/setup references now use those final owners. Feature pages and
+shared UI remain in place for their later resource/ownership slices. No route,
+navigation, PWA, styling, API, access, business or Activity design behavior
+changed.
+
+Candidate evidence:
+
+- The `frontend-shell` manifest dry run confirmed all eight sources, free
+  destinations and unique mappings before the script applied `git mv`.
+- `npm run test:unit -- src/App/app.test.jsx src/App/pwa-update.test.jsx
+src/App/state-handling.test.jsx src/shared/lib/activity-navigation.test.js
+src/features/auth/session/navigation.test.js
+src/features/auth/session/page-catalog.test.js` passed 39 tests across the six
+  selected files.
+- `npm run lint`, `npm run lint:css`, `npm run format:check`, `npm run build` and
+  `git diff --check` passed. Lint retains the existing access-coordinator Hooks
+  warning; the build retains the existing large-chunk warning.
+- No backend, API, database or runtime migration changed, so backend and database
+  suites were not run for this frontend ownership batch.
+- Independent review found no implementation, route, PWA, design or business
+  defect. It required three dated commands to retain their originally executed
+  `src/app/` paths with notes identifying the 2026-11-25 relocation. Re-review
+  cleared the corrected candidate with no remaining blocking or medium finding.
+
 ### Step 5 — Migrate the Partner pilot end to end
 
 Move Partner list/create/update into the final backend resource owners and the
@@ -733,7 +761,7 @@ close callback. Specification review reported no behavior finding.
 | Current-work commit checkpoint                     | Complete at `f6e65cd`; worktree was clean immediately after the commit.                                                                                                                                                                      |
 | Complete rule inventory and per-resource contracts | Baseline rule matrix and Partner pilot contract recorded; remaining resources are inventoried immediately before their slice.                                                                                                                |
 | Runtime baseline and migration compatibility       | Step 3 complete on disposable PostgreSQL. The 19-test baseline set, 5-test editable-date set, affected 2-test invariant rerun and exact `0038`→`0039` cutover are recorded above. Broad runs, skips and historical failures remain explicit. |
-| Application implementation                         | Baseline repairs and the Step 4 Axios transport are committed. The independently reviewed shared frontend ownership batch is complete. Application-shell/backend structure and the Partner pilot remain.                                     |
+| Application implementation                         | Baseline repairs, the Step 4 Axios transport and the independently reviewed shared frontend/application-shell ownership batches are complete. Backend structure and the Partner pilot remain.                                                |
 | Earlier conversational plan review                 | Bounded review of supplied source excerpts; not direct repository or implementation review.                                                                                                                                                  |
 | Step 2 independent review                          | No blocking content finding from the exact candidate supplied to the reviewer. The reviewer lacked direct filesystem/tool access and could not independently rerun the reported checks.                                                      |
 | Step 3 independent review                          | Complete. The reviewer-cleared baseline repair is `3d58d3a`; the editable-date review found one integrity gap, then cleared the corrected candidate committed as `f6964f2`.                                                                  |

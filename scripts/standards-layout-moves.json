@@ -16,5 +16,39 @@
       "source": "frontend/src/shared/api/RestClientProvider.jsx",
       "destination": "frontend/src/context/RestClientProvider.jsx"
     }
+  ],
+  "frontend-shell": [
+    {
+      "source": "frontend/src/main.jsx",
+      "destination": "frontend/src/index.jsx"
+    },
+    {
+      "source": "frontend/src/app/router.jsx",
+      "destination": "frontend/src/App/router.jsx"
+    },
+    {
+      "source": "frontend/src/app/PwaUpdate.jsx",
+      "destination": "frontend/src/App/PwaUpdate.jsx"
+    },
+    {
+      "source": "frontend/src/app/app.test.jsx",
+      "destination": "frontend/src/App/app.test.jsx"
+    },
+    {
+      "source": "frontend/src/app/pwa-update.test.jsx",
+      "destination": "frontend/src/App/pwa-update.test.jsx"
+    },
+    {
+      "source": "frontend/src/app/state-handling.test.jsx",
+      "destination": "frontend/src/App/state-handling.test.jsx"
+    },
+    {
+      "source": "frontend/src/app/urls.js",
+      "destination": "frontend/src/data/Urls.js"
+    },
+    {
+      "source": "frontend/src/app/tailwind.css",
+      "destination": "frontend/src/assets/tailwind.css"
+    }
   ]
 }

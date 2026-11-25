@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { PlanningIndex } from '@/features/planning/pages/PlanningIndex'
 import { ExecutionList } from '@/features/execution/ExecutionView'
 import { Select } from '@/shared/ui/select'

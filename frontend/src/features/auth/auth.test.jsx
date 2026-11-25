@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { test, expect, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 
 test('auth feedback belongs only to the page that submitted it', async () => {
   vi.stubGlobal(

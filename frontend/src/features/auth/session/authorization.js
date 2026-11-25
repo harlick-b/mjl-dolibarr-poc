@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { strings } from '@/locales/fr/Navigation'
 
 // Page visibility only. Server role/resource/state guards remain authoritative.

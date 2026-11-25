@@ -9,7 +9,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { App, makeRouter } from '@/app/router.jsx'
+import { App, makeRouter } from '@/App/router'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { ExecutionView } from './ExecutionView'
 import { TaskEditor } from './ExecutionOperations'

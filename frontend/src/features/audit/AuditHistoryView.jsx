@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { activityLocation } from '@/shared/lib/activity-navigation'
 import { EventDetails } from './EventDetails'
 import { formatDateTime } from '@/shared/lib/format'

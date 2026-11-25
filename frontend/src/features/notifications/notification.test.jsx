@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 
 const nativeShowModal = HTMLDialogElement.prototype.showModal
 const nativeClose = HTMLDialogElement.prototype.close

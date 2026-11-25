@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { authorization } from './authorization'
 
 // Remember only visible top-level modules, never resources, search values,

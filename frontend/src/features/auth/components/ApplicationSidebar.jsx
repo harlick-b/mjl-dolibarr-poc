@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
   LayoutDashboard,

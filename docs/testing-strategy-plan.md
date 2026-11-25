@@ -796,6 +796,9 @@ From `frontend/`, the complete two-outcome unit file passed with:
 npm run test:unit -- src/app/state-handling.test.jsx
 ```
 
+This dated command preserves the path used for that run. The file moved to
+`src/App/state-handling.test.jsx` on 2026-11-25.
+
 The focused browser journey passed with one upload request, a failed first
 reconciliation read and a successful user-triggered reread:
 
@@ -836,6 +839,9 @@ MJL_PLAYWRIGHT_PORT=4195 npm run test:e2e -- \
   e2e/app/state-handling.spec.js
 npm run test:unit -- src/app/pwa-update.test.jsx
 ```
+
+This dated command preserves the path used for that run. The file moved to
+`src/App/pwa-update.test.jsx` on 2026-11-25.
 
 The focused browser run passed in 5.1 seconds; the final browser file passed all
 three tests in 6.6 seconds; and the adjacent unit check passed in 1.47 seconds.
@@ -960,6 +966,9 @@ API_PROXY_TARGET=http://127.0.0.1:8193 npm run test:e2e -- \
   e2e/app/foundation.spec.js
 npm run test:unit -- src/app/app.test.jsx src/app/pwa-update.test.jsx
 ```
+
+This dated command preserves the paths used for that run. Both files moved to
+`src/App/` on 2026-11-25.
 
 The final Foundation browser file passed 3 tests in 8.6 seconds and the adjacent
 unit files passed 13/13 tests in 7.66 seconds. ESLint and Prettier passed. The build

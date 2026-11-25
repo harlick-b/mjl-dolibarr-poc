@@ -1,4 +1,4 @@
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { useId, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronUp, UserRound, LogOut, Folder } from 'lucide-react'

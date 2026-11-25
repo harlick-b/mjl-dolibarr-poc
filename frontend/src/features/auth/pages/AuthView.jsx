@@ -1,6 +1,6 @@
 import { AuthFrame, AuthLoading } from '../components/AuthFrame'
 import { authTitle } from '../lib/auth-title'
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { useLogout } from '../session/LogoutProvider'
 import { loginDestination } from '../session/navigation'
 import { Button } from '@/shared/ui/button'

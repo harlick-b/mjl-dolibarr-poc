@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Urls } from '@/app/urls'
+import { Urls } from '@/data/Urls'
 import { activityLocation } from '@/shared/lib/activity-navigation'
 import { toast } from 'sonner'
 import { DatePicker } from '@/shared/ui/DatePicker'

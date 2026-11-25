@@ -76,9 +76,11 @@ backend/
 
 frontend/
   src/
-    main.jsx                # Browser entry point
-    app/                    # Router/providers, PWA updates and global styles
+    index.jsx               # Browser entry point
+    App/                    # Router, application setup and PWA updates
+    assets/tailwind.css     # Global styles and approved design tokens
     context/                # RestClient provider and context
+    data/Urls.js            # Browser route destinations and patterns
     helpers/RestClient/     # Axios transport and focused tests
     hooks/useAPI.js         # Shared RestClient consumer hook
     features/

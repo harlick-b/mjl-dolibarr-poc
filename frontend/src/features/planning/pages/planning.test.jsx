@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 import { ActivityForm } from './PlanningView'
 import { physicalExecutionLabel } from '../lib/physical-execution'
 import {

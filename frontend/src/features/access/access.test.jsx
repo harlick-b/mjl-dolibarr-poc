@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { App, makeRouter } from '@/app/router'
+import { App, makeRouter } from '@/App/router'
 import { toast } from 'sonner'
 
 test('Admin sees the empty account view and invitation action', async () => {
