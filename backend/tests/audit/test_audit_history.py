@@ -212,7 +212,7 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
         == 1
     )
     exported = client.post(
-        "/api/v1/reports/audit/exports",
+        "/api/v1/reports/audit/exports/",
         params=filters,
         headers=headers(client),
         json={"format": "csv"},
@@ -267,7 +267,7 @@ def test_validator_history_excludes_administration_in_rows_options_and_csv(plann
     assert (
         validator.get("/api/v1/audit-events/?action=partner.create").status_code == 422
     )
-    exported = post(validator, "/api/v1/reports/audit/exports", {"format": "csv"})
+    exported = post(validator, "/api/v1/reports/audit/exports/", {"format": "csv"})
     assert exported.status_code == 200
     assert "Partenaire créé" not in exported.text
     assert "Invitation créée" not in exported.text
@@ -404,7 +404,7 @@ def test_representative_history_journey_finance_reasons_exports_and_partner_deni
         assert all("email" not in (row["actor"] or {}) for row in history["data"])
         assert all("id" not in (row["actor"] or {}) for row in history["data"])
         exported = client.post(
-            "/api/v1/reports/audit/exports",
+            "/api/v1/reports/audit/exports/",
             params={"activity": activity["id"]},
             headers=headers(client),
             json={"format": "csv"},
@@ -424,7 +424,7 @@ def test_representative_history_journey_finance_reasons_exports_and_partner_deni
         assert partner.get("/api/v1/audit-events/").status_code == 403
         assert (
             post(
-                partner, "/api/v1/reports/audit/exports", {"format": "csv"}
+                partner, "/api/v1/reports/audit/exports/", {"format": "csv"}
             ).status_code
             == 403
         )

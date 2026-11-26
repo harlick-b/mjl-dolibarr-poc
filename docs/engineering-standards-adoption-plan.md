@@ -931,6 +931,50 @@ and standards reviewers independently reran all 10 checks, inspected the databas
 failure boundary, and cleared the correction with no remaining blocking or medium
 finding.
 
+### Audit export resource contract
+
+This slice covers only the global History CSV export. It does not change the
+exported fields, filters, History or Activity presentation, business permissions
+or audit recording outside the export transaction.
+
+`POST /api/v1/reports/audit/exports/` now has dedicated
+`webapi/audit_export.py`, `controllers/audit_export.py` and
+`serializers/audit_export.py` owners. The controller preserves Admin and final
+Validator authorization, CSRF and origin enforcement, Validator event scope, the
+shared sanitized History projection, the exact database-statement snapshot,
+10,000-row bound, formula-safe semicolon CSV and atomic `audit.export` evidence.
+The frontend uses `ApiUrls.auditExports`, `RestClient.download` and
+`useAuditExport`; the hook owns Query mutation state, cancellation and rejection
+of late results. The History page retains file delivery, cache invalidation,
+toasts, authorization cleanup and its completed markup. The former combined
+audit router was retired because this was its final route.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/audit_export/test_contract.py tests/webapi/audit_history/test_contract.py
+# 2 passed
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-audit-export-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/audit_export/test_behavior.py'
+# 7 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/useAuditExport.test.jsx src/features/audit/audit-history.test.jsx --run
+# 6 passed
+cd frontend && MJL_PLAYWRIGHT_PORT=4190 npm run test:e2e -- e2e/audit/audit-history.spec.js
+# 2 passed after allowing the local preview server/browser outside the sandbox
+cd backend && .venv/bin/ruff check AppMain/asgi.py app/controllers/audit_export.py app/serializers/audit_export.py app/serializers/audit_history.py app/webapi/audit_export.py app/webapi/__init__.py tests/webapi/audit_export tests/audit/test_audit_history.py tests/partner_portal/test_partner_portal.py tests/planning/test_activity_briefs.py tests/planning/test_explicit_pta.py
+cd backend && .venv/bin/ruff format --check AppMain/asgi.py app/controllers/audit_export.py app/serializers/audit_export.py app/serializers/audit_history.py app/webapi/audit_export.py app/webapi/__init__.py tests/webapi/audit_export tests/audit/test_audit_history.py tests/partner_portal/test_partner_portal.py tests/planning/test_activity_briefs.py tests/planning/test_explicit_pta.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/useAuditExport.js src/hooks/useAuditExport.test.jsx src/features/audit/AuditHistoryView.jsx e2e/audit/audit-history.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useAuditExport.js src/hooks/useAuditExport.test.jsx src/features/audit/AuditHistoryView.jsx e2e/audit/audit-history.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# static/type/format checks passed; build retains the existing large-chunk warning
+```
+
+Independent review inspected the complete working tree and found no specification,
+standards or documentation defect. It independently reran both OpenAPI contracts,
+all six frontend hook/page checks, Ruff, strict mypy, ESLint, Prettier and
+`git diff --check`. The reviewer inspected the seven PostgreSQL cases and browser
+coverage without recreating those runs. No blocking or medium finding remains.
+
 ### Activity History resource contract
 
 This slice covers the bounded Activity-specific History list only. It does not

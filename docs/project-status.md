@@ -6,6 +6,31 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Audit export standards slice — 2026-11-26
+
+Global History CSV export now uses the canonical
+`POST /api/v1/reports/audit/exports/` resource. A dedicated API router,
+controller and serializer own the backend contract, and the History page uses an
+`ApiUrls`/`RestClient.download`/Query hook with cancellation and stale-response
+protection. The former combined audit router has been retired because export was
+its last route.
+
+The exported content and business behavior are unchanged. Only Admin and final
+Validator may export; Validator scope remains restricted; filters use the same
+sanitized History projection; the selected event identifiers and advertised
+snapshot time come from one database statement; exports remain limited to 10,000
+rows; spreadsheet formulas are escaped; and the `audit.export` evidence remains
+atomic with successful generation. The completed History and Activity designs
+were not changed. Audit recording remains under its existing owner.
+
+Seven focused PostgreSQL cases passed authorization, CSRF and format checks,
+projection and formula safety, exact snapshot behavior, lifecycle serialization,
+row limits and audit rollback. Six frontend hook/page checks and two controlled
+browser journeys passed, together with both affected OpenAPI contracts, Ruff,
+strict mypy, ESLint, Prettier and the production build. The build retains the
+existing large-chunk warning. Exact commands and independent review results are
+recorded in the adoption plan.
+
 ## Activity History standards slice — 2026-11-26
 
 The Activity History tab now reads the canonical
@@ -18,8 +43,8 @@ Business behavior and the completed Activity design are unchanged. The current
 Activity visibility rules still apply; other Agents receive concealed not-found
 responses, Admin remains denied, actors expose only the Activity-safe name and
 recorded role, submission noise remains filtered, and the list remains newest
-first with bounded opaque cursors. CSV export and audit recording remain under
-their existing owners.
+first with bounded opaque cursors. Audit recording remains under its existing
+owner.
 
 Three focused PostgreSQL cases passed resource authorization, projection,
 pagination, noise filtering and adjacent rollback behavior. Sixteen frontend hook,
@@ -41,12 +66,12 @@ Permissions, filtering, ordering and displayed content are unchanged: only Admin
 and final Validator may read global History, Validator results exclude
 administrative events, cursor and filter validation remain server-side, and the
 page remains newest first. This slice did not change the completed History or
-Activity presentation. CSV routing remains a later layout slice.
+Activity presentation. CSV export now has its dedicated standards owner.
 
 Eight focused PostgreSQL journeys passed global authorization, projection,
 pagination, project/activity filters, export reuse, Validator redaction and
-Activity resource guards. The
-OpenAPI contract and six frontend hook/page interactions passed, together with
+Activity resource guards. The OpenAPI contract and six frontend hook/page
+interactions passed, together with
 Ruff, strict mypy, ESLint, Prettier and the production build. The build retains
 the existing large-chunk warning. Exact commands and independent review results
 are recorded in the adoption plan.

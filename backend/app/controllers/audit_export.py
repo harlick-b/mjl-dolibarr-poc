@@ -1,48 +1,32 @@
 import csv
 import hashlib
+from dataclasses import dataclass
 from datetime import datetime
 from io import StringIO
-from typing import Annotated, Any, cast
+from typing import Any, cast
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.security import APIKeyCookie
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.audit.filters import (
     history_conditions,
-    history_filters,
 )
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
-from app.auth.dto import ErrorResponse
 from app.auth.models import Audit
-from app.auth.routes import Auth, evidence
-from app.auth.service import AuthError
+from app.auth.service import AuthError, AuthService
 from app.planning.core.service import (
     principal,
 )
 from app.query.audit_filter_options import visible_audit_condition
-from app.serializers.audit_history import ExportInput
+from app.serializers.audit_export import AuditExportInput
 
-router = APIRouter(
-    prefix="/api/v1",
-    tags=["Audit history"],
-    dependencies=[
-        Depends(
-            APIKeyCookie(name="mjl_local", scheme_name="LocalSession", auto_error=False)
-        ),
-        Depends(
-            APIKeyCookie(
-                name="__Host-mjl", scheme_name="SecureSession", auto_error=False
-            )
-        ),
-    ],
-    responses={
-        status: {"model": ErrorResponse} for status in (401, 403, 422, 429, 503)
-    },
-)
+
+@dataclass(frozen=True)
+class AuditExportArtifact:
+    content: bytes
+    filename: str
 
 
 def csv_cell(value: object) -> str:
@@ -117,30 +101,18 @@ def export_csv(
     return ("\ufeff" + output.getvalue()).encode("utf-8")
 
 
-@router.post(
-    "/reports/audit/exports",
-    response_class=Response,
-    responses={
-        200: {
-            "description": "Export CSV audité de l’historique global.",
-            "content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}},
-        }
-    },
-)
-def audit_export(
-    body: ExportInput,
-    request: Request,
-    auth: Auth,
-    filters: Annotated[dict[str, str], Depends(history_filters)],
-) -> Response:
+def create_audit_export(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    filters: dict[str, str],
+    body: AuditExportInput,
+) -> AuditExportArtifact:
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SELECT pg_advisory_xact_lock_shared(1843201)"))
-        secret, csrf = evidence(request, auth)
         actor = principal(
             db,
             auth,
-            secret,
-            csrf,
+            *credentials,
             roles={"VALIDATEUR_DEFINITIF", "ADMIN_PLATEFORME"},
             mutation=True,
         )
@@ -204,11 +176,4 @@ def audit_export(
             },
         )
         filename = f"historique-audit-{export_id}.csv"
-        return Response(
-            artifact,
-            media_type="text/csv; charset=utf-8",
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
-                "Content-Length": str(len(artifact)),
-            },
-        )
+        return AuditExportArtifact(content=artifact, filename=filename)

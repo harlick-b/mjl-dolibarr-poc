@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.audit.routes import router as audit_history_router
 from app.auth.access import router as access_router
 from app.auth.client_address import client_address
 from app.auth.models import Context
@@ -83,7 +82,6 @@ def create_app(
     app.include_router(documents_router)
     app.include_router(zero_spending_router)
     app.include_router(annual_export_router)
-    app.include_router(audit_history_router)
     app.include_router(partner_portal_router)
     if frontend_directory is not None:
         app.mount(

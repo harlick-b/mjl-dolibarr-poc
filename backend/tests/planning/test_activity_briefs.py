@@ -836,7 +836,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     )
     assert admin_history.json()["count"] == 1
     audit_export = post(
-        planning["validator"], "/api/v1/reports/audit/exports", {"format": "csv"}
+        planning["validator"], "/api/v1/reports/audit/exports/", {"format": "csv"}
     )
     assert audit_export.status_code == 200
     assert "Brief" not in audit_export.text

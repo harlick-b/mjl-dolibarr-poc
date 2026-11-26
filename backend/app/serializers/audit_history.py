@@ -78,7 +78,3 @@ class ActivityAuditList(Output):
     data: list[ActivityAuditOutput]
     next: str | None
     previous: str | None
-
-
-class ExportInput(Output):
-    format: Literal["csv"]

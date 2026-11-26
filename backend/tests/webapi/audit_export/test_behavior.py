@@ -20,7 +20,7 @@ admin = admin_fixture
 
 def export(client):
     return client.post(
-        "/api/v1/reports/audit/exports",
+        "/api/v1/reports/audit/exports/",
         headers=headers(client),
         json={"format": "csv"},
     )
@@ -95,14 +95,14 @@ def test_csv_export_requires_current_validator_or_admin_and_csrf(planning):
     assert export(planning["supervisor"]).status_code == 403
     assert (
         planning["validator"]
-        .post("/api/v1/reports/audit/exports", json={"format": "csv"})
+        .post("/api/v1/reports/audit/exports/", json={"format": "csv"})
         .status_code
         == 403
     )
     assert (
         planning["validator"]
         .post(
-            "/api/v1/reports/audit/exports",
+            "/api/v1/reports/audit/exports/",
             headers=headers(planning["validator"]),
             json={"format": "xlsx"},
         )
@@ -236,7 +236,7 @@ def test_csv_export_refuses_more_than_ten_thousand_events(planning):
 
 def test_openapi_documents_the_csv_only_export(planning):
     schema = planning["validator"].get("/openapi.json").json()
-    operation = schema["paths"]["/api/v1/reports/audit/exports"]["post"]
+    operation = schema["paths"]["/api/v1/reports/audit/exports/"]["post"]
     request = operation["requestBody"]["content"]["application/json"]["schema"]
     export_input = schema["components"]["schemas"][request["$ref"].split("/")[-1]]
     assert export_input["properties"]["format"]["const"] == "csv"

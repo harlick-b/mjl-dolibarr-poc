@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.webapi.activity_history import router as activity_history_router
+from app.webapi.audit_export import router as audit_export_router
 from app.webapi.audit_filter_options import router as audit_filter_options_router
 from app.webapi.audit_history import router as audit_history_router
 from app.webapi.notifications import router as notifications_router
@@ -11,6 +12,7 @@ from app.webapi.task_categories import router as task_categories_router
 
 router = APIRouter()
 router.include_router(activity_history_router)
+router.include_router(audit_export_router)
 router.include_router(audit_filter_options_router)
 router.include_router(audit_history_router)
 router.include_router(notifications_router)

@@ -362,7 +362,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         )
         assert (
             denied.post(
-                "/api/v1/reports/audit/exports",
+                "/api/v1/reports/audit/exports/",
                 headers=headers(denied),
                 json={"format": "csv"},
             ).status_code

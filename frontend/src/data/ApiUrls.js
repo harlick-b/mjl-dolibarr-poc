@@ -1,5 +1,6 @@
 export const ApiUrls = Object.freeze({
   activities: '/api/v1/activities',
+  auditExports: '/api/v1/reports/audit/exports',
   auditFilterOptions: '/api/v1/audit-events/filter-options',
   auditEvents: '/api/v1/audit-events',
   notifications: '/api/v1/notifications',

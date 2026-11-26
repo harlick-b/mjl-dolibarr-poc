@@ -13,19 +13,19 @@ import { useSessionQuery } from '@/features/auth/session/SessionProvider'
 import { authorization } from '@/features/auth/session/authorization'
 import { PageLoading, RefreshIndicator } from '@/shared/ui/PageLoading'
 import { strings } from '@/locales/fr/AuditHistoryView'
-import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
 import { toast } from 'sonner'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { deliverBlobDownload } from '@/shared/lib/download'
-import useAPI from '@/hooks/useAPI'
 import { RetryableError } from '@/shared/ui/RetryableError'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
 import { useScopedPagination } from '@/shared/hooks/useScopedPagination'
 import { Pagination } from '@/shared/ui/Pagination'
 import { useAuditHistory } from '@/hooks/useAuditHistory'
+import { useAuditExport } from '@/hooks/useAuditExport'
 
 const historyRoot = ['audit-history']
 
@@ -46,17 +46,13 @@ export function AuditHistoryView() {
 }
 
 function History({ session, onDenied }) {
-  const { api } = useAPI()
   const client = useQueryClient()
   const navigate = useNavigate()
   const search = useSearch({ strict: false })
-  const generation = useRef(0)
-  const exportController = useRef(null)
   const [denied, setDenied] = useState(false)
   const handleDenied = (error) => {
     if (![401, 403, 404].includes(error.status)) return
-    generation.current += 1
-    exportController.current?.abort()
+    download.cancel()
     setDenied(true)
     const scope = {
       predicate: ({ queryKey }) =>
@@ -91,36 +87,10 @@ function History({ session, onDenied }) {
     enabled: !denied,
     onDenied: handleDenied,
   })
-  useEffect(
-    () => () => {
-      generation.current += 1
-      exportController.current?.abort()
-    },
-    [],
-  )
-  const download = useMutation({
-    retry: false,
-    networkMode: 'always',
-    mutationFn: async () => {
-      const current = generation.current
-      const controller = new AbortController()
-      exportController.current = controller
-      const file = await api.download(
-        `/api/v1/reports/audit/exports${filterQuery ? '?' + filterQuery : ''}`,
-        {
-          method: 'POST',
-          csrf: session.csrf,
-          body: { format: 'csv' },
-          signal: controller.signal,
-        },
-      )
-      if (current !== generation.current)
-        throw new DOMException('Stale authorization', 'AbortError')
-      return file
-    },
-    onError: (error) => {
-      handleDenied(error)
-    },
+  const download = useAuditExport({
+    csrf: session.csrf,
+    filters,
+    onDenied: handleDenied,
     onSuccess: async ({ blob, filename }) => {
       deliverBlobDownload({ blob, filename })
       await client.invalidateQueries({ queryKey: historyRoot })
@@ -157,7 +127,7 @@ function History({ session, onDenied }) {
         <Button
           loading={download.isPending}
           disabled={download.isPending || result.data.count === 0}
-          onClick={() => download.mutate()}
+          onClick={() => download.run()}
           type="button"
         >
           Exporter le CSV

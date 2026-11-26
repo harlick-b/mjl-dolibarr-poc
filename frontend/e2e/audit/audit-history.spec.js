@@ -18,7 +18,7 @@ test('validator reads the global history on desktop and mobile', async ({
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path === '/api/v1/reports/audit/exports')
+    if (path === '/api/v1/reports/audit/exports/')
       return route.fulfill({
         body: '\ufeffIdentifiant export;test',
         headers: {
