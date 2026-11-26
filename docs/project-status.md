@@ -22,12 +22,16 @@ harmless; and the audit remains atomic. Reminder generation, workflow notificati
 creation and all email delivery stay under their existing owners.
 
 The OpenAPI contract and missing-source projection checks passed, together with
-nine notification hook/modal checks, Ruff, formatting, ESLint and the production
-build. The configured disposable PostgreSQL service was unavailable, so 20
-database-backed reminder/inbox cases stopped during fixture setup and remain an
-explicit verification gap. Exact commands and results are recorded in the
-adoption plan. Separate specification and standards reviewers cleared the
-corrected candidate; no blocking or medium finding remains.
+10 notification hook/modal checks, Ruff, formatting, ESLint and the production
+build. A follow-up review found and corrected two frontend lifecycle gaps: closing
+the inbox now cancels completion through the post-read refresh, and a denial in
+the sidebar safely redacts every active inbox view. On disposable PostgreSQL, 21
+of 23 reminder/inbox cases passed. Two historical migration tests still attempt
+to cross the intentionally irreversible `0041` boundary and fail before their
+notification assertions. Exact commands and results are recorded in the adoption
+plan. The same independent specification and standards reviewers reran all 10
+frontend checks, inspected the database failures, and cleared the correction with
+no remaining blocking or medium finding.
 
 ## PTA standards slice — 2026-11-26
 

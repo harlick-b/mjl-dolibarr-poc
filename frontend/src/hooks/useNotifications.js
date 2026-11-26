@@ -17,6 +17,7 @@ export function useNotifications({
   const generation = useRef(0)
   const mutationController = useRef(null)
   const rootKey = [ApiUrls.notifications, userId]
+  const denialKey = ['notification-access', userId]
   const queryKey = [...rootKey, { cursor, state, limit }]
   const list = api.list(ApiUrls.notifications, {
     ...(cursor ? { cursor } : {}),
@@ -32,6 +33,12 @@ export function useNotifications({
     [],
   )
 
+  const denial = useQuery({
+    queryKey: denialKey,
+    queryFn: () => false,
+    initialData: false,
+    enabled: false,
+  })
   const query = useQuery({
     queryKey,
     queryFn: async (context) => {
@@ -49,8 +56,11 @@ export function useNotifications({
           client.setQueriesData({ queryKey: rootKey }, null)
           client.removeQueries({
             queryKey: rootKey,
-            predicate: (cachedQuery) => cachedQuery !== currentQuery,
+            predicate: (cachedQuery) =>
+              cachedQuery !== currentQuery &&
+              cachedQuery.getObserversCount() === 0,
           })
+          client.setQueryData(denialKey, true)
           onDenied(problem.status)
         } else if (problem.status === 401) onDenied(problem.status)
         throw problem
@@ -89,9 +99,30 @@ export function useNotifications({
     onSuccess: () => client.invalidateQueries({ queryKey: rootKey }),
   })
 
+  const markRead = async (item) => {
+    const current = generation.current
+    try {
+      const result = await read.mutateAsync(item)
+      if (current !== generation.current)
+        throw new DOMException('Stale authorization', 'AbortError')
+      return result
+    } catch (problem) {
+      if (current !== generation.current)
+        throw new DOMException('Stale authorization', 'AbortError')
+      throw problem
+    }
+  }
+
+  const retry = async () => {
+    client.setQueryData(denialKey, false)
+    return query.refetch()
+  }
+
   return {
     query,
-    markRead: (item) => read.mutateAsync(item),
+    isDenied: denial.data || query.data === null,
+    retry,
+    markRead,
     isMarking: read.isPending,
   }
 }

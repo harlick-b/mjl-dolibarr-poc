@@ -888,21 +888,29 @@ The inbox API now has dedicated `webapi/notifications.py`,
 array result retains `count`, `next` and `previous` metadata. Every known API
 caller moved with the canonical trailing-slash routes.
 
-**Completed — 2026-11-26:** the OpenAPI contract and missing-source projection
-checks passed, as did nine focused notification hook/modal tests, ESLint and the
-production build. Ruff and formatting passed. The disposable-PostgreSQL reminder
-selection could not run because the configured local service at port 55439 was
-unavailable; three database-free checks passed before the remaining 20 cases
-failed during fixture setup. This is recorded as a verification gap rather than
-a behavioral pass.
+**Corrected candidate — 2026-11-26:** the OpenAPI contract and missing-source
+projection checks passed, as did 10 focused notification hook/modal tests, ESLint
+and the production build. Ruff and formatting passed. A follow-up review exposed
+two frontend lifecycle gaps. The hook now treats the complete mark-read operation,
+including cache refresh, as stale after the modal closes. A user-scoped denial
+also publishes an explicit denied state to every active inbox observer while
+removing protected inactive cache entries; retry remains available.
+
+The disposable-PostgreSQL selection ran after rebuilding an isolated Compose
+stack: 21 of 23 cases passed. The two failures are historical migration tests
+that attempt to downgrade through the intentionally irreversible `0041` reviewer-
+eligibility repair, before reaching the notification migration/assertion they
+intend to exercise. They remain an adjacent fixture gap rather than a pass.
 
 ```text
 cd backend && .venv/bin/pytest -q tests/webapi/notifications/test_contract.py tests/execution/test_reminders.py::test_reminder_projection_rejects_a_missing_activity_name
 # 2 passed, 1 existing Starlette/httpx deprecation warning
 cd backend && TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:55439/mjl_test_base .venv/bin/pytest -q tests/webapi/notifications tests/execution/test_reminders.py
 # 3 passed, 20 fixture-setup errors because PostgreSQL at port 55439 was unavailable; 1 warning
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-notification-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/notifications tests/execution/test_reminders.py'
+# 21 passed, 2 historical irreversible-0041 migration fixture failures, 1 warning
 cd frontend && npm run test:unit -- src/hooks/useNotifications.test.jsx src/features/notifications/notification.test.jsx --run
-# 9 passed
+# 10 passed
 cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx -t 'a decision attachment is unavailable' --run
 # 1 passed, 78 skipped by the focused name filter
 cd backend && .venv/bin/mypy AppMain app
@@ -914,12 +922,14 @@ cd frontend && npm run build
 # static/type/format checks passed; ESLint retains one existing hook warning and the build retains the existing large-chunk warning
 ```
 
-Independent specification review found no behavior or scope defect. Independent
-standards review found missing exact evidence and missing retained-cache denial
-coverage. After correction, the same reviewer independently passed all nine hook
-and modal checks, confirmed denied-user cache redaction and the visible error
-state, and cleared the evidence record. Neither reviewer reports a remaining
-blocking or medium finding; the unavailable PostgreSQL run remains explicit.
+Independent specification review initially found no behavior or scope defect.
+Independent standards review first found missing exact evidence and missing
+retained-cache denial coverage; those corrections were cleared. A later review
+found delayed navigation after closing during refresh and an unsafe active sibling
+observer after denial. Both now have focused regressions; the same specification
+and standards reviewers independently reran all 10 checks, inspected the database
+failure boundary, and cleared the correction with no remaining blocking or medium
+finding.
 
 ### Step 6 — Expand through paired resource slices
 

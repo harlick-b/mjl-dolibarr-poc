@@ -171,6 +171,8 @@ function NotificationWorkspace({ session, onDenied, onSelect }) {
   const [cursor, setCursor] = useState('')
   const {
     query: notifications,
+    isDenied,
+    retry,
     markRead,
     isMarking,
   } = useNotifications({
@@ -181,9 +183,9 @@ function NotificationWorkspace({ session, onDenied, onSelect }) {
   })
 
   if (notifications.isPending) return <NotificationLoading />
-  if (notifications.isError)
+  if (notifications.isError || isDenied)
     return (
-      <RetryableError onRetry={() => void notifications.refetch()}>
+      <RetryableError onRetry={() => void retry()}>
         {strings.unavailable}
       </RetryableError>
     )

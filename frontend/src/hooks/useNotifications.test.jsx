@@ -56,11 +56,70 @@ test('the notification hook keeps cursor metadata and marks one item read', asyn
   )
 })
 
-test('a scoped denial removes every cached notification page for that user', async () => {
-  const denied = Object.assign(new Error('denied'), { status: 403 })
-  const list = vi.fn(() => async () => {
-    throw denied
+test('closing notifications cancels completion after the read refresh', async () => {
+  const page = Object.assign([{ id: 'notice-1', version: 1 }], {
+    count: 1,
+    next: null,
+    previous: null,
   })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const { result, unmount } = renderHook(
+    () => useNotifications({ userId: 'agent-1', csrf: 'csrf' }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <RestClientProvider
+            client={{
+              list: vi.fn(() => async () => page),
+              request: vi.fn(async () => ({ id: 'notice-1', version: 2 })),
+            }}
+          >
+            {children}
+          </RestClientProvider>
+        </QueryClientProvider>
+      ),
+    },
+  )
+  await waitFor(() => expect(result.current.query.isSuccess).toBe(true))
+
+  let finishRefresh
+  const refresh = new Promise((resolve) => {
+    finishRefresh = resolve
+  })
+  const invalidate = vi
+    .spyOn(client, 'invalidateQueries')
+    .mockImplementation(() => refresh)
+  let readPromise
+  act(() => {
+    readPromise = result.current.markRead(page[0])
+  })
+  await waitFor(() => expect(invalidate).toHaveBeenCalled())
+  const rejection = expect(readPromise).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+
+  unmount()
+  await act(async () => finishRefresh())
+  await rejection
+})
+
+test('a scoped denial redacts every active notification page for that user', async () => {
+  const denied = Object.assign(new Error('denied'), { status: 403 })
+  let rejectUnread
+  const unread = new Promise((_, reject) => {
+    rejectUnread = reject
+  })
+  const currentPage = Object.assign([{ id: 'current-notice' }], {
+    count: 1,
+    next: null,
+    previous: null,
+  })
+  const list = vi.fn(
+    (_resource, params) => async () =>
+      params.state === 'unread' ? unread : currentPage,
+  )
   const onDenied = vi.fn()
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -79,12 +138,19 @@ test('a scoped denial removes every cached notification page for that user', asy
   client.setQueryData(otherUserPage, [{ id: 'other-notice' }])
 
   const { result } = renderHook(
-    () =>
-      useNotifications({
+    () => ({
+      all: useNotifications({
         userId: 'agent-1',
         csrf: 'csrf',
+      }),
+      unread: useNotifications({
+        userId: 'agent-1',
+        csrf: 'csrf',
+        state: 'unread',
+        limit: 1,
         onDenied,
       }),
+    }),
     {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>
@@ -96,7 +162,11 @@ test('a scoped denial removes every cached notification page for that user', asy
     },
   )
 
-  await waitFor(() => expect(result.current.query.isError).toBe(true))
+  await waitFor(() => expect(result.current.all.query.isSuccess).toBe(true))
+  await act(async () => rejectUnread(denied))
+  await waitFor(() => expect(result.current.unread.query.isError).toBe(true))
+  expect(result.current.all.isDenied).toBe(true)
+  expect(result.current.all.query.data).toBeNull()
   expect(client.getQueryData(stalePage)).toBeUndefined()
   expect(client.getQueryData(otherUserPage)).toEqual([{ id: 'other-notice' }])
   expect(onDenied).toHaveBeenCalledWith(403)
