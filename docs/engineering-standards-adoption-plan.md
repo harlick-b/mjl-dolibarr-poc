@@ -982,6 +982,9 @@ run. The fixture now reaches and verifies the Profile response through the
 trailing-slash route, and the evidence identifies the tested source layout. The
 same reviewer reran the adjacent case and static checks, then cleared the
 corrected candidate with no remaining blocking, medium or low finding.
+A fresh post-commit review found one duplicated hard-coded French error in the
+profile hook. The page now supplies its existing localized unavailable message;
+the same standards reviewer cleared the correction with no remaining finding.
 
 ### Audit export resource contract
 

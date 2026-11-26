@@ -19,6 +19,7 @@ export function ProfileView() {
   const profile = useProfile({
     userId: access.user.id,
     csrf: access.session.csrf,
+    invalidMessage: strings.unavailable,
   })
   const query = profile.query
   return (

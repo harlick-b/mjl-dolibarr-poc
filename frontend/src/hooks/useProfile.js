@@ -14,13 +14,13 @@ function validProfile(result) {
   )
 }
 
-export function useProfile({ userId, csrf }) {
+export function useProfile({ userId, csrf, invalidMessage }) {
   const { api } = useAPI()
   const query = useQuery({
     queryKey: [ApiUrls.profile, userId],
     queryFn: async ({ signal }) => {
       const result = await api.request(`${ApiUrls.profile}/`, { signal })
-      if (!validProfile(result)) throw new Error('Profil indisponible.')
+      if (!validProfile(result)) throw new Error(invalidMessage)
       return result
     },
   })

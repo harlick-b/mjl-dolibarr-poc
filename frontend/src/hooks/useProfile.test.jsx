@@ -22,7 +22,12 @@ test('profile reads and updates the canonical protected resource', async () => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   const { result } = renderHook(
-    () => useProfile({ userId: 'actor', csrf: 'csrf-token' }),
+    () =>
+      useProfile({
+        userId: 'actor',
+        csrf: 'csrf-token',
+        invalidMessage: 'Profil indisponible.',
+      }),
     {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>
