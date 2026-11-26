@@ -55,7 +55,6 @@ from app.planning.core.service import (
     revision_item,
     snapshot_projection,
     structural_content,
-    type_item,
     validate_draft,
     visible_activity_condition,
 )
@@ -131,21 +130,6 @@ class PTAUpdate(NamedDescriptionInput):
 class ProjectUpdate(NameInput):
     expected_version: int = Field(gt=0, strict=True)
     action: Literal["edit"]
-
-
-class TypeInput(Input):
-    label: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=4000)
-
-    @field_validator("label", mode="before")
-    @classmethod
-    def normalized_label(cls, value: object) -> object:
-        return value.strip() if isinstance(value, str) else value
-
-    @field_validator("description", mode="before")
-    @classmethod
-    def normalized_description(cls, value: object) -> object:
-        return (value.strip() or None) if isinstance(value, str) else value
 
 
 class ProjectInput(NameInput):
@@ -355,14 +339,6 @@ class DecisionInput(Input):
     @classmethod
     def normalized_reason(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
-
-
-class TaskCategoryOutput(Input):
-    id: str
-    label: str
-    description: str | None
-    active: bool
-    allowed_actions: list[str]
 
 
 class ProjectOutput(Input):
@@ -851,66 +827,6 @@ def created(
     return response
 
 
-@router.get("/task-categories", response_model=ListOutput[TaskCategoryOutput])
-def operation_types(
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        return list_rows(
-            db,
-            auth,
-            OperationType,
-            "task-categories",
-            CONTEXT,
-            actor.role,
-            *args,
-            where=(OperationType.context_id == CONTEXT,),
-        )
-
-
-@router.post(
-    "/task-categories",
-    status_code=201,
-    response_model=TaskCategoryOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def create_operation_type(body: TypeInput, request: Request, auth: Auth) -> Response:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"AGENT_SAISIE", "VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        now = auth.now(db)
-        item = OperationType(
-            context_id=CONTEXT,
-            label=clean(body.label, 200),
-            description=body.description,
-            active=True,
-            creator_id=actor.id,
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(item)
-        db.flush()
-        auth.business_audit(
-            db,
-            "operation_type.create",
-            actor.id,
-            item.id,
-            {"context_id": CONTEXT, "after": type_item(item, actor.role)},
-        )
-        return created(
-            request, f"/api/v1/task-categories/{item.id}", type_item(item, actor.role)
-        )
-
-
 @router.get("/projects", response_model=ListOutput[ProjectOutput])
 def projects(
     request: Request,
@@ -928,6 +844,7 @@ def projects(
             CONTEXT if state is None else f"{CONTEXT}:{state}",
             actor.role,
             *args,
+            serializer=project_item,
             where=(
                 Project.context_id == CONTEXT,
                 *((Project.state == state,) if state else ()),

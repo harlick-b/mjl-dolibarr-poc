@@ -199,7 +199,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
                 },
               ],
             }
-    else if (path === '/api/v1/task-categories')
+    else if (path === '/api/v1/task-categories/')
       json = {
         ...empty,
         count: 1,

@@ -24,7 +24,7 @@ async function setup(page, role) {
 test('Partners no longer loads operation categories', async ({ page }) => {
   await setup(page, 'VALIDATEUR_DEFINITIF')
   let reads = 0
-  await page.route('**/api/v1/task-categories*', (route) => {
+  await page.route('**/api/v1/task-categories/**', (route) => {
     reads += 1
     return route.fulfill({ json: empty })
   })
@@ -555,7 +555,7 @@ test('Agent creates and selects a category without submitting or losing the acti
   let categories = []
   let activityWrites = 0
   let attempts = 0
-  await page.route('**/api/v1/task-categories*', (route) => {
+  await page.route('**/api/v1/task-categories/**', (route) => {
     if (route.request().method() === 'POST') {
       attempts += 1
       if (attempts === 1)
@@ -580,21 +580,27 @@ test('Agent creates and selects a category without submitting or losing the acti
     },
   )
   await page.goto('/projects/project-1/ptas/2027/activities/new')
-  await page.getByLabel('Nom', { exact: true }).fill('Activité en préparation')
+  const activityName = page.getByLabel('Intitulé de l’activité', {
+    exact: true,
+  })
+  await activityName.fill('Activité en préparation')
+  await page.getByRole('button', { name: 'Ajouter une tâche' }).click()
+  const category = page.getByRole('combobox', { name: 'Catégorie' })
+  await category.click()
   await page
-    .getByRole('button', { name: 'Créer une catégorie', exact: true })
+    .getByRole('option', { name: 'Créer une catégorie', exact: true })
     .click()
   const dialog = page.getByRole('dialog', { name: 'Créer une catégorie' })
-  await dialog.getByRole('textbox').fill('Formation')
+  const categoryName = dialog.getByRole('textbox', { name: 'Nom *' })
+  await categoryName.fill('Formation')
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await expect(dialog.getByRole('alert')).toBeVisible()
-  await expect(dialog.getByRole('textbox')).toHaveValue('Formation')
+  await expect(categoryName).toHaveValue('Formation')
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await expect(dialog).not.toBeVisible()
-  await expect(page.getByLabel('Nom', { exact: true })).toHaveValue(
-    'Activité en préparation',
-  )
-  await expect(page.getByRole('combobox').first()).toContainText('Formation')
+  await expect(category).toContainText('Formation')
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(activityName).toHaveValue('Activité en préparation')
   expect(activityWrites).toBe(0)
   await page.screenshot({ path: '/tmp/mjl-category-created.png' })
 })

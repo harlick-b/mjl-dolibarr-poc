@@ -234,16 +234,6 @@ def allowed(
     return actions
 
 
-def type_item(item: OperationType, role: str) -> dict[str, Any]:
-    return {
-        "id": item.id,
-        "label": item.label,
-        "description": item.description,
-        "active": item.active,
-        "allowed_actions": allowed(role, resource="type"),
-    }
-
-
 def project_item(item: Project, role: str) -> dict[str, Any]:
     return {
         "id": item.id,
@@ -923,8 +913,8 @@ def list_rows(
     role: str,
     limit: int,
     token: str | None,
+    serializer: Callable[[Any, str], dict[str, Any]],
     where: tuple[Any, ...] = (),
-    serializer: Callable[[Any, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if not 1 <= limit <= 100:
         raise AuthError(422, "input_invalid")
@@ -973,7 +963,6 @@ def list_rows(
             f"{rows[0].created_at.isoformat()}|{rows[0].id}", "previous"
         )
         previous_link = f"{auth.policy.origin}/api/v1/{resource}?{urlencode(params)}"
-    serializer = serializer or (type_item if model is OperationType else project_item)
     return {
         "object": "list",
         "count": total,

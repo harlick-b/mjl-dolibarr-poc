@@ -223,7 +223,7 @@ test('V19 planning, correction and final approval browser journey', async ({
   await partnerDialog.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(validator.getByText('Partenaire navigateur')).toBeVisible()
   expect(
-    (await api(validator, '/task-categories', 'POST', { label: 'Atelier' }))
+    (await api(validator, '/task-categories/', 'POST', { label: 'Atelier' }))
       .status,
   ).toBe(201)
   await validator.goto('/projects')
@@ -318,7 +318,7 @@ test('V19 planning, correction and final approval browser journey', async ({
   ).toBe(1)
   const planningPaths = [
     '/partners/',
-    '/task-categories',
+    '/task-categories/',
     '/projects',
     `/projects/${project.id}`,
     `/projects/${project.id}/ptas`,

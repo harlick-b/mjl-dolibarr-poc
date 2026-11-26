@@ -91,7 +91,7 @@ async function fixture(
       url.pathname === '/api/v1/activities/state-activity'
     )
       body = activity
-    else if (method === 'GET' && url.pathname === '/api/v1/task-categories')
+    else if (method === 'GET' && url.pathname === '/api/v1/task-categories/')
       body = {
         ...empty,
         count: 1,

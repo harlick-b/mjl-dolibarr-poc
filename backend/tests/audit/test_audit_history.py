@@ -530,7 +530,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     assert agent.get(path + "/history").json()["count"] == 1
     replacement_category = post(
         agent,
-        "/api/v1/task-categories",
+        "/api/v1/task-categories/",
         {"label": "Catégorie de remplacement"},
     ).json()
     body["description"] = "Description corrigée"

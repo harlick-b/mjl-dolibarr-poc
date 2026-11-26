@@ -1,5 +1,6 @@
 import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
+import { useTaskCategories } from '@/hooks/useTaskCategories'
 import { PTAModal } from '../components/PTAModal'
 import { ActivityBriefModal } from '../components/ActivityBriefModal'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
@@ -125,8 +126,6 @@ function workflowActivityId(path) {
 }
 
 function planningSuccessMessage({ path, method = 'POST', body }) {
-  if (path === '/partners') return strings.partnerCreated
-  if (/^\/partners\/[^/]+$/.test(path)) return strings.partnerUpdated
   if (path === '/projects') return strings.projectCreated
   if (/^\/projects\/[^/]+$/.test(path))
     return body?.action === 'close'
@@ -235,14 +234,13 @@ function Workspace({ screen, session, onDenied }) {
             : []),
         ])
       }
-      if (variables.path !== '/task-categories')
-        setError(
-          problem.code === 'activity_assignment_required'
-            ? strings.assignmentRequired
-            : problem.code === 'pta_required'
-              ? ptaStrings.required
-              : problem.message,
-        )
+      setError(
+        problem.code === 'activity_assignment_required'
+          ? strings.assignmentRequired
+          : problem.code === 'pta_required'
+            ? ptaStrings.required
+            : problem.message,
+      )
     },
     onSuccess: async (_result, variables) => {
       await client.invalidateQueries({ queryKey: ['audit-history'] })
@@ -450,17 +448,15 @@ function Workspace({ screen, session, onDenied }) {
     ),
     enabled: screen === 'pta' && Boolean(context.data?.pta?.id),
   })
-  const types = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['task-categories', cursors.type],
-      cursorPath('/task-categories', cursors.type),
-      onDenied,
-    ),
+  const taskCategories = useTaskCategories({
+    userId: user.id,
+    csrf: session.csrf,
+    cursor: cursors.type,
     enabled:
       screen === 'activityNew' && !authorization(session).can('ptaManagement'),
+    onDenied,
   })
+  const types = taskCategories.query
   const planningQueries =
     screen === 'projects'
       ? [projects]
@@ -638,17 +634,11 @@ function Workspace({ screen, session, onDenied }) {
           <ActivityForm
             year={context.data?.year}
             projectId={projectId}
-            onCreateType={(body) =>
-              mutation.mutateAsync({
-                path: '/task-categories',
-                body,
-                silentSuccess: true,
-              })
-            }
-            types={types.data?.data || []}
+            onCreateType={taskCategories.create}
+            types={types.data || []}
             typeResult={types.data}
-            onTypePage={(link) => setCursor('type', link, '/task-categories')}
-            pending={mutation.isPending}
+            onTypePage={(link) => setCursor('type', link, '/task-categories/')}
+            pending={mutation.isPending || taskCategories.isCreating}
             optionsUnavailable={
               types.isFetching || !types.data || types.isError
             }
@@ -1936,17 +1926,15 @@ function ActivityDetail({
     enabled: Boolean(item.approved_revision_id),
     retry: false,
   })
-  const typeChoices = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['task-categories', typeCursor],
-      cursorPath('/task-categories', typeCursor),
-      onDenied,
-    ),
+  const taskCategories = useTaskCategories({
+    userId: user.id,
+    csrf,
+    cursor: typeCursor,
     enabled: editing,
+    onDenied,
   })
-  const types = typeChoices.data?.data || []
+  const typeChoices = taskCategories.query
+  const types = typeChoices.data || []
   const typeResult = typeChoices.data
   if (editing)
     return (
@@ -1996,19 +1984,13 @@ function ActivityDetail({
           </RetryableError>
         )}
         <ActivityForm
-          onCreateType={(body) =>
-            mutation.mutateAsync({
-              path: '/task-categories',
-              body,
-              silentSuccess: true,
-            })
-          }
+          onCreateType={taskCategories.create}
           types={types}
           typeResult={typeResult}
           onTypePage={(link) =>
-            setTypeCursor(cursorFrom(link, '/task-categories'))
+            setTypeCursor(cursorFrom(link, '/task-categories/'))
           }
-          pending={mutationBlocked}
+          pending={mutationBlocked || taskCategories.isCreating}
           optionsUnavailable={
             typeChoices.isFetching || !typeResult || typeChoices.isError
           }

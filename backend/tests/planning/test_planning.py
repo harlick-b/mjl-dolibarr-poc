@@ -199,7 +199,7 @@ def references(planning):
     validator = planning["validator"]
     partner = post(validator, "/api/v1/partners/", {"name": "Partenaire test"})
     assert partner.status_code == 201, partner.text
-    operation_type = post(validator, "/api/v1/task-categories", {"label": "Formation"})
+    operation_type = post(validator, "/api/v1/task-categories/", {"label": "Formation"})
     assert operation_type.status_code == 201, operation_type.text
     project = post(
         validator,
@@ -2153,7 +2153,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
     admin = planning["admin"]
     read_paths = [
         "/api/v1/partners/",
-        "/api/v1/task-categories",
+        "/api/v1/task-categories/",
         "/api/v1/projects",
         f"/api/v1/projects/{project['id']}",
         f"/api/v1/projects/{project['id']}/ptas",
@@ -2173,7 +2173,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
 
     restricted_reference_writes = [
         ("/api/v1/partners/", {"name": "Interdit"}),
-        ("/api/v1/task-categories", {"label": "Interdit"}),
+        ("/api/v1/task-categories/", {"label": "Interdit"}),
         (
             "/api/v1/projects",
             {"partner_id": partner["id"], "name": "Interdit"},
@@ -2182,7 +2182,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
     for actor in ("agent", "supervisor"):
         for path, body in restricted_reference_writes:
             expected = (
-                201 if actor == "agent" and path == "/api/v1/task-categories" else 403
+                201 if actor == "agent" and path == "/api/v1/task-categories/" else 403
             )
             assert post(planning[actor], path, body).status_code == expected, (
                 actor,
@@ -2661,7 +2661,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
     paths = document["paths"]
     planning_paths = {
         "/api/v1/partners/",
-        "/api/v1/task-categories",
+        "/api/v1/task-categories/",
         "/api/v1/projects",
         "/api/v1/projects/{identifier}",
         "/api/v1/projects/{identifier}/ptas",
@@ -3877,7 +3877,7 @@ def responsibility_cases(planning):
     pta_id = activity["pta_id"]
     paths = [
         "/api/v1/partners/",
-        "/api/v1/task-categories",
+        "/api/v1/task-categories/",
         "/api/v1/projects",
         f"/api/v1/projects/{project['id']}",
         f"/api/v1/projects/{project['id']}/ptas",
@@ -3890,7 +3890,7 @@ def responsibility_cases(planning):
     ]
     mutations = [
         ("POST", "/api/v1/partners/", {"name": "Refusé"}),
-        ("POST", "/api/v1/task-categories", {"label": "Refusé"}),
+        ("POST", "/api/v1/task-categories/", {"label": "Refusé"}),
         (
             "POST",
             "/api/v1/projects",
@@ -4076,7 +4076,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     cases = [
         (planning["validator"], "POST", "/api/v1/partners/", {"name": "X"}),
-        (planning["validator"], "POST", "/api/v1/task-categories", {"label": "X"}),
+        (planning["validator"], "POST", "/api/v1/task-categories/", {"label": "X"}),
         (
             planning["validator"],
             "POST",
@@ -4748,44 +4748,3 @@ def test_partner_description_upgrade_preserves_existing_partner(planning):
         assert row.name == partner["name"]
         assert row.description is None
         assert row.active is True
-
-
-def test_agents_create_task_categories_with_existing_guards(planning):
-    for role in ("agent", "validator"):
-        response = post(
-            planning[role],
-            "/api/v1/task-categories",
-            {
-                "label": f"Catégorie {role}",
-                "description": "Interventions auprès des communautés",
-            },
-        )
-        assert response.status_code == 201, response.text
-        assert response.json()["label"] == f"Catégorie {role}"
-        assert response.json()["description"] == (
-            "Interventions auprès des communautés"
-        )
-        assert "create" in response.json()["allowed_actions"]
-        saved = next(
-            row
-            for row in planning["agent"].get("/api/v1/task-categories").json()["data"]
-            if row["id"] == response.json()["id"]
-        )
-        assert saved["description"] == "Interventions auprès des communautés"
-    for role in ("supervisor", "admin"):
-        assert (
-            post(
-                planning[role], "/api/v1/task-categories", {"label": "Interdit"}
-            ).status_code
-            == 403
-        )
-    assert (
-        planning["agent"]
-        .post("/api/v1/task-categories", json={"label": "Sans CSRF"})
-        .status_code
-        == 403
-    )
-    assert (
-        post(planning["agent"], "/api/v1/task-categories", {"label": " "}).status_code
-        == 422
-    )

@@ -15,13 +15,7 @@ from app.serializers.partners import (
     PartnerUpdate,
     PartnerWrite,
 )
-
-MUTATION_HEADERS = {
-    "parameters": [
-        {"in": "header", "name": name, "required": True, "schema": {"type": "string"}}
-        for name in ("X-CSRF-Token", "Origin")
-    ]
-}
+from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(
     prefix="/api/v1/partners",

@@ -2853,3 +2853,27 @@ progress and were interrupted, so they are not reported as passes. Independent
 review reproduced direct import and Uvicorn target resolution plus the static,
 frontend-serving and live-reference checks, and found no blocking or medium
 finding. It did not recreate the disposable PostgreSQL evidence.
+
+### Task Categories standards slice — 2026-11-26
+
+Task Category list and creation now use dedicated API router, query, controller
+and serializer owners. Both new-Activity and Activity-edit flows use one shared
+resource hook through `ApiUrls`, the Axios-backed RestClient and Query. The
+collection contract is now `GET/POST /api/v1/task-categories/` for all known
+callers. Existing roles, CSRF protection, list bounds, normalization, atomic audit,
+Activity rules and Activity presentation are unchanged.
+
+The shared `OperationType` SQLAlchemy mapping remains in the Planning aggregate
+because Activities, historical migrations and projections still depend on it.
+Nine focused disposable-PostgreSQL checks passed the resource contract and its
+adjacent role, OpenAPI, audit-history and report coverage; five focused
+Category/new-Activity frontend units and one controlled Chromium journey passed.
+Ruff, mypy, ESLint, Prettier and the production build passed; the build retains
+the existing large-chunk warning. An
+adjacent Planning projection assertion fails identically from predecessor commit
+`69e1576d`, so it remains recorded as a pre-existing verification gap outside this
+resource migration. The connected Activity-submission journey was not run.
+Independent specification review found no finding. Standards review found no
+implementation defect and required the adoption plan to record the exact final
+commands and outcomes; that evidence was added, returned to the same reviewer and
+cleared with no remaining finding.

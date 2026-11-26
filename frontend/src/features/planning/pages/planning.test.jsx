@@ -2619,6 +2619,12 @@ test('Draft validation reports entered Task and Subtask bounds before saving', a
 })
 
 test('a Task creates and selects a Category from the Category control', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
   const createType = vi
     .fn()
     .mockResolvedValue({ id: 'type-new', label: 'Logistique' })
@@ -2646,6 +2652,12 @@ test('a Task creates and selects a Category from the Category control', async ()
 })
 
 test('reopening Category creation from a Task clears a previous request error', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
   const createType = vi
     .fn()
     .mockRejectedValue(new Error('Service indisponible'))
@@ -3647,7 +3659,7 @@ test('new activity loads its context and operation choices without fetching acti
   const newPaths = fetch.mock.calls
     .slice(boundary)
     .map(([url]) => new URL(url, 'http://localhost').pathname)
-  expect(newPaths).toContain('/api/v1/task-categories')
+  expect(newPaths).toContain('/api/v1/task-categories/')
   expect(newPaths.filter((path) => path.startsWith('/api/v1/ptas/'))).toEqual(
     [],
   )
@@ -3658,7 +3670,7 @@ test('a failed Category request does not block saving a new Activity Draft', asy
   const base = annualPageFetch()
   const fetch = vi.fn(async (url, options = {}) => {
     const path = new URL(String(url), 'http://localhost').pathname
-    if (path === '/api/v1/task-categories')
+    if (path === '/api/v1/task-categories/')
       return new Response(JSON.stringify({ code: 'service_unavailable' }), {
         status: 503,
       })
@@ -3763,7 +3775,7 @@ test('the Task editor can reach later Category pages', async () => {
       typeResult={{
         data: [{ id: 'category-1', label: 'Première page' }],
         previous: null,
-        next: '/api/v1/task-categories?cursor=second-page',
+        next: '/api/v1/task-categories/?cursor=second-page',
       }}
       onTypePage={onTypePage}
       pending={false}
@@ -3775,7 +3787,7 @@ test('the Task editor can reach later Category pages', async () => {
   await user.click(screen.getByRole('button', { name: 'Suivant' }))
 
   expect(onTypePage).toHaveBeenCalledWith(
-    '/api/v1/task-categories?cursor=second-page',
+    '/api/v1/task-categories/?cursor=second-page',
   )
 })
 
