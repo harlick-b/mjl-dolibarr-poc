@@ -27,7 +27,7 @@ async function fixture(page, role = 'AGENT_SAISIE') {
         user: { id: 'actor', ...profile },
         expires_at: new Date(Date.now() + 86400000).toISOString(),
       }
-    if (url.pathname === '/api/v1/auth/profile') {
+    if (url.pathname === '/api/v1/auth/profile/') {
       if (request.method() === 'PATCH') {
         const input = request.postDataJSON()
         expect(input.expected.full_name).toBe(profile.full_name)
@@ -95,7 +95,7 @@ test('legacy identity redirects to the editable profile and saves exact names', 
   await expect(page).toHaveURL(/\/profile$/)
   await expect(page.getByLabel('Prénoms')).toHaveValue('Jean Paul')
   await expect(page.getByLabel('Adresse email')).toHaveAttribute('readonly', '')
-  await page.getByLabel('Nom', { exact: true }).fill('de Souza Martin')
+  await page.getByLabel('Nom *', { exact: true }).fill('de Souza Martin')
   await page
     .getByRole('button', { name: 'Enregistrer les modifications' })
     .click()

@@ -6,6 +6,32 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Profile standards slice — 2026-11-26
+
+The signed-in user's personal profile now uses the canonical
+`GET/PATCH /api/v1/auth/profile/` resource. A dedicated API router, controller and
+serializer own the backend contract, and the existing profile page reads and
+updates it through one `ApiUrls`/Query hook. Authentication, invitation, recovery,
+OTP, logout and account administration remain with their existing owners.
+
+Behavior and design are unchanged. The response still contains only personal
+display names, email and role; only first and last names are editable; updates
+compare the original nullable name snapshot under the mutation lock; CSRF and
+origin checks still apply; successful changes and their audit evidence remain
+atomic; and unchanged saves create no business event. Legacy combined names still
+provide editable suggestions without changing the stored concurrency basis. The
+completed centered form, conflict recovery, dirty-draft handling and cancellation
+behavior are preserved.
+
+Five focused PostgreSQL-backed resource checks passed the canonical contract,
+authorization, validation, concurrency, audit rollback, invitation-name integrity,
+multibyte audit facts and silent no-op behavior. Four frontend hook/page checks and
+the focused controlled-browser profile journey passed, together with Ruff, strict
+mypy, ESLint, Prettier and the production build. Two historical profile migration
+tests still stop at the intentionally irreversible `0041` boundary before reaching
+their older migration assertions. Exact commands and independent review results
+are recorded in the adoption plan.
+
 ## Audit export standards slice — 2026-11-26
 
 Global History CSV export now uses the canonical

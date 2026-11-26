@@ -262,7 +262,7 @@ an error (some callbacks only clean up or reconcile).
 
 Planning reads use shared session/user locks; mutations always take exclusive
 locks, preserving revocation ordering without serializing Dashboard and reminders.
-Self-service `GET/PATCH /auth/profile` returns only personal display fields,
+Self-service `GET/PATCH /api/v1/auth/profile/` returns only personal display fields,
 email and role. Updates accept names and their original snapshot, enforce CSRF,
 compare under an exclusive actor lock and atomically audit. Roles, email, password
 and credential versions are never editable through this endpoint. First/last

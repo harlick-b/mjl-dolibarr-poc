@@ -21,7 +21,7 @@ function mount(patch, initial = profile) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url, options = {}) => {
-      if (String(url).endsWith('/auth/profile') && options.method === 'PATCH')
+      if (String(url).endsWith('/auth/profile/') && options.method === 'PATCH')
         return patch(options)
       const body = String(url).endsWith('/auth/session')
         ? {
@@ -30,7 +30,7 @@ function mount(patch, initial = profile) {
             user: { id: 'actor', ...profile },
             expires_at: new Date(Date.now() + 86400000).toISOString(),
           }
-        : String(url).endsWith('/auth/profile')
+        : String(url).endsWith('/auth/profile/')
           ? current
           : { object: 'list', data: [], count: 0, next: null, previous: null }
       return Promise.resolve(new Response(JSON.stringify(body)))
@@ -91,7 +91,7 @@ test('dirty profile retains its original comparison snapshot and explicitly reco
   changeServer(updated)
   act(() =>
     router.options.context.queryClient.setQueryData(
-      ['profile', 'actor'],
+      ['/api/v1/auth/profile', 'actor'],
       updated,
     ),
   )
@@ -139,8 +139,10 @@ test('leaving profile aborts saving and ignores its late result', async () => {
   expect(signal.aborted).toBe(true)
   await act(async () => release())
   expect(
-    router.options.context.queryClient.getQueryData(['profile', 'actor'])
-      .full_name,
+    router.options.context.queryClient.getQueryData([
+      '/api/v1/auth/profile',
+      'actor',
+    ]).full_name,
   ).toBe(profile.full_name)
   expect(
     screen.queryByText('Votre profil a été mis à jour.'),

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAccess } from '../session/access-verification'
 import { roleLabels } from '../session/authorization'
-import useAPI from '@/hooks/useAPI'
+import { ApiUrls } from '@/data/ApiUrls'
+import { useProfile } from '@/hooks/useProfile'
 import { Panel } from '@/shared/ui/layout'
 import { Button } from '@/shared/ui/button'
 import { LoadingPlaceholder } from '@/shared/ui/PageLoading'
@@ -15,23 +16,11 @@ import { requiredFieldFeedbackHandlers } from '@/shared/ui/required-field-feedba
 
 export function ProfileView() {
   const access = useAccess()
-  const { api } = useAPI()
-  const query = useQuery({
-    queryKey: ['profile', access.user.id],
-    queryFn: async ({ signal }) => {
-      const result = await api.request('/api/v1/auth/profile', { signal })
-      if (
-        !result ||
-        typeof result.email !== 'string' ||
-        !roleLabels[result.role] ||
-        ['full_name', 'first_name', 'last_name'].some(
-          (key) => result[key] !== null && typeof result[key] !== 'string',
-        )
-      )
-        throw new Error(strings.unavailable)
-      return result
-    },
+  const profile = useProfile({
+    userId: access.user.id,
+    csrf: access.session.csrf,
   })
+  const query = profile.query
   return (
     <section className="mx-auto w-full max-w-180 grid gap-6">
       <Helmet>
@@ -55,6 +44,8 @@ export function ProfileView() {
             key={access.user.id}
             profile={query.data}
             onReload={() => query.refetch({ throwOnError: true })}
+            onUpdate={profile.update}
+            isUpdating={profile.isUpdating}
           />
         </>
       )}
@@ -62,10 +53,9 @@ export function ProfileView() {
   )
 }
 
-function ProfileForm({ profile, onReload }) {
+function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
   const access = useAccess()
   const client = useQueryClient()
-  const { api } = useAPI()
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
@@ -84,27 +74,15 @@ function ProfileForm({ profile, onReload }) {
     last_name: profile.last_name ?? legacyWords.slice(1).join(' '),
   }
   const names = draft ?? initialNames
-  const mutation = useMutation({
-    meta: { localError: true },
-    mutationFn: (body) =>
-      api.request('/api/v1/auth/profile', {
-        method: 'PATCH',
-        body,
-        csrf: access.session.csrf,
-        signal: controller.current?.signal,
-      }),
-  })
   const changed =
     names.first_name.trim() !== initialNames.first_name ||
     names.last_name.trim() !== initialNames.last_name
   useEffect(() => {
-    document.documentElement.dataset.authBusy = String(
-      changed || mutation.isPending,
-    )
+    document.documentElement.dataset.authBusy = String(changed || isUpdating)
     return () => {
       delete document.documentElement.dataset.authBusy
     }
-  }, [changed, mutation.isPending])
+  }, [changed, isUpdating])
   const words = (profile.full_name || profile.email).trim().split(/\s+/)
   const initials = [words[0], ...(words.length > 1 ? [words.at(-1)] : [])]
     .map((word) => Array.from(word)[0])
@@ -112,23 +90,26 @@ function ProfileForm({ profile, onReload }) {
     .toLocaleUpperCase('fr')
   async function save(event) {
     event.preventDefault()
-    if (mutation.isPending) return
+    if (isUpdating) return
     setError('')
     setConflict(false)
     controller.current = new AbortController()
     try {
-      const result = await mutation.mutateAsync({
-        first_name: names.first_name,
-        last_name: names.last_name,
-        expected: draft?.expected ?? {
-          full_name: profile.full_name,
-          first_name: profile.first_name,
-          last_name: profile.last_name,
+      const result = await onUpdate({
+        body: {
+          first_name: names.first_name,
+          last_name: names.last_name,
+          expected: draft?.expected ?? {
+            full_name: profile.full_name,
+            first_name: profile.first_name,
+            last_name: profile.last_name,
+          },
         },
+        signal: controller.current.signal,
       })
       if (!alive.current) return
       access.updateDisplayName(access.user.id, result.full_name)
-      client.setQueryData(['profile', access.user.id], result)
+      client.setQueryData([ApiUrls.profile, access.user.id], result)
       await client.invalidateQueries({ queryKey: ['access'] })
       await client.invalidateQueries({ queryKey: ['audit-history'] })
       if (!alive.current) return
@@ -177,7 +158,7 @@ function ProfileForm({ profile, onReload }) {
                   autoComplete={complete}
                   maxLength={100}
                   required
-                  disabled={mutation.isPending}
+                  disabled={isUpdating}
                   value={names[field]}
                   onChange={(event) =>
                     setDraft({
@@ -241,11 +222,11 @@ function ProfileForm({ profile, onReload }) {
               !changed ||
               !names.first_name.trim() ||
               !names.last_name.trim() ||
-              mutation.isPending
+              isUpdating
             }
-            aria-busy={mutation.isPending}
+            aria-busy={isUpdating}
           >
-            {mutation.isPending && (
+            {isUpdating && (
               <LoaderCircle
                 className="size-4 animate-spin"
                 aria-hidden="true"

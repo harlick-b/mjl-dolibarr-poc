@@ -1040,7 +1040,7 @@ test('a verified Partner can enter the portal from the profile sidebar', async (
       Promise.resolve(
         new Response(
           JSON.stringify(
-            String(url).endsWith('/auth/profile')
+            String(url).endsWith('/auth/profile/')
               ? {
                   full_name: 'Partner Test',
                   first_name: 'Partner',
@@ -1070,6 +1070,9 @@ test('a verified Partner can enter the portal from the profile sidebar', async (
         createMemoryHistory({ initialEntries: ['/identity'] }),
       )}
     />,
+  )
+  expect(await screen.findByLabelText('Adresse email')).toHaveValue(
+    'partner@example.test',
   )
   expect(
     await screen.findByRole('link', {

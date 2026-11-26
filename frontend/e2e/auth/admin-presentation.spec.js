@@ -76,7 +76,7 @@ async function adminFixture(page) {
         },
         expires_at: new Date(Date.now() + 3600000).toISOString(),
       }
-    if (url.pathname === '/api/v1/auth/profile')
+    if (url.pathname === '/api/v1/auth/profile/')
       body = {
         full_name: 'Admin Test',
         first_name: 'Admin',

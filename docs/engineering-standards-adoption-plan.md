@@ -1,8 +1,8 @@
 # Engineering standards adoption plan
 
-Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA and
-Notifications Step 6 slices are complete. The remaining resources stay in Steps
-6–7.
+Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
+Notifications, History and Profile Step 6 slices are complete. The remaining
+resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -930,6 +930,58 @@ observer after denial. Both now have focused regressions; the same specification
 and standards reviewers independently reran all 10 checks, inspected the database
 failure boundary, and cleared the correction with no remaining blocking or medium
 finding.
+
+### Profile resource contract
+
+This slice covers only the signed-in user's personal profile read and name update.
+It does not reorganize login, OTP, invitation, recovery, logout, account
+administration or authorization ownership, and it does not change the completed
+profile presentation.
+
+`GET/PATCH /api/v1/auth/profile/` now has dedicated `webapi/profile.py`,
+`controllers/profile.py` and `serializers/profile.py` owners. The controller
+preserves the existing principal lock, nullable original-name comparison, strict
+display-name normalization, no-op behavior and atomic `profile_update` audit.
+The serializer continues to reject email, role, password and other server-owned
+input. The frontend uses `ApiUrls.profile` and `useProfile` for Query-owned reads
+and mutation transport while the page retains its dirty draft, original snapshot,
+conflict recovery, session display-name reconciliation, cache invalidations,
+cancellation and markup.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/profile/test_contract.py
+# 1 passed
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-profile-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/profile'
+# 5 passed, 1 existing Starlette/httpx deprecation warning
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-profile-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/profile/test_behavior.py'
+# Earlier ownership run, before the two migration-only cases moved from this file to tests/auth/test_profile_migrations.py: 4 live cases passed and both migration cases failed at the intentionally irreversible 0041 boundary before their profile assertions
+cd frontend && npm run test:unit -- src/hooks/useProfile.test.jsx src/features/auth/pages/profile.test.jsx --run
+# 4 passed
+cd frontend && npm run test:unit -- src/features/partner-portal/partner-portal.test.jsx --run -t "verified Partner can enter"
+# 1 passed, 11 skipped by the focused name filter
+cd frontend && MJL_PLAYWRIGHT_PORT=4191 npm run test:e2e -- e2e/auth/dashboard-profile.spec.js
+# 1 passed; the profile case exposed an outdated exact label selector and an unrelated existing Admin invitation-dialog case failed
+cd frontend && MJL_PLAYWRIGHT_PORT=4192 npm run test:e2e -- e2e/auth/dashboard-profile.spec.js -g "legacy identity"
+# 1 passed after correcting the selector to the field's actual accessible name, "Nom *"
+cd backend && .venv/bin/ruff check app/auth/routes.py app/controllers/profile.py app/serializers/profile.py app/webapi/profile.py app/webapi/__init__.py tests/webapi/profile tests/auth/test_profile_migrations.py
+cd backend && .venv/bin/ruff format --check app/auth/routes.py app/controllers/profile.py app/serializers/profile.py app/webapi/profile.py app/webapi/__init__.py tests/webapi/profile tests/auth/test_profile_migrations.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/useProfile.js src/hooks/useProfile.test.jsx src/features/auth/pages/ProfileView.jsx src/features/auth/pages/profile.test.jsx e2e/auth/dashboard-profile.spec.js e2e/auth/admin-presentation.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useProfile.js src/hooks/useProfile.test.jsx src/features/auth/pages/ProfileView.jsx src/features/auth/pages/profile.test.jsx e2e/auth/dashboard-profile.spec.js e2e/auth/admin-presentation.spec.js ../docs/engineering.md ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# static/type/format checks and build passed; build retains the existing large-chunk warning
+```
+
+The two migration-only checks remain under `tests/auth/test_profile_migrations.py`;
+moving endpoint coverage to `tests/webapi/profile/` does not make their obsolete
+downgrade path pass. Independent review found one stale canonical URL in the
+adjacent Partner-profile fixture and ambiguous wording for the earlier migration
+run. The fixture now reaches and verifies the Profile response through the
+trailing-slash route, and the evidence identifies the tested source layout. The
+same reviewer reran the adjacent case and static checks, then cleared the
+corrected candidate with no remaining blocking, medium or low finding.
 
 ### Audit export resource contract
 
