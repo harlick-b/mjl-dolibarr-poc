@@ -67,7 +67,7 @@ test('a cross-tab revocation removes protected data and requires a fresh sign-in
         json: { state: 'anonymous', csrf: 'fresh-csrf' },
       })
     }
-    if (path === '/api/v1/notifications' && method === 'GET')
+    if (path === '/api/v1/notifications/' && method === 'GET')
       return route.fulfill({ json: notifications })
     if (method === 'GET')
       return route.fulfill({

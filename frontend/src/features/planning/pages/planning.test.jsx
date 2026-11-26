@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ApiUrls } from '@/data/ApiUrls'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -2401,7 +2402,11 @@ test.each([['is unavailable', false]])(
         initialEntries: ['/planning/activities/review-1'],
       }),
     )
-    const notificationKey = ['notifications', 'supervisor', 'all', '', 60]
+    const notificationKey = [
+      ApiUrls.notifications,
+      'supervisor',
+      { cursor: '', state: 'all', limit: 60 },
+    ]
     const ptaSummaryKey = ['planning', 'supervisor', 'pta', 'project-1', 2027]
     render(<App router={router} />)
     const prevalidate = await screen.findByRole('button', {
@@ -2412,13 +2417,15 @@ test.each([['is unavailable', false]])(
     expect(purpose).toBeVisible()
     expect(within(purpose).getByText('Préparation')).toBeVisible()
     expect(screen.queryByText('Prochaine étape')).not.toBeInTheDocument()
-    router.options.context.queryClient.setQueryData(notificationKey, {
-      object: 'list',
-      count: 1,
-      data: [{ id: 'notice-1', handled_at: null }],
-      next: null,
-      previous: null,
-    })
+    router.options.context.queryClient.setQueryData(
+      notificationKey,
+      Object.assign([{ id: 'notice-1', handled_at: null }], {
+        object: 'list',
+        count: 1,
+        next: null,
+        previous: null,
+      }),
+    )
     router.options.context.queryClient.setQueryData(ptaSummaryKey, {
       summary: { review: 1 },
     })

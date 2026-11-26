@@ -1,0 +1,54 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class NotificationReadInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(gt=0, strict=True)
+
+
+class NotificationRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal[
+        "deadline",
+        "assignment",
+        "activity_review",
+        "activity_correction",
+        "activity_approved",
+        "financial_review",
+        "financial_correction",
+        "financial_approved",
+    ]
+    id: str
+    activity_id: str
+    activity_reference: str
+    activity_name: str
+    approved_revision_id: str | None
+    pta_year: int
+    planned_end: str | None
+    due_on: str | None
+    pta_name: str | None = None
+    project_name: str | None = None
+    assigned_by: str | None = None
+    stage: str | None = None
+    reason: str | None = None
+    handled_at: str | None = None
+    request_kind: str | None = None
+    request_id: str | None = None
+    created_at: str
+    read_at: str | None
+    email_status: str
+    version: int
+
+
+class NotificationList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    object: Literal["list"]
+    count: int
+    data: list[NotificationRead]
+    next: str | None
+    previous: str | None

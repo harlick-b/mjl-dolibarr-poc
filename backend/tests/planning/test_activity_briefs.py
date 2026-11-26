@@ -27,7 +27,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
     assert draft["allocation"] is None
     assert draft["tasks"] == []
     assert "submit" not in draft["allowed_actions"]
-    assert planning["agent"].get("/api/v1/notifications").json()["count"] == 0
+    assert planning["agent"].get("/api/v1/notifications/").json()["count"] == 0
 
     end_only = post(
         planning["agent"],
@@ -164,7 +164,7 @@ def test_removed_agent_notification_does_not_reveal_current_private_draft(
     ).json()
     notice = next(
         row
-        for row in planning["agent"].get("/api/v1/notifications").json()["data"]
+        for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
         if row["activity_id"] == created["id"]
     )
 
@@ -185,12 +185,12 @@ def test_removed_agent_notification_does_not_reveal_current_private_draft(
     hidden_activity = planning["agent"].get(f"/api/v1/activities/{created['id']}")
     assert hidden_activity.status_code == 404
 
-    inbox = planning["agent"].get("/api/v1/notifications")
+    inbox = planning["agent"].get("/api/v1/notifications/")
     assert inbox.status_code == 200, inbox.text
     assert created["id"] not in {row["activity_id"] for row in inbox.json()["data"]}
     hidden_read = patch(
         planning["agent"],
-        f"/api/v1/notifications/{notice['id']}",
+        f"/api/v1/notifications/{notice['id']}/",
         {"expected_version": notice["version"]},
     )
     assert hidden_read.status_code == 404
@@ -229,7 +229,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     assert item["allocation"] is None
     assert item["description"] == "" and item["tasks"] == []
     assert item["agent_ids"] == [agent_id]
-    notification = planning["agent"].get("/api/v1/notifications").json()
+    notification = planning["agent"].get("/api/v1/notifications/").json()
     assert notification["count"] == 1
     assert notification["data"][0]["kind"] == "assignment"
     assert notification["data"][0]["activity_id"] == item["id"]

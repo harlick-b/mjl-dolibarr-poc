@@ -370,7 +370,7 @@ def test_w03_cancellation_restores_approval_from_every_pending_phase(planning, p
     for reviewer in (planning["supervisor"], planning["validator"]):
         notices = [
             row
-            for row in reviewer.get("/api/v1/notifications").json()["data"]
+            for row in reviewer.get("/api/v1/notifications/").json()["data"]
             if row.get("revision_id") == revision["id"]
         ]
         assert all(row["handled_at"] is not None for row in notices)

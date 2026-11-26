@@ -219,7 +219,7 @@ def test_dashboard_projects_and_reminders_do_not_lock_each_other(planning, monke
         projects = pool.submit(planning["agent"].get, "/api/v1/projects/")
         assert entered.wait(5)
         try:
-            reminders = pool.submit(planning["agent"].get, "/api/v1/notifications")
+            reminders = pool.submit(planning["agent"].get, "/api/v1/notifications/")
             response = reminders.result(timeout=5)
             assert response.status_code == 200, response.text
         finally:

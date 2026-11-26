@@ -146,14 +146,14 @@ def test_funding_notifications_follow_the_available_reviewer(planning):
 
     supervisor_notice = next(
         row
-        for row in planning["supervisor"].get("/api/v1/notifications").json()["data"]
+        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
         if row["kind"] == "financial_review" and row["request_id"] == request["id"]
     )
     assert supervisor_notice["request_kind"] == "funding"
     assert supervisor_notice["stage"] == "supervisor"
     assert not any(
         row.get("request_id") == request["id"]
-        for row in planning["validator"].get("/api/v1/notifications").json()["data"]
+        for row in planning["validator"].get("/api/v1/notifications/").json()["data"]
     )
 
     prevalidated = decide(planning, activity, request, "supervisor", "prevalidate")
@@ -161,7 +161,7 @@ def test_funding_notifications_follow_the_available_reviewer(planning):
     request = prevalidated.json()
     validator_notice = next(
         row
-        for row in planning["validator"].get("/api/v1/notifications").json()["data"]
+        for row in planning["validator"].get("/api/v1/notifications/").json()["data"]
         if row["kind"] == "financial_review" and row["request_id"] == request["id"]
     )
     assert validator_notice["stage"] == "validator"
@@ -177,7 +177,7 @@ def test_funding_notifications_follow_the_available_reviewer(planning):
     assert returned.status_code == 201, returned.text
     correction = next(
         row
-        for row in planning["agent"].get("/api/v1/notifications").json()["data"]
+        for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
         if row["kind"] == "financial_correction" and row["request_id"] == request["id"]
     )
     assert correction["reason"] == "Justification du financement à préciser."
@@ -225,7 +225,7 @@ def test_return_cancel_retains_pause_and_requires_fresh_decisions(planning, rele
     assert execution(planning, activity)["pause_reason"] == "funding_required"
     notice = next(
         row
-        for row in planning["supervisor"].get("/api/v1/notifications").json()["data"]
+        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
         if row.get("request_id") == request["id"]
     )
     assert notice["handled_at"] is not None

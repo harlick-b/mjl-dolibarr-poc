@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Notifications standards slice — 2026-11-26
+
+The recipient inbox now has dedicated API router, query, controller and serializer
+owners. Its canonical contract is `GET /api/v1/notifications/` and
+`PATCH /api/v1/notifications/{id}/`. The sidebar count and modal use one
+`ApiUrls`/Axios/Query hook, retain cursor metadata and clear the recipient's full
+notification cache after an authorization denial.
+
+Business behavior and the completed modal design are unchanged. Only the current
+recipient may list or read a notification; current Activity visibility is still
+required; Admin remains denied; unread-state filtering and repeatable-read cursor
+snapshots are preserved; a stale unread version conflicts; a repeated read is
+harmless; and the audit remains atomic. Reminder generation, workflow notification
+creation and all email delivery stay under their existing owners.
+
+The OpenAPI contract and missing-source projection checks passed, together with
+nine notification hook/modal checks, Ruff, formatting, ESLint and the production
+build. The configured disposable PostgreSQL service was unavailable, so 20
+database-backed reminder/inbox cases stopped during fixture setup and remain an
+explicit verification gap. Exact commands and results are recorded in the
+adoption plan. Separate specification and standards reviewers cleared the
+corrected candidate; no blocking or medium finding remains.
+
 ## PTA standards slice — 2026-11-26
 
 Annual PTA metadata now has dedicated API router, query, controller and serializer

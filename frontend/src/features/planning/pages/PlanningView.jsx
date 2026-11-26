@@ -244,7 +244,9 @@ function Workspace({ screen, session, onDenied }) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['planning', user.id] }),
         client.invalidateQueries({ queryKey: ['execution', user.id] }),
-        client.invalidateQueries({ queryKey: ['notifications', user.id] }),
+        client.invalidateQueries({
+          queryKey: [ApiUrls.notifications, user.id],
+        }),
         ...(workflowActivityId(variables.path)
           ? [client.invalidateQueries({ queryKey: ['access'] })]
           : []),

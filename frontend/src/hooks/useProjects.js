@@ -39,7 +39,9 @@ export function useProjects({
       client.invalidateQueries({ queryKey: [ApiUrls.projects, userId] }),
       client.invalidateQueries({ queryKey: ['planning', userId] }),
       client.invalidateQueries({ queryKey: ['execution', userId] }),
-      client.invalidateQueries({ queryKey: ['notifications', userId] }),
+      client.invalidateQueries({
+        queryKey: [ApiUrls.notifications, userId],
+      }),
       client.invalidateQueries({ queryKey: ['audit-history'] }),
     ])
   const failed = async (problem) => {

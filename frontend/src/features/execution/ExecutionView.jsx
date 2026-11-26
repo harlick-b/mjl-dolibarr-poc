@@ -31,6 +31,7 @@ import {
 } from '@/shared/lib/format'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { activityLocation } from '@/shared/lib/activity-navigation'
+import { ApiUrls } from '@/data/ApiUrls'
 import useAPI from '@/hooks/useAPI'
 import { RetryableError } from '@/shared/ui/RetryableError'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
@@ -621,7 +622,7 @@ function ExecutionWorkspace({
         client.invalidateQueries({ queryKey: ['planning', session.user.id] }),
         client.invalidateQueries({ queryKey: ['audit-history'] }),
         client.invalidateQueries({
-          queryKey: ['notifications', session.user.id],
+          queryKey: [ApiUrls.notifications, session.user.id],
         }),
       ])
       setError('')

@@ -105,7 +105,7 @@ async function fixture(
           },
         ],
       }
-    else if (method === 'GET' && url.pathname === '/api/v1/notifications')
+    else if (method === 'GET' && url.pathname === '/api/v1/notifications/')
       body = empty
     else if (
       method === 'GET' &&

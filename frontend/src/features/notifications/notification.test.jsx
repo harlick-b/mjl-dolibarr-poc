@@ -256,7 +256,7 @@ test('an assignment notification is readable and uses the standard read flow', a
     screen.queryByRole('button', { name: /1 non lues/ }),
   ).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/notifications/notice-1',
+    '/api/v1/notifications/notice-1/',
     expect.objectContaining({ method: 'PATCH' }),
   )
 })
@@ -426,7 +426,7 @@ test('selecting an already-read notification refreshes a stale sidebar count', a
             }),
           ),
         )
-      if (path.includes('/notifications?state=unread')) {
+      if (path.includes('/notifications/?') && path.includes('state=unread')) {
         unreadRequests += 1
         return Promise.resolve(
           new Response(
@@ -440,7 +440,7 @@ test('selecting an already-read notification refreshes a stale sidebar count', a
           ),
         )
       }
-      if (path.endsWith('/notifications'))
+      if (path.includes('/notifications/?'))
         return Promise.resolve(
           new Response(
             JSON.stringify({

@@ -3,20 +3,19 @@ import { EmptyContent } from '@/shared/ui/EmptyContent'
 import { useSessionQuery } from '@/features/auth/session/SessionProvider'
 import { authorization } from '@/features/auth/session/authorization'
 import { strings } from '@/locales/fr/NotificationView'
-import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { cursorFrom } from '@/shared/lib/pagination'
-import useAPI from '@/hooks/useAPI'
+import { useNotifications } from '@/hooks/useNotifications'
 import { RetryableError } from '@/shared/ui/RetryableError'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
 import { Pagination } from '@/shared/ui/Pagination'
 import { activityLocation } from '@/shared/lib/activity-navigation'
-import { notificationAPIPath, notificationPath } from './notification-path'
+import { notificationPath } from './notification-path'
+import { ApiUrls } from '@/data/ApiUrls'
 import { LoaderCircle } from 'lucide-react'
-
-const notificationRoot = ['notifications']
 
 function NotificationLoading() {
   return (
@@ -167,58 +166,18 @@ export function NotificationView({ onSelect }) {
 }
 
 function NotificationWorkspace({ session, onDenied, onSelect }) {
-  const { api } = useAPI()
   const client = useQueryClient()
   const navigate = useNavigate()
-  const generation = useRef(0)
-  const mutationController = useRef(null)
   const [cursor, setCursor] = useState('')
-  const path = `${notificationAPIPath}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
-  const notifications = useQuery({
-    queryKey: [...notificationRoot, session.user.id, 'all', cursor, 60],
-    queryFn: async ({ signal }) => {
-      try {
-        return await api.request(path, { signal })
-      } catch (error) {
-        if (error.status === 401) onDenied()
-        throw error
-      }
-    },
-    refetchOnMount: 'always',
-  })
-  useEffect(
-    () => () => {
-      generation.current += 1
-      mutationController.current?.abort()
-    },
-    [],
-  )
-  const read = useMutation({
-    meta: { localError: true },
-    retry: false,
-    networkMode: 'always',
-    mutationFn: async (item) => {
-      const current = generation.current
-      const controller = new AbortController()
-      mutationController.current = controller
-      const result = await api.request(`${notificationAPIPath}/${item.id}`, {
-        method: 'PATCH',
-        csrf: session.csrf,
-        body: { expected_version: item.version },
-        signal: controller.signal,
-      })
-      if (current !== generation.current)
-        throw new DOMException('Stale authorization', 'AbortError')
-      return result
-    },
-    onError: (error) => {
-      if (error.status === 401) onDenied()
-    },
-    onSuccess: async () => {
-      await client.invalidateQueries({
-        queryKey: [...notificationRoot, session.user.id],
-      })
-    },
+  const {
+    query: notifications,
+    markRead,
+    isMarking,
+  } = useNotifications({
+    userId: session.user.id,
+    csrf: session.csrf,
+    cursor,
+    onDenied,
   })
 
   if (notifications.isPending) return <NotificationLoading />
@@ -236,13 +195,13 @@ function NotificationWorkspace({ session, onDenied, onSelect }) {
       aria-busy={notifications.isFetching}
     >
       <div className="min-h-0">
-        {notifications.data.data.length === 0 ? (
+        {notifications.data.length === 0 ? (
           <div className="min-h-45 grid items-center">
             <EmptyContent kind="notifications" />
           </div>
         ) : (
           <ul className="m-0 list-none divide-y divide-border p-0">
-            {notifications.data.data.map((item) => {
+            {notifications.data.map((item) => {
               const presentation = notificationPresentation(item)
               return (
                 <li
@@ -280,30 +239,25 @@ function NotificationWorkspace({ session, onDenied, onSelect }) {
                     <Link
                       className="inline-flex min-h-8 items-center font-medium text-primary hover:underline"
                       {...presentation.location}
-                      aria-disabled={read.isPending}
+                      aria-disabled={isMarking}
                       onClick={async (event) => {
                         if (item.read_at) {
                           void client.invalidateQueries({
-                            queryKey: [...notificationRoot, session.user.id],
+                            queryKey: [ApiUrls.notifications, session.user.id],
                           })
                           onSelect?.()
                           return
                         }
                         event.preventDefault()
-                        if (read.isPending) return
-                        const current = generation.current
+                        if (isMarking) return
                         try {
-                          await read.mutateAsync(item)
-                          if (current !== generation.current) return
+                          await markRead(item)
                           await navigate({
                             ...presentation.location,
                           })
                           onSelect?.()
                         } catch (error) {
-                          if (
-                            error.name !== 'AbortError' &&
-                            current === generation.current
-                          ) {
+                          if (error.name !== 'AbortError') {
                             toast.error(strings.readFailed)
                             await navigate({
                               ...presentation.location,

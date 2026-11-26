@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import useAPI from '@/hooks/useAPI'
+import { useNotifications } from '@/hooks/useNotifications'
 import { useAccess } from '@/features/auth/session/access-verification'
 import { Modal } from '@/shared/ui/BusinessModal'
 import { Button } from '@/shared/ui/button'
 import { NotificationView } from './NotificationView'
-import { notificationAPIPath, notificationPath } from './notification-path'
+import { notificationPath } from './notification-path'
 import { strings } from '@/locales/fr/Navigation'
 import { strings as notificationStrings } from '@/locales/fr/NotificationView'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { toast } from 'sonner'
+import { ApiUrls } from '@/data/ApiUrls'
 
 // Temporarily keep the bulk-read action out of the Notifications modal.
 const showMarkAllRead = false
@@ -18,11 +20,13 @@ async function markAllRead(api, csrf) {
   let cursor = ''
   const visited = new Set()
   do {
-    const query = new URLSearchParams({ state: 'unread', limit: '100' })
-    if (cursor) query.set('cursor', cursor)
-    const page = await api.request(`${notificationAPIPath}?${query}`)
-    for (const item of page.data)
-      await api.request(`${notificationAPIPath}/${item.id}`, {
+    const page = await api.list(ApiUrls.notifications, {
+      state: 'unread',
+      limit: 100,
+      ...(cursor ? { cursor } : {}),
+    })()
+    for (const item of page)
+      await api.request(`${ApiUrls.notifications}/${item.id}/`, {
         method: 'PATCH',
         csrf,
         body: { expected_version: item.version },
@@ -39,10 +43,11 @@ export function NotificationMenu() {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
-  const unread = useQuery({
-    queryKey: ['notifications', access.user?.id, 'unread', '', 1],
-    queryFn: ({ signal }) =>
-      api.request(`${notificationAPIPath}?state=unread&limit=1`, { signal }),
+  const { query: unread } = useNotifications({
+    userId: access.user?.id,
+    csrf: access.session?.csrf,
+    state: 'unread',
+    limit: 1,
     enabled: access.can('notifications'),
   })
   const markAll = useMutation({
@@ -51,7 +56,7 @@ export function NotificationMenu() {
     onError: () => toast.error(notificationStrings.markAllFailed),
     onSettled: async () => {
       await client.invalidateQueries({
-        queryKey: ['notifications', access.user.id],
+        queryKey: [ApiUrls.notifications, access.user.id],
       })
     },
   })

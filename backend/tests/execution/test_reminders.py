@@ -16,13 +16,13 @@ from app.planning.notifications.financial_notifications import (
     _actor_id as financial_actor_id,
 )
 from app.planning.notifications.reminders import (
-    _reminder_outputs,
     deliver_reminder,
     dispatch_due_reminders,
 )
 from app.planning.notifications.workflow_notifications import (
     _actor_id as activity_actor_id,
 )
+from app.query.notifications import _reminder_outputs
 from tests.auth.test_access import admin, headers
 from tests.auth.test_auth import messages
 from tests.execution.test_closure import close_path, settled_activity
@@ -145,8 +145,8 @@ def test_exact_due_cycle_is_deduplicated_and_recipient_only(planning):
         assert "<a " not in message["html"]
         assert message["provider_id"]
 
-    first = planning["agent"].get("/api/v1/notifications")
-    second = planning["agent2"].get("/api/v1/notifications")
+    first = planning["agent"].get("/api/v1/notifications/")
+    second = planning["agent2"].get("/api/v1/notifications/")
     assert first.status_code == second.status_code == 200
     assert first.json()["count"] == 2
     assert second.json()["count"] == 2
@@ -162,7 +162,7 @@ def test_exact_due_cycle_is_deduplicated_and_recipient_only(planning):
         assert set(db.scalars(select(ActivityReminder.agent_id))) == set(new_ids)
 
     denied = planning["admin"].get(
-        "/api/v1/notifications", headers=headers(planning["admin"])
+        "/api/v1/notifications/", headers=headers(planning["admin"])
     )
     assert denied.status_code == 403
 
@@ -217,14 +217,14 @@ def test_approved_end_date_change_creates_a_new_cycle_and_keeps_history(planning
     assert approved.status_code == 201, approved.text
 
     assert dispatch_due_reminders(planning["auth"], date(2028, 3, 10)) == 1
-    payload = planning["agent"].get("/api/v1/notifications").json()
+    payload = planning["agent"].get("/api/v1/notifications/").json()
     assert payload["count"] == 4
     deadlines = [item for item in payload["data"] if item["kind"] == "deadline"]
     assert {item["planned_end"] for item in deadlines} == {
         "2028-02-29",
         "2028-03-31",
     }
-    first_page = planning["agent"].get("/api/v1/notifications?limit=1").json()
+    first_page = planning["agent"].get("/api/v1/notifications/?limit=1").json()
     assert first_page["count"] == 4 and first_page["next"]
     second_page = planning["agent"].get(first_page["next"]).json()
     assert second_page["count"] == 4 and second_page["previous"]
@@ -330,7 +330,7 @@ def test_withdrawn_activity_stops_reminders(planning):
     )
     assert approved.status_code == 201
     for actor in ("agent", "agent2"):
-        notices = planning[actor].get("/api/v1/notifications").json()["data"]
+        notices = planning[actor].get("/api/v1/notifications/").json()["data"]
         approval = next(
             row
             for row in notices
@@ -380,18 +380,18 @@ def test_read_is_versioned_and_not_visible_to_another_agent(planning):
     dispatch_due_reminders(planning["auth"], date(2028, 2, 8))
     item = next(
         row
-        for row in planning["agent"].get("/api/v1/notifications").json()["data"]
+        for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
         if row["kind"] == "deadline"
     )
 
     hidden = planning["agent2"].patch(
-        f"/api/v1/notifications/{item['id']}",
+        f"/api/v1/notifications/{item['id']}/",
         headers=headers(planning["agent2"]),
         json={"expected_version": item["version"]},
     )
     assert hidden.status_code == 404
     read = planning["agent"].patch(
-        f"/api/v1/notifications/{item['id']}",
+        f"/api/v1/notifications/{item['id']}/",
         headers=headers(planning["agent"]),
         json={"expected_version": item["version"]},
     )
@@ -403,14 +403,14 @@ def test_read_is_versioned_and_not_visible_to_another_agent(planning):
             is None
         )
     replay = planning["agent"].patch(
-        f"/api/v1/notifications/{item['id']}",
+        f"/api/v1/notifications/{item['id']}/",
         headers=headers(planning["agent"]),
         json={"expected_version": item["version"]},
     )
     assert replay.status_code == 200
     assert replay.json()["read_at"] == read.json()["read_at"]
     assert replay.json()["version"] == read.json()["version"]
-    unread = planning["agent"].get("/api/v1/notifications?state=unread")
+    unread = planning["agent"].get("/api/v1/notifications/?state=unread")
     assert unread.json()["count"] == 1
     assert unread.json()["data"][0]["kind"] == "activity_approved"
 
@@ -419,7 +419,7 @@ def test_deactivation_serializes_before_notification_read(planning):
     activity, _ = approved_activity(planning)
     assigned, _ids = assign(planning, activity, "agent")
     dispatch_due_reminders(planning["auth"], date(2028, 2, 8))
-    item = planning["agent"].get("/api/v1/notifications").json()["data"][0]
+    item = planning["agent"].get("/api/v1/notifications/").json()["data"][0]
     assign(planning, assigned, "agent2")
     with Session(planning["auth"].engine) as db:
         user = db.scalar(select(User).where(User.email == "agent@example.test"))
@@ -434,7 +434,7 @@ def test_deactivation_serializes_before_notification_read(planning):
             json={"expected_version": user_version, "deactivate": True},
         ),
         lambda: planning["agent"].patch(
-            f"/api/v1/notifications/{item['id']}",
+            f"/api/v1/notifications/{item['id']}/",
             headers=headers(planning["agent"]),
             json={"expected_version": item["version"]},
         ),
@@ -461,7 +461,7 @@ def test_failed_mail_is_recorded_once_without_retry(planning, monkeypatch):
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 8)) == 1
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 9)) == 0
     assert calls == 1
-    item = planning["agent"].get("/api/v1/notifications").json()["data"][0]
+    item = planning["agent"].get("/api/v1/notifications/").json()["data"][0]
     assert item["email_status"] == "failed"
 
 
@@ -481,7 +481,7 @@ def test_uncertain_mail_is_recorded_once_without_retry(planning, monkeypatch):
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 8)) == 1
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 9)) == 0
     assert calls == 1
-    item = planning["agent"].get("/api/v1/notifications").json()["data"][0]
+    item = planning["agent"].get("/api/v1/notifications/").json()["data"][0]
     assert item["email_status"] == "uncertain"
 
 
@@ -498,7 +498,7 @@ def test_assignment_survives_its_email_failure(planning, monkeypatch):
     monkeypatch.setattr(planning["auth"].mail, "send", fail_assignment)
     changed, expected_ids = assign(planning, assigned, "agent", "agent2")
     assert set(changed["agent_ids"]) == set(expected_ids)
-    notification = planning["agent2"].get("/api/v1/notifications").json()
+    notification = planning["agent2"].get("/api/v1/notifications/").json()
     assert notification["count"] == 1
     assert notification["data"][0]["kind"] == "assignment"
     assert notification["data"][0]["email_status"] == "failed"
@@ -525,7 +525,7 @@ def test_unconfirmed_delivery_result_is_never_retried(planning, monkeypatch):
     monkeypatch.setattr(planning["auth"], "audit", fail_delivery)
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 8)) == 1
     assert len(reminder_mail(planning)) == 1
-    item = planning["agent"].get("/api/v1/notifications").json()["data"][0]
+    item = planning["agent"].get("/api/v1/notifications/").json()["data"][0]
     assert deliver_reminder(planning["auth"], item["id"]) is None
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 9)) == 0
     assert calls == 1
@@ -575,10 +575,10 @@ def test_assignment_change_serializes_before_dispatch(planning):
     )
     assert changed.status_code == 200
     assert dispatched == 1
-    former_agent_items = planning["agent"].get("/api/v1/notifications").json()
+    former_agent_items = planning["agent"].get("/api/v1/notifications/").json()
     assert former_agent_items["count"] == 1
     assert former_agent_items["data"][0]["kind"] == "activity_approved"
-    recipient_items = planning["agent2"].get("/api/v1/notifications").json()
+    recipient_items = planning["agent2"].get("/api/v1/notifications/").json()
     assert recipient_items["count"] == 2
     assert {item["kind"] for item in recipient_items["data"]} == {
         "assignment",
@@ -622,13 +622,13 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
-    supervisor_items = planning["supervisor"].get("/api/v1/notifications").json()
+    supervisor_items = planning["supervisor"].get("/api/v1/notifications/").json()
     assert supervisor_items["count"] == 1
     supervisor_notice = supervisor_items["data"][0]
     assert supervisor_notice["kind"] == "activity_review"
     assert supervisor_notice["stage"] == "supervisor"
     assert supervisor_notice["handled_at"] is None
-    assert planning["validator"].get("/api/v1/notifications").json()["count"] == 0
+    assert planning["validator"].get("/api/v1/notifications/").json()["count"] == 0
     review_mail = [
         row
         for row in messages(planning["auth"].mail.directory)
@@ -652,11 +652,11 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
     )
     assert prevalidated.status_code == 201, prevalidated.text
     supervisor_notice = (
-        planning["supervisor"].get("/api/v1/notifications").json()["data"][0]
+        planning["supervisor"].get("/api/v1/notifications/").json()["data"][0]
     )
     assert supervisor_notice["handled_at"] is not None
     validator_notice = (
-        planning["validator"].get("/api/v1/notifications").json()["data"][0]
+        planning["validator"].get("/api/v1/notifications/").json()["data"][0]
     )
     assert validator_notice["stage"] == "validator"
     assert validator_notice["handled_at"] is None
@@ -672,7 +672,7 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
         },
     )
     assert returned.status_code == 201, returned.text
-    agent_items = planning["agent"].get("/api/v1/notifications").json()
+    agent_items = planning["agent"].get("/api/v1/notifications/").json()
     correction = next(
         row for row in agent_items["data"] if row["kind"] == "activity_correction"
     )
@@ -681,7 +681,7 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
     assert correction["email_status"] == "delivered"
     assert (
         planning["validator"]
-        .get("/api/v1/notifications")
+        .get("/api/v1/notifications/")
         .json()["data"][0]["handled_at"]
     )
 
@@ -689,7 +689,7 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
 def test_activity_final_approval_notifies_agent_in_app_without_email(planning):
     activity, _operation_type = approved_activity(planning)
 
-    agent_items = planning["agent"].get("/api/v1/notifications").json()
+    agent_items = planning["agent"].get("/api/v1/notifications/").json()
     approval = next(
         row for row in agent_items["data"] if row["kind"] == "activity_approved"
     )
@@ -723,7 +723,7 @@ def test_activity_submission_survives_review_email_failure_without_retry(
     detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}")
     assert detail.status_code == 200
     assert detail.json()["state"] == "submitted"
-    notice = planning["supervisor"].get("/api/v1/notifications").json()["data"][0]
+    notice = planning["supervisor"].get("/api/v1/notifications/").json()["data"][0]
     assert notice["kind"] == "activity_review"
     assert notice["email_status"] == "failed"
 

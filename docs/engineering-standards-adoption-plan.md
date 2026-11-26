@@ -1,7 +1,8 @@
 # Engineering standards adoption plan
 
-Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories and Projects
-Step 6 slices are complete. The remaining resources stay in Steps 6–7.
+Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA and
+Notifications Step 6 slices are complete. The remaining resources stay in Steps
+6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -867,6 +868,58 @@ page and has a focused regression check; the exact broad and focused outcomes ar
 separate above. The same standards reviewer independently passed that check and
 cleared the corrected documentation. Neither reviewer reports a remaining
 blocking or medium finding.
+
+### Notifications resource contract
+
+This slice covers the recipient inbox list and mark-as-read command. It does not
+change notification creation, recipient selection, email delivery, scheduling,
+workflow rules or the completed sidebar-modal design.
+
+| Operation | Preserved contract and adopted structure                                                                                                                                                                                                                                             | Consumers and checks                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| List      | `GET /api/v1/notifications/`; recipient and current-Activity visibility remain mandatory, Admin remains denied, `state=all\|unread`, default 60/max 100, opaque cursor and repeatable-read list snapshot remain unchanged.                                                           | Sidebar unread count, modal cursor navigation, role isolation, mixed notification projections and invalid cursor/limit behavior. |
+| Read      | `PATCH /api/v1/notifications/{id}/`; the recipient alone may mark the notification read, stale unread versions return 409, a repeated read is harmless, and the audit write remains in the same transaction. PATCH is retained because this is the existing partial-update contract. | Notification selection, adjacent Planning/Execution cache invalidation, 404 concealment, versioning and audit behavior.          |
+
+The inbox API now has dedicated `webapi/notifications.py`,
+`query/notifications.py`, `controllers/notifications.py` and
+`serializers/notifications.py` owners. Reminder dispatch and delivery remain in
+`planning/notifications/reminders.py`. The frontend uses
+`ApiUrls.notifications`, `RestClient.list` and `useNotifications`; its standard
+array result retains `count`, `next` and `previous` metadata. Every known API
+caller moved with the canonical trailing-slash routes.
+
+**Completed — 2026-11-26:** the OpenAPI contract and missing-source projection
+checks passed, as did nine focused notification hook/modal tests, ESLint and the
+production build. Ruff and formatting passed. The disposable-PostgreSQL reminder
+selection could not run because the configured local service at port 55439 was
+unavailable; three database-free checks passed before the remaining 20 cases
+failed during fixture setup. This is recorded as a verification gap rather than
+a behavioral pass.
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/notifications/test_contract.py tests/execution/test_reminders.py::test_reminder_projection_rejects_a_missing_activity_name
+# 2 passed, 1 existing Starlette/httpx deprecation warning
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:55439/mjl_test_base .venv/bin/pytest -q tests/webapi/notifications tests/execution/test_reminders.py
+# 3 passed, 20 fixture-setup errors because PostgreSQL at port 55439 was unavailable; 1 warning
+cd frontend && npm run test:unit -- src/hooks/useNotifications.test.jsx src/features/notifications/notification.test.jsx --run
+# 9 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx -t 'a decision attachment is unavailable' --run
+# 1 passed, 78 skipped by the focused name filter
+cd backend && .venv/bin/mypy AppMain app
+cd backend && .venv/bin/ruff check app AppMain tests/webapi/notifications/test_contract.py tests/execution/test_reminders.py
+cd backend && .venv/bin/ruff format --check app AppMain tests/webapi/notifications/test_contract.py tests/execution/test_reminders.py
+cd frontend && npm run lint
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useNotifications.js src/hooks/useNotifications.test.jsx src/hooks/useProjects.js src/features/notifications/NotificationMenu.jsx src/features/notifications/NotificationView.jsx src/features/notifications/notification-path.js src/features/notifications/notification.test.jsx src/features/execution/ExecutionView.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/app/state-handling.spec.js e2e/audit/audit-history.spec.js e2e/auth/session-revocation.spec.js e2e/execution/financial-returns.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# static/type/format checks passed; ESLint retains one existing hook warning and the build retains the existing large-chunk warning
+```
+
+Independent specification review found no behavior or scope defect. Independent
+standards review found missing exact evidence and missing retained-cache denial
+coverage. After correction, the same reviewer independently passed all nine hook
+and modal checks, confirmed denied-user cache redaction and the visible error
+state, and cleared the evidence record. Neither reviewer reports a remaining
+blocking or medium finding; the unavailable PostgreSQL run remains explicit.
 
 ### Step 6 — Expand through paired resource slices
 

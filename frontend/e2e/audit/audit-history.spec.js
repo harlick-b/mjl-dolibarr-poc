@@ -173,7 +173,7 @@ test('Agent reads Activity history changes on desktop and mobile', async ({
     }
     if (
       request.method() === 'GET' &&
-      path === '/api/v1/notifications' &&
+      path === '/api/v1/notifications/' &&
       url.searchParams.get('state') === 'unread' &&
       url.searchParams.get('limit') === '1'
     )

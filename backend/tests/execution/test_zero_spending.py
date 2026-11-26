@@ -81,7 +81,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
     )
     approval_notice = next(
         row
-        for row in planning["agent"].get("/api/v1/notifications").json()["data"]
+        for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
         if row["kind"] == "financial_approved"
         and row["request_id"] == declaration["id"]
     )

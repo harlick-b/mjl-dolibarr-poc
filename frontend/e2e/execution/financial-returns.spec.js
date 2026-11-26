@@ -226,7 +226,7 @@ for (const kind of ['disbursement', 'virement']) {
             expires_at: new Date(Date.now() + 600000).toISOString(),
           },
         })
-      if (path === '/api/v1/notifications' && method === 'GET')
+      if (path === '/api/v1/notifications/' && method === 'GET')
         return route.fulfill({ json: empty })
       if (path === '/api/v1/activities/activity-1' && method === 'GET')
         return route.fulfill({ json: activity })
