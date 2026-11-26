@@ -1,0 +1,58 @@
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.security import APIKeyCookie
+from sqlalchemy.orm import Session
+
+from app.audit.vocabulary import ACTION_LABELS, visible_actions
+from app.auth.dto import ErrorResponse
+from app.auth.routes import Auth, evidence
+from app.core.pagination import list_args
+from app.planning.core.service import principal
+from app.query.audit_filter_options import FilterKind, filter_options_page
+from app.serializers.audit_filter_options import FilterOptions
+
+router = APIRouter(
+    prefix="/api/v1/audit-events/filter-options",
+    tags=["Audit history"],
+    dependencies=[
+        Depends(
+            APIKeyCookie(name="mjl_local", scheme_name="LocalSession", auto_error=False)
+        ),
+        Depends(
+            APIKeyCookie(
+                name="__Host-mjl", scheme_name="SecureSession", auto_error=False
+            )
+        ),
+    ],
+    responses={
+        status: {"model": ErrorResponse} for status in (401, 403, 422, 429, 503)
+    },
+)
+
+
+@router.get("/", response_model=FilterOptions)
+def listing(
+    request: Request,
+    auth: Auth,
+    pagination: Annotated[tuple[int, str | None], Depends(list_args)],
+    kind: FilterKind,
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(
+            db,
+            auth,
+            evidence(request, auth)[0],
+            roles={"ADMIN_PLATEFORME", "VALIDATEUR_DEFINITIF"},
+            read_only=True,
+        )
+        actions = visible_actions(actor.role)
+        return filter_options_page(
+            db,
+            auth,
+            actor,
+            kind,
+            pagination,
+            actions,
+            ACTION_LABELS,
+        )

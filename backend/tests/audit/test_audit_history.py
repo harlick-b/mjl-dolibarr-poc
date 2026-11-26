@@ -390,7 +390,9 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
         "/api/v1/audit-events", params={**filters, "date_from": today, "date_to": today}
     ).json()
     assert {row["id"] for row in dated["data"]} == {row["id"] for row in rows}
-    actors = client.get("/api/v1/audit-events/filter-options?kind=actor").json()["data"]
+    actors = client.get("/api/v1/audit-events/filter-options/?kind=actor").json()[
+        "data"
+    ]
     actor = next(row for row in actors if row["id"] == rows[0]["actor"]["id"])
     assert (
         client.get(
@@ -409,7 +411,7 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
     assert "Partenaire créé" not in exported.text
     for kind in ["actor", "activity", "project", "action"]:
         options = client.get(
-            "/api/v1/audit-events/filter-options", params={"kind": kind, "limit": 1}
+            "/api/v1/audit-events/filter-options/", params={"kind": kind, "limit": 1}
         )
         assert options.status_code == 200, options.text
         assert len(options.json()["data"]) == 1
@@ -420,7 +422,7 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
             token = parse_qs(urlsplit(options.json()["next"]).query)["cursor"][0]
             assert (
                 client.get(
-                    "/api/v1/audit-events/filter-options",
+                    "/api/v1/audit-events/filter-options/",
                     params={
                         "kind": "project" if kind != "project" else "actor",
                         "limit": 1,
@@ -431,7 +433,7 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
             )
         assert (
             planning["agent"]
-            .get("/api/v1/audit-events/filter-options", params={"kind": kind})
+            .get("/api/v1/audit-events/filter-options/", params={"kind": kind})
             .status_code
             == 403
         )
@@ -448,7 +450,7 @@ def test_validator_history_excludes_administration_in_rows_options_and_csv(plann
         for row in rows
     )
     options = validator.get(
-        "/api/v1/audit-events/filter-options?kind=action&limit=100"
+        "/api/v1/audit-events/filter-options/?kind=action&limit=100"
     ).json()["data"]
     assert "partner.create" not in {row["id"] for row in options}
     assert (

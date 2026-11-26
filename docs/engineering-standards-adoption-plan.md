@@ -931,6 +931,48 @@ and standards reviewers independently reran all 10 checks, inspected the databas
 failure boundary, and cleared the correction with no remaining blocking or medium
 finding.
 
+### History filter-options resource contract
+
+This slice covers only the bounded choices used by global History filters. It does
+not move the global event list, CSV export, Activity-specific history, audit
+recording or any Activity presentation.
+
+`GET /api/v1/audit-events/filter-options/` now has dedicated
+`webapi/audit_filter_options.py`, `query/audit_filter_options.py` and
+`serializers/audit_filter_options.py` owners. The stable public action vocabulary
+moved to `audit/vocabulary.py` because the existing History list and export still
+share it. The query preserves Admin/final-Validator access, Validator redaction,
+current Activity visibility, default 60/max 100 pagination and cursor binding to
+actor, role, option kind and limit. The frontend uses
+`ApiUrls.auditFilterOptions`, `RestClient.list` and `useFilterOptions`; other
+existing users of the shared filter control keep their own resource paths.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/audit_filter_options/test_contract.py
+# 1 passed
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-audit-options-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/audit/test_audit_history.py::test_history_project_filters_include_project_and_activity_and_export tests/audit/test_audit_history.py::test_validator_history_excludes_administration_in_rows_options_and_csv'
+# 2 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/useFilterOptions.test.jsx src/shared/ui/QueryFilterSelect.test.jsx src/features/audit/audit-history.test.jsx --run
+# 7 passed
+cd backend && .venv/bin/ruff check app/audit/routes.py app/audit/vocabulary.py app/query/audit_filter_options.py app/serializers/audit_filter_options.py app/webapi/audit_filter_options.py app/webapi/__init__.py tests/webapi/audit_filter_options tests/audit/test_audit_history.py tests/planning/test_explicit_pta.py
+cd backend && .venv/bin/ruff format --check app/audit/routes.py app/audit/vocabulary.py app/query/audit_filter_options.py app/serializers/audit_filter_options.py app/webapi/audit_filter_options.py app/webapi/__init__.py tests/webapi/audit_filter_options tests/audit/test_audit_history.py tests/planning/test_explicit_pta.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/useFilterOptions.js src/hooks/useFilterOptions.test.jsx src/shared/ui/QueryFilterSelect.jsx src/shared/ui/QueryFilterSelect.test.jsx src/features/audit/audit-history.test.jsx
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useFilterOptions.js src/hooks/useFilterOptions.test.jsx src/shared/ui/QueryFilterSelect.jsx src/shared/ui/QueryFilterSelect.test.jsx src/features/audit/audit-history.test.jsx ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# static checks passed; build retains the existing large-chunk warning
+```
+
+Independent review found that canonical trailing-slash pagination links were
+rejected by the shared cursor parser. The parser call now uses the canonical path
+for this resource while preserving existing paths for Activity agent filters, and
+an interaction regression proves that **Suivant** requests the returned cursor.
+The same reviewer independently reran all seven frontend checks and cleared the
+correction with no remaining blocking or medium finding. The reviewer did not
+independently recreate the recorded disposable-PostgreSQL run.
+
 ### Step 6 — Expand through paired resource slices
 
 Use the pilot pattern for remaining catalogs/PTAs, notifications/history/reports,

@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.webapi.audit_filter_options import router as audit_filter_options_router
 from app.webapi.notifications import router as notifications_router
 from app.webapi.partners import router as partners_router
 from app.webapi.projects import router as projects_router
@@ -7,6 +8,7 @@ from app.webapi.ptas import router as ptas_router
 from app.webapi.task_categories import router as task_categories_router
 
 router = APIRouter()
+router.include_router(audit_filter_options_router)
 router.include_router(notifications_router)
 router.include_router(partners_router)
 router.include_router(ptas_router)

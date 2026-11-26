@@ -11,14 +11,13 @@ from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, or_, select, text, tuple_
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.audit.filters import (
-    activity_match,
     filter_scope,
     history_conditions,
     history_filters,
 )
+from app.audit.vocabulary import ACTION_LABELS, BUSINESS_ACTIONS, visible_actions
 from app.auth.dto import ErrorResponse
 from app.auth.models import Audit, User
 from app.auth.routes import Auth, evidence
@@ -33,12 +32,11 @@ from app.planning.core.models import (
 )
 from app.planning.core.service import (
     BUSINESS_ROLES,
-    CONTEXT,
     Cursor,
     page_rows,
     principal,
-    visible_activity_condition,
 )
+from app.query.audit_filter_options import visible_audit_condition
 
 router = APIRouter(
     prefix="/api/v1",
@@ -138,162 +136,6 @@ class ActivityAuditList(Output):
 
 class ExportInput(Output):
     format: Literal["csv"]
-
-
-ACTION_LABELS = {
-    "abuse_limit": "Limite de sécurité atteinte",
-    "access_denied": "Accès refusé",
-    "account_deactivate": "Compte désactivé",
-    "account_role_change": "Rôle du compte modifié",
-    "audit.export": "Historique exporté",
-    "pta.export": "PTA exporté",
-    "activity.amendment_cancel": "Modification annulée",
-    "activity.amendment_open": "Modification ouverte",
-    "activity.approve": "Activité approuvée",
-    "activity.assign_agents": "Affectations mises à jour",
-    "activity.closed": "Activité clôturée",
-    "activity.create": "Activité créée",
-    "activity.fiche_generated": "Fiche récapitulative générée",
-    "activity.prevalidate": "Activité prévalidée",
-    "activity.replace": "Brouillon d’activité modifié",
-    "activity.return_supervisor": "Activité retournée par le superviseur",
-    "activity.return_validator": "Activité retournée par le validateur",
-    "activity.submit": "Activité soumise",
-    "activity.transfer_approve": "Transfert annuel approuvé",
-    "activity.transfer_cancel": "Transfert annuel annulé",
-    "activity.transfer_prevalidate": "Transfert annuel prévalidé",
-    "activity.transfer_return_supervisor": "Transfert retourné par le superviseur",
-    "activity.transfer_return_validator": "Transfert retourné par le validateur",
-    "activity.transfer_submit": "Transfert annuel soumis",
-    "activity.withdrawal_approve": "Retrait approuvé",
-    "activity.withdrawal_cancel": "Retrait annulé",
-    "activity.withdrawal_prevalidate": "Retrait prévalidé",
-    "activity.withdrawal_return_supervisor": "Retrait retourné par le superviseur",
-    "activity.withdrawal_return_validator": "Retrait retourné par le validateur",
-    "activity.withdrawal_submit": "Retrait soumis",
-    "bootstrap": "Compte Admin initial créé",
-    "funding.submit": "Complément de financement demandé",
-    "funding.prevalidated": "Complément de financement prévalidé",
-    "funding.approved": "Complément de financement approuvé",
-    "funding.returned": "Complément de financement retourné",
-    "funding.cancel": "Demande de complément annulée",
-    "disbursement.approved": "Décaissement autorisé",
-    "disbursement.cancel": "Demande de décaissement annulée",
-    "disbursement.prevalidated": "Décaissement prévalidé",
-    "disbursement.returned": "Décaissement retourné",
-    "disbursement.submit": "Demande de décaissement soumise",
-    "document.download": "Document téléchargé",
-    "document.preview": "Document consulté",
-    "document.upload": "Document ajouté",
-    "document.share": "Document partagé avec le Partenaire",
-    "document.unshare": "Partage du document arrêté",
-    "document.withdraw": "Document retiré",
-    "invitation_accept": "Invitation acceptée",
-    "invitation_delivery": "Invitation envoyée",
-    "invitation_inspect": "Invitation consultée",
-    "invitation_create": "Invitation créée",
-    "profile_update": "Profil mis à jour",
-    "invitation_reissue": "Invitation renouvelée",
-    "invitation_revoke": "Invitation révoquée",
-    "login": "Connexion demandée",
-    "logout": "Déconnexion",
-    "operation.execution_corrected": "Réalisation corrigée",
-    "operation.execution_recorded": "Réalisation enregistrée",
-    "operation.execution_started": "Réalisation commencée",
-    "subtask.execution_corrected": "Réalisation de la sous-tâche corrigée",
-    "subtask.execution_recorded": "Réalisation de la sous-tâche enregistrée",
-    "operation_type.create": "Catégorie de tâche créée",
-    "otp_delivery": "Code de vérification envoyé",
-    "otp_prepare": "Code de vérification préparé",
-    "otp_resend": "Code de vérification renvoyé",
-    "otp_verify": "Code de vérification contrôlé",
-    "ownership_context.provisioned": "Contexte MJL vérifié",
-    "partner.create": "Partenaire créé",
-    "partner.update": "Partenaire modifié",
-    "project.update": "Projet modifié",
-    "project.close": "Projet clôturé",
-    "pta.create": "PTA créé",
-    "pta.update": "PTA modifié",
-    "project.create": "Projet créé",
-    "recovery_complete": "Mot de passe réinitialisé",
-    "recovery_delivery": "Lien de récupération envoyé",
-    "recovery_notification": "Notification de réinitialisation envoyée",
-    "recovery_prepare": "Récupération de compte préparée",
-    "reminder.created": "Relance administrative créée",
-    "reminder.email_delivery": "Courriel de relance traité",
-    "reminder.read": "Relance marquée comme lue",
-    "reversement.corrected": "Déclaration de reversement corrigée",
-    "reversement.declared": "Reversement déclaré",
-    "virement.approved": "Virement autorisé",
-    "virement.cancel": "Demande de virement annulée",
-    "virement.prevalidated": "Virement prévalidé",
-    "virement.returned": "Virement retourné",
-    "virement.submit": "Demande de virement soumise",
-    "virement_confirmation.corrected": "Confirmation de virement corrigée",
-    "virement_confirmation.declared": "Virement externe confirmé",
-    "zero_spending.approved": "Dépense nulle validée",
-    "zero_spending.prevalidated": "Dépense nulle prévalidée",
-    "zero_spending.returned": "Déclaration sans dépense retournée",
-    "zero_spending.submit": "Déclaration sans dépense soumise",
-}
-
-
-BUSINESS_ACTIONS = tuple(
-    action
-    for action in ACTION_LABELS
-    if action.startswith(
-        (
-            "activity.",
-            "operation.",
-            "operation_type.",
-            "partner.",
-            "project.",
-            "pta.",
-            "funding.",
-            "disbursement.",
-            "virement.",
-            "virement_confirmation.",
-            "reversement.",
-            "zero_spending.",
-        )
-    )
-    and action not in {"activity.fiche_generated", "pta.export"}
-) + (
-    "bootstrap",
-    "account_deactivate",
-    "account_role_change",
-    "invitation_create",
-    "invitation_reissue",
-    "invitation_revoke",
-    "invitation_accept",
-    "profile_update",
-    "document.upload",
-    "document.share",
-    "document.unshare",
-    "document.withdraw",
-)
-
-
-def visible_actions(role: str) -> tuple[str, ...]:
-    if role == "ADMIN_PLATEFORME":
-        return BUSINESS_ACTIONS
-    return tuple(
-        action
-        for action in BUSINESS_ACTIONS
-        if action.startswith(
-            (
-                "pta.",
-                "activity.",
-                "operation.",
-                "funding.",
-                "disbursement.",
-                "virement.",
-                "virement_confirmation.",
-                "reversement.",
-                "zero_spending.",
-            )
-        )
-    )
 
 
 # Explicit public field projection: never return raw audit details or proof data.
@@ -831,19 +673,6 @@ def audit_events(
     return history_page(request, auth, pagination, filters)
 
 
-def visible_audit_condition(actor: User) -> ColumnElement[bool]:
-    """Exclude events linked to an Activity draft hidden from this actor."""
-    return (
-        ~select(Activity.id)
-        .where(
-            Activity.context_id == CONTEXT,
-            activity_match(),
-            ~visible_activity_condition(actor.id),
-        )
-        .exists()
-    )
-
-
 @router.get("/activities/{identifier}/history", response_model=ActivityAuditList)
 def activity_history(
     identifier: str,
@@ -1070,157 +899,3 @@ def audit_export(
                 "Content-Length": str(len(artifact)),
             },
         )
-
-
-class FilterOption(Output):
-    id: str
-    label: str
-
-
-class FilterOptions(Output):
-    object: Literal["list"]
-    count: int
-    data: list[FilterOption]
-    next: str | None
-    previous: str | None
-
-
-@router.get("/audit-events/filter-options", response_model=FilterOptions)
-def audit_filter_options(
-    request: Request,
-    auth: Auth,
-    pagination: Annotated[tuple[int, str | None], Depends(list_args)],
-    kind: Literal["actor", "activity", "project", "action"],
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(
-            db,
-            auth,
-            evidence(request, auth)[0],
-            roles={"ADMIN_PLATEFORME", "VALIDATEUR_DEFINITIF"},
-            read_only=True,
-        )
-        limit, token = pagination
-        cursor = Cursor(
-            auth,
-            "audit-filter-options",
-            CONTEXT + ":" + kind + ":" + actor.role + ":" + actor.id,
-            limit,
-        )
-        marker, direction = cursor.decode(token)
-        actions = visible_actions(actor.role)
-        if kind == "action":
-            # The business action vocabulary is fixed and bounded, never event payloads.
-            options = [{"id": key, "label": ACTION_LABELS[key]} for key in actions]
-            options.sort(key=lambda row: row["id"])
-            if marker:
-                options = [
-                    row
-                    for row in options
-                    if (
-                        row["id"] > marker
-                        if direction == "next"
-                        else row["id"] < marker
-                    )
-                ]
-            if direction == "previous":
-                options.reverse()
-            total = len(actions)
-        else:
-            from app.audit.filters import activity_match
-
-            model: Any = {"actor": User, "activity": Activity, "project": Project}[kind]
-            exists: ColumnElement[bool]
-            if kind == "actor":
-                exists = (
-                    select(Audit.id)
-                    .where(
-                        Audit.action.in_(actions),
-                        Audit.actor == model.id,
-                        *(
-                            [visible_audit_condition(actor)]
-                            if actor.role == "VALIDATEUR_DEFINITIF"
-                            else []
-                        ),
-                    )
-                    .exists()
-                )
-            elif kind == "activity":
-                exists = (
-                    select(Audit.id)
-                    .where(Audit.action.in_(actions), activity_match())
-                    .exists()
-                )
-            else:
-                exists = (
-                    select(Audit.id)
-                    .where(Audit.action.in_(actions), Audit.target == model.id)
-                    .exists()
-                )
-                activity_exists = (
-                    select(Activity.id)
-                    .where(
-                        Activity.request_project_id == model.id,
-                        select(Audit.id)
-                        .where(Audit.action.in_(actions), activity_match())
-                        .exists(),
-                    )
-                    .exists()
-                )
-                exists = exists | activity_exists
-            conditions = [exists]
-            if kind != "actor":
-                conditions.append(model.context_id == CONTEXT)
-            if kind == "activity" and actor.role == "VALIDATEUR_DEFINITIF":
-                conditions.append(visible_activity_condition(actor.id))
-            filtered = list(conditions)
-            if marker:
-                filtered.append(
-                    model.id > marker if direction == "next" else model.id < marker
-                )
-            rows, total = page_rows(
-                db,
-                model,
-                tuple(conditions),
-                tuple(filtered),
-                (model.id.asc() if direction == "next" else model.id.desc(),),
-                limit,
-            )
-            options = [
-                {
-                    "id": row.id,
-                    "label": (row.full_name or row.email)
-                    if kind == "actor"
-                    else row.name,
-                }
-                for row in rows
-            ]
-        more = len(options) > limit
-        options = options[:limit]
-        if direction == "previous":
-            options.reverse()
-
-        def link(row: dict[str, str], move: str) -> str:
-            return (
-                f"{auth.policy.origin}/api/v1/audit-events/filter-options?"
-                + urlencode(
-                    {
-                        "kind": kind,
-                        "limit": limit,
-                        "cursor": cursor.encode(row["id"], move),
-                    }
-                )
-            )
-
-        return {
-            "object": "list",
-            "count": total,
-            "data": options,
-            "next": link(options[-1], "next")
-            if options and ((direction == "next" and more) or direction == "previous")
-            else None,
-            "previous": link(options[0], "previous")
-            if options
-            and ((direction == "previous" and more) or (direction == "next" and marker))
-            else None,
-        }

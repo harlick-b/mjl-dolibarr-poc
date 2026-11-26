@@ -117,7 +117,7 @@ def test_pta_access_validation_and_audit(planning):
     )
     options = (
         planning["validator"]
-        .get("/api/v1/audit-events/filter-options?kind=action&limit=100")
+        .get("/api/v1/audit-events/filter-options/?kind=action&limit=100")
         .json()["data"]
     )
     assert "pta.export" not in {row["id"] for row in options}

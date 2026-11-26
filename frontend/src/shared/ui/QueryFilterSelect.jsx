@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import useAPI from '@/hooks/useAPI'
 import { useAccess } from '@/features/auth/session/access-verification'
+import { ApiUrls } from '@/data/ApiUrls'
+import { useFilterOptions } from '@/hooks/useFilterOptions'
 import { Select } from '@/shared/ui/select'
 import { Button } from '@/shared/ui/button'
 import { Pagination } from '@/shared/ui/Pagination'
@@ -23,7 +23,6 @@ export function QueryFilterSelect({
   searchable = false,
   compact = false,
 }) {
-  const { api } = useAPI()
   const { user } = useAccess()
   const scope = `${path}:${kind}`
   const [previousScope, setPreviousScope] = useState(scope)
@@ -43,32 +42,26 @@ export function QueryFilterSelect({
     setPreviousScope(scope)
     setCursor('')
   }
-  const query = useQuery({
-    queryKey: ['filter-options', user.id, path, kind, search, cursor],
-    queryFn: async ({ signal }) => {
-      try {
-        return await api.request(
-          `/api/v1${path}?${new URLSearchParams({ ...(path === '/audit-events/filter-options' ? { kind } : {}), ...(searchable && search ? { q: search } : {}), ...(cursor ? { cursor } : {}) })}`,
-          { signal },
-        )
-      } catch (error) {
-        if ([401, 403, 404].includes(error.status)) onDenied?.(error)
-        throw error
-      }
-    },
-  })
-  const selectedQuery = useQuery({
-    queryKey: ['filter-option', user.id, path, kind, value],
-    queryFn: ({ signal }) =>
-      api.request(
-        `/api/v1${path}?${new URLSearchParams({ limit: '1', selected: value })}`,
-        { signal },
-      ),
-    enabled: searchable && Boolean(value),
+  const resource =
+    path === '/audit-events/filter-options'
+      ? ApiUrls.auditFilterOptions
+      : `/api/v1${path}`
+  const paginationPath =
+    resource === ApiUrls.auditFilterOptions ? `${path}/` : path
+  const { query, selectedQuery } = useFilterOptions({
+    userId: user.id,
+    resource,
+    path,
+    kind,
+    search,
+    cursor,
+    selected: value,
+    searchable,
+    onDenied,
   })
   const selected =
-    query.data?.data.find((row) => row.id === value) ||
-    selectedQuery.data?.data.find((row) => row.id === value)
+    query.data?.find((row) => row.id === value) ||
+    selectedQuery.data?.find((row) => row.id === value)
   useEffect(() => {
     onResolvedLabel?.(value ? selected?.label || '' : '')
   }, [onResolvedLabel, selected?.label, value])
@@ -78,8 +71,10 @@ export function QueryFilterSelect({
       canPrevious={Boolean(query.data?.previous)}
       canNext={Boolean(query.data?.next)}
       busy={query.isFetching}
-      onPrevious={() => setCursor(cursorFrom(query.data.previous, path))}
-      onNext={() => setCursor(cursorFrom(query.data.next, path))}
+      onPrevious={() =>
+        setCursor(cursorFrom(query.data.previous, paginationPath))
+      }
+      onNext={() => setCursor(cursorFrom(query.data.next, paginationPath))}
     />
   )
   return (
@@ -129,14 +124,14 @@ export function QueryFilterSelect({
                   onClose={() => setOpen(false)}
                   className="w-[min(300px,calc(100vw-24px))]"
                   footer={
-                    !query.isPending && !query.data?.data.length ? (
+                    !query.isPending && !query.data?.length ? (
                       <p className="px-3 py-2 text-sm text-muted-foreground">
                         {strings.noAgentMatch}
                       </p>
                     ) : null
                   }
                 >
-                  {query.data?.data.map((row) => (
+                  {query.data?.map((row) => (
                     <Popover.Close asChild key={row.id}>
                       <Button
                         type="button"
@@ -162,10 +157,10 @@ export function QueryFilterSelect({
             disabled={query.isPending || query.isError}
           >
             <option value="">{strings.all}</option>
-            {value && !query.data?.data.some((row) => row.id === value) && (
+            {value && !query.data?.some((row) => row.id === value) && (
               <option value={value}>{strings[kind]}</option>
             )}
-            {query.data?.data.map((row) => (
+            {query.data?.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.label}
               </option>

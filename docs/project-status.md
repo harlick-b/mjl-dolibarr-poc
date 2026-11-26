@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## History filter-options standards slice — 2026-11-26
+
+The global History filters now use the canonical
+`GET /api/v1/audit-events/filter-options/` list resource. A dedicated API router,
+actor-scoped query and serializer own its contract, while the fixed public action
+vocabulary remains shared with the existing History list and CSV export. The
+shared filter control uses one `RestClient.list`/Query hook through `ApiUrls` and
+retains cursor metadata.
+
+Authorization and displayed choices are unchanged: only Admin and final Validator
+may read the options, Validator choices exclude administrative history, Activity
+choices retain current visibility checks, and cursors remain bound to role, actor,
+kind and limit. The global History list, CSV export, Activity History tab and its
+completed presentation were not changed.
+
+Two focused PostgreSQL journeys passed option pagination, cursor isolation,
+role/resource visibility and adjacent list/export filtering. The OpenAPI contract
+check and seven frontend hook/History interactions passed, together with Ruff,
+strict mypy, ESLint, Prettier and the production build. The build retains the
+existing large-chunk warning. Exact commands and independent review results are
+recorded in the adoption plan. Independent review found and then cleared the
+canonical pagination-link correction; no blocking or medium finding remains.
+
 ## Notifications standards slice — 2026-11-26
 
 The recipient inbox now has dedicated API router, query, controller and serializer

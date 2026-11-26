@@ -291,6 +291,7 @@ test.each(['read', 'export', 'options'])(
         return Promise.resolve(
           new Response(
             JSON.stringify({
+              object: 'list',
               count: 1,
               data: options
                 ? [{ id: 'option', label: 'Private filter' }]
@@ -322,7 +323,7 @@ test.each(['read', 'export', 'options'])(
       expect(
         client
           .getQueriesData({ queryKey: ['filter-options'] })
-          .filter(([, data]) => data?.data?.[0]?.label === 'Private filter'),
+          .filter(([, data]) => data?.[0]?.label === 'Private filter'),
       ).toHaveLength(4),
     )
     client.setQueryData(['audit-history', 'validator', 'older'], {
