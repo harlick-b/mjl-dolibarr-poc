@@ -41,7 +41,7 @@ test('an assigned Agent submits an Activity for Supervisor review', async ({
   const validatorContext = await browser.newContext()
   const validator = await validatorContext.newPage()
   await acceptInvitation(validator, 'submission-validator@example.test')
-  const partner = await api(validator, '/partners', 'POST', {
+  const partner = await api(validator, '/partners/', 'POST', {
     name: 'Partenaire soumission connectée',
   })
   expect(partner.status).toBe(201)

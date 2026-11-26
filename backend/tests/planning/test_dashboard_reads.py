@@ -187,8 +187,8 @@ def test_page_projections_count_projects_and_resolve_partner_names(planning):
     validator = planning["validator"]
     assert validator.get("/api/v1/projects").json()["data"] == []
     partner, _, project = references(planning)
-    empty = post(validator, "/api/v1/partners", {"name": "Sans projet"}).json()
-    partners = validator.get("/api/v1/partners").json()["data"]
+    empty = post(validator, "/api/v1/partners/", {"name": "Sans projet"}).json()
+    partners = validator.get("/api/v1/partners/").json()["data"]
     assert {item["id"]: item["project_count"] for item in partners} == {
         partner["id"]: 1,
         empty["id"]: 0,

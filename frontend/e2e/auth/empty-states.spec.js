@@ -238,7 +238,7 @@ test('project creation requires a partner and pages have a browser title', async
   await expect(
     page.getByRole('heading', { name: 'Aucun projet', exact: true }),
   ).toBeVisible()
-  await expect(page).toHaveTitle('Projets — MJL')
+  await expect(page).toHaveTitle('Projets - MJL')
   await expect(
     page.getByRole('button', { name: 'Créer un projet', exact: true }),
   ).toBeDisabled()
@@ -271,7 +271,7 @@ test('failed partner loading can be retried from Projects', async ({
 }) => {
   await setup(page, 'VALIDATEUR_DEFINITIF')
   let failed = true
-  await page.route('**/api/v1/partners', (route) =>
+  await page.route('**/api/v1/partners/**', (route) =>
     route.fulfill(
       failed
         ? { status: 503, json: { code: 'unavailable' } }
@@ -308,7 +308,7 @@ test('failed partner loading can be retried from Projects', async ({
 
 test('project partner select skips inactive partners', async ({ page }) => {
   await setup(page, 'VALIDATEUR_DEFINITIF')
-  await page.route('**/api/v1/partners*', (route) =>
+  await page.route('**/api/v1/partners/**', (route) =>
     route.fulfill({
       json: {
         ...empty,
@@ -325,7 +325,7 @@ test('project partner select skips inactive partners', async ({ page }) => {
     .getByRole('button', { name: 'Créer un projet', exact: true })
     .click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Nom', { exact: true }).fill('Nouveau projet')
+  await dialog.getByRole('textbox', { name: 'Nom *' }).fill('Nouveau projet')
   await expect(dialog.getByRole('combobox')).toContainText('Partenaire actif')
   await dialog.getByRole('combobox').click()
   await expect(
@@ -333,7 +333,7 @@ test('project partner select skips inactive partners', async ({ page }) => {
   ).toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel('Nom', { exact: true })).toHaveValue(
+  await expect(dialog.getByRole('textbox', { name: 'Nom *' })).toHaveValue(
     'Nouveau projet',
   )
   await page.screenshot({ path: '/tmp/mjl-project-modal-updated.png' })
@@ -384,7 +384,7 @@ test('Partner description is saved from a mobile-sized modal', async ({
 }) => {
   await setup(page, 'VALIDATEUR_DEFINITIF')
   let submitted
-  await page.route('**/api/v1/partners', (route) => {
+  await page.route('**/api/v1/partners/**', (route) => {
     if (route.request().method() === 'POST') {
       submitted = route.request().postDataJSON()
       return route.fulfill({
@@ -400,7 +400,9 @@ test('Partner description is saved from a mobile-sized modal', async ({
     .getByRole('button', { name: 'Créer un partenaire', exact: true })
     .click()
   const dialog = page.getByRole('dialog', { name: 'Créer un partenaire' })
-  await dialog.getByLabel('Nom', { exact: true }).fill('Partenaire de test')
+  await dialog
+    .getByRole('textbox', { name: 'Nom *' })
+    .fill('Partenaire de test')
   await dialog.getByLabel('Description').fill('Description du partenaire')
   expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(358)
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()

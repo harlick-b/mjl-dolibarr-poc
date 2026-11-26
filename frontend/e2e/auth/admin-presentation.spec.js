@@ -6,9 +6,10 @@ test('invitation Select supports keyboard, required validation and FormData insi
   await adminFixture(page)
   let sent
   let finish
-  await page.route('**/api/v1/partners*', (route) =>
+  await page.route('**/api/v1/partners/**', (route) =>
     route.fulfill({
       json: {
+        object: 'list',
         data: [{ id: 'partner', name: 'Partenaire test', active: true }],
         count: 1,
         next: null,

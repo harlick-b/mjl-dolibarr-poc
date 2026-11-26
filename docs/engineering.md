@@ -58,6 +58,10 @@ backend/
     settings.py             # Environment-backed application settings
   app/
     core/                   # Database, frontend serving and health endpoints
+    webapi/                 # Resource routers adopted one slice at a time
+    controllers/            # Resource mutations, transactions and audit
+    query/                  # Actor-scoped resource reads
+    serializers/            # Resource input/output contracts and projections
     auth/                   # Authentication, access administration and mail
       templates/            # HTML/plain-text mail resources
     planning/               # PTA routes plus responsibility packages
@@ -82,7 +86,7 @@ frontend/
     App/                    # Router, application setup and PWA updates
     assets/tailwind.css     # Global styles and approved design tokens
     context/                # RestClient provider and context
-    data/Urls.js            # Browser route destinations and patterns
+    data/                   # Browser destinations plus adopted API resource paths
     helpers/RestClient/     # Axios transport and focused tests
     hooks/useAPI.js         # Shared RestClient consumer hook
     features/
@@ -90,6 +94,7 @@ frontend/
       planning/             # components/, pages/ and lib/
       access/ execution/
       notifications/ audit/ partner-portal/ health/
+    pages/                  # Adopted resource pages, currently Partners
     shared/
       ui/                   # Reused controls, forms and modal
       lib/                  # Display, pagination and class-name helpers
@@ -168,9 +173,12 @@ use a caller-controlled `X-Forwarded-For` value.
 ## REST and shared client
 
 FastAPI generates OpenAPI from actual routes; do not maintain a second static
-contract. Use /api/v1, plural resource paths, no trailing slash, snake_case fields,
-allowlisted filters/sorts and unknown-field rejection. Domain transitions are
-explicit actions. No external public integration API is authorized.
+contract. Use /api/v1, plural resource paths, snake_case fields, allowlisted
+filters/sorts and unknown-field rejection. Existing resources use no trailing
+slash until their accepted adoption contract changes every caller together; the
+[Partner pilot](engineering-standards-adoption-plan.md#partner-pilot-contract)
+uses canonical trailing slashes. Domain transitions are explicit actions. No
+external public integration API is authorized.
 
 All collection APIs use cursor pagination, default limit 60, maximum 100; invalid
 limits return 422. Envelope: count, data, next, previous, object: "list". Count is
@@ -204,8 +212,11 @@ network, cancellation and malformed-response errors; parse 204 without JSON.
 Deduplicate protected-session expiry cleanup, keep login/OTP errors local, and
 ignore old-session responses. 403 is not automatic logout. Propagate AbortSignal.
 List/retrieve methods return Query functions receiving { signal }; writes return
-Promises. Return parsed JSON/full list envelopes, not Axios wrappers or arrays
-with attached metadata. Request params are local, never mutable shared state.
+Promises. During resource adoption, list methods return data arrays with the
+validated `object`, `count`, `next` and `previous` metadata attached, and adopted
+create/update methods return Axios-style responses whose callers read `.data`.
+Untouched methods keep their current parsed-body contract. Request params are
+local, never mutable shared state.
 Use PATCH for partial updates, PUT only where contracted; no invented IDs or
 unused CRUD methods. Use Axios through the shared RestClient; no second generic
 transport.

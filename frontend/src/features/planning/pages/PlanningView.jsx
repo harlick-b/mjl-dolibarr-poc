@@ -1,4 +1,5 @@
 import { Urls } from '@/data/Urls'
+import { ApiUrls } from '@/data/ApiUrls'
 import { PTAModal } from '../components/PTAModal'
 import { ActivityBriefModal } from '../components/ActivityBriefModal'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
@@ -66,7 +67,6 @@ import {
 export { ActivityForm } from '../components/ActivityForm'
 
 const labels = {
-  partners: strings.partners,
   projects: strings.projects,
   pta: strings.annualPlan,
   activityNew: strings.newActivity,
@@ -167,7 +167,6 @@ function Workspace({ screen, session, onDenied }) {
   const [error, setError] = useState('')
   const [workflowReconciliation, setWorkflowReconciliation] = useState(null)
   const [cursors, setCursors] = useState({
-    partner: '',
     project: '',
     type: '',
     revision: '',
@@ -295,16 +294,6 @@ function Workspace({ screen, session, onDenied }) {
       await client.invalidateQueries({ queryKey: ['audit-history'] })
       toast.success(strings.ptaExported)
     },
-  })
-  const partners = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['partners', cursors.partner],
-      cursorPath('/partners', cursors.partner),
-      onDenied,
-    ),
-    enabled: screen === 'partners',
   })
   const projects = useQuery({
     ...planningQuery(
@@ -473,20 +462,17 @@ function Workspace({ screen, session, onDenied }) {
       screen === 'activityNew' && !authorization(session).can('ptaManagement'),
   })
   const planningQueries =
-    screen === 'partners'
-      ? [partners]
-      : screen === 'projects'
-        ? [projects]
-        : screen === 'pta'
-          ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
-          : screen === 'activityNew'
-            ? [types, context]
-            : [activity, ...(historyActive ? [revisions] : [])]
+    screen === 'projects'
+      ? [projects]
+      : screen === 'pta'
+        ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
+        : screen === 'activityNew'
+          ? [types, context]
+          : [activity, ...(historyActive ? [revisions] : [])]
   const loading = planningQueries.some(
     (query) => query.isFetching && query.fetchStatus !== 'idle',
   )
   const primaryPending =
-    (screen === 'partners' && partners.isPending) ||
     (screen === 'projects' && projects.isPending) ||
     (screen === 'pta' &&
       (projects.isPending ||
@@ -494,21 +480,6 @@ function Workspace({ screen, session, onDenied }) {
         (Boolean(context.data?.pta?.id) && list.isPending))) ||
     (screen === 'activityNew' && context.isPending) ||
     (screen === 'activity' && activity.isPending)
-  const submitSimple = async (event, path, field) => {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const form = event.currentTarget
-    await mutation.mutateAsync({
-      path,
-      body: {
-        [field]: data.get(field),
-        ...(path === '/partners'
-          ? { description: data.get('description') || null }
-          : {}),
-      },
-    })
-    form.reset()
-  }
   const submitProject = (event) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -521,15 +492,13 @@ function Workspace({ screen, session, onDenied }) {
   const retryFailed = () =>
     void Promise.all(failedQueries.map((query) => query.refetch()))
   const primaryQueries =
-    screen === 'partners'
-      ? [partners]
-      : screen === 'projects'
-        ? [projects]
-        : screen === 'pta'
-          ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
-          : screen === 'activityNew'
-            ? [context]
-            : [activity, ...(historyActive ? [revisions] : [])]
+    screen === 'projects'
+      ? [projects]
+      : screen === 'pta'
+        ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
+        : screen === 'activityNew'
+          ? [context]
+          : [activity, ...(historyActive ? [revisions] : [])]
   if (
     primaryQueries.some(
       (query) =>
@@ -582,31 +551,6 @@ function Workspace({ screen, session, onDenied }) {
         <p role="alert" className="border-l-4 border-l-danger p-3 bg-white">
           {error}
         </p>
-      )}
-      {screen === 'partners' && (
-        <>
-          <ReferenceList
-            title={strings.partners}
-            result={partners.data}
-            label="name"
-            onPage={(link) => setCursor('partner', link, '/partners')}
-            onEdit={(row, values, expected) =>
-              mutation.mutateAsync({
-                path: `/partners/${row.id}`,
-                method: 'PATCH',
-                body: {
-                  ...values,
-                  expected,
-                },
-              })
-            }
-            onSubmit={
-              user.role === 'VALIDATEUR_DEFINITIF'
-                ? (e) => submitSimple(e, '/partners', 'name')
-                : null
-            }
-          />
-        </>
       )}
       {screen === 'projects' && (
         <Projects
@@ -792,250 +736,6 @@ function Workspace({ screen, session, onDenied }) {
         />
       )}
     </section>
-  )
-}
-
-const PartnerEditAction = ({ partner, onEdit, focusFallback }) => {
-  const [open, setOpen] = useState(false)
-  const [error, setError] = useState('')
-  const opener = useRef(null)
-  const openRef = useRef(false)
-  const expected = useRef(null)
-  const close = () => {
-    setOpen(false)
-    setError('')
-  }
-
-  useEffect(() => {
-    openRef.current = open
-  }, [open])
-
-  useEffect(
-    () => () => {
-      if (openRef.current) focusFallback.current?.focus()
-    },
-    [focusFallback],
-  )
-
-  return (
-    <>
-      <Button
-        ref={opener}
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          expected.current = {
-            name: partner.name,
-            description: partner.description,
-          }
-          setError('')
-          setOpen(true)
-        }}
-      >
-        {strings.modify}
-      </Button>
-      {open && (
-        <Modal
-          open
-          onClose={close}
-          label={strings.modifyPartner}
-          opener={opener}
-        >
-          <BusinessForm
-            onSubmit={async (event) => {
-              const data = new FormData(event.currentTarget)
-              try {
-                await onEdit(
-                  partner,
-                  {
-                    name: data.get('name'),
-                    description: data.get('description') || null,
-                  },
-                  expected.current,
-                )
-                close()
-              } catch (problem) {
-                setError(problem.message)
-              }
-            }}
-          >
-            {error && <p role="alert">{error}</p>}
-            <label>
-              {strings.name} *
-              <input
-                name="name"
-                required
-                maxLength="200"
-                defaultValue={partner.name}
-              />
-            </label>
-            <label>
-              {strings.description}
-              <textarea
-                name="description"
-                maxLength={4000}
-                defaultValue={partner.description || ''}
-              />
-            </label>
-            <div data-ui="modal-actions">
-              <Button type="button" variant="outline" onClick={close}>
-                {strings.cancel}
-              </Button>
-              <Button type="submit">{strings.save}</Button>
-            </div>
-          </BusinessForm>
-        </Modal>
-      )}
-    </>
-  )
-}
-
-function ReferenceList({
-  title,
-  result,
-  label,
-  inputLabel = strings.name,
-  onEdit,
-  onSubmit,
-  onPage,
-}) {
-  const [creating, setCreating] = useState(false)
-  const opener = useRef(null)
-  const focusFallback = useRef(null)
-  const rows = result?.data || []
-  return (
-    <Panel as="div" className="border-0 bg-transparent p-0 gap-6">
-      <div className="flex justify-between items-center gap-5 flex-wrap [&_form]:flex [&_form]:gap-3 [&_form]:items-end [&_form]:flex-wrap">
-        {title === strings.partners ? (
-          <h1
-            ref={focusFallback}
-            tabIndex={-1}
-            className="rounded-control text-2xl font-semibold text-navy focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-          >
-            {title}
-          </h1>
-        ) : (
-          <h2>{title}</h2>
-        )}
-        {onSubmit && (
-          <Button ref={opener} type="button" onClick={() => setCreating(true)}>
-            {title === strings.partners ? strings.createPartner : strings.add}
-          </Button>
-        )}
-      </div>
-      {onSubmit && (
-        <Modal
-          open={creating}
-          onClose={() => setCreating(false)}
-          label={
-            title === strings.partners
-              ? strings.createPartner
-              : strings.formatString(strings.addTo, title)
-          }
-          opener={opener}
-        >
-          <BusinessForm
-            key={String(creating)}
-            onSubmit={async (event) => {
-              await onSubmit(event)
-              setCreating(false)
-            }}
-          >
-            <label>
-              {inputLabel} *
-              <input name={label} required maxLength="200" />
-            </label>
-            {title === strings.partners && (
-              <label>
-                {strings.description}
-                <textarea name="description" maxLength={4000} />
-              </label>
-            )}
-            <div data-ui="modal-actions">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setCreating(false)}
-              >
-                {strings.cancel}
-              </Button>
-              <Button type="submit">{strings.save}</Button>
-            </div>
-          </BusinessForm>
-        </Modal>
-      )}
-      {!result ? (
-        <LoadingPlaceholder
-          label={strings.formatString(common.pageLoading, { page: title })}
-        />
-      ) : rows.length ? (
-        <div className="overflow-x-auto rounded-card border border-border bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-background border-b border-border">
-              <tr>
-                <th className="px-3 py-3 font-medium">{title}</th>
-                {title === strings.partners && (
-                  <>
-                    <th className="px-3 py-3 font-medium">
-                      {strings.projects}
-                    </th>
-                    <th className="px-3 py-3 font-medium">{strings.state}</th>
-                    <th className="px-3 py-3 font-medium">{strings.actions}</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b border-border last:border-0"
-                >
-                  <td className="px-3 py-4">
-                    <span className="font-medium">{row[label]}</span>
-                    {row.description && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {row.description}
-                      </p>
-                    )}
-                  </td>
-                  {title === strings.partners && (
-                    <>
-                      <td className="px-3 py-4">{row.project_count ?? '—'}</td>
-                      <td className="px-3 py-4">
-                        <StatusBadge className="bg-selected text-primary">
-                          {row.active
-                            ? strings.activeProject
-                            : strings.closedProject}
-                        </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4">
-                        {row.allowed_actions?.includes('edit') && (
-                          <PartnerEditAction
-                            partner={row}
-                            onEdit={onEdit}
-                            focusFallback={focusFallback}
-                          />
-                        )}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : title === strings.partners ? (
-        <EmptyTable
-          kind="partners"
-          columns={['partner', 'projectsColumn', 'state', 'actionsColumn']}
-        />
-      ) : (
-        <EmptyContent kind="operationTypes" />
-      )}
-      <Pager result={result} onPage={onPage} />
-    </Panel>
   )
 }
 
@@ -1424,17 +1124,19 @@ function Projects({
   const session = useSessionQuery()
   const [partnerCursor, setPartnerCursor] = useState('')
   const partnerChoices = useQuery({
-    ...planningQuery(
-      api,
+    queryKey: [
+      ApiUrls.partners,
       session.data.user.id,
-      ['partners', partnerCursor],
-      cursorPath('/partners', partnerCursor),
-      () => {},
-    ),
+      { cursor: partnerCursor },
+    ],
+    queryFn: api.list(ApiUrls.partners, {
+      ...(partnerCursor ? { cursor: partnerCursor } : {}),
+    }),
+    retry: false,
     enabled: canCreate,
   })
   const partnerResult = partnerChoices.data
-  const partners = partnerResult?.data || []
+  const partners = partnerResult || []
   const opener = useRef(null)
   const rows = result?.data || []
   return (
@@ -1503,7 +1205,9 @@ function Projects({
             </label>
             <Pager
               result={partnerResult}
-              onPage={(link) => setPartnerCursor(cursorFrom(link, '/partners'))}
+              onPage={(link) =>
+                setPartnerCursor(cursorFrom(link, '/partners/'))
+              }
             />
             <div data-ui="modal-actions">
               <Button
@@ -1576,7 +1280,7 @@ function Projects({
                           partners={partners}
                           partnerResult={partnerResult}
                           onPartnerPage={(link) =>
-                            setPartnerCursor(cursorFrom(link, '/partners'))
+                            setPartnerCursor(cursorFrom(link, '/partners/'))
                           }
                           onEdit={onEdit}
                           focusFallback={focusFallback}

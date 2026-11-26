@@ -650,7 +650,7 @@ test('Admin binds a Partner invitation to the selected Partner', async () => {
     }
     if (String(url).includes('/auth/'))
       return Promise.resolve(new Response(JSON.stringify(session())))
-    if (String(url).includes('/partners?'))
+    if (String(url).includes('/partners/?'))
       return Promise.resolve(
         new Response(
           JSON.stringify(
@@ -666,13 +666,13 @@ test('Admin binds a Partner invitation to the selected Partner', async () => {
                     },
                   ],
                   next: null,
-                  previous: `${window.location.origin}/api/v1/partners?limit=100`,
+                  previous: `${window.location.origin}/api/v1/partners/?limit=100`,
                 }
               : {
                   object: 'list',
                   count: 1,
                   data: [{ id: 'partner-0', name: 'Premier', active: true }],
-                  next: `${window.location.origin}/api/v1/partners?limit=100&cursor=second`,
+                  next: `${window.location.origin}/api/v1/partners/?limit=100&cursor=second`,
                   previous: null,
                 },
           ),
@@ -703,7 +703,7 @@ test('Admin binds a Partner invitation to the selected Partner', async () => {
   await selectOption(within(dialog).getByLabelText('Rôle'), 'Partenaire')
   await waitFor(() =>
     expect(
-      fetch.mock.calls.some(([url]) => String(url).includes('/partners?')),
+      fetch.mock.calls.some(([url]) => String(url).includes('/partners/?')),
     ).toBe(true),
   )
   await within(dialog).findByText('Premier')
@@ -736,7 +736,7 @@ test('Partner option authorization denial stays local to the invitation form', a
       const path = String(url)
       if (path.includes('/auth/'))
         return Promise.resolve(new Response(JSON.stringify(session())))
-      if (path.includes('/partners?'))
+      if (path.includes('/partners/?'))
         return Promise.resolve(new Response('{}', { status: 403 }))
       return Promise.resolve(
         new Response(
@@ -911,6 +911,7 @@ test('Partner invitation choices load only on demand and paginate before submiss
     if (path.includes('/partners'))
       return new Response(
         JSON.stringify({
+          object: 'list',
           data: [
             {
               id: path.includes('cursor=second') ? 'p2' : 'p1',
@@ -924,7 +925,7 @@ test('Partner invitation choices load only on demand and paginate before submiss
           previous: null,
           next: path.includes('cursor=second')
             ? null
-            : `${window.location.origin}/api/v1/partners?cursor=second`,
+            : `${window.location.origin}/api/v1/partners/?cursor=second`,
         }),
       )
     if (options.method === 'POST')

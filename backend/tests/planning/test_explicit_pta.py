@@ -5,7 +5,7 @@ from tests.planning.test_planning import planning as planning
 
 def test_project_without_pta_returns_an_empty_collection(planning):
     validator = planning["validator"]
-    partner = post(validator, "/api/v1/partners", {"name": "Sans PTA"}).json()
+    partner = post(validator, "/api/v1/partners/", {"name": "Sans PTA"}).json()
     project = post(
         validator,
         "/api/v1/projects",
@@ -298,7 +298,7 @@ def test_project_choices_filter_before_cursor_pagination(planning):
     assert planning["agent"].get("/api/v1/projects?state=invalid").status_code == 422
 
     another_partner = post(
-        planning["validator"], "/api/v1/partners", {"name": "Deuxième partenaire"}
+        planning["validator"], "/api/v1/partners/", {"name": "Deuxième partenaire"}
     ).json()
     another = post(
         planning["validator"],

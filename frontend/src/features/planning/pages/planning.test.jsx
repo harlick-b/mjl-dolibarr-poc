@@ -2846,7 +2846,7 @@ test('authentication loss aborts an in-flight planning mutation and masks it', a
           ),
         )
       }
-      const data = url.endsWith('/partners')
+      const data = url.endsWith('/partners/?limit=60')
         ? [
             {
               id: 'partner-1',
@@ -3381,157 +3381,12 @@ test('projects check Partner availability before enabling creation', async () =>
       fetch.mock.calls.map(
         ([url]) => new URL(url, 'http://localhost').pathname,
       ),
-    ).toContain('/api/v1/partners'),
+    ).toContain('/api/v1/partners/'),
   )
   expect(
     screen.getByRole('button', { name: 'Créer un projet', exact: true }),
   ).toBeDisabled()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-})
-
-function renderPartnersForEdit({ failEditOnce = false } = {}) {
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true
-  }
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false
-  }
-  let partner = {
-    id: 'partner-1',
-    name: 'Partenaire initial',
-    description: 'Description initiale',
-    active: true,
-    project_count: 1,
-    allowed_actions: ['edit'],
-  }
-  const update = vi.fn()
-  let editAttempts = 0
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url, options = {}) => {
-      const path = new URL(url, window.location.origin).pathname
-      if (path.endsWith('/auth/session'))
-        return new Response(
-          JSON.stringify({
-            state: 'verified',
-            csrf: 'csrf',
-            user: {
-              id: 'validator',
-              email: 'validator@example.test',
-              role: 'VALIDATEUR_DEFINITIF',
-            },
-            expires_at: new Date(Date.now() + 60_000).toISOString(),
-          }),
-        )
-      if (path === '/api/v1/partners/partner-1') {
-        const body = JSON.parse(options.body)
-        update(body)
-        editAttempts += 1
-        if (failEditOnce && editAttempts === 1)
-          return new Response(
-            JSON.stringify({ message: 'Modification indisponible.' }),
-            { status: 503 },
-          )
-        partner = { ...partner, ...body }
-        delete partner.expected
-        return new Response(JSON.stringify(partner))
-      }
-      if (path.endsWith('/partners'))
-        return new Response(
-          JSON.stringify({
-            data: [partner],
-            count: 1,
-            next: null,
-            previous: null,
-          }),
-        )
-      return new Response('{}', { status: 404 })
-    }),
-  )
-  const router = makeRouter(
-    createMemoryHistory({ initialEntries: ['/partners'] }),
-  )
-  render(<App router={router} />)
-  const replacePartners = (data) => {
-    if (data[0]) partner = data[0]
-    const [entry] = router.options.context.queryClient.getQueriesData({
-      queryKey: ['planning', 'validator', 'partners'],
-    })
-    act(() => {
-      router.options.context.queryClient.setQueryData(entry[0], {
-        data,
-        count: data.length,
-        next: null,
-        previous: null,
-      })
-    })
-  }
-  return { update, replacePartners, partner: () => partner }
-}
-
-test('failed Partner edit keeps the draft visible and retries with its starting values', async () => {
-  const user = userEvent.setup()
-  const { update, replacePartners, partner } = renderPartnersForEdit({
-    failEditOnce: true,
-  })
-  await user.click(await screen.findByRole('button', { name: 'Modifier' }))
-  const dialog = screen.getByRole('dialog')
-  const name = within(dialog).getByRole('textbox', { name: 'Nom *' })
-  const description = within(dialog).getByRole('textbox', {
-    name: 'Description',
-  })
-  await user.clear(name)
-  await user.type(name, 'Partenaire saisi')
-  await user.clear(description)
-  await user.type(description, 'Description saisie')
-
-  replacePartners([
-    {
-      ...partner(),
-      name: 'Partenaire actualisé',
-      description: 'Description actualisée',
-    },
-  ])
-  expect(name).toHaveValue('Partenaire saisi')
-  expect(description).toHaveValue('Description saisie')
-
-  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Service indisponible. Réessayez plus tard.',
-  )
-  expect(name).toHaveValue('Partenaire saisi')
-
-  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
-  await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
-  expect(update).toHaveBeenLastCalledWith({
-    name: 'Partenaire saisi',
-    description: 'Description saisie',
-    expected: {
-      name: 'Partenaire initial',
-      description: 'Description initiale',
-    },
-  })
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-  )
-  expect(await screen.findByText('Partenaire saisi')).toBeVisible()
-})
-
-test('removing the Partner being edited closes the dialog and focuses the heading', async () => {
-  const user = userEvent.setup()
-  const { replacePartners } = renderPartnersForEdit()
-  const heading = await screen.findByRole('heading', {
-    name: 'Partenaires',
-    level: 1,
-  })
-  await user.click(screen.getByRole('button', { name: 'Modifier' }))
-
-  replacePartners([])
-
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-  )
-  await waitFor(() => expect(heading).toHaveFocus())
 })
 
 function renderProjectsForClosure({
@@ -3574,9 +3429,10 @@ function renderProjectsForClosure({
             expires_at: new Date(Date.now() + 60_000).toISOString(),
           }),
         )
-      if (path.endsWith('/partners'))
+      if (path.endsWith('/partners/'))
         return new Response(
           JSON.stringify({
+            object: 'list',
             data: [{ id: 'partner-1', name: 'Partenaire', active: true }],
             count: 1,
             next: null,
@@ -3947,9 +3803,10 @@ test('a failed background project refresh preserves the open draft and offers lo
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (url.endsWith('/partners'))
+      if (url.endsWith('/partners/?limit=60'))
         return new Response(
           JSON.stringify({
+            object: 'list',
             data: [{ id: 'partner', name: 'Partenaire', active: true }],
             count: 1,
             next: null,

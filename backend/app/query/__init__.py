@@ -1,0 +1,1 @@
+"""Actor-scoped resource reads."""

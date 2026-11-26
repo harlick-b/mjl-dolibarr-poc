@@ -177,7 +177,7 @@ test('V19 planning, correction and final approval browser journey', async ({
   const loadingRelease = new Promise((resolve) => {
     releaseLoading = resolve
   })
-  await loadingPage.route('**/api/v1/partners*', async (route) => {
+  await loadingPage.route('**/api/v1/partners/**', async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
     reportLoading()
     await loadingRelease
@@ -196,41 +196,36 @@ test('V19 planning, correction and final approval browser journey', async ({
   const loadingNavigation = loadingPage.goto('/partners')
   await loadingStarted
   await expect(
-    loadingPage.locator('section[data-ui~="planning-stack"]'),
-  ).toHaveAttribute('aria-busy', 'true')
+    loadingPage.getByRole('status', { name: 'Chargement : Partenaires' }),
+  ).toBeVisible()
   await expect(loadingPage.getByText('Partenaire navigateur')).toHaveCount(0)
   releaseLoading()
   await loadingNavigation
-  await expect(loadingPage.getByText('Aucun élément.').first()).toBeVisible()
+  await expect(
+    loadingPage.getByRole('heading', { name: 'Aucun partenaire' }),
+  ).toBeVisible()
   await loadingPage.close()
 
   await validator.goto('/partners')
   await expect(
     validator.getByRole('heading', { name: 'Partenaires', level: 1 }),
   ).toBeVisible()
-  const partnerCard = validator
-    .getByRole('heading', { name: 'Partenaires', level: 2 })
-    .locator('..')
-    .locator('..')
-  const partnerOpener = partnerCard.getByRole('button', { name: 'Ajouter' })
+  const partnerOpener = validator.getByRole('button', {
+    name: 'Créer un partenaire',
+  })
   await partnerOpener.click()
   await validator.keyboard.press('Escape')
-  await expect(partnerCard.getByRole('dialog')).toBeHidden()
+  await expect(validator.getByRole('dialog')).toBeHidden()
   await expect(partnerOpener).toBeFocused()
   await partnerOpener.click()
-  const partnerDialog = partnerCard.getByRole('dialog')
+  const partnerDialog = validator.getByRole('dialog')
   await partnerDialog.getByLabel('Nom').fill('Partenaire navigateur')
-  await partnerDialog.getByRole('button', { name: 'Ajouter' }).click()
-  await expect(partnerCard.getByText('Partenaire navigateur')).toBeVisible()
-  const typeCard = validator
-    .getByRole('heading', { name: 'Types d’opération' })
-    .locator('..')
-    .locator('..')
-  await typeCard.getByRole('button', { name: 'Ajouter' }).click()
-  const typeDialog = typeCard.getByRole('dialog')
-  await typeDialog.getByLabel('Libellé').fill('Atelier')
-  await typeDialog.getByRole('button', { name: 'Ajouter' }).click()
-  await expect(typeCard.getByText('Atelier')).toBeVisible()
+  await partnerDialog.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(validator.getByText('Partenaire navigateur')).toBeVisible()
+  expect(
+    (await api(validator, '/task-categories', 'POST', { label: 'Atelier' }))
+      .status,
+  ).toBe(201)
   await validator.goto('/projects')
   await validator.getByRole('button', { name: 'Créer' }).click()
   const projectDialog = validator.getByRole('dialog')
@@ -322,7 +317,7 @@ test('V19 planning, correction and final approval browser journey', async ({
     ).body.count,
   ).toBe(1)
   const planningPaths = [
-    '/partners',
+    '/partners/',
     '/task-categories',
     '/projects',
     `/projects/${project.id}`,

@@ -1,10 +1,32 @@
 # Project status
 
-Updated 2026-11-23. MJL is under development; implemented does not mean accepted
+Updated 2026-11-26. MJL is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## Partner standards pilot — 2026-11-26
+
+The internal Partner catalog is the first complete resource slice in the adopted
+layout. Its trailing-slash list/create and item-update routes now live under the
+resource web API, query, controller and serializer owners. The Partners page owns
+its list and dialogs, and shared Project and Access selectors use the same
+`RestClient.list` contract. Axios-style mutations expose `response.data`; cursor
+lists retain their metadata and the existing default 60/max 100 bounds.
+
+Partner names, optional descriptions, permissions, newest-first ordering, stale
+edit rejection and atomic audit behavior are unchanged. The existing SQLAlchemy
+Partner mapping remains in the planning model aggregate for this slice because
+moving it would affect unrelated Project, reporting and Partner-portal code. The
+separate Partner portal is outside this pilot.
+
+Focused verification passed 7 disposable-PostgreSQL API tests, 8 frontend unit
+tests and 12 controlled-browser cases, plus Ruff, mypy, ESLint, Prettier and the
+production build. The connected planning source was migrated to the new Partner
+contract but its isolated database/mail journey was not run for this candidate.
+Both independent reviewers cleared the corrected candidate with no remaining
+finding.
 
 ## Execution administrative status — 2026-11-23
 

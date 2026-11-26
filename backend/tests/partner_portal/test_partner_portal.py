@@ -373,7 +373,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
 def test_partner_invitation_binding_constraints_and_deactivation(planning, auth_env):
     partner_row, operation_type, project = references(planning)
     activity = approve_in_project(planning, project, operation_type)
-    partner_options = planning["admin"].get("/api/v1/partners?limit=100")
+    partner_options = planning["admin"].get("/api/v1/partners/?limit=100")
     assert partner_options.status_code == 200, partner_options.text
     assert partner_row["id"] in {item["id"] for item in partner_options.json()["data"]}
     invalid = [

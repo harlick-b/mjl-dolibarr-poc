@@ -1,4 +1,5 @@
 import { Urls } from '@/data/Urls'
+import { ApiUrls } from '@/data/ApiUrls'
 import { Select } from '@/shared/ui/select'
 import { ListFilters } from '@/shared/ui/ListFilters'
 import { EmptyTable } from '@/shared/ui/EmptyContent'
@@ -117,27 +118,22 @@ function listQuery(api, principal, kind, filters, onDenied) {
 
 async function partnerOptions(api, signal, requiredIds) {
   const data = []
-  let path = '/api/v1/partners?limit=100'
+  let cursor = ''
   const seen = new Set()
-  while (path) {
-    if (seen.has(path)) throw new Error('Pagination des Partenaires invalide.')
-    seen.add(path)
-    const page = await api.request(path, { signal })
-    if (!Array.isArray(page.data))
-      throw new Error('Liste des Partenaires invalide.')
-    data.push(
-      ...page.data.filter((partner) => requiredIds.includes(partner.id)),
-    )
+  while (true) {
+    if (seen.has(cursor))
+      throw new Error('Pagination des Partenaires invalide.')
+    seen.add(cursor)
+    const page = await api.list(ApiUrls.partners, {
+      limit: 100,
+      ...(cursor ? { cursor } : {}),
+    })({ signal })
+    data.push(...page.filter((partner) => requiredIds.includes(partner.id)))
     if (requiredIds.every((id) => data.some((partner) => partner.id === id)))
       break
     if (!page.next) break
-    const next = new URL(page.next, window.location.origin)
-    if (
-      next.origin !== window.location.origin ||
-      next.pathname !== '/api/v1/partners'
-    )
-      throw new Error('Pagination des Partenaires invalide.')
-    path = `${next.pathname}${next.search}`
+    cursor = cursorFrom(page.next, '/partners/')
+    if (!cursor) throw new Error('Pagination des Partenaires invalide.')
   }
   return data
 }
@@ -733,11 +729,9 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
       'partner-options',
       partnerCursor,
     ],
-    queryFn: ({ signal }) =>
-      api.request(
-        `/api/v1/partners?limit=60${partnerCursor ? `&cursor=${encodeURIComponent(partnerCursor)}` : ''}`,
-        { signal },
-      ),
+    queryFn: api.list(ApiUrls.partners, {
+      ...(partnerCursor ? { cursor: partnerCursor } : {}),
+    }),
     enabled: dialog.kind === 'invite' && inviteRole === 'PARTENAIRE',
     retry: false,
     gcTime: 0,
@@ -864,8 +858,8 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                       disabled={partners.isPending}
                     >
                       <option value="">{strings.selectPartner}</option>
-                      {partners.data?.data
-                        .filter((partner) => partner.active)
+                      {partners.data
+                        ?.filter((partner) => partner.active)
                         .map((partner) => (
                           <option key={partner.id} value={partner.id}>
                             {partner.name}
@@ -884,7 +878,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                       disabled={!partners.data?.previous || partners.isFetching}
                       onClick={() =>
                         setPartnerCursor(
-                          cursorFrom(partners.data.previous, '/partners'),
+                          cursorFrom(partners.data.previous, '/partners/'),
                         )
                       }
                     >
@@ -895,7 +889,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                       disabled={!partners.data?.next || partners.isFetching}
                       onClick={() =>
                         setPartnerCursor(
-                          cursorFrom(partners.data.next, '/partners'),
+                          cursorFrom(partners.data.next, '/partners/'),
                         )
                       }
                     >

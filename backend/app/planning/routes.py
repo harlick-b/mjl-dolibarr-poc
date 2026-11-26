@@ -48,7 +48,6 @@ from app.planning.core.service import (
     list_rows,
     locked_mutation,
     page_rows,
-    partner_item,
     principal,
     project_item,
     reference,
@@ -112,7 +111,7 @@ class NameInput(Input):
         return value.strip() if isinstance(value, str) else value
 
 
-class PartnerInput(NameInput):
+class NamedDescriptionInput(NameInput):
     description: str | None = Field(default=None, max_length=4000)
 
     @field_validator("description", mode="before")
@@ -121,16 +120,12 @@ class PartnerInput(NameInput):
         return (value.strip() or None) if isinstance(value, str) else value
 
 
-class PTACreate(PartnerInput):
+class PTACreate(NamedDescriptionInput):
     year: int = Field(ge=2000, le=2200, strict=True)
 
 
-class PTAUpdate(PartnerInput):
+class PTAUpdate(NamedDescriptionInput):
     expected_version: int = Field(gt=0, strict=True)
-
-
-class PartnerUpdate(PartnerInput):
-    expected: PartnerInput
 
 
 class ProjectUpdate(NameInput):
@@ -360,15 +355,6 @@ class DecisionInput(Input):
     @classmethod
     def normalized_reason(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
-
-
-class PartnerOutput(Input):
-    description: str | None
-    id: str
-    name: str
-    active: bool
-    allowed_actions: list[str]
-    project_count: int | None = None
 
 
 class TaskCategoryOutput(Input):
@@ -863,130 +849,6 @@ def created(
     if status == 201:
         response.headers["Location"] = f"{request.app.state.auth.policy.origin}{path}"
     return response
-
-
-@router.get("/partners", response_model=ListOutput[PartnerOutput])
-def partners(
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(
-            db,
-            auth,
-            evidence(request, auth)[0],
-            roles={
-                "ADMIN_PLATEFORME",
-                "AGENT_SAISIE",
-                "AGENT_VERIFICATEUR",
-                "VALIDATEUR_DEFINITIF",
-            },
-        )
-        result = list_rows(
-            db,
-            auth,
-            Partner,
-            "partners",
-            CONTEXT,
-            actor.role,
-            *args,
-            where=(Partner.context_id == CONTEXT,),
-        )
-        ids = [row["id"] for row in result["data"]]
-        counts = dict(
-            db.execute(
-                select(Project.partner_id, func.count())
-                .where(Project.partner_id.in_(ids), Project.context_id == CONTEXT)
-                .group_by(Project.partner_id)
-            ).all()
-        )
-        for row in result["data"]:
-            row["project_count"] = counts.get(row["id"], 0)
-        return result
-
-
-@router.post(
-    "/partners",
-    status_code=201,
-    response_model=PartnerOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def create_partner(body: PartnerInput, request: Request, auth: Auth) -> Response:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        now = auth.now(db)
-        item = Partner(
-            context_id=CONTEXT,
-            name=clean(body.name, 200),
-            description=body.description,
-            active=True,
-            creator_id=actor.id,
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(item)
-        db.flush()
-        auth.business_audit(
-            db,
-            "partner.create",
-            actor.id,
-            item.id,
-            {"context_id": CONTEXT, "after": partner_item(item, actor.role)},
-        )
-        return created(
-            request, f"/api/v1/partners/{item.id}", partner_item(item, actor.role)
-        )
-
-
-@router.patch(
-    "/partners/{identifier}",
-    response_model=PartnerOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def update_partner(
-    identifier: str, body: PartnerUpdate, request: Request, auth: Auth
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        item = db.get(Partner, identifier, with_for_update=True)
-        if not item or item.context_id != CONTEXT:
-            raise AuthError(404, "partner_not_found")
-        if (item.name, item.description) != (
-            body.expected.name,
-            body.expected.description,
-        ):
-            raise AuthError(409, "partner_stale")
-        if (item.name, item.description) != (body.name, body.description):
-            before = partner_item(item, actor.role)
-            item.name, item.description = body.name, body.description
-            item.updated_at = auth.now(db)
-            auth.business_audit(
-                db,
-                "partner.update",
-                actor.id,
-                item.id,
-                {
-                    "context_id": CONTEXT,
-                    "before": before,
-                    "after": partner_item(item, actor.role),
-                },
-            )
-        return partner_item(item, actor.role)
 
 
 @router.get("/task-categories", response_model=ListOutput[TaskCategoryOutput])

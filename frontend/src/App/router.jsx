@@ -82,6 +82,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { FallbackState } from '@/shared/ui/FallbackState'
+import { PartnersPage } from '@/pages/Partners'
 
 function WorkspaceShell() {
   const access = useAccess()
@@ -427,8 +428,18 @@ export function makeRouter(history, componentOverrides = {}) {
       pta: String(search.pta || '').slice(0, 36),
     }),
   })
+  const partners = createRoute({
+    getParentRoute: () => root,
+    path: Urls.partners,
+    component: PartnersPage,
+    errorComponent: RouteFailure,
+    pendingComponent: () => <PlanningLoading screen="partners" />,
+    pendingMs: 0,
+    pendingMinMs: 0,
+    gcTime: 0,
+    search: { middlewares: [stripSearchParams(true)] },
+  })
   const planningRoutes = [
-    [Urls.partners, 'partners'],
     [Urls.projects, 'projects'],
     [Urls.pta, 'pta'],
     [Urls.newActivity, 'activityNew'],
@@ -558,6 +569,7 @@ export function makeRouter(history, componentOverrides = {}) {
       identity,
       partnerPortal,
       partnerExports,
+      partners,
       ...planningRoutes,
       executionPta,
       historyRoute,

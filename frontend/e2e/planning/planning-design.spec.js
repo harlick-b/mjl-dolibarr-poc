@@ -111,7 +111,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
       json = pta
     } else if (path === '/api/v1/projects')
       json = { ...empty, count: 1, data: [project] }
-    else if (path === '/api/v1/partners')
+    else if (path === '/api/v1/partners/')
       json = {
         ...empty,
         count: 1,
@@ -358,23 +358,34 @@ test('project and partner actions use editing and project PTA navigation', async
   await expect(
     page.getByRole('dialog', { name: 'Modifier le partenaire' }),
   ).toBeVisible()
-  await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('UNICEF')
-  await page.getByLabel('Nom', { exact: true }).fill('Unsaved change')
+  let dialog = page.getByRole('dialog', { name: 'Modifier le partenaire' })
+  await expect(dialog.getByRole('textbox', { name: 'Nom *' })).toHaveValue(
+    'UNICEF',
+  )
+  await dialog.getByRole('textbox', { name: 'Nom *' }).fill('Unsaved change')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Modifier', exact: true }).click()
-  await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('UNICEF')
+  dialog = page.getByRole('dialog', { name: 'Modifier le partenaire' })
+  await expect(dialog.getByRole('textbox', { name: 'Nom *' })).toHaveValue(
+    'UNICEF',
+  )
   await page.keyboard.press('Escape')
   await page
     .getByRole('button', { name: 'Créer un partenaire', exact: true })
     .click()
-  await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('')
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Créer un partenaire' })
+      .getByRole('textbox', { name: 'Nom *' }),
+  ).toHaveValue('')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Modifier', exact: true }).click()
-  await page.getByLabel('Nom', { exact: true }).fill('UNICEF revised')
+  dialog = page.getByRole('dialog', { name: 'Modifier le partenaire' })
+  await dialog.getByRole('textbox', { name: 'Nom *' }).fill('UNICEF revised')
   const saved = page.waitForRequest(
     (request) =>
-      request.method() === 'PATCH' &&
-      request.url().endsWith('/partners/partner-1'),
+      request.method() === 'PUT' &&
+      request.url().endsWith('/partners/partner-1/'),
   )
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   expect((await saved).postDataJSON()).toEqual({

@@ -59,6 +59,64 @@ test('sends JSON writes through Axios with same-origin credentials and CSRF', as
   )
 })
 
+test('Partner resource methods use slash routes and preserve list metadata', async () => {
+  axios.request
+    .mockResolvedValueOnce({
+      status: 200,
+      data: JSON.stringify({
+        object: 'list',
+        count: 1,
+        data: [{ id: 'partner-1', name: 'Partenaire' }],
+        next: '/api/v1/partners/?limit=60&cursor=next',
+        previous: null,
+      }),
+      headers: {},
+    })
+    .mockResolvedValueOnce({
+      status: 201,
+      data: JSON.stringify({ id: 'partner-2', name: 'Nouveau' }),
+      headers: { location: '/api/v1/partners/partner-2/' },
+    })
+    .mockResolvedValueOnce({
+      status: 200,
+      data: JSON.stringify({ id: 'partner-1', name: 'Corrigé' }),
+      headers: {},
+    })
+  const client = new RestClient()
+
+  const page = await client.list('/api/v1/partners', { limit: 60 })({})
+  expect(page).toEqual(
+    Object.assign([{ id: 'partner-1', name: 'Partenaire' }], {
+      object: 'list',
+      count: 1,
+      next: '/api/v1/partners/?limit=60&cursor=next',
+      previous: null,
+    }),
+  )
+  const created = await client.create(
+    '/api/v1/partners',
+    { name: 'Nouveau' },
+    { csrf: 'csrf-current' },
+  )
+  const updated = await client.update(
+    '/api/v1/partners',
+    { name: 'Corrigé' },
+    'partner-1',
+    { csrf: 'csrf-current' },
+  )
+
+  expect(created.data).toEqual({ id: 'partner-2', name: 'Nouveau' })
+  expect(created.status).toBe(201)
+  expect(updated.data).toEqual({ id: 'partner-1', name: 'Corrigé' })
+  expect(
+    axios.request.mock.calls.map(([config]) => [config.method, config.url]),
+  ).toEqual([
+    ['GET', '/api/v1/partners/?limit=60'],
+    ['POST', '/api/v1/partners/'],
+    ['PUT', '/api/v1/partners/partner-1/'],
+  ])
+})
+
 test('sends protected file bodies without forcing a JSON content type', async () => {
   const file = new File(['evidence'], 'evidence.pdf', {
     type: 'application/pdf',

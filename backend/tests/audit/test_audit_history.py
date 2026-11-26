@@ -324,7 +324,7 @@ def test_history_filters_apply_before_pagination_and_bind_cursors(planning):
     client = planning["admin"]
     for name in ["Recherche cible A", "Recherche cible B", "Sans rapport"]:
         assert (
-            post(planning["validator"], "/api/v1/partners", {"name": name}).status_code
+            post(planning["validator"], "/api/v1/partners/", {"name": name}).status_code
             == 201
         )
     result = client.get(

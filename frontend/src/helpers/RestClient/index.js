@@ -103,6 +103,7 @@ export class RestClient {
       method,
       responseType = 'json',
       access = 'protected',
+      returnResponse = false,
     } = {},
   ) {
     if (typeof path !== 'string' || !path.startsWith('/api/'))
@@ -233,7 +234,9 @@ export class RestClient {
       }
       checkGeneration()
       if (access === 'protected') accessCoordinator?.requestSucceeded(path)
-      return result
+      return returnResponse
+        ? { data: result, status: response.status, headers: response.headers }
+        : result
     } finally {
       signal?.removeEventListener('abort', abortFromCaller)
       unregisterCleanup?.()
@@ -249,6 +252,45 @@ export class RestClient {
 
   download(path, options) {
     return this.request(path, { ...options, responseType: 'blob' })
+  }
+
+  list(resource, params = {}) {
+    return async ({ signal } = {}) => {
+      const path = `${resource.replace(/\/$/, '')}/`
+      const search = new URLSearchParams({ limit: 60, ...params })
+      const body = await this.request(`${path}?${search}`, { signal })
+      if (body?.object !== 'list' || !Array.isArray(body.data))
+        throw new ApiError('Réponse du service invalide.', {
+          kind: 'malformed',
+        })
+      return Object.assign([...body.data], {
+        object: body.object,
+        count: body.count,
+        next: body.next,
+        previous: body.previous,
+      })
+    }
+  }
+
+  create(resource, data, options = {}) {
+    return this.request(`${resource.replace(/\/$/, '')}/`, {
+      ...options,
+      method: 'POST',
+      body: data,
+      returnResponse: true,
+    })
+  }
+
+  update(resource, data, id = 'current', options = {}) {
+    return this.request(
+      `${resource.replace(/\/$/, '')}/${encodeURIComponent(id)}/`,
+      {
+        ...options,
+        method: 'PUT',
+        body: data,
+        returnResponse: true,
+      },
+    )
   }
 }
 

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any, cast
 from urllib.parse import urlencode
@@ -231,16 +232,6 @@ def allowed(
     ):
         actions.extend(["approve", "return"])
     return actions
-
-
-def partner_item(item: Partner, role: str) -> dict[str, Any]:
-    return {
-        "description": item.description,
-        "id": item.id,
-        "name": item.name,
-        "active": item.active,
-        "allowed_actions": allowed(role, resource="partner"),
-    }
 
 
 def type_item(item: OperationType, role: str) -> dict[str, Any]:
@@ -933,6 +924,7 @@ def list_rows(
     limit: int,
     token: str | None,
     where: tuple[Any, ...] = (),
+    serializer: Callable[[Any, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if not 1 <= limit <= 100:
         raise AuthError(422, "input_invalid")
@@ -981,13 +973,7 @@ def list_rows(
             f"{rows[0].created_at.isoformat()}|{rows[0].id}", "previous"
         )
         previous_link = f"{auth.policy.origin}/api/v1/{resource}?{urlencode(params)}"
-    serializer = (
-        partner_item
-        if model is Partner
-        else type_item
-        if model is OperationType
-        else project_item
-    )
+    serializer = serializer or (type_item if model is OperationType else project_item)
     return {
         "object": "list",
         "count": total,

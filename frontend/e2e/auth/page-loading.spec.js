@@ -163,27 +163,34 @@ test('project draft survives loading the next page of partner choices', async ({
           role: 'VALIDATEUR_DEFINITIF',
         },
       }
-    if (url.pathname === '/api/v1/partners') {
+    if (url.pathname === '/api/v1/partners/') {
       if (url.searchParams.has('cursor'))
         await new Promise((resolve) => {
           releasePartners = resolve
         })
       body = {
+        object: 'list',
         data: [{ id: 'partner', name: 'Partenaire test' }],
         count: 1,
         next: url.searchParams.has('cursor')
           ? null
-          : 'http://127.0.0.1:4173/api/v1/partners?cursor=next',
+          : `${url.origin}/api/v1/partners/?cursor=next`,
         previous: null,
       }
     }
     await route.fulfill({ json: body })
   })
   await page.goto('/projects')
-  await expect(page.getByText('Aucun projet.')).toBeVisible()
-  await page.getByRole('button', { name: 'Créer', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Aucun projet', exact: true }),
+  ).toBeVisible()
+  await page
+    .getByRole('button', { name: 'Créer un projet', exact: true })
+    .click()
   const dialog = page.getByRole('dialog', { name: 'Créer un projet' })
-  await dialog.getByLabel('Nom', { exact: true }).fill('Projet en brouillon')
+  await dialog
+    .getByRole('textbox', { name: 'Nom *' })
+    .fill('Projet en brouillon')
   await page.screenshot({
     path: '/tmp/mjl-tailwind-project-dialog-desktop.png',
     fullPage: true,
@@ -200,17 +207,17 @@ test('project draft survives loading the next page of partner choices', async ({
 
   await dialog.getByRole('button', { name: 'Suivant', exact: true }).click()
   await expect.poll(() => Boolean(releasePartners)).toBe(true)
-  await expect(dialog.getByLabel('Nom', { exact: true })).toHaveValue(
+  await expect(dialog.getByRole('textbox', { name: 'Nom *' })).toHaveValue(
     'Projet en brouillon',
   )
   await expect(
-    dialog.getByRole('combobox', { name: 'Partenaire', exact: true }),
+    dialog.getByRole('combobox', { name: 'Partenaire *', exact: true }),
   ).toBeDisabled()
   releasePartners()
   await expect(
-    dialog.getByRole('combobox', { name: 'Partenaire', exact: true }),
+    dialog.getByRole('combobox', { name: 'Partenaire *', exact: true }),
   ).toBeEnabled()
-  await expect(dialog.getByLabel('Nom', { exact: true })).toHaveValue(
+  await expect(dialog.getByRole('textbox', { name: 'Nom *' })).toHaveValue(
     'Projet en brouillon',
   )
 })

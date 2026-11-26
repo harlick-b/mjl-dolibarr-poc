@@ -248,13 +248,14 @@ this staging package unsuitable for production or important data.
 | Location                                                                | Contents                                                                                                  |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `backend/AppMain/`                                                      | FastAPI application composition and environment-backed settings                                           |
-| `backend/app/`                                                          | API and business logic: `auth`, `planning`, `partner_portal`, `audit`; remaining infrastructure in `core` |
+| `backend/app/`                                                          | Resource routers/controllers/queries/serializers plus existing feature packages and `core` infrastructure |
 | `backend/migrations/versions/`                                          | Ordered database migrations with descriptive filenames                                                    |
 | `backend/tests/`                                                        | Tests grouped by feature, with shared disposable fixtures in `conftest.py`                                |
 | `frontend/src/App/`                                                     | Routing, application setup and PWA updates                                                                |
 | `frontend/src/assets/`                                                  | Global styles and source-side visual assets                                                               |
 | `frontend/src/context/`, `frontend/src/hooks/`, `frontend/src/helpers/` | Shared providers, hooks and non-visual helpers                                                            |
 | `frontend/src/features/`                                                | Business screens and their unit tests                                                                     |
+| `frontend/src/pages/`                                                   | Resource pages adopted into the standards layout, currently Partners                                      |
 | `frontend/src/shared/`                                                  | Reusable UI controls and primitive helpers                                                                |
 | `frontend/e2e/`                                                         | Browser journeys grouped by feature                                                                       |
 

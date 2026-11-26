@@ -4,7 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from tests.planning.test_planning import admin, patch, planning, post  # noqa: F401
+from tests.planning.test_planning import admin, patch, planning, post, put  # noqa: F401
 
 
 def test_catalog_edits_are_authorized_atomic_and_reject_stale_changes(
@@ -12,22 +12,22 @@ def test_catalog_edits_are_authorized_atomic_and_reject_stale_changes(
 ):
     validator = planning["validator"]
     partner = post(
-        validator, "/api/v1/partners", {"name": "Original", "description": "Before"}
+        validator, "/api/v1/partners/", {"name": "Original", "description": "Before"}
     ).json()
-    path = f"/api/v1/partners/{partner['id']}"
+    path = f"/api/v1/partners/{partner['id']}/"
     body = {
         "name": "Revised",
         "description": "After",
         "expected": {"name": "Original", "description": "Before"},
     }
     for role in ("agent", "supervisor", "admin"):
-        assert patch(planning[role], path, body).status_code == 403
-    saved = patch(validator, path, body)
+        assert put(planning[role], path, body).status_code == 403
+    saved = put(validator, path, body)
     assert saved.status_code == 200, saved.text
     assert saved.json()["description"] == "After"
-    assert patch(validator, path, body).status_code == 409
+    assert put(validator, path, body).status_code == 409
     body["expected"] = {"name": "Revised", "description": "After"}
-    assert patch(validator, path, body).status_code == 200
+    assert put(validator, path, body).status_code == 200
     project = post(
         validator, "/api/v1/projects", {"name": "Project", "partner_id": partner["id"]}
     ).json()
@@ -60,8 +60,8 @@ def test_catalog_edits_are_authorized_atomic_and_reject_stale_changes(
 
     monkeypatch.setattr(planning["auth"], "business_audit", fail)
     body["name"] = "Rolled back"
-    assert patch(validator, path, body).status_code == 503
-    assert validator.get("/api/v1/partners").json()["data"][0]["name"] == "Revised"
+    assert put(validator, path, body).status_code == 503
+    assert validator.get("/api/v1/partners/").json()["data"][0]["name"] == "Revised"
 
 
 def test_planning_projections_are_complete_filtered_and_internal(planning):
