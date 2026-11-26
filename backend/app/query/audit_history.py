@@ -38,7 +38,9 @@ def history_page(
             activity = get_activity(db, activity_id, shared=True)
             require_activity_visible(db, activity, actor)
         actions = BUSINESS_ACTIONS if activity_id else visible_actions(actor.role)
-        path = f"/activities/{activity_id}/history" if activity_id else "/audit-events/"
+        path = (
+            f"/activities/{activity_id}/history/" if activity_id else "/audit-events/"
+        )
         limit, token = pagination
         cursor = Cursor(
             auth,

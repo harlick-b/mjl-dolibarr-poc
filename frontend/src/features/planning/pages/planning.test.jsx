@@ -1756,7 +1756,7 @@ function amendmentHistoryFetch({ failed = false, historyFailed = false } = {}) {
       )
     if (path.endsWith('/activities/activity-1'))
       return Promise.resolve(new Response(JSON.stringify(activity)))
-    if (historyFailed && path.endsWith('/activities/activity-1/history'))
+    if (historyFailed && path.includes('/activities/activity-1/history/'))
       return Promise.resolve(
         new Response(JSON.stringify({ code: 'service_unavailable' }), {
           status: 503,

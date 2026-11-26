@@ -273,49 +273,6 @@ def test_validator_history_excludes_administration_in_rows_options_and_csv(plann
     assert "Invitation créée" not in exported.text
 
 
-def test_activity_business_history_uses_global_events_and_resource_guards(planning):
-    from uuid import uuid4
-
-    from tests.planning.test_planning import plan
-
-    _, category, project = references(planning)
-    created = post(
-        planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
-        {**plan(category), "request_key": str(uuid4())},
-    )
-    assert created.status_code == 201
-    identifier = created.json()["id"]
-    path = f"/api/v1/activities/{identifier}/history"
-    history = planning["agent"].get(path)
-    assert history.status_code == 200, history.text
-    global_rows = (
-        planning["admin"]
-        .get("/api/v1/audit-events/", params={"activity": identifier})
-        .json()["data"]
-    )
-    assert [row["action"] for row in history.json()["data"]] == [
-        row["action"] for row in global_rows
-    ]
-    assert history.json()["count"] == 1
-    actor = history.json()["data"][0]["actor"]
-    assert actor == {
-        "full_name": planning["agent"]
-        .get("/api/v1/auth/session")
-        .json()["user"]["full_name"],
-        "role": None,
-    }
-    assert "email" not in str(history.json()["data"])
-    for role in ("agent2", "supervisor", "validator"):
-        assert planning[role].get(path).status_code == 404
-    assert planning["admin"].get(path).status_code == 403
-    assert (
-        planning["agent"].get(f"/api/v1/activities/{uuid4()}/history").status_code
-        == 404
-    )
-    assert planning["agent"].get(path + "?limit=101").status_code == 422
-
-
 def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     planning, monkeypatch
 ):
@@ -336,11 +293,11 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     same = patch(agent, path, body)
     assert same.status_code == 200, same.text
     assert same.json()["version"] == created["version"]
-    initial_history = agent.get(path + "/history").json()
+    initial_history = agent.get(path + "/history/").json()
     assert initial_history["count"] == 1
     agent_user = agent.get("/api/v1/auth/session").json()["user"]
     assert initial_history["data"][0]["changes"] == []
-    assert agent.get(path + "/history").json()["count"] == 1
+    assert agent.get(path + "/history/").json()["count"] == 1
     replacement_category = post(
         agent,
         "/api/v1/task-categories/",
@@ -351,7 +308,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     body["tasks"][0]["type_id"] = replacement_category["id"]
     saved = patch(agent, path, body)
     assert saved.status_code == 200, saved.text
-    event = agent.get(path + "/history").json()["data"][0]
+    event = agent.get(path + "/history/").json()["data"][0]
     assert event["action"] == "activity.replace"
     assert {
         "field": "Description",
@@ -369,7 +326,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     with Session(planning["auth"].engine) as db, db.begin():
         user = db.get(User, agent_user["id"], with_for_update=True)
         user.full_name = None
-    sanitized = agent.get(path + "/history").json()
+    sanitized = agent.get(path + "/history/").json()
     assert "agent@example.test" not in str(sanitized["data"])
     assert "Utilisateur indisponible" in str(sanitized["data"])
     original = planning["auth"].business_audit
@@ -387,83 +344,8 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
         {**body, "name": "Must roll back", "expected_version": saved.json()["version"]},
     )
     assert failed.status_code == 409
-    assert agent.get(path + "/history").json()["count"] == 2
+    assert agent.get(path + "/history/").json()["count"] == 2
     assert agent.get(path).json()["name"] == created["name"]
-
-
-def test_activity_history_omits_submission_and_creation_snapshot_noise(planning):
-    from uuid import uuid4
-
-    from tests.planning.test_planning import patch, plan, replace_body
-
-    _partner, category, project = references(planning)
-    created = post(
-        planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
-        {**plan(category), "request_key": str(uuid4())},
-    ).json()
-    submitted = post(
-        planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
-        {"expected_version": created["version"]},
-    )
-    assert submitted.status_code == 201, submitted.text
-    prevalidated = post(
-        planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted.json()['id']}/decisions",
-        {
-            "expected_version": submitted.json()["activity_version"],
-            "decision": "prevalidate",
-            "reason": "Informations vérifiées.",
-        },
-    )
-    assert prevalidated.status_code == 201, prevalidated.text
-    returned = post(
-        planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted.json()['id']}/decisions",
-        {
-            "expected_version": prevalidated.json()["activity_version"],
-            "decision": "return",
-            "reason": "Préciser la description.",
-        },
-    )
-    assert returned.status_code == 201, returned.text
-    current = planning["agent"].get(f"/api/v1/activities/{created['id']}").json()
-    corrected = patch(
-        planning["agent"],
-        f"/api/v1/activities/{created['id']}",
-        replace_body(
-            current,
-            description="Description corrigée.",
-            expected_version=returned.json()["activity_version"],
-        ),
-    )
-    assert corrected.status_code == 200, corrected.text
-    resubmitted = post(
-        planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
-        {"expected_version": corrected.json()["version"]},
-    )
-    assert resubmitted.status_code == 201, resubmitted.text
-    history = planning["agent"].get(f"/api/v1/activities/{created['id']}/history")
-    assert history.status_code == 200, history.text
-    data = history.json()["data"]
-    submission_events = [row for row in data if row["action"] == "activity.submit"]
-    assert len(submission_events) == 1
-    assert next(
-        change
-        for change in submission_events[0]["changes"]
-        if change["field"] == "État"
-    ) == {
-        "field": "État",
-        "before": "Retourné par le validateur",
-        "after": "Soumis",
-    }
-    created_event = next(row for row in data if row["action"] == "activity.create")
-    assert created_event["changes"] == []
-    decision = next(row for row in data if row["action"] == "activity.prevalidate")
-    assert decision["actor"]["role"] == "Superviseur"
-    assert decision["reason"] == "Informations vérifiées."
 
 
 def test_representative_history_journey_finance_reasons_exports_and_partner_denial(
@@ -479,7 +361,7 @@ def test_representative_history_journey_finance_reasons_exports_and_partner_deni
     )
 
     activity = finish_activity(planning)
-    path = f"/api/v1/activities/{activity['id']}/history"
+    path = f"/api/v1/activities/{activity['id']}/history/"
     requested = post(
         planning["agent"],
         collection(activity),
@@ -565,7 +447,7 @@ def test_settlement_date_only_corrections_are_visible(planning):
     assert fixed.status_code == 201, fixed.text
     event = (
         planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}/history")
+        .get(f"/api/v1/activities/{activity['id']}/history/")
         .json()["data"][0]
     )
     assert event["changes"] == [
@@ -595,7 +477,7 @@ def test_settlement_date_only_corrections_are_visible(planning):
     assert corrected.status_code == 201, corrected.text
     event = (
         planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}/history")
+        .get(f"/api/v1/activities/{activity['id']}/history/")
         .json()["data"][0]
     )
     assert event["changes"] == [

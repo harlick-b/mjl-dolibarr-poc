@@ -20,13 +20,11 @@ from app.auth.dto import ErrorResponse
 from app.auth.models import Audit
 from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError
-from app.core.pagination import list_args
 from app.planning.core.service import (
     principal,
 )
 from app.query.audit_filter_options import visible_audit_condition
-from app.query.audit_history import history_page
-from app.serializers.audit_history import ActivityAuditList, ExportInput
+from app.serializers.audit_history import ExportInput
 
 router = APIRouter(
     prefix="/api/v1",
@@ -117,22 +115,6 @@ def export_csv(
             )
         )
     return ("\ufeff" + output.getvalue()).encode("utf-8")
-
-
-@router.get("/activities/{identifier}/history", response_model=ActivityAuditList)
-def activity_history(
-    identifier: str,
-    request: Request,
-    auth: Auth,
-    pagination: Annotated[tuple[int, str | None], Depends(list_args)],
-) -> dict[str, Any]:
-    return history_page(
-        auth,
-        evidence(request, auth)[0],
-        pagination,
-        {"activity": identifier},
-        activity_id=identifier,
-    )
 
 
 @router.post(

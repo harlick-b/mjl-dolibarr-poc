@@ -132,7 +132,7 @@ test('Agent reads Activity history changes on desktop and mobile', async ({
       })
     if (
       request.method() === 'GET' &&
-      path === '/api/v1/activities/activity-1/history'
+      path === '/api/v1/activities/activity-1/history/'
     ) {
       return route.fulfill({
         json: {

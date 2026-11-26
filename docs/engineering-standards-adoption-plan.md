@@ -931,6 +931,54 @@ and standards reviewers independently reran all 10 checks, inspected the databas
 failure boundary, and cleared the correction with no remaining blocking or medium
 finding.
 
+### Activity History resource contract
+
+This slice covers the bounded Activity-specific History list only. It does not
+change its completed register presentation, move CSV export routing or change
+audit recording.
+
+`GET /api/v1/activities/{identifier}/history/` now has a dedicated
+`webapi/activity_history.py` owner and reuses the actor-scoped
+`query/audit_history.py` and sanitized `serializers/audit_history.py` contract.
+The query preserves current Activity visibility, concealed cross-resource reads,
+Admin and Partner denial, default 60/max 100 pagination, opaque cursor binding,
+newest-first ordering and Activity-safe actor projection. The frontend uses
+`ApiUrls.activities`, `RestClient.list` and `useActivityHistory` while keeping the
+existing Planning cache keys, reconciliation invalidations and cursor metadata.
+The Activity register markup and presentation helpers are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_history/test_contract.py tests/webapi/audit_history/test_contract.py
+# 2 passed
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-activity-history-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_history/test_behavior.py tests/audit/test_audit_history.py::test_saved_changes_noops_and_rollback_preserve_business_evidence tests/planning/test_withdrawals.py::test_w01_agent_requests_withdrawal_without_changing_approved_content'
+# 3 passed; the withdrawal case failed at its existing activity_assignment_required setup guard before requesting History; 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/useActivityHistory.test.jsx src/features/audit/activity-timeline.test.jsx --run
+# 11 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx --run -t 'Activity History'
+# 3 passed, 76 skipped by the focused name filter
+cd frontend && MJL_PLAYWRIGHT_PORT=4189 npm run test:e2e -- e2e/audit/audit-history.spec.js
+# 2 passed after allowing the local preview server/browser outside the sandbox; two sandboxed attempts stopped before test execution because local port binding was denied
+cd backend && .venv/bin/ruff check app/audit/routes.py app/query/audit_history.py app/webapi/activity_history.py app/webapi/__init__.py tests/webapi/activity_history tests/audit/test_audit_history.py tests/planning/test_withdrawals.py
+cd backend && .venv/bin/ruff format --check app/audit/routes.py app/query/audit_history.py app/webapi/activity_history.py app/webapi/__init__.py tests/webapi/activity_history tests/audit/test_audit_history.py tests/planning/test_withdrawals.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/useActivityHistory.js src/hooks/useActivityHistory.test.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/audit/audit-history.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useActivityHistory.js src/hooks/useActivityHistory.test.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/audit/audit-history.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# static/type/format checks passed; build retains the existing large-chunk warning
+```
+
+An earlier whole-file Planning run had the now-corrected History mock mismatch and
+three unrelated modal-container failures. The focused Activity History rerun
+passed after correction; the whole Planning file was not subsequently presented
+as passing. Independent review found no blocking or medium defect and requested
+focused denial-cache coverage. The hook now proves that a resource denial clears
+all cached cursor pages and that an expired session notifies the workspace owner;
+the same reviewer independently reran all 11 hook/register checks, the three
+focused page checks, ESLint, Prettier and `git diff --check`, then cleared the
+correction with no blocking, medium or remaining low finding.
+
 ### Global History list resource contract
 
 This slice covers the bounded global History list only. It does not move CSV

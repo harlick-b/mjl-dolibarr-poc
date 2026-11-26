@@ -63,7 +63,7 @@ def test_w01_agent_requests_withdrawal_without_changing_approved_content(plannin
     assert detail["withdrawal"]["id"] == revision["snapshot"]["withdrawal"]["id"]
 
     history = (
-        planning["agent"].get(f"/api/v1/activities/{approved['id']}/history").json()
+        planning["agent"].get(f"/api/v1/activities/{approved['id']}/history/").json()
     )
     assert (
         history["data"][0]["reason"]

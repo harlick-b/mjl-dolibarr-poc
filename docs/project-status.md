@@ -6,6 +6,28 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity History standards slice — 2026-11-26
+
+The Activity History tab now reads the canonical
+`GET /api/v1/activities/{identifier}/history/` list resource through a dedicated
+API router and `ApiUrls`/`RestClient.list`/Query hook. It retains the established
+Planning cache keys, cursor metadata, failure handling and shared sanitized audit
+query and serializer.
+
+Business behavior and the completed Activity design are unchanged. The current
+Activity visibility rules still apply; other Agents receive concealed not-found
+responses, Admin remains denied, actors expose only the Activity-safe name and
+recorded role, submission noise remains filtered, and the list remains newest
+first with bounded opaque cursors. CSV export and audit recording remain under
+their existing owners.
+
+Three focused PostgreSQL cases passed resource authorization, projection,
+pagination, noise filtering and adjacent rollback behavior. Sixteen frontend hook,
+page, register and browser checks passed, together with both OpenAPI contracts, Ruff,
+strict mypy, ESLint, Prettier and the production build. A broader withdrawal case
+stopped at its existing assignment guard before requesting History; the exact gap
+and independent review result are recorded in the adoption plan.
+
 ## Global History standards slice — 2026-11-26
 
 The global History page now reads the canonical `GET /api/v1/audit-events/`
@@ -19,8 +41,7 @@ Permissions, filtering, ordering and displayed content are unchanged: only Admin
 and final Validator may read global History, Validator results exclude
 administrative events, cursor and filter validation remain server-side, and the
 page remains newest first. This slice did not change the completed History or
-Activity presentation. Activity History and CSV routing remain later layout
-slices.
+Activity presentation. CSV routing remains a later layout slice.
 
 Eight focused PostgreSQL journeys passed global authorization, projection,
 pagination, project/activity filters, export reuse, Validator redaction and

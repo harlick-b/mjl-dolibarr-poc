@@ -2,6 +2,10 @@ import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
 import { useProjects } from '@/hooks/useProjects'
 import { useTaskCategories } from '@/hooks/useTaskCategories'
+import {
+  activityHistoryPath,
+  useActivityHistory,
+} from '@/hooks/useActivityHistory'
 import { PTAModal } from '../components/PTAModal'
 import { ActivityBriefModal } from '../components/ActivityBriefModal'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
@@ -84,14 +88,8 @@ function planningQuery(api, user, key, path, onDenied, read) {
           ? read(signal)
           : api.request(`/api/v1${path}`, { signal }))
       } catch (error) {
-        if ([403, 404].includes(error.status)) {
-          if (key[0] === 'activity-history')
-            client.setQueriesData(
-              { queryKey: ['planning', user, 'activity-history', key[1]] },
-              null,
-            )
-          else client.setQueryData(queryKey, null)
-        }
+        if ([403, 404].includes(error.status))
+          client.setQueryData(queryKey, null)
         if (error.status === 401) onDenied?.()
         throw error
       }
@@ -328,15 +326,12 @@ function Workspace({ screen, session, onDenied }) {
     screen === 'activity' &&
     Boolean(params.activityId) &&
     requestedSection === 'history'
-  const revisions = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['activity-history', params.activityId, cursors.revision],
-      cursorPath(`/activities/${params.activityId}/history`, cursors.revision),
-      onDenied,
-    ),
+  const revisions = useActivityHistory({
+    userId: user.id,
+    activityId: params.activityId,
+    cursor: cursors.revision,
     enabled: historyActive,
+    onDenied,
   })
   const reconciliationBlocked = Boolean(
     workflowReconciliation &&
@@ -725,11 +720,7 @@ function Workspace({ screen, session, onDenied }) {
             )
           }
           onHistoryPage={(link) =>
-            setCursor(
-              'revision',
-              link,
-              `/activities/${activity.data.id}/history`,
-            )
+            setCursor('revision', link, activityHistoryPath(activity.data.id))
           }
         />
       )}
@@ -1900,7 +1891,7 @@ function ActivityDetail({
     ['realization', 'finance'].includes(requestedSection)
       ? 'programming'
       : requestedSection
-  const historyEvents = activityRegisterEvents(revisions?.data || [])
+  const historyEvents = activityRegisterEvents(revisions || [])
   const [editing, setEditing] = useState(false)
   const [workflowAction, setWorkflowAction] = useState('')
   const workflowOpener = useRef(null)
