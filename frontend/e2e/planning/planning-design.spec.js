@@ -109,7 +109,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         version: pta.version + 1,
       }
       json = pta
-    } else if (path === '/api/v1/projects')
+    } else if (path === '/api/v1/projects/')
       json = { ...empty, count: 1, data: [project] }
     else if (path === '/api/v1/partners/')
       json = {

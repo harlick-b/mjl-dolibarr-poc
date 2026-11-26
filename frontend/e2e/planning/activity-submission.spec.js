@@ -49,7 +49,7 @@ test('an assigned Agent submits an Activity for Supervisor review', async ({
     label: 'Atelier connecté',
   })
   expect(category.status).toBe(201)
-  const project = await api(validator, '/projects', 'POST', {
+  const project = await api(validator, '/projects/', 'POST', {
     partner_id: partner.body.id,
     name: 'Projet soumission connectée',
   })

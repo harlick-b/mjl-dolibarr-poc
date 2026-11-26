@@ -78,7 +78,7 @@ function setup({
         ...JSON.parse(options.body),
       }
       body = pta
-    } else if (path === '/api/v1/projects') {
+    } else if (path === '/api/v1/projects/') {
       if (projectReply) return projectReply()
       body = { ...empty, count: projects.length, data: projects }
     } else if (path === '/api/v1/ptas')

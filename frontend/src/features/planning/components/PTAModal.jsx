@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import useAPI from '@/hooks/useAPI'
+import { ApiUrls } from '@/data/ApiUrls'
 import { useSessionQuery } from '@/features/auth/session/SessionProvider'
 import { sessionKey } from '@/features/auth/session/auth'
 import { Modal } from '@/shared/ui/BusinessModal'
@@ -47,10 +48,10 @@ export function PTAModal({
     queryKey: ['planning', session.user.id, 'pta-project-options', cursor],
     queryFn: async ({ signal }) => {
       try {
-        return await api.request(
-          `/api/v1/projects?state=active${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`,
-          { signal },
-        )
+        return await api.list(ApiUrls.projects, {
+          state: 'active',
+          ...(cursor ? { cursor } : {}),
+        })({ signal })
       } catch (error) {
         if ([403, 404].includes(error.status) && active.current) {
           onClose()
@@ -62,8 +63,7 @@ export function PTAModal({
     },
     enabled: !pta,
   })
-  const options =
-    projects.data?.data.filter((item) => item.state === 'active') ?? []
+  const options = projects.data?.filter((item) => item.state === 'active') ?? []
   // Keep the first visible choice stable if other records arrive during editing.
   if (!selected && options.length) setSelected(options[0])
   const current = selected
@@ -249,7 +249,7 @@ export function PTAModal({
                     onClick={() => {
                       setSelected(current)
                       setCursor(
-                        cursorFrom(projects.data[direction], '/projects'),
+                        cursorFrom(projects.data[direction], '/projects/'),
                       )
                     }}
                   >

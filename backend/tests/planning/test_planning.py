@@ -203,7 +203,7 @@ def references(planning):
     assert operation_type.status_code == 201, operation_type.text
     project = post(
         validator,
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"partner_id": partner.json()["id"], "name": "Projet test"},
     )
     assert project.status_code == 201, project.text
@@ -2154,8 +2154,8 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
     read_paths = [
         "/api/v1/partners/",
         "/api/v1/task-categories/",
-        "/api/v1/projects",
-        f"/api/v1/projects/{project['id']}",
+        "/api/v1/projects/",
+        f"/api/v1/projects/{project['id']}/",
         f"/api/v1/projects/{project['id']}/ptas",
         f"/api/v1/projects/{project['id']}/ptas/2027",
         f"/api/v1/ptas/{activity['pta_id']}/activities",
@@ -2175,7 +2175,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
         ("/api/v1/partners/", {"name": "Interdit"}),
         ("/api/v1/task-categories/", {"label": "Interdit"}),
         (
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": partner["id"], "name": "Interdit"},
         ),
     ]
@@ -2212,7 +2212,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
     for actor in ("agent", "supervisor", "validator"):
         candidate = post(
             planning["validator"],
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": empty_partner["id"], "name": f"Projet {actor}"},
         )
         if actor != "agent":
@@ -2221,16 +2221,16 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
         else:
             assert candidate.status_code == 201
         empty_projects.append(candidate.json())
-        result = patch(
+        result = put(
             planning[actor],
-            f"/api/v1/projects/{candidate.json()['id']}",
+            f"/api/v1/projects/{candidate.json()['id']}/",
             {"expected_version": 1, "action": "close"},
         )
         assert result.status_code == (200 if actor == "validator" else 403)
         if actor != "validator":
-            closed = patch(
+            closed = put(
                 planning["validator"],
-                f"/api/v1/projects/{candidate.json()['id']}",
+                f"/api/v1/projects/{candidate.json()['id']}/",
                 {"expected_version": 1, "action": "close"},
             )
             assert closed.status_code == 200
@@ -2557,19 +2557,19 @@ def test_p08_p14_closure_and_stale_versions(planning):
     ).json()
     empty = post(
         planning["validator"],
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"partner_id": empty_partner["id"], "name": "Projet vide"},
     ).json()
-    closed = patch(
+    closed = put(
         planning["validator"],
-        f"/api/v1/projects/{empty['id']}",
+        f"/api/v1/projects/{empty['id']}/",
         {"expected_version": 1, "action": "close"},
     )
     assert closed.status_code == 200
     assert (
-        patch(
+        put(
             planning["validator"],
-            f"/api/v1/projects/{empty['id']}",
+            f"/api/v1/projects/{empty['id']}/",
             {"expected_version": 1, "action": "close"},
         ).status_code
         == 409
@@ -2580,9 +2580,9 @@ def test_p08_p14_closure_and_stale_versions(planning):
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     assert (
-        patch(
+        put(
             planning["validator"],
-            f"/api/v1/projects/{project['id']}",
+            f"/api/v1/projects/{project['id']}/",
             {"expected_version": 1, "action": "close"},
         ).status_code
         == 409
@@ -2662,8 +2662,8 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
     planning_paths = {
         "/api/v1/partners/",
         "/api/v1/task-categories/",
-        "/api/v1/projects",
-        "/api/v1/projects/{identifier}",
+        "/api/v1/projects/",
+        "/api/v1/projects/{identifier}/",
         "/api/v1/projects/{identifier}/ptas",
         "/api/v1/projects/{identifier}/ptas/{year}",
         "/api/v1/projects/{identifier}/ptas/{year}/activities",
@@ -2759,7 +2759,7 @@ def test_p05_p07_concurrent_creates_keep_unique_parents(planning):
         gate.wait()
         return post(
             planning["validator"],
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {
                 "partner_id": competing_partner["id"],
                 "name": f"Concurrent {number}",
@@ -2866,9 +2866,9 @@ def test_p16_transaction_failure_rolls_back_each_mutation(
             {**plan(operation_type, name="Rollback"), "expected_version": 1},
         )
     elif mutation == "close":
-        response = patch(
+        response = put(
             planning["validator"],
-            f"/api/v1/projects/{project['id']}",
+            f"/api/v1/projects/{project['id']}/",
             {"expected_version": 1, "action": "close"},
         )
     else:
@@ -2927,7 +2927,7 @@ def test_p24_weakened_schema_with_same_constraint_name_fails_closed(planning):
                 "ownership_context_singleton CHECK (id IN ('MJL','BAD'))"
             )
         )
-    assert planning["agent"].get("/api/v1/projects").status_code == 409
+    assert planning["agent"].get("/api/v1/projects/").status_code == 409
 
 
 def test_v20_replaced_immutability_function_fails_schema_guard(planning):
@@ -2938,7 +2938,7 @@ def test_v20_replaced_immutability_function_fails_schema_guard(planning):
                 "LANGUAGE plpgsql AS $$ BEGIN RETURN OLD; END $$"
             )
         )
-    assert planning["agent"].get("/api/v1/projects").status_code == 409
+    assert planning["agent"].get("/api/v1/projects/").status_code == 409
 
 
 @pytest.fixture
@@ -3400,7 +3400,7 @@ def test_p03_database_ancestry_and_client_context_fail_closed(planning):
     ).json()
     second_project = post(
         planning["validator"],
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"partner_id": second_partner["id"], "name": "Second projet"},
     ).json()
     created = post(
@@ -3534,12 +3534,12 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         planning["auth"],
         lambda: post(
             planning["validator"],
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": partner["id"], "name": "Gagnant"},
         ),
         lambda: post(
             planning["validator"],
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": partner["id"], "name": "Perdant"},
         ),
     )
@@ -3551,16 +3551,16 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         ).json()
         return post(
             planning["validator"],
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": parent["id"], "name": name},
         ).json()
 
     close_first = empty_project("Clore avant")
     closed, create_denied = ordered_advisory_race(
         planning["auth"],
-        lambda: patch(
+        lambda: put(
             planning["validator"],
-            f"/api/v1/projects/{close_first['id']}",
+            f"/api/v1/projects/{close_first['id']}/",
             {"expected_version": 1, "action": "close"},
         ),
         lambda: post(
@@ -3578,9 +3578,9 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
             f"/api/v1/projects/{create_first['id']}/ptas/2027/activities",
             {**plan(operation_type), "request_key": str(uuid4())},
         ),
-        lambda: patch(
+        lambda: put(
             planning["validator"],
-            f"/api/v1/projects/{create_first['id']}",
+            f"/api/v1/projects/{create_first['id']}/",
             {"expected_version": 1, "action": "close"},
         ),
     )
@@ -3641,7 +3641,7 @@ def test_p20_cursor_boundaries_counts_and_create_statuses(planning):
         == 422
     )
     assert (
-        planning["agent"].get(f"/api/v1/projects?limit=1&cursor={cursor}").status_code
+        planning["agent"].get(f"/api/v1/projects/?limit=1&cursor={cursor}").status_code
         == 422
     )
     second = planning["agent"].get(first["next"]).json()
@@ -3870,7 +3870,7 @@ def responsibility_cases(planning):
     ).json()
     empty_project = post(
         planning["validator"],
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"partner_id": empty_partner["id"], "name": "Projet matrice vide"},
     ).json()
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
@@ -3878,8 +3878,8 @@ def responsibility_cases(planning):
     paths = [
         "/api/v1/partners/",
         "/api/v1/task-categories/",
-        "/api/v1/projects",
-        f"/api/v1/projects/{project['id']}",
+        "/api/v1/projects/",
+        f"/api/v1/projects/{project['id']}/",
         f"/api/v1/projects/{project['id']}/ptas",
         f"/api/v1/projects/{project['id']}/ptas/2027",
         f"/api/v1/ptas/{pta_id}/activities",
@@ -3893,12 +3893,12 @@ def responsibility_cases(planning):
         ("POST", "/api/v1/task-categories/", {"label": "Refusé"}),
         (
             "POST",
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": partner["id"], "name": "Refusé"},
         ),
         (
-            "PATCH",
-            f"/api/v1/projects/{empty_project['id']}",
+            "PUT",
+            f"/api/v1/projects/{empty_project['id']}/",
             {"expected_version": 1, "action": "close"},
         ),
         (
@@ -4080,13 +4080,13 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["validator"],
             "POST",
-            "/api/v1/projects",
+            "/api/v1/projects/",
             {"partner_id": str(uuid4()), "name": "X"},
         ),
         (
             planning["validator"],
-            "PATCH",
-            f"/api/v1/projects/{project['id']}",
+            "PUT",
+            f"/api/v1/projects/{project['id']}/",
             {"expected_version": 1, "action": "close"},
         ),
         (
@@ -4175,7 +4175,7 @@ def test_p03_parent_bound_cursors_and_forged_paths_do_not_cross_trees(planning):
     ).json()
     second = post(
         planning["validator"],
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"partner_id": second_partner["id"], "name": "Projet deux"},
     ).json()
     for year in (2027, 2028):
@@ -4212,7 +4212,7 @@ def test_p03_parent_bound_cursors_and_forged_paths_do_not_cross_trees(planning):
         .status_code
         == 422
     )
-    assert planning["agent"].get(f"/api/v1/projects/{uuid4()}").status_code == 404
+    assert planning["agent"].get(f"/api/v1/projects/{uuid4()}/").status_code == 404
     assert (
         planning["agent"].get(f"/api/v1/ptas/{uuid4()}/activities").status_code == 404
     )
@@ -4308,7 +4308,7 @@ def test_p18_assigned_account_recovery_uses_schema_guard_not_eligibility(plannin
             selector, verifier, "Recovered!95", "Recovered!95"
         )
     assert getattr(replay.value, "code", None) == "recovery_consumed"
-    assert planning["agent"].get("/api/v1/projects").status_code == 401
+    assert planning["agent"].get("/api/v1/projects/").status_code == 401
 
 
 def test_p19_role_change_and_planning_are_serial_in_both_orders(planning):
@@ -4334,7 +4334,7 @@ def test_p19_role_change_and_planning_are_serial_in_both_orders(planning):
         ),
     )
     assert (planned.status_code, changed.status_code) == (200, 409)
-    assert planning["agent"].get("/api/v1/projects").status_code == 200
+    assert planning["agent"].get("/api/v1/projects/").status_code == 200
     changed_first, planning_denied = ordered_advisory_race(
         planning["auth"],
         lambda: planning["admin"].patch(
@@ -4382,7 +4382,7 @@ def test_p19_password_reset_and_planning_are_serial_in_both_orders(planning):
     )
     assert planned.status_code == 200
     assert reset == (sessions["agent"]["id"], sessions["agent"]["email"])
-    assert planning["agent"].get("/api/v1/projects").status_code == 401
+    assert planning["agent"].get("/api/v1/projects/").status_code == 401
 
     reset_first, planning_denied = ordered_advisory_race(
         planning["auth"],

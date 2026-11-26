@@ -234,18 +234,6 @@ def allowed(
     return actions
 
 
-def project_item(item: Project, role: str) -> dict[str, Any]:
-    return {
-        "id": item.id,
-        "partner_id": item.partner_id,
-        "reference": item.reference,
-        "name": item.name,
-        "state": item.state,
-        "version": item.version,
-        "allowed_actions": allowed(role, resource="project", state=item.state),
-    }
-
-
 def activity_item(
     db: Session,
     item: Activity,

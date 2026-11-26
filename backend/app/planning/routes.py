@@ -41,15 +41,12 @@ from app.planning.core.service import (
     activity_item,
     assert_types,
     build_revision_snapshot,
-    clean,
     fingerprint,
     get_activity,
     get_activity_for_command,
-    list_rows,
     locked_mutation,
     page_rows,
     principal,
-    project_item,
     reference,
     require_agent_assignment,
     revision_item,
@@ -69,6 +66,9 @@ from app.planning.notifications.workflow_notifications import (
     mark_review_handled,
     record_review_notifications,
 )
+from app.query.projects import get_project
+from app.serializers.projects import ProjectRead as ProjectOutput
+from app.serializers.projects import project_item
 
 router = APIRouter(
     prefix="/api/v1",
@@ -125,20 +125,6 @@ class PTACreate(NamedDescriptionInput):
 
 class PTAUpdate(NamedDescriptionInput):
     expected_version: int = Field(gt=0, strict=True)
-
-
-class ProjectUpdate(NameInput):
-    expected_version: int = Field(gt=0, strict=True)
-    action: Literal["edit"]
-
-
-class ProjectInput(NameInput):
-    partner_id: str = Field(max_length=36)
-
-
-class ProjectClose(Input):
-    expected_version: int = Field(gt=0, strict=True)
-    action: Literal["close"]
 
 
 class SubtaskInput(Input):
@@ -339,17 +325,6 @@ class DecisionInput(Input):
     @classmethod
     def normalized_reason(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
-
-
-class ProjectOutput(Input):
-    id: str
-    partner_id: str
-    reference: str
-    name: str
-    state: Literal["active", "closed"]
-    version: int
-    allowed_actions: list[str]
-    partner_name: str | None = None
 
 
 class SubtaskOutput(Input):
@@ -825,181 +800,6 @@ def created(
     if status == 201:
         response.headers["Location"] = f"{request.app.state.auth.policy.origin}{path}"
     return response
-
-
-@router.get("/projects", response_model=ListOutput[ProjectOutput])
-def projects(
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-    state: Annotated[Literal["active", "closed"] | None, Query()] = None,
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        result = list_rows(
-            db,
-            auth,
-            Project,
-            "projects",
-            CONTEXT if state is None else f"{CONTEXT}:{state}",
-            actor.role,
-            *args,
-            serializer=project_item,
-            where=(
-                Project.context_id == CONTEXT,
-                *((Project.state == state,) if state else ()),
-            ),
-        )
-        if state:
-            for direction in ("next", "previous"):
-                if result[direction]:
-                    result[direction] += f"&state={state}"
-        ids = {row["partner_id"] for row in result["data"]}
-        names = dict(
-            db.execute(
-                select(Partner.id, Partner.name).where(
-                    Partner.id.in_(ids), Partner.context_id == CONTEXT
-                )
-            ).all()
-        )
-        for row in result["data"]:
-            row["partner_name"] = names.get(row["partner_id"])
-        return result
-
-
-@router.post(
-    "/projects",
-    status_code=201,
-    response_model=ProjectOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def create_project(body: ProjectInput, request: Request, auth: Auth) -> Response:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        partner = db.get(Partner, body.partner_id, with_for_update=True)
-        if not partner or partner.context_id != CONTEXT:
-            raise AuthError(404, "partner_not_found")
-        if not partner.active:
-            raise AuthError(409, "partner_inactive")
-        if db.scalar(
-            select(Project.id).where(
-                Project.partner_id == partner.id, Project.state == "active"
-            )
-        ):
-            raise AuthError(409, "active_project_exists")
-        now = auth.now(db)
-        item = Project(
-            context_id=CONTEXT,
-            partner_id=partner.id,
-            reference=reference(db, "pta_project_reference_seq", "PRJ"),
-            name=clean(body.name, 200),
-            state="active",
-            version=1,
-            creator_id=actor.id,
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(item)
-        db.flush()
-        auth.business_audit(
-            db,
-            "project.create",
-            actor.id,
-            item.id,
-            {"context_id": CONTEXT, "after": project_item(item, actor.role)},
-        )
-        return created(
-            request, f"/api/v1/projects/{item.id}", project_item(item, actor.role)
-        )
-
-
-def get_project(db: Session, identifier: str, *, lock: bool = False) -> Project:
-    item = db.get(Project, identifier, with_for_update=lock)
-    if not item or item.context_id != CONTEXT:
-        raise AuthError(404, "project_not_found")
-    return item
-
-
-@router.get("/projects/{identifier}", response_model=ProjectOutput)
-def project_detail(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        return project_item(get_project(db, identifier), actor.role)
-
-
-@router.patch(
-    "/projects/{identifier}",
-    response_model=ProjectOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def close_project(
-    identifier: str, body: ProjectClose | ProjectUpdate, request: Request, auth: Auth
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        item = get_project(db, identifier, lock=True)
-        if item.version != body.expected_version:
-            raise AuthError(409, "project_stale")
-        if isinstance(body, ProjectUpdate):
-            if item.name != body.name:
-                before = project_item(item, actor.role)
-                item.name = body.name
-                item.version += 1
-                item.updated_at = auth.now(db)
-                auth.business_audit(
-                    db,
-                    "project.update",
-                    actor.id,
-                    item.id,
-                    {
-                        "context_id": CONTEXT,
-                        "before": before,
-                        "after": project_item(item, actor.role),
-                    },
-                )
-            return project_item(item, actor.role)
-        if item.state != "active":
-            raise AuthError(409, "project_closed")
-        if db.scalar(
-            select(Activity.id)
-            .join(AnnualPTA, Activity.pta_id == AnnualPTA.id)
-            .where(
-                AnnualPTA.project_id == item.id,
-                Activity.state.notin_(("closed", "withdrawn")),
-            )
-            .limit(1)
-        ):
-            raise AuthError(409, "project_not_empty")
-        before = project_item(item, actor.role)
-        item.state = "closed"
-        item.version += 1
-        item.updated_at = auth.now(db)
-        auth.business_audit(
-            db,
-            "project.close",
-            actor.id,
-            item.id,
-            {
-                "context_id": CONTEXT,
-                "before": before,
-                "after": project_item(item, actor.role),
-            },
-        )
-        return project_item(item, actor.role)
 
 
 def pta_metadata(item: AnnualPTA, role: str) -> dict[str, Any]:

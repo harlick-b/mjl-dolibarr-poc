@@ -83,7 +83,7 @@ test('Dashboard and planning share cached projects, and tab changes preserve the
   })
   await expect(page.getByText('0 %', { exact: true })).toHaveCount(2)
   expect(calls.length).toBe(before)
-  expect(calls.filter((path) => path === '/api/v1/projects')).toHaveLength(1)
+  expect(calls.filter((path) => path === '/api/v1/projects/')).toHaveLength(1)
 })
 
 test('legacy identity redirects to the editable profile and saves exact names', async ({
@@ -128,7 +128,7 @@ test('Admin overview loads only account summaries and invitation action opens th
     page.getByRole('heading', { name: 'Administration', exact: true }),
   ).toBeVisible()
   await expect(page.getByText('Comptes actifs', { exact: true })).toBeVisible()
-  expect(calls).not.toContain('/api/v1/projects')
+  expect(calls).not.toContain('/api/v1/projects/')
   await page.screenshot({
     path: '/tmp/mjl-admin-dashboard.png',
     fullPage: true,

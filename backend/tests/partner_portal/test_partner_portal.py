@@ -339,7 +339,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
                 client=("partner-denied", 50000),
             )
         )
-        assert denied.get("/api/v1/projects").status_code == 403
+        assert denied.get("/api/v1/projects/").status_code == 403
         assert denied.get("/api/v1/access/users").status_code == 403
         assert (
             denied.get(f"/api/v1/activities/{activity['id']}/fiche.pdf").status_code

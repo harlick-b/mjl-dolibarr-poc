@@ -235,7 +235,7 @@ test('V19 planning, correction and final approval browser journey', async ({
   await projectDialog.getByLabel('Nom').fill('Projet navigateur')
   await projectDialog.getByRole('button', { name: 'Créer' }).click()
   await expect(validator.getByText('Projet navigateur')).toBeVisible()
-  const project = (await api(validator, '/projects')).body.data[0]
+  const project = (await api(validator, '/projects/')).body.data[0]
 
   const errorPage = await validatorContext.newPage()
   await errorPage.route('**/api/v1/projects*', async (route) => {
@@ -319,8 +319,8 @@ test('V19 planning, correction and final approval browser journey', async ({
   const planningPaths = [
     '/partners/',
     '/task-categories/',
-    '/projects',
-    `/projects/${project.id}`,
+    '/projects/',
+    `/projects/${project.id}/`,
     `/projects/${project.id}/ptas`,
     `/projects/${project.id}/ptas/2027`,
     `/ptas/${activity.pta_id}/activities`,

@@ -20,6 +20,7 @@ export async function findPaginatedItem({
   signal,
   firstPage,
   limit = 60,
+  readPage,
 }) {
   if (!id) return null
   let page = firstPage
@@ -28,13 +29,18 @@ export async function findPaginatedItem({
 
   while (true) {
     if (!page) {
-      const query = new URLSearchParams({
-        limit: String(limit),
-        ...(cursor ? { cursor } : {}),
-      })
-      page = await api.request(`/api/v1${path}?${query}`, { signal })
+      if (readPage) page = await readPage({ cursor, limit, signal })
+      else {
+        const query = new URLSearchParams({
+          limit: String(limit),
+          ...(cursor ? { cursor } : {}),
+        })
+        page = await api.request(`/api/v1${path}?${query}`, { signal })
+      }
     }
-    const item = page.data?.find((row) => row.id === id)
+    const item = (Array.isArray(page) ? page : page.data)?.find(
+      (row) => row.id === id,
+    )
     if (item) return item
 
     const next = cursorFrom(page.next, path)

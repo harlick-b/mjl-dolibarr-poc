@@ -744,9 +744,9 @@ def test_transfer_request_and_project_close_serialize(planning, first):
         )
 
     def close_project():
-        return patch(
+        return put(
             planning["validator"],
-            f"/api/v1/projects/{approved['project_id']}",
+            f"/api/v1/projects/{approved['project_id']}/",
             {"expected_version": 1, "action": "close"},
         )
 

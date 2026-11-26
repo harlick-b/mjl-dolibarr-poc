@@ -189,9 +189,9 @@ def test_activity_and_project_closure_serialize(planning, first):
         )
 
     def close_project():
-        return patch(
+        return put(
             planning["validator"],
-            f"/api/v1/projects/{activity['project_id']}",
+            f"/api/v1/projects/{activity['project_id']}/",
             {"expected_version": 1, "action": "close"},
         )
 
@@ -236,9 +236,9 @@ def test_terminal_activity_does_not_hide_unfinished_sibling(planning):
     )
     assert draft.status_code == 201, draft.text
 
-    response = patch(
+    response = put(
         planning["validator"],
-        f"/api/v1/projects/{terminal['project_id']}",
+        f"/api/v1/projects/{terminal['project_id']}/",
         {"expected_version": 1, "action": "close"},
     )
     assert response.status_code == 409

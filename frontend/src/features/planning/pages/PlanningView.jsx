@@ -1,5 +1,6 @@
 import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
+import { useProjects } from '@/hooks/useProjects'
 import { useTaskCategories } from '@/hooks/useTaskCategories'
 import { PTAModal } from '../components/PTAModal'
 import { ActivityBriefModal } from '../components/ActivityBriefModal'
@@ -126,11 +127,6 @@ function workflowActivityId(path) {
 }
 
 function planningSuccessMessage({ path, method = 'POST', body }) {
-  if (path === '/projects') return strings.projectCreated
-  if (/^\/projects\/[^/]+$/.test(path))
-    return body?.action === 'close'
-      ? strings.projectClosed
-      : strings.projectUpdated
   if (/\/ptas\/\d+\/activities$/.test(path)) return strings.activityDraftCreated
   if (/^\/activities\/[^/]+$/.test(path) && method === 'PATCH')
     return strings.activityDraftUpdated
@@ -293,16 +289,16 @@ function Workspace({ screen, session, onDenied }) {
       toast.success(strings.ptaExported)
     },
   })
-  const projects = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['projects', cursors.project],
-      cursorPath('/projects', cursors.project),
-      onDenied,
-    ),
+  const projectResource = useProjects({
+    userId: user.id,
+    csrf: session.csrf,
+    cursor: cursors.project,
     enabled: ['projects', 'pta'].includes(screen),
+    onDenied: denyWorkspace,
+    onError: (problem) => setError(problem.message),
+    onSuccess: () => setError(''),
   })
+  const projects = projectResource.query
   const projectId = params.projectId
   const year = Number(params.year)
   const context = useQuery({
@@ -479,10 +475,15 @@ function Workspace({ screen, session, onDenied }) {
   const submitProject = (event) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    return mutation.mutateAsync({
-      path: '/projects',
-      body: { name: data.get('name'), partner_id: data.get('partner_id') },
-    })
+    return projectResource
+      .create({
+        name: data.get('name'),
+        partner_id: data.get('partner_id'),
+      })
+      .then((result) => {
+        toast.success(strings.projectCreated)
+        return result
+      })
   }
   const failedQueries = planningQueries.filter((query) => query.isError)
   const retryFailed = () =>
@@ -553,24 +554,29 @@ function Workspace({ screen, session, onDenied }) {
           result={projects.data}
           canCreate={user.role === 'VALIDATEUR_DEFINITIF'}
           onSubmit={submitProject}
-          onProjectPage={(link) => setCursor('project', link, '/projects')}
+          onProjectPage={(link) => setCursor('project', link, '/projects/')}
           onEdit={(row, name, expectedVersion) =>
-            mutation.mutateAsync({
-              path: `/projects/${row.id}`,
-              method: 'PATCH',
-              body: {
+            projectResource
+              .update(row.id, {
                 action: 'edit',
                 name,
                 expected_version: expectedVersion,
-              },
-            })
+              })
+              .then((result) => {
+                toast.success(strings.projectUpdated)
+                return result
+              })
           }
           onClose={(row) =>
-            mutation.mutateAsync({
-              path: `/projects/${row.id}`,
-              method: 'PATCH',
-              body: { expected_version: row.version, action: 'close' },
-            })
+            projectResource
+              .update(row.id, {
+                expected_version: row.version,
+                action: 'close',
+              })
+              .then((result) => {
+                toast.success(strings.projectClosed)
+                return result
+              })
           }
         />
       )}
@@ -585,7 +591,7 @@ function Workspace({ screen, session, onDenied }) {
               : ''
           }
           onDenied={denyWorkspace}
-          onProjectPage={(link) => setCursor('project', link, '/projects')}
+          onProjectPage={(link) => setCursor('project', link, '/projects/')}
           onActivityPage={(link) =>
             setActivityCursor(
               cursorFrom(link, `/ptas/${context.data?.pta?.id}/activities`),
@@ -1128,7 +1134,7 @@ function Projects({
   const partnerResult = partnerChoices.data
   const partners = partnerResult || []
   const opener = useRef(null)
-  const rows = result?.data || []
+  const rows = result || []
   return (
     <Panel as="div" className="border-0 bg-transparent p-0 gap-6">
       <div className="flex justify-between items-center gap-5 flex-wrap [&_form]:flex [&_form]:gap-3 [&_form]:items-end [&_form]:flex-wrap">
@@ -1427,12 +1433,10 @@ function PTA({
               })
             }
           >
-            {!projects.data?.data.some(
-              (row) => row.id === context.project.id,
-            ) && (
+            {!projects.data?.some((row) => row.id === context.project.id) && (
               <option value={context.project.id}>{context.project.name}</option>
             )}
-            {projects.data?.data.map((row) => (
+            {projects.data?.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
               </option>

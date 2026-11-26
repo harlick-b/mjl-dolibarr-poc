@@ -1,5 +1,5 @@
 from tests.planning.test_planning import admin as admin
-from tests.planning.test_planning import patch, post, references
+from tests.planning.test_planning import patch, post, put, references
 from tests.planning.test_planning import planning as planning
 
 
@@ -8,7 +8,7 @@ def test_project_without_pta_returns_an_empty_collection(planning):
     partner = post(validator, "/api/v1/partners/", {"name": "Sans PTA"}).json()
     project = post(
         validator,
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"partner_id": partner["id"], "name": "Projet sans PTA"},
     ).json()
 
@@ -279,33 +279,33 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
 
 def test_project_choices_filter_before_cursor_pagination(planning):
     partner, _, project = references(planning)
-    closed = patch(
+    closed = put(
         planning["validator"],
-        f"/api/v1/projects/{project['id']}",
+        f"/api/v1/projects/{project['id']}/",
         {"action": "close", "expected_version": project["version"]},
     )
     assert closed.status_code == 200, closed.text
     active = post(
         planning["validator"],
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"name": "Nouveau projet", "partner_id": partner["id"]},
     ).json()
-    result = planning["agent"].get("/api/v1/projects?state=active&limit=1")
+    result = planning["agent"].get("/api/v1/projects/?state=active&limit=1")
     assert result.status_code == 200
     assert result.json()["count"] == 1
     assert [row["id"] for row in result.json()["data"]] == [active["id"]]
     assert result.json()["next"] is None
-    assert planning["agent"].get("/api/v1/projects?state=invalid").status_code == 422
+    assert planning["agent"].get("/api/v1/projects/?state=invalid").status_code == 422
 
     another_partner = post(
         planning["validator"], "/api/v1/partners/", {"name": "Deuxième partenaire"}
     ).json()
     another = post(
         planning["validator"],
-        "/api/v1/projects",
+        "/api/v1/projects/",
         {"name": "Autre projet", "partner_id": another_partner["id"]},
     ).json()
-    first = planning["agent"].get("/api/v1/projects?state=active&limit=1").json()
+    first = planning["agent"].get("/api/v1/projects/?state=active&limit=1").json()
     assert first["count"] == 2
     assert "state=active" in first["next"]
     second = planning["agent"].get(first["next"]).json()
@@ -332,7 +332,7 @@ def test_project_choices_filter_before_cursor_pagination(planning):
     validate(schema)
     parameter = next(
         p
-        for p in schema["paths"]["/api/v1/projects"]["get"]["parameters"]
+        for p in schema["paths"]["/api/v1/projects/"]["get"]["parameters"]
         if p["name"] == "state"
     )
     assert parameter["schema"]["anyOf"][0]["enum"] == ["active", "closed"]

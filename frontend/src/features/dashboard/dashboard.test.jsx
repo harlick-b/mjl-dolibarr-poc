@@ -8,6 +8,7 @@ import {
 import { createMemoryHistory } from '@tanstack/react-router'
 import { expect, test, vi } from 'vitest'
 import { App, makeRouter } from '@/App/router'
+import { ApiUrls } from '@/data/ApiUrls'
 
 test('dashboard attention titles and actions link to their activity workflow', async () => {
   const list = (data) => ({
@@ -33,7 +34,7 @@ test('dashboard attention titles and actions link to their activity workflow', a
           },
           expires_at: new Date(Date.now() + 3600000).toISOString(),
         }
-      else if (path === '/api/v1/projects')
+      else if (path === '/api/v1/projects/')
         body = list([{ id: 'project', name: 'Projet' }])
       else if (path === '/api/v1/projects/project/ptas')
         body = list([{ id: 'pta', year: 2026 }])
@@ -137,7 +138,8 @@ test('a copied dashboard selection shows an error when its Project lookup fails'
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url) => {
-      const path = String(url)
+      const request = new URL(url, window.location.origin)
+      const path = request.pathname
       if (path.includes('/auth/session'))
         return new Response(
           JSON.stringify({
@@ -151,14 +153,17 @@ test('a copied dashboard selection shows an error when its Project lookup fails'
             expires_at: new Date(Date.now() + 60_000).toISOString(),
           }),
         )
-      if (path.includes('/api/v1/projects?') && path.includes('cursor=next'))
+      if (
+        path === '/api/v1/projects/' &&
+        request.searchParams.get('cursor') === 'next'
+      )
         return new Response('{}', { status: 503 })
-      if (path.endsWith('/api/v1/projects'))
+      if (path === '/api/v1/projects/')
         return new Response(
           JSON.stringify(
             list(
               [{ id: 'project-1', name: 'Projet Un' }],
-              '/api/v1/projects?cursor=next',
+              '/api/v1/projects/?cursor=next',
             ),
           ),
         )
@@ -191,7 +196,8 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url) => {
-      const path = String(url)
+      const request = new URL(url, window.location.origin)
+      const path = request.pathname
       if (path.includes('/auth/session'))
         return new Response(
           JSON.stringify({
@@ -205,14 +211,17 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
             expires_at: new Date(Date.now() + 60_000).toISOString(),
           }),
         )
-      if (path.includes('/api/v1/projects?') && path.includes('cursor=next'))
+      if (
+        path === '/api/v1/projects/' &&
+        request.searchParams.get('cursor') === 'next'
+      )
         return new Response('{}', { status: 403 })
-      if (path.endsWith('/api/v1/projects'))
+      if (path === '/api/v1/projects/')
         return new Response(
           JSON.stringify(
             list(
               [{ id: 'project-1', name: 'Projet Un' }],
-              '/api/v1/projects?cursor=next',
+              '/api/v1/projects/?cursor=next',
             ),
           ),
         )
@@ -225,6 +234,7 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
     }),
   )
   const protectedKeys = [
+    [ApiUrls.projects, 'agent', { cursor: 'older' }],
     ['planning', 'agent', 'projects', 'older'],
     ['planning', 'agent', 'ptas', 'project-private', 'older'],
     ['planning', 'agent', 'project', 'previous-selection'],
@@ -263,7 +273,8 @@ test('changing the project clears the local Activity page cursor', async () => {
     previous,
   })
   const fetch = vi.fn(async (url) => {
-    const path = String(url)
+    const request = new URL(url, window.location.origin)
+    const path = request.pathname
     if (path.includes('/auth/session'))
       return new Response(
         JSON.stringify({
@@ -277,22 +288,25 @@ test('changing the project clears the local Activity page cursor', async () => {
           expires_at: new Date(Date.now() + 60_000).toISOString(),
         }),
       )
-    if (path.includes('/api/v1/projects?cursor=second'))
+    if (
+      path === '/api/v1/projects/' &&
+      request.searchParams.get('cursor') === 'second'
+    )
       return new Response(
         JSON.stringify(
           list(
             [{ id: 'project-2', name: 'Projet Deux' }],
             null,
-            '/api/v1/projects',
+            '/api/v1/projects/',
           ),
         ),
       )
-    if (path.endsWith('/api/v1/projects'))
+    if (path === '/api/v1/projects/')
       return new Response(
         JSON.stringify(
           list(
             [{ id: 'project-1', name: 'Projet Un' }],
-            '/api/v1/projects?cursor=second',
+            '/api/v1/projects/?cursor=second',
           ),
         ),
       )

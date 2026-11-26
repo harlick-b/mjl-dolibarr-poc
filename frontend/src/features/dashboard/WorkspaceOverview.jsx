@@ -1,4 +1,5 @@
 import { Urls } from '@/data/Urls'
+import { ApiUrls } from '@/data/ApiUrls'
 import { PlanningIndex } from '@/features/planning/pages/PlanningIndex'
 import { ExecutionList } from '@/features/execution/ExecutionView'
 import { Select } from '@/shared/ui/select'
@@ -46,12 +47,15 @@ async function findPlanningSelection({
           ),
       }
       const executionData = { queryKey: ['execution', userId] }
+      const projectData = { queryKey: [ApiUrls.projects, userId] }
       await Promise.all([
         client.cancelQueries(planningData),
         client.cancelQueries(executionData),
+        client.cancelQueries(projectData),
       ])
       client.removeQueries(planningData)
       client.removeQueries(executionData)
+      client.removeQueries(projectData)
     }
     throw error
   }
@@ -183,17 +187,13 @@ function BusinessOverview({ screen, user }) {
   const selectedProject = search.project || ''
   const selectedPta = search.pta || ''
   const projects = useQuery({
-    queryKey: ['planning', user.id, 'projects', projectCursor],
-    queryFn: ({ signal }) =>
-      api.request(
-        `/api/v1/projects${projectCursor ? `?cursor=${encodeURIComponent(projectCursor)}` : ''}`,
-        { signal },
-      ),
+    queryKey: [ApiUrls.projects, user.id, { cursor: projectCursor }],
+    queryFn: api.list(ApiUrls.projects, {
+      ...(projectCursor ? { cursor: projectCursor } : {}),
+    }),
     enabled: !selectionDenied,
   })
-  const projectOnPage = projects.data?.data.find(
-    (row) => row.id === selectedProject,
-  )
+  const projectOnPage = projects.data?.find((row) => row.id === selectedProject)
   const selectedProjectKey = ['planning', user.id, 'project', selectedProject]
   const selectedProjectQuery = useQuery({
     queryKey: selectedProjectKey,
@@ -205,10 +205,14 @@ function BusinessOverview({ screen, user }) {
         resolverQueryKey: selectedProjectKey,
         onDenied: () => setSelectionDenied(true),
         onResolved: () => setSelectionDenied(false),
-        path: '/projects',
+        path: '/projects/',
         id: selectedProject,
         signal,
         firstPage: projectCursor ? undefined : projects.data,
+        readPage: ({ cursor, signal: pageSignal }) =>
+          api.list(ApiUrls.projects, {
+            ...(cursor ? { cursor } : {}),
+          })({ signal: pageSignal }),
       }),
     enabled: Boolean(
       !selectionDenied && selectedProject && projects.data && !projectOnPage,
@@ -217,7 +221,7 @@ function BusinessOverview({ screen, user }) {
   })
   const project = selectedProject
     ? projectOnPage || selectedProjectQuery.data
-    : projects.data?.data[0]
+    : projects.data?.[0]
   const [ptaCursor, setPtaCursor] = useScopedPagination(project?.id || '', '')
   const ptas = useQuery({
     queryKey: ['planning', user.id, 'ptas', project?.id, ptaCursor],
@@ -361,13 +365,12 @@ function BusinessOverview({ screen, user }) {
               })
             }}
           >
-            {project &&
-              !projects.data.data.some((row) => row.id === project.id) && (
-                <option value={project.id}>
-                  {project.reference} — {project.name}
-                </option>
-              )}
-            {projects.data.data.map((row) => (
+            {project && !projects.data.some((row) => row.id === project.id) && (
+              <option value={project.id}>
+                {project.reference} — {project.name}
+              </option>
+            )}
+            {projects.data.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.reference} — {row.name}
               </option>
@@ -405,7 +408,7 @@ function BusinessOverview({ screen, user }) {
         <CursorButtons
           result={projects.data}
           busy={projects.isFetching}
-          path="/projects"
+          path="/projects/"
           onMove={(cursor) => {
             change({
               projectCursor: cursor,

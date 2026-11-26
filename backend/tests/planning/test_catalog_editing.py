@@ -29,20 +29,20 @@ def test_catalog_edits_are_authorized_atomic_and_reject_stale_changes(
     body["expected"] = {"name": "Revised", "description": "After"}
     assert put(validator, path, body).status_code == 200
     project = post(
-        validator, "/api/v1/projects", {"name": "Project", "partner_id": partner["id"]}
+        validator, "/api/v1/projects/", {"name": "Project", "partner_id": partner["id"]}
     ).json()
-    project_path = f"/api/v1/projects/{project['id']}"
+    project_path = f"/api/v1/projects/{project['id']}/"
     edit = {
         "action": "edit",
         "name": "New project",
         "expected_version": project["version"],
     }
     for role in ("agent", "supervisor", "admin"):
-        assert patch(planning[role], project_path, edit).status_code == 403
-    result = patch(validator, project_path, edit)
+        assert put(planning[role], project_path, edit).status_code == 403
+    result = put(validator, project_path, edit)
     assert result.status_code == 200, result.text
     assert result.json()["name"] == "New project"
-    assert patch(validator, project_path, edit).status_code == 409
+    assert put(validator, project_path, edit).status_code == 409
     with Session(planning["auth"].engine) as db:
         changes = list(
             db.scalars(

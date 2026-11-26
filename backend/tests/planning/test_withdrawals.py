@@ -160,9 +160,9 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
     assert (
         historical_total.json()["approved_plan"]["allocation"] == approved["allocation"]
     )
-    project_close = patch(
+    project_close = put(
         planning["validator"],
-        f"/api/v1/projects/{project_id}",
+        f"/api/v1/projects/{project_id}/",
         {"expected_version": 1, "action": "close"},
     )
     assert project_close.status_code == 200, project_close.text

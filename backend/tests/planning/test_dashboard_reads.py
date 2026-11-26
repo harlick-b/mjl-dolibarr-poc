@@ -149,9 +149,7 @@ def test_dashboard_attention_sends_an_approved_amendment_to_execution(planning):
     approved, _operation_type = approved_activity(planning)
     amendment = open_amendment(planning, approved, "Adapter le calendrier")
 
-    response = planning["agent"].get(
-        f"/api/v1/ptas/{amendment['pta_id']}/dashboard"
-    )
+    response = planning["agent"].get(f"/api/v1/ptas/{amendment['pta_id']}/dashboard")
 
     assert response.status_code == 200, response.text
     item = next(
@@ -185,7 +183,7 @@ def test_dashboard_attention_exposes_an_eligible_financial_review(planning):
 
 def test_page_projections_count_projects_and_resolve_partner_names(planning):
     validator = planning["validator"]
-    assert validator.get("/api/v1/projects").json()["data"] == []
+    assert validator.get("/api/v1/projects/").json()["data"] == []
     partner, _, project = references(planning)
     empty = post(validator, "/api/v1/partners/", {"name": "Sans projet"}).json()
     partners = validator.get("/api/v1/partners/").json()["data"]
@@ -193,7 +191,7 @@ def test_page_projections_count_projects_and_resolve_partner_names(planning):
         partner["id"]: 1,
         empty["id"]: 0,
     }
-    projects = validator.get("/api/v1/projects").json()["data"]
+    projects = validator.get("/api/v1/projects/").json()["data"]
     assert len(projects) == 1
     assert projects[0]["id"] == project["id"]
     assert projects[0]["partner_name"] == partner["name"]
@@ -218,7 +216,7 @@ def test_dashboard_projects_and_reminders_do_not_lock_each_other(planning, monke
 
     monkeypatch.setattr(auth, "environment_verified", hold_first_read)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        projects = pool.submit(planning["agent"].get, "/api/v1/projects")
+        projects = pool.submit(planning["agent"].get, "/api/v1/projects/")
         assert entered.wait(5)
         try:
             reminders = pool.submit(planning["agent"].get, "/api/v1/notifications")

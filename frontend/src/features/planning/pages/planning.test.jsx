@@ -3372,7 +3372,13 @@ test('projects check Partner availability before enabling creation', async () =>
       )
     if (path.includes('/projects') || path.includes('/partners'))
       return new Response(
-        JSON.stringify({ data: [], count: 0, next: null, previous: null }),
+        JSON.stringify({
+          object: 'list',
+          data: [],
+          count: 0,
+          next: null,
+          previous: null,
+        }),
       )
     return new Response(
       JSON.stringify({ code: 'unexpected', message: 'Unexpected request' }),
@@ -3451,7 +3457,8 @@ function renderProjectsForClosure({
             previous: null,
           }),
         )
-      if (path === '/api/v1/projects/project-1') {
+      if (path === '/api/v1/projects/project-1/') {
+        expect(options.method).toBe('PUT')
         const body = JSON.parse(options.body)
         update(body)
         if (body.action === 'edit') {
@@ -3482,9 +3489,10 @@ function renderProjectsForClosure({
         }
         return new Response(JSON.stringify(project))
       }
-      if (path.endsWith('/projects'))
+      if (path.endsWith('/projects/'))
         return new Response(
           JSON.stringify({
+            object: 'list',
             data: [project],
             count: 1,
             next: null,
@@ -3501,15 +3509,18 @@ function renderProjectsForClosure({
   const replaceProjects = (data) => {
     project = data[0] || project
     const [entry] = router.options.context.queryClient.getQueriesData({
-      queryKey: ['planning', 'validator', 'projects'],
+      queryKey: ['/api/v1/projects', 'validator'],
     })
     act(() => {
-      router.options.context.queryClient.setQueryData(entry[0], {
-        data,
-        count: data.length,
-        next: null,
-        previous: null,
-      })
+      router.options.context.queryClient.setQueryData(
+        entry[0],
+        Object.assign([...data], {
+          object: 'list',
+          count: data.length,
+          next: null,
+          previous: null,
+        }),
+      )
     })
   }
   return { router, update, replaceProjects, project: () => project }
@@ -3825,10 +3836,16 @@ test('a failed background project refresh preserves the open draft and offers lo
             previous: null,
           }),
         )
-      if (url.endsWith('/projects') && failed)
+      if (url.includes('/projects/') && failed)
         return new Response('{}', { status: 503 })
       return new Response(
-        JSON.stringify({ data: [], count: 0, next: null, previous: null }),
+        JSON.stringify({
+          object: 'list',
+          data: [],
+          count: 0,
+          next: null,
+          previous: null,
+        }),
       )
     }),
   )
@@ -3844,7 +3861,7 @@ test('a failed background project refresh preserves the open draft and offers lo
   failed = true
   await act(async () => {
     await router.options.context.queryClient.invalidateQueries({
-      queryKey: ['planning', 'validator', 'projects'],
+      queryKey: ['/api/v1/projects', 'validator'],
     })
   })
   expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeVisible()

@@ -127,7 +127,7 @@ test('Agent can open a year with no PTA and reach first activity creation', asyn
   page,
 }) => {
   await setup(page, 'AGENT_SAISIE')
-  await page.route('**/api/v1/projects', (route) =>
+  await page.route('**/api/v1/projects/', (route) =>
     route.fulfill({
       json: {
         ...empty,
@@ -416,7 +416,7 @@ test('Execution search reaches the API and a PTA switch hides the previous rows'
   page,
 }) => {
   await setup(page, 'AGENT_SAISIE')
-  await page.route('**/api/v1/projects', (route) =>
+  await page.route('**/api/v1/projects/', (route) =>
     route.fulfill({
       json: {
         ...empty,
@@ -499,7 +499,7 @@ test('Project closure uses the shared dismissible confirmation modal', async ({
   await setup(page, 'VALIDATEUR_DEFINITIF')
   let writes = 0
   await page.route('**/api/v1/projects**', (route) => {
-    if (route.request().method() === 'PATCH') {
+    if (route.request().method() === 'PUT') {
       writes += 1
       return route.fulfill({ json: {} })
     }

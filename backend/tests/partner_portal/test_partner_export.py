@@ -253,13 +253,13 @@ def test_partner_export_current_placement_and_invisible_pta(planning, auth_env):
 
 def test_partner_export_validated_zero_and_closed_project(planning, auth_env):
     from tests.partner_portal.test_partner_portal import activity_partner
-    from tests.planning.test_planning import patch
+    from tests.planning.test_planning import put
     from tests.reports.test_annual_export import approve_zero_and_close
 
     activity = approve_zero_and_close(planning)
-    closed = patch(
+    closed = put(
         planning["validator"],
-        f"/api/v1/projects/{activity['project_id']}",
+        f"/api/v1/projects/{activity['project_id']}/",
         {"expected_version": 1, "action": "close"},
     )
     assert closed.status_code == 200, closed.text

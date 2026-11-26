@@ -63,7 +63,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
   page,
 }) => {
   await session(page, 'AGENT_SAISIE')
-  await page.route('**/api/v1/projects', (route) =>
+  await page.route('**/api/v1/projects/', (route) =>
     route.fulfill({
       json: {
         ...list,

@@ -6,6 +6,33 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Projects standards slice — 2026-11-26
+
+The internal Project catalog now has dedicated API router, query, controller and
+serializer owners. Its canonical contract is `GET/POST /api/v1/projects/` and
+`GET/PUT /api/v1/projects/{id}/`. Planning, Dashboard/Execution and PTA creation
+use the same `ApiUrls`/Axios list contract and retain cursor metadata when resolving
+a copied Project outside the current page.
+
+Business behavior is unchanged: one Partner has at most one active Project; the
+Partner link is immutable; internal business roles read; the final Validator
+alone creates, renames or closes; stale versions conflict; and unfinished
+Activities block closure. Nested PTA routes and the shared SQLAlchemy Project
+mapping remain with Planning because PTAs, Activities, reports and migrations
+still depend on them.
+
+The owned disposable-PostgreSQL suite passed 2 endpoint tests and the focused
+request-evidence security test passed separately. Focused frontend verification
+passed 16 tests and 3 controlled Chromium journeys. Ruff, mypy, ESLint, Prettier
+and the production build passed. The recorded broader backend selection passed 8
+and failed 4 on existing explicit-PTA, global OpenAPI and withdrawal-fixture gaps;
+the broader frontend selection passed 86, failed 6 and skipped 4 on design-era
+Partner-card and PTA-heading assertions. Exact commands and outcomes are in the
+adoption plan. Connected Planning and Activity-submission journeys use canonical
+Project URLs but were not run for this candidate; Project-specific injected audit
+rollback also remains unverified. Separate standards and specification reviewers
+cleared the corrected candidate with no remaining finding.
+
 ## Partner standards pilot — 2026-11-26
 
 The internal Partner catalog is the first complete resource slice in the adopted
