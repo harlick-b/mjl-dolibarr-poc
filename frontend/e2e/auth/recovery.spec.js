@@ -27,7 +27,7 @@ function seedOrdinary() {
       container,
       'python',
       '-c',
-      `from argon2 import PasswordHasher\nfrom app.core.config import database_url\nfrom app.core.database import make_engine\nfrom sqlalchemy import text\nfrom uuid import uuid4\nengine=make_engine(database_url())\nwith engine.begin() as db:\n db.execute(text("TRUNCATE auth_recovery,auth_otp,auth_context,auth_invitation,auth_audit,auth_abuse,auth_user RESTART IDENTITY CASCADE"))\n db.execute(text("INSERT INTO auth_user(id,email,role,state,password_hash,version) VALUES (:id,:email,'AGENT_SAISIE','active',:password,1)"), {'id':str(uuid4()),'email':'${email}','password':PasswordHasher().hash('${oldPassword}')})`,
+      `from argon2 import PasswordHasher\nfrom AppMain.settings import database_url\nfrom app.core.database import make_engine\nfrom sqlalchemy import text\nfrom uuid import uuid4\nengine=make_engine(database_url())\nwith engine.begin() as db:\n db.execute(text("TRUNCATE auth_recovery,auth_otp,auth_context,auth_invitation,auth_audit,auth_abuse,auth_user RESTART IDENTITY CASCADE"))\n db.execute(text("INSERT INTO auth_user(id,email,role,state,password_hash,version) VALUES (:id,:email,'AGENT_SAISIE','active',:password,1)"), {'id':str(uuid4()),'email':'${email}','password':PasswordHasher().hash('${oldPassword}')})`,
     ],
     { encoding: 'utf8' },
   )

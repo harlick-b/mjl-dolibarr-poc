@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.auth.models import User
-from app.main import create_app
+from AppMain.asgi import create_app
 from tests.auth.test_auth import messages
 
 PASSWORD = "Synthetic!93"

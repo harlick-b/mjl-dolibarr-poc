@@ -41,7 +41,7 @@ export function preparePlanningContext() {
     '-c',
     `import os,sys
 from app.auth.policy import load_policy
-from app.core.config import database_url
+from AppMain.settings import database_url
 url=database_url()
 policy=load_policy(url)
 assert os.environ.get('MJL_AUTH_MODE') == 'synthetic'

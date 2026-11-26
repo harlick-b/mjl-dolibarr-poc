@@ -11,7 +11,7 @@ def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, capl
     from fastapi.testclient import TestClient
     from sqlalchemy.exc import SQLAlchemyError
 
-    from app.main import create_app
+    from AppMain.asgi import create_app
 
     url, _, _ = auth_env
     with TestClient(create_app(url), base_url="http://localhost") as client:
@@ -59,8 +59,8 @@ def test_bootstrap_is_one_time_and_delivers_only_a_pending_invitation(auth_env):
 
     from app.auth.policy import load_policy
     from app.auth.service import AuthError, AuthService
-    from app.core.config import database_url
     from app.core.database import make_engine
+    from AppMain.settings import database_url
 
     url, mailbox, _ = auth_env
     engine = make_engine(database_url(url))
@@ -116,7 +116,7 @@ def test_full_http_journey_requires_otp_and_revokes_old_session(auth_env):
 
     from fastapi.testclient import TestClient
 
-    from app.main import create_app
+    from AppMain.asgi import create_app
 
     url, mailbox, _ = auth_env
     with TestClient(create_app(url), base_url="http://localhost") as client:

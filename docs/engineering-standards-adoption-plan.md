@@ -1,8 +1,7 @@
 # Engineering standards adoption plan
 
-Drafted 2026-11-18. Status: Steps 1–3, the Step 4 transport slice, shared frontend
-ownership and application-shell ownership are complete. The Activity design
-handoff is committed; Step 4 backend entry/configuration work remains.
+Drafted 2026-11-18. Status: Steps 1–3 and all bounded Step 4 batches are complete.
+The Activity design handoff is committed; the Partner pilot remains Step 5.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -81,10 +80,10 @@ checks and review condition. The baseline inventory is:
 | Rule     | Baseline evidence and disposition                                                                                                                                                                                                                                                                            | Risk/check                                                                                                                                                            | Slice/status                                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | BE-001   | Standards are authoritative and linked from README, AGENTS and the engineering guide. Apply accepted rules only; keep product decisions and explicit adaptations.                                                                                                                                            | Prevent source examples from changing permissions, data or workflows. Review the matrix after every slice.                                                            | Step 2 compliant.                                                                                                     |
-| BE-002   | Current `app/main.py` and feature packages differ from the exact `AppMain` and responsibility folders. Adopt the target names with real resource owners only.                                                                                                                                                | Startup, imports and Alembic metadata can break during moves. Verify both launch paths and migration discovery.                                                       | Steps 4–7 pending.                                                                                                    |
+| BE-002   | Application entry and settings now have their exact `AppMain` owners; feature packages still differ from the final responsibility folders. Adopt remaining target names with real resource owners only.                                                                                                      | Startup, imports and Alembic metadata can break during moves. Verify both launch paths and migration discovery.                                                       | Step 4 entry/settings complete; resource ownership remains in Steps 5–7.                                              |
 | BE-003   | Current Python is typed and checked with Ruff/mypy. Retain Ruff/pyproject as the user-approved project tooling adaptation; use the standard naming/interface rules.                                                                                                                                          | A move must not hide mismatches behind `Any` or forwarding modules. Run Ruff/mypy and inspect dependency direction.                                                   | Approved adaptation; ongoing.                                                                                         |
 | BE-004   | Planning currently combines Pydantic input/output, scoped queries, projections and mutations in `planning/routes.py` and `core/service.py`. Split read/write serializers, actor-scoped queries and transaction-owning controllers. Keep SQLAlchemy models and database validation appropriate to PostgreSQL. | Reject server-owned input; preserve scoped list/detail/search/export/aggregate reads and atomic audit.                                                                | Partner pilot then Step 6.                                                                                            |
-| BE-005   | FastAPI composition is in `app/main.py`; several large routers mix resources. Move composition to `AppMain/asgi.py`, aggregate resource routers in `app/webapi/`, and keep declared output aligned.                                                                                                          | Update Docker/dev/CLI imports and OpenAPI together. Change each contract only with all consumers.                                                                     | Steps 4–6 pending.                                                                                                    |
+| BE-005   | FastAPI composition is in `AppMain/asgi.py`; several large routers still mix resources. Aggregate resource routers in `app/webapi/` during their paired slices and keep declared output aligned.                                                                                                             | Update Docker/dev/CLI imports and OpenAPI together. Change each contract only with all consumers.                                                                     | Step 4 composition move complete; resource routing remains in Steps 5–6.                                              |
 | BE-006   | Mail/provider adapters and scheduled commands currently live with feature owners. Move external clients to `xlib/` and real background/operational work to `tasks/` without adding queues or retries.                                                                                                        | Preserve one bounded mail attempt and keep network work outside transactions. Mock external work in ordinary tests.                                                   | Step 6 pending.                                                                                                       |
 | BE-007   | MJL auth already enforces server credentials, authorization and scoped sessions, but ownership differs from the standard layout. MJL invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                                                                  | Reorganize only after auth flow coverage; preserve revocation, abuse limits, cookies and CSRF.                                                                        | Approved product adaptation; Step 6 migration.                                                                        |
 | BE-008   | Retain PostgreSQL/SQLAlchemy/Alembic, uv/pyproject, Ruff and mypy as explicitly approved. Do not install MongoDB, Beanie or sapx or copy source-project versions.                                                                                                                                            | Verify locked dependencies and existing configured checks; no dependency-wide upgrade.                                                                                | Approved adaptation.                                                                                                  |
@@ -580,6 +579,41 @@ src/features/auth/session/page-catalog.test.js` passed 39 tests across the six
   `src/app/` paths with notes identifying the 2026-11-25 relocation. Re-review
   cleared the corrected candidate with no remaining blocking or medium finding.
 
+Backend entry/configuration ownership batch, 2026-11-26: the manifest script
+moved FastAPI composition to `AppMain/asgi.py` and environment-backed settings to
+`AppMain/settings.py`. All direct imports, Docker and development launch commands,
+Alembic configuration, mypy ownership and current setup/engineering references
+now use those owners. The database helper, resource routers and business modules
+remain in their existing packages for later resource slices. No API path, payload,
+database definition, authorization rule or business workflow changed.
+
+Candidate evidence:
+
+- The `backend-entry` manifest dry run confirmed both sources, free destinations
+  and unique mappings before the script applied `git mv`.
+- Direct imports and Uvicorn's importer resolved `AppMain.asgi:create_app`; a real
+  Uvicorn factory process reached `/api/health/ready` successfully against
+  disposable PostgreSQL 17.
+- On that database, `alembic upgrade head`, `alembic check` and `alembic current`
+  reached `0041_reviewer_finance` with no missing operation. The existing
+  SQLAlchemy warning about the `auth_user`/`pta_partner` metadata cycle remains.
+- The selected database and health run passed five tests. Its sixth test exposed
+  the existing OpenAPI validator rejection of a description attached to an
+  attachment media type; this batch did not change that schema. Two frontend
+  serving tests passed, and the selected auth/core collection found 80 tests.
+- Repository-wide Ruff checking, strict mypy over `AppMain` and `app`, targeted
+  formatting for every changed Python file, and `git diff --check` passed. The
+  repository-wide formatter still identifies two untouched pre-existing files:
+  `tests/execution/test_virement.py` and
+  `tests/planning/test_dashboard_reads.py`.
+- Two health selections without the disposable database fixture stopped making
+  progress and were interrupted; they are not reported as passes. The successful
+  PostgreSQL run and real startup check above are the affected runtime evidence.
+- Independent review reproduced direct import and Uvicorn target resolution,
+  Ruff, mypy, targeted formatting/lint, the two frontend-serving tests and the
+  live-reference scan. It found no remaining blocking or medium finding. The
+  reviewer did not recreate the disposable PostgreSQL evidence recorded above.
+
 ### Step 5 — Migrate the Partner pilot end to end
 
 Move Partner list/create/update into the final backend resource owners and the
@@ -761,7 +795,7 @@ close callback. Specification review reported no behavior finding.
 | Current-work commit checkpoint                     | Complete at `f6e65cd`; worktree was clean immediately after the commit.                                                                                                                                                                      |
 | Complete rule inventory and per-resource contracts | Baseline rule matrix and Partner pilot contract recorded; remaining resources are inventoried immediately before their slice.                                                                                                                |
 | Runtime baseline and migration compatibility       | Step 3 complete on disposable PostgreSQL. The 19-test baseline set, 5-test editable-date set, affected 2-test invariant rerun and exact `0038`→`0039` cutover are recorded above. Broad runs, skips and historical failures remain explicit. |
-| Application implementation                         | Baseline repairs, the Step 4 Axios transport and the independently reviewed shared frontend/application-shell ownership batches are complete. Backend structure and the Partner pilot remain.                                                |
+| Application implementation                         | Baseline repairs and the Step 4 Axios transport, shared frontend, application-shell and backend entry/settings batches are complete and independently reviewed. Resource structure and the Partner pilot remain.                             |
 | Earlier conversational plan review                 | Bounded review of supplied source excerpts; not direct repository or implementation review.                                                                                                                                                  |
 | Step 2 independent review                          | No blocking content finding from the exact candidate supplied to the reviewer. The reviewer lacked direct filesystem/tool access and could not independently rerun the reported checks.                                                      |
 | Step 3 independent review                          | Complete. The reviewer-cleared baseline repair is `3d58d3a`; the editable-date review found one integrity gap, then cleared the corrected candidate committed as `f6964f2`.                                                                  |

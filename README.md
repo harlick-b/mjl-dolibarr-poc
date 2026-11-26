@@ -245,17 +245,18 @@ this staging package unsuitable for production or important data.
 
 ## Find your way around
 
-| Location                                                                | Contents                                                                                               |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `backend/app/`                                                          | API and business logic: `auth`, `planning`, `partner_portal`, `audit`; shared infrastructure in `core` |
-| `backend/migrations/versions/`                                          | Ordered database migrations with descriptive filenames                                                 |
-| `backend/tests/`                                                        | Tests grouped by feature, with shared disposable fixtures in `conftest.py`                             |
-| `frontend/src/App/`                                                     | Routing, application setup and PWA updates                                                             |
-| `frontend/src/assets/`                                                  | Global styles and source-side visual assets                                                            |
-| `frontend/src/context/`, `frontend/src/hooks/`, `frontend/src/helpers/` | Shared providers, hooks and non-visual helpers                                                         |
-| `frontend/src/features/`                                                | Business screens and their unit tests                                                                  |
-| `frontend/src/shared/`                                                  | Reusable UI controls and primitive helpers                                                             |
-| `frontend/e2e/`                                                         | Browser journeys grouped by feature                                                                    |
+| Location                                                                | Contents                                                                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `backend/AppMain/`                                                      | FastAPI application composition and environment-backed settings                                           |
+| `backend/app/`                                                          | API and business logic: `auth`, `planning`, `partner_portal`, `audit`; remaining infrastructure in `core` |
+| `backend/migrations/versions/`                                          | Ordered database migrations with descriptive filenames                                                    |
+| `backend/tests/`                                                        | Tests grouped by feature, with shared disposable fixtures in `conftest.py`                                |
+| `frontend/src/App/`                                                     | Routing, application setup and PWA updates                                                                |
+| `frontend/src/assets/`                                                  | Global styles and source-side visual assets                                                               |
+| `frontend/src/context/`, `frontend/src/hooks/`, `frontend/src/helpers/` | Shared providers, hooks and non-visual helpers                                                            |
+| `frontend/src/features/`                                                | Business screens and their unit tests                                                                     |
+| `frontend/src/shared/`                                                  | Reusable UI controls and primitive helpers                                                                |
+| `frontend/e2e/`                                                         | Browser journeys grouped by feature                                                                       |
 
 Package-root files configure dependencies, builds, linting and tests. Keep
 migration revision IDs and parent links unchanged when reorganizing files.
@@ -277,7 +278,7 @@ Backend checks:
 ```bash
 (cd backend && uv run ruff check .)
 (cd backend && uv run ruff format --check .)
-(cd backend && uv run mypy app)
+(cd backend && uv run mypy AppMain app)
 ```
 
 Backend integration tests need a **separate, disposable PostgreSQL database**

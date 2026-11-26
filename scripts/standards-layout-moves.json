@@ -50,5 +50,15 @@
       "source": "frontend/src/app/tailwind.css",
       "destination": "frontend/src/assets/tailwind.css"
     }
+  ],
+  "backend-entry": [
+    {
+      "source": "backend/app/main.py",
+      "destination": "backend/AppMain/asgi.py"
+    },
+    {
+      "source": "backend/app/core/config.py",
+      "destination": "backend/AppMain/settings.py"
+    }
   ]
 }

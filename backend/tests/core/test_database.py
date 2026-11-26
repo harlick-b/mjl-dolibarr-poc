@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from app.core.config import database_url
 from app.core.database import get_session, make_engine
-from app.main import create_app
+from AppMain.asgi import create_app
+from AppMain.settings import database_url
 
 
 @pytest.fixture

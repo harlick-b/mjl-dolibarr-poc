@@ -19,7 +19,6 @@ from app.auth.models import User
 from app.auth.policy import load_policy
 from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError, AuthService
-from app.core.config import database_url
 from app.core.database import make_engine
 from app.planning.core.models import (
     Activity,
@@ -42,6 +41,7 @@ from app.planning.core.service import (
 )
 from app.planning.notifications.financial_notifications import REQUEST_MODELS
 from app.planning.notifications.notification_delivery import attempt_notification_email
+from AppMain.settings import database_url
 
 router = APIRouter(
     prefix="/api/v1",

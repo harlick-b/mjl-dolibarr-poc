@@ -3,7 +3,7 @@ from pathlib import Path
 
 import httpx
 
-from app.main import create_app
+from AppMain.asgi import create_app
 
 
 def test_staging_http_surface_serves_frontend_routes_without_capturing_api(

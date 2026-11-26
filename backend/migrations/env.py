@@ -1,9 +1,9 @@
 from alembic import context
 
 from app.auth.models import Base
-from app.core.config import database_url
 from app.core.database import make_engine
 from app.planning.core import models as planning_models  # noqa: F401
+from AppMain.settings import database_url
 
 metadata = Base.metadata
 

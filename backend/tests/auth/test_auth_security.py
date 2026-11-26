@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.auth.service import AuthError, AuthService
-from app.main import create_app
+from AppMain.asgi import create_app
 
 PASSWORD = "Synthetic!93"
 EMAIL = "first@example.test"

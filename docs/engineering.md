@@ -53,9 +53,11 @@ layout before the code reaches it.
 
 ```text
 backend/
+  AppMain/
+    asgi.py                 # FastAPI composition and middleware
+    settings.py             # Environment-backed application settings
   app/
-    main.py                 # FastAPI composition and middleware
-    core/                   # Configuration, database and health endpoints
+    core/                   # Database, frontend serving and health endpoints
     auth/                   # Authentication, access administration and mail
       templates/            # HTML/plain-text mail resources
     planning/               # PTA routes plus responsibility packages
@@ -112,9 +114,9 @@ Page/control translations live in `src/locales/fr/`, named for their consumer;
 Feature tests live beside their frontend feature; cross-feature and PWA tests
 live with application composition. Import another folder through the existing
 `@/` alias, and use relative imports within a folder. Shared code does not import
-feature screens. Backend imports use explicit `app.<module>` paths. No forwarding
+feature screens. Backend imports use explicit package paths. No forwarding
 modules or barrel re-exports are needed just to preserve former file locations.
-Application/CLI entry points remain `app.main:create_app`, `app.auth.bootstrap`,
+Application/CLI entry points remain `AppMain.asgi:create_app`, `app.auth.bootstrap`,
 `app.planning.core.provision` and `app.planning.notifications.reminders`.
 
 Backend tests import shared helpers through explicit `tests.<group>` paths;

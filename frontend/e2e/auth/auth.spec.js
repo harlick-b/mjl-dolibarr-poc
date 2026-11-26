@@ -194,7 +194,7 @@ function databaseFixture(source) {
       container,
       'python',
       '-c',
-      `from app.core.config import database_url\nfrom app.core.database import make_engine\nfrom sqlalchemy import text\nengine=make_engine(database_url())\nwith engine.begin() as db:\n ${source}`,
+      `from AppMain.settings import database_url\nfrom app.core.database import make_engine\nfrom sqlalchemy import text\nengine=make_engine(database_url())\nwith engine.begin() as db:\n ${source}`,
     ],
     { encoding: 'utf8' },
   )

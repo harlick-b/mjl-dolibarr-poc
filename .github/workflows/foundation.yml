@@ -85,7 +85,7 @@ jobs:
         run: |
           docker compose exec -T backend ruff check .
           docker compose exec -T backend ruff format --check .
-          docker compose exec -T backend mypy app
+          docker compose exec -T backend mypy AppMain app
           docker compose exec -T backend sh -c 'TEST_DATABASE_URL="$DATABASE_URL" pytest -q'
       - name: Browser integration and PWA
         working-directory: frontend

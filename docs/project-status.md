@@ -2808,3 +2808,26 @@ batch changes frontend ownership only. Independent review found no implementatio
 route, PWA, design or business defect. It required three dated test commands to
 retain their original paths and gain explicit relocation notes. Re-review cleared
 the corrected batch with no remaining blocking or medium finding.
+
+### Backend application entry and settings ownership — 2026-11-26
+
+FastAPI composition now lives in `backend/AppMain/asgi.py`, and environment-backed
+settings live in `backend/AppMain/settings.py`. Runtime imports, Docker and local
+development launch commands, Alembic, CI typing and current setup guidance moved
+with those owners. Database infrastructure and resource modules stay in their
+existing packages until their paired resource slices. This relocation changes no
+API, database definition, authorization rule, business workflow or Activity UI.
+
+The two-file manifest dry run and move passed. Direct import resolution, strict
+mypy and repository-wide Ruff checking passed. Targeted formatting passed; the
+full formatter still names two untouched pre-existing files. Disposable
+PostgreSQL 17 reached Alembic head `0041_reviewer_finance`, reported no missing
+operation, and served `/api/health/ready` through a real Uvicorn factory process.
+The selected database/health run passed five tests and exposed one existing
+OpenAPI validator failure in an attachment media-type description; two frontend
+serving tests passed and the selected core/auth collection found 80 tests. Two
+selections attempted without the disposable database fixture stopped making
+progress and were interrupted, so they are not reported as passes. Independent
+review reproduced direct import and Uvicorn target resolution plus the static,
+frontend-serving and live-reference checks, and found no blocking or medium
+finding. It did not recreate the disposable PostgreSQL evidence.

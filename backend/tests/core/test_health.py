@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.main import create_app
+from AppMain.asgi import create_app
 
 
 def test_liveness_is_independent_of_postgresql(monkeypatch):

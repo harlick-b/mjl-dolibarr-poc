@@ -52,7 +52,7 @@ trap stop_services EXIT INT TERM
 echo "Starting API on http://127.0.0.1:${MJL_BACKEND_PORT}..."
 (
   cd "$project_root/backend"
-  exec uv run uvicorn app.main:create_app --factory --reload \
+  exec uv run uvicorn AppMain.asgi:create_app --factory --reload \
     --host 127.0.0.1 --port "$MJL_BACKEND_PORT" \
     --no-proxy-headers --no-access-log
 ) &

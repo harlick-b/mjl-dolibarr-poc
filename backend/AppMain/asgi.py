@@ -20,7 +20,6 @@ from app.auth.models import Context
 from app.auth.policy import load_policy
 from app.auth.routes import router as auth_router
 from app.auth.service import AuthError, AuthService, digest, request_id
-from app.core.config import database_url as read_database_url
 from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
@@ -40,6 +39,7 @@ from app.planning.operations.execution import router as execution_router
 from app.planning.operations.fiche import router as fiche_router
 from app.planning.reports.annual_export import router as annual_export_router
 from app.planning.routes import router as planning_router
+from AppMain.settings import database_url as read_database_url
 
 
 def create_app(
