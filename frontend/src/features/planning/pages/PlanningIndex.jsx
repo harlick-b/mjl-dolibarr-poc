@@ -1,8 +1,7 @@
 import { Urls } from '@/data/Urls'
 import { useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import useAPI from '@/hooks/useAPI'
 import { useAccess } from '@/features/auth/session/access-verification'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
 import { Button } from '@/shared/ui/button'
@@ -15,24 +14,11 @@ import { RetryableError } from '@/shared/ui/RetryableError'
 import { formatXof } from '@/shared/lib/format'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { strings } from '@/locales/fr/PlanningView'
+import { usePTAList } from '@/hooks/usePTAs'
 
 export function PlanningIndex() {
-  const { api } = useAPI()
   const client = useQueryClient()
   const [denied, setDenied] = useState(false)
-  const read = async (path, signal) => {
-    try {
-      return await api.request(path, { signal })
-    } catch (error) {
-      if ([403, 404].includes(error.status)) {
-        setDenied(true)
-        setOpen(false)
-        void client.cancelQueries({ queryKey: ['planning'] })
-        client.removeQueries({ queryKey: ['planning'] })
-      }
-      throw error
-    }
-  }
   const { user, can } = useAccess()
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
@@ -41,16 +27,19 @@ export function PlanningIndex() {
   const cursor =
     cursorState.scope === (search.project || '') ? cursorState.value : ''
   const ptaOpener = useRef(null)
-  const path = search.project ? `/projects/${search.project}/ptas` : '/ptas'
-  const ptas = useQuery({
+  const ptas = usePTAList({
+    userId: user.id,
+    projectId: search.project || '',
+    cursor,
     enabled: !denied,
-    queryKey: ['planning', user.id, 'pta-index', search.project, cursor],
-    queryFn: ({ signal }) =>
-      read(
-        `/api/v1${path}${cursor ? '?cursor=' + encodeURIComponent(cursor) : ''}`,
-        signal,
-      ),
+    onDenied: () => {
+      setDenied(true)
+      setOpen(false)
+      void client.cancelQueries({ queryKey: ['planning', user.id] })
+      client.removeQueries({ queryKey: ['planning', user.id] })
+    },
   })
+  const path = search.project ? `/projects/${search.project}/ptas/` : '/ptas/'
   const move = (link) =>
     setCursorState({
       scope: search.project || '',
@@ -87,7 +76,7 @@ export function PlanningIndex() {
         <RetryableError onRetry={() => ptas.refetch()}>
           {strings.unavailablePlanning}
         </RetryableError>
-      ) : !ptas.data.data.length ? (
+      ) : !ptas.data.length ? (
         <EmptyTable
           kind="ptas"
           columns={[
@@ -118,7 +107,7 @@ export function PlanningIndex() {
               </tr>
             </thead>
             <tbody>
-              {ptas.data.data.map((row) => (
+              {ptas.data.map((row) => (
                 <tr
                   key={row.id}
                   className="border-b border-border align-top last:border-0"

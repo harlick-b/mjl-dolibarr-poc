@@ -40,7 +40,13 @@ from app.planning.core.models import (
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import CONTEXT, Cursor, page_rows
+from app.planning.core.service import (
+    CONTEXT,
+    Cursor,
+    cutoff_value,
+    locked_read,
+    page_rows,
+)
 from app.planning.core.task_hierarchy import (
     activity_progress,
     format_percentage,
@@ -51,8 +57,6 @@ from app.planning.reports import annual_export as annual_csv
 from app.planning.routes import (
     MUTATION_HEADERS,
     annual_metrics_data,
-    cutoff_value,
-    locked_read,
 )
 
 router = APIRouter(

@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import json
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, cast
 from urllib.parse import urlencode
 from uuid import UUID
@@ -51,6 +51,24 @@ def principal(
 
 def locked_mutation(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+
+
+def locked_read(db: Session) -> None:
+    db.execute(text("SELECT pg_advisory_xact_lock_shared(1843201)"))
+
+
+def cutoff_value(db: Session, raw: str | None) -> datetime:
+    now = db.scalar(select(func.statement_timestamp()))
+    assert isinstance(now, datetime)
+    if raw is None:
+        return now
+    try:
+        cutoff = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        raise AuthError(422, "as_of_invalid") from None
+    if cutoff.tzinfo is None or cutoff.astimezone(UTC) > now.astimezone(UTC):
+        raise AuthError(422, "as_of_invalid")
+    return cutoff.astimezone(UTC)
 
 
 def get_activity(

@@ -66,7 +66,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
     if today.year != 2027:
         response = post(
             planning["supervisor"],
-            f"/api/v1/projects/{project['id']}/ptas",
+            f"/api/v1/projects/{project['id']}/ptas/",
             {"year": today.year, "name": f"PTA {today.year}"},
         )
         assert response.status_code in (201, 409), response.text
@@ -190,7 +190,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     if today.year != 2027:
         pta = post(
             planning["supervisor"],
-            f"/api/v1/projects/{project['id']}/ptas",
+            f"/api/v1/projects/{project['id']}/ptas/",
             {"year": today.year, "name": f"PTA {today.year}"},
         )
         assert pta.status_code == 201, pta.text
@@ -741,7 +741,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     if today.year != 2027:
         pta = post(
             planning["supervisor"],
-            f"/api/v1/projects/{project['id']}/ptas",
+            f"/api/v1/projects/{project['id']}/ptas/",
             {"year": today.year, "name": f"PTA {today.year}"},
         )
         assert pta.status_code in (201, 409), pta.text

@@ -6,6 +6,32 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## PTA standards slice — 2026-11-26
+
+Annual PTA metadata now has dedicated API router, query, controller and serializer
+owners. Its canonical contract is `GET /api/v1/ptas/`,
+`GET/POST /api/v1/projects/{project_id}/ptas/`,
+`GET /api/v1/projects/{project_id}/ptas/{year}/` and
+`PUT /api/v1/ptas/{id}/`. Planning, Dashboard/Execution and the PTA metadata modal
+use one Axios/Query hook and retain cursor metadata and denied-selection cleanup.
+
+Business behavior and the completed visual design are unchanged. A Project has at
+most one PTA per year; Project/year are immutable; an active Project is required
+for creation; Supervisor and final Validator create or edit; all internal business
+roles read; Admin remains denied; stale versions conflict; and mutations keep
+their audit write in the same transaction. Activities and all execution, finance,
+metric, report and Partner-portal routes remain under their existing owners. The
+shared SQLAlchemy mapping remains in the Planning aggregate.
+
+Seven focused disposable-PostgreSQL checks, one PTA hook cache-isolation check,
+four Dashboard cache checks and eight PTA metadata checks passed. Ruff, strict
+mypy, ESLint, Prettier and the production build passed. The broad runs retain four existing backend fixture/OpenAPI gaps and
+three design-era PTA-heading assertions; the focused Chromium metadata journey
+also stops on that same heading assertion. Exact commands and results are recorded
+in the adoption plan. Separate specification and standards reviewers cleared the
+corrected candidate after canonical caller, transfer URL, scoped-cache cleanup and
+evidence-record fixes. No blocking or medium review finding remains.
+
 ## Projects standards slice — 2026-11-26
 
 The internal Project catalog now has dedicated API router, query, controller and

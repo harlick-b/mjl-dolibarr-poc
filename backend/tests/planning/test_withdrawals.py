@@ -101,7 +101,7 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
     approved = assigned.json()
     revision = request_withdrawal(planning, approved)
     project_id = revision["snapshot"]["project"]["id"]
-    pending_total = planning["agent"].get(f"/api/v1/projects/{project_id}/ptas/2027")
+    pending_total = planning["agent"].get(f"/api/v1/projects/{project_id}/ptas/2027/")
     assert pending_total.status_code == 200, pending_total.text
     assert pending_total.json()["approved_plan"] == {
         "as_of": pending_total.json()["approved_plan"]["as_of"],
@@ -139,7 +139,7 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
         ).one()
     assert ended.ended_at is not None
     assert ended.ended_by_id is not None
-    final_total = planning["agent"].get(f"/api/v1/projects/{project_id}/ptas/2027")
+    final_total = planning["agent"].get(f"/api/v1/projects/{project_id}/ptas/2027/")
     assert final_total.status_code == 200, final_total.text
     assert final_total.json()["summary"]["activities"] == 0
     assert final_total.json()["summary"]["approved_allocation"] == "0"
@@ -152,7 +152,7 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
     assert final_total.json()["approved_plan"]["activity_count"] == 0
     assert final_total.json()["approved_plan"]["allocation"] == "0"
     historical_total = planning["agent"].get(
-        f"/api/v1/projects/{project_id}/ptas/2027",
+        f"/api/v1/projects/{project_id}/ptas/2027/",
         params={"as_of": revision["submitted_at"]},
     )
     assert historical_total.status_code == 200, historical_total.text
@@ -258,7 +258,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
     initial_total = (
         planning["agent"]
         .get(
-            f"/api/v1/projects/{project_id}/ptas/2027",
+            f"/api/v1/projects/{project_id}/ptas/2027/",
             params={"as_of": initial_effective_at.isoformat()},
         )
         .json()["approved_plan"]
@@ -266,14 +266,14 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
     amended_total = (
         planning["agent"]
         .get(
-            f"/api/v1/projects/{project_id}/ptas/2027",
+            f"/api/v1/projects/{project_id}/ptas/2027/",
             params={"as_of": amendment_effective_at.isoformat()},
         )
         .json()["approved_plan"]
     )
     current_total = (
         planning["agent"]
-        .get(f"/api/v1/projects/{project_id}/ptas/2027")
+        .get(f"/api/v1/projects/{project_id}/ptas/2027/")
         .json()["approved_plan"]
     )
     assert initial_total["allocation"] == "300000"
@@ -282,7 +282,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
 
     for invalid in ("2027-01-01T00:00:00", "2999-01-01T00:00:00+00:00", "bad"):
         response = planning["agent"].get(
-            f"/api/v1/projects/{project_id}/ptas/2027", params={"as_of": invalid}
+            f"/api/v1/projects/{project_id}/ptas/2027/", params={"as_of": invalid}
         )
         assert response.status_code == 422
 
@@ -1421,7 +1421,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
             {"id": approved["id"]},
         )
     paths = {
-        "context": f"/api/v1/projects/{project_id}/ptas/2027",
+        "context": f"/api/v1/projects/{project_id}/ptas/2027/",
         "list": f"/api/v1/ptas/{approved['pta_id']}/activities",
         "detail": f"/api/v1/activities/{approved['id']}",
         "history": f"/api/v1/activities/{approved['id']}/revisions",

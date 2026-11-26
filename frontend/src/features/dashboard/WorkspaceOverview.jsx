@@ -21,6 +21,7 @@ import { activityLocationForModule } from '@/shared/lib/activity-navigation'
 import { strings } from '@/locales/fr/WorkspaceOverview'
 import { useState } from 'react'
 import { useScopedPagination } from '@/shared/hooks/useScopedPagination'
+import { usePTAList } from '@/hooks/usePTAs'
 
 async function findPlanningSelection({
   api,
@@ -48,14 +49,17 @@ async function findPlanningSelection({
       }
       const executionData = { queryKey: ['execution', userId] }
       const projectData = { queryKey: [ApiUrls.projects, userId] }
+      const ptaData = { queryKey: [ApiUrls.ptas, userId] }
       await Promise.all([
         client.cancelQueries(planningData),
         client.cancelQueries(executionData),
         client.cancelQueries(projectData),
+        client.cancelQueries(ptaData),
       ])
       client.removeQueries(planningData)
       client.removeQueries(executionData)
       client.removeQueries(projectData)
+      client.removeQueries(ptaData)
     }
     throw error
   }
@@ -223,16 +227,14 @@ function BusinessOverview({ screen, user }) {
     ? projectOnPage || selectedProjectQuery.data
     : projects.data?.[0]
   const [ptaCursor, setPtaCursor] = useScopedPagination(project?.id || '', '')
-  const ptas = useQuery({
-    queryKey: ['planning', user.id, 'ptas', project?.id, ptaCursor],
-    queryFn: ({ signal }) =>
-      api.request(
-        `/api/v1/projects/${project.id}/ptas${ptaCursor ? `?cursor=${encodeURIComponent(ptaCursor)}` : ''}`,
-        { signal },
-      ),
+  const ptas = usePTAList({
+    userId: user.id,
+    projectId: project?.id,
+    cursor: ptaCursor,
     enabled: Boolean(!selectionDenied && project),
+    onDenied: () => setSelectionDenied(true),
   })
-  const ptaOnPage = ptas.data?.data.find((row) => row.id === selectedPta)
+  const ptaOnPage = ptas.data?.find((row) => row.id === selectedPta)
   const selectedPtaKey = [
     'planning',
     user.id,
@@ -250,7 +252,7 @@ function BusinessOverview({ screen, user }) {
         resolverQueryKey: selectedPtaKey,
         onDenied: () => setSelectionDenied(true),
         onResolved: () => setSelectionDenied(false),
-        path: `/projects/${project.id}/ptas`,
+        path: `/projects/${project.id}/ptas/`,
         id: selectedPta,
         signal,
         firstPage: ptaCursor ? undefined : ptas.data,
@@ -260,9 +262,7 @@ function BusinessOverview({ screen, user }) {
     ),
     retry: false,
   })
-  const pta = selectedPta
-    ? ptaOnPage || selectedPtaQuery.data
-    : ptas.data?.data[0]
+  const pta = selectedPta ? ptaOnPage || selectedPtaQuery.data : ptas.data?.[0]
   const metrics = useQuery({
     queryKey: ['planning', user.id, 'pta-dashboard', pta?.id],
     queryFn: ({ signal }) =>
@@ -390,10 +390,10 @@ function BusinessOverview({ screen, user }) {
                 }
               >
                 {!pta && <option value="">{strings.selectPta}</option>}
-                {pta && !ptas.data?.data.some((row) => row.id === pta.id) && (
+                {pta && !ptas.data?.some((row) => row.id === pta.id) && (
                   <option value={pta.id}>{pta.year}</option>
                 )}
-                {ptas.data?.data.map((row) => (
+                {ptas.data?.map((row) => (
                   <option key={row.id} value={row.id}>
                     {row.year}
                   </option>
@@ -467,7 +467,7 @@ function BusinessOverview({ screen, user }) {
                     value={pta.id}
                     onChange={(event) => change({ pta: event.target.value })}
                   >
-                    {ptas.data.data.map((row) => (
+                    {ptas.data.map((row) => (
                       <option key={row.id} value={row.id}>
                         {row.year}
                       </option>
@@ -514,7 +514,7 @@ function BusinessOverview({ screen, user }) {
           <CursorButtons
             result={ptas.data}
             busy={ptas.isFetching}
-            path={`/projects/${project.id}/ptas`}
+            path={`/projects/${project.id}/ptas/`}
             onMove={(cursor) => {
               change({ ptaCursor: cursor, pta: '', cursor: '' })
             }}

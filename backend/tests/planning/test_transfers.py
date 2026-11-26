@@ -41,7 +41,7 @@ def approved_activity(clients):
     activity = assign_agents(clients, activity, clients["agent"], clients["agent2"])
     created = post(
         clients["supervisor"],
-        f"/api/v1/projects/{activity['project_id']}/ptas",
+        f"/api/v1/projects/{activity['project_id']}/ptas/",
         {"year": 2028, "name": "PTA 2028"},
     )
     assert created.status_code == 201, created.text
@@ -49,9 +49,9 @@ def approved_activity(clients):
 
 
 def request_transfer(clients, approved, *, start="2028-02-01", end="2028-08-31"):
-    path = f"/api/v1/projects/{approved['project_id']}/ptas"
+    path = f"/api/v1/projects/{approved['project_id']}/ptas/"
     year = int(start[:4])
-    if clients["supervisor"].get(f"{path}/{year}").json()["pta"] is None:
+    if clients["supervisor"].get(f"{path}{year}/").json()["pta"] is None:
         created = post(
             clients["supervisor"], path, {"year": year, "name": f"Programme {year}"}
         )
@@ -386,11 +386,11 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
 
     pending = request_transfer(planning, amended)
     pending_source = planning["agent"].get(
-        f"/api/v1/projects/{project['id']}/ptas/2027"
+        f"/api/v1/projects/{project['id']}/ptas/2027/"
     )
     assert pending_source.json()["approved_plan"]["allocation"] == "120"
     pending_target = planning["agent"].get(
-        f"/api/v1/projects/{project['id']}/ptas/2028"
+        f"/api/v1/projects/{project['id']}/ptas/2028/"
     )
     assert pending_target.status_code == 200
     assert pending_target.json()["approved_plan"]["allocation"] == "0"
@@ -417,8 +417,8 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
             ),
             {"id": moved["approved_revision_id"]},
         )
-    source_path = f"/api/v1/projects/{project['id']}/ptas/2027"
-    target_path = f"/api/v1/projects/{project['id']}/ptas/2028"
+    source_path = f"/api/v1/projects/{project['id']}/ptas/2027/"
+    target_path = f"/api/v1/projects/{project['id']}/ptas/2028/"
 
     def total(path, instant=None):
         response = planning["agent"].get(
@@ -645,7 +645,7 @@ def test_database_rejects_placement_change_without_transfer(planning):
     approved, _operation_type = approved_activity(planning)
     target_pta_id = (
         planning["agent"]
-        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028")
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
         .json()["pta"]["id"]
     )
     with Session(planning["auth"].engine) as db:
@@ -956,7 +956,7 @@ def test_transfer_activation_and_public_annual_reads_are_coherent(
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     paths = {
-        "context": f"/api/v1/projects/{approved['project_id']}/ptas/2027",
+        "context": f"/api/v1/projects/{approved['project_id']}/ptas/2027/",
         "list": f"/api/v1/ptas/{approved['pta_id']}/activities",
     }
     reader = TestClient(planning["admin"].app, base_url="http://localhost")

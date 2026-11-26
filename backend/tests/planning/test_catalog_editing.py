@@ -77,7 +77,7 @@ def test_planning_projections_are_complete_filtered_and_internal(planning):
     )
     assert activity.status_code == 201, activity.text
     item = activity.json()
-    index = planning["validator"].get("/api/v1/ptas")
+    index = planning["validator"].get("/api/v1/ptas/")
     assert index.status_code == 200, index.text
     row = index.json()["data"][0]
     assert row["summary"] == {
@@ -102,7 +102,7 @@ def test_planning_projections_are_complete_filtered_and_internal(planning):
         planning["agent"].get(path, params={"state": "approved"}).json()["count"] == 0
     )
     assert planning["agent"].get(path, params={"state": "invented"}).status_code == 422
-    assert planning["admin"].get("/api/v1/ptas").status_code == 403
+    assert planning["admin"].get("/api/v1/ptas/").status_code == 403
 
 
 def test_pta_page_summary_query_count_does_not_grow_with_rows(planning):
@@ -136,11 +136,11 @@ def test_pta_page_summary_query_count_does_not_grow_with_rows(planning):
     engine = planning["auth"].engine
     event.listen(engine, "before_cursor_execute", record)
     try:
-        small = planning["validator"].get("/api/v1/ptas?limit=1")
+        small = planning["validator"].get("/api/v1/ptas/?limit=1")
         assert small.status_code == 200, small.text
         small_count = len(statements)
         statements.clear()
-        full = planning["validator"].get("/api/v1/ptas?limit=100")
+        full = planning["validator"].get("/api/v1/ptas/?limit=100")
         assert full.status_code == 200, full.text
         assert len(statements) == small_count
         assert full.json()["count"] == 3

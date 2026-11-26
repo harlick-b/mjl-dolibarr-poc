@@ -1,0 +1,98 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyCookie
+
+from app.auth.dto import ErrorResponse
+from app.auth.routes import Auth, evidence
+from app.controllers.ptas import create_pta, update_pta
+from app.core.pagination import list_args
+from app.query.ptas import list_ptas, retrieve_pta_context
+from app.serializers.ptas import (
+    PTAContextRead,
+    PTACreate,
+    PTAList,
+    PTARead,
+    PTAUpdate,
+)
+from app.webapi.contracts import MUTATION_HEADERS
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["PTAs"],
+    dependencies=[
+        Depends(
+            APIKeyCookie(name="mjl_local", scheme_name="LocalSession", auto_error=False)
+        ),
+        Depends(
+            APIKeyCookie(
+                name="__Host-mjl", scheme_name="SecureSession", auto_error=False
+            )
+        ),
+    ],
+    responses={
+        status: {"model": ErrorResponse}
+        for status in (401, 403, 404, 409, 422, 429, 503)
+    },
+)
+
+
+@router.get("/ptas/", response_model=PTAList)
+def listing(
+    request: Request,
+    auth: Auth,
+    args: Annotated[tuple[int, str | None], Depends(list_args)],
+) -> dict[str, object]:
+    return list_ptas(auth, evidence(request, auth)[0], *args)
+
+
+@router.get("/projects/{identifier}/ptas/", response_model=PTAList)
+def project_listing(
+    identifier: str,
+    request: Request,
+    auth: Auth,
+    args: Annotated[tuple[int, str | None], Depends(list_args)],
+) -> dict[str, object]:
+    return list_ptas(auth, evidence(request, auth)[0], *args, project_id=identifier)
+
+
+@router.post(
+    "/projects/{identifier}/ptas/",
+    status_code=201,
+    response_model=PTARead,
+    openapi_extra=MUTATION_HEADERS,
+)
+def create(
+    identifier: str, body: PTACreate, request: Request, auth: Auth
+) -> JSONResponse:
+    payload = create_pta(auth, evidence(request, auth), identifier, body)
+    response = JSONResponse(payload, status_code=201)
+    response.headers["Location"] = (
+        f"{auth.policy.origin}/api/v1/projects/{identifier}/ptas/{body.year}/"
+    )
+    return response
+
+
+@router.put(
+    "/ptas/{identifier}/",
+    response_model=PTARead,
+    openapi_extra=MUTATION_HEADERS,
+)
+def update(
+    identifier: str, body: PTAUpdate, request: Request, auth: Auth
+) -> dict[str, object]:
+    return update_pta(auth, evidence(request, auth), identifier, body)
+
+
+@router.get("/projects/{identifier}/ptas/{year}/", response_model=PTAContextRead)
+def retrieve_context(
+    identifier: str,
+    year: int,
+    request: Request,
+    auth: Auth,
+    as_of: Annotated[str | None, Query()] = None,
+) -> dict[str, object]:
+    return retrieve_pta_context(
+        auth, evidence(request, auth)[0], identifier, year, as_of
+    )

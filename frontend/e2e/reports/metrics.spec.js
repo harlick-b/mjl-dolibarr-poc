@@ -25,7 +25,7 @@ test('current annual metrics remain visible on desktop and mobile', async ({
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path === '/api/v1/projects/project-1/ptas/2027')
+    if (path === '/api/v1/projects/project-1/ptas/2027/')
       return route.fulfill({
         json: {
           project: {

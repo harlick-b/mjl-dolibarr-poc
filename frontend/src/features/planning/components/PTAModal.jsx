@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import useAPI from '@/hooks/useAPI'
 import { ApiUrls } from '@/data/ApiUrls'
 import { useSessionQuery } from '@/features/auth/session/SessionProvider'
+import { ptaContextUrl, usePTAMutation } from '@/hooks/usePTAs'
 import { sessionKey } from '@/features/auth/session/auth'
 import { Modal } from '@/shared/ui/BusinessModal'
 import { BusinessForm } from '@/shared/ui/BusinessForm'
@@ -80,25 +81,9 @@ export function PTAModal({
       client.invalidateQueries({ queryKey: ['planning', session.user.id] }),
       client.invalidateQueries({ queryKey: ['audit-history'] }),
     ])
-  const save = useMutation({
-    retry: false,
-    meta: { localError: true },
-    mutationFn: async () => {
-      return api.request(
-        pta ? `/api/v1/ptas/${pta.id}` : `/api/v1/projects/${current.id}/ptas`,
-        {
-          method: pta ? 'PATCH' : 'POST',
-          csrf: session.csrf,
-          body: {
-            name: name.trim(),
-            description: description.trim() || null,
-            ...(pta
-              ? { expected_version: pta.version }
-              : { year: Number(year) }),
-          },
-        },
-      )
-    },
+  const save = usePTAMutation({
+    userId: session.user.id,
+    csrf: session.csrf,
     onSuccess: async (result) => {
       if (!sameSession()) return
       await refreshSaved()
@@ -132,7 +117,7 @@ export function PTAModal({
             ],
             staleTime: 0,
             queryFn: ({ signal }) =>
-              api.request(`/api/v1/projects/${projectId}/ptas/${year}`, {
+              api.request(ptaContextUrl(projectId, year), {
                 signal,
               }),
           })
@@ -186,7 +171,19 @@ export function PTAModal({
       <Panel
         as={BusinessForm}
         className="rounded-none border-0 [&_textarea]:min-h-22"
-        onSubmit={() => save.mutateAsync()}
+        onSubmit={() =>
+          save.save({
+            ptaId: pta?.id,
+            projectId: current?.id,
+            payload: {
+              name: name.trim(),
+              description: description.trim() || null,
+              ...(pta
+                ? { expected_version: pta.version }
+                : { year: Number(year) }),
+            },
+          })
+        }
       >
         {pta ? (
           <div className="grid grid-cols-2 gap-6 text-sm">

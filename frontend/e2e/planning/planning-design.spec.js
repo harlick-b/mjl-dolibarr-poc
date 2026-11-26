@@ -99,9 +99,9 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         expires_at: new Date(Date.now() + 3600000).toISOString(),
       }
     else if (
-      ['POST', 'PATCH'].includes(route.request().method()) &&
-      (path === '/api/v1/projects/project-1/ptas' ||
-        path === '/api/v1/ptas/pta-1')
+      ['POST', 'PUT'].includes(route.request().method()) &&
+      (path === '/api/v1/projects/project-1/ptas/' ||
+        path === '/api/v1/ptas/pta-1/')
     ) {
       pta = {
         ...pta,
@@ -127,8 +127,8 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         ],
       }
     else if (
-      path === '/api/v1/ptas' ||
-      path === '/api/v1/projects/project-1/ptas'
+      path === '/api/v1/ptas/' ||
+      path === '/api/v1/projects/project-1/ptas/'
     )
       json = {
         ...empty,

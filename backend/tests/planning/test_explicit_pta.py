@@ -1,6 +1,6 @@
 from tests.planning.test_planning import admin as admin
-from tests.planning.test_planning import patch, post, put, references
 from tests.planning.test_planning import planning as planning
+from tests.planning.test_planning import post, put, references
 
 
 def test_project_without_pta_returns_an_empty_collection(planning):
@@ -12,7 +12,7 @@ def test_project_without_pta_returns_an_empty_collection(planning):
         {"partner_id": partner["id"], "name": "Projet sans PTA"},
     ).json()
 
-    response = validator.get(f"/api/v1/projects/{project['id']}/ptas")
+    response = validator.get(f"/api/v1/projects/{project['id']}/ptas/")
 
     assert response.status_code == 200, response.text
     assert response.json() == {
@@ -26,7 +26,7 @@ def test_project_without_pta_returns_an_empty_collection(planning):
 
 def test_pta_created_before_activity_and_metadata_editing(planning):
     _, _, project = references(planning)
-    path = f"/api/v1/projects/{project['id']}/ptas"
+    path = f"/api/v1/projects/{project['id']}/ptas/"
     body = {
         "year": 2029,
         "name": "Planification 2029",
@@ -38,9 +38,9 @@ def test_pta_created_before_activity_and_metadata_editing(planning):
     pta = created.json()
     assert pta["name"] == body["name"]
     assert post(planning["validator"], path, body).status_code == 409
-    changed = patch(
+    changed = put(
         planning["validator"],
-        f"/api/v1/ptas/{pta['id']}",
+        f"/api/v1/ptas/{pta['id']}/",
         {
             "name": "Planification révisée",
             "description": None,
@@ -50,17 +50,17 @@ def test_pta_created_before_activity_and_metadata_editing(planning):
     assert changed.status_code == 200, changed.text
     assert changed.json()["description"] is None
     assert (
-        patch(
+        put(
             planning["validator"],
-            f"/api/v1/ptas/{pta['id']}",
+            f"/api/v1/ptas/{pta['id']}/",
             {"name": "Autre", "expected_version": pta["version"]},
         ).status_code
         == 409
     )
     assert (
-        patch(
+        put(
             planning["validator"],
-            f"/api/v1/ptas/{pta['id']}",
+            f"/api/v1/ptas/{pta['id']}/",
             {
                 "year": 2030,
                 "name": "Autre",
@@ -73,7 +73,7 @@ def test_pta_created_before_activity_and_metadata_editing(planning):
 
 def test_pta_access_validation_and_audit(planning):
     _, _, project = references(planning)
-    path = f"/api/v1/projects/{project['id']}/ptas"
+    path = f"/api/v1/projects/{project['id']}/ptas/"
     body = {"year": 2030, "name": "  PTA 2030  "}
     assert planning["validator"].post(path, json=body).status_code == 403
     assert post(planning["admin"], path, body).status_code == 403
@@ -90,9 +90,9 @@ def test_pta_access_validation_and_audit(planning):
     item = created.json()
     assert item["name"] == "PTA 2030"
     assert (
-        patch(
+        put(
             planning["agent"],
-            f"/api/v1/ptas/{item['id']}",
+            f"/api/v1/ptas/{item['id']}/",
             {"name": "Non autorisé", "expected_version": 1},
         ).status_code
         == 403
@@ -100,13 +100,13 @@ def test_pta_access_validation_and_audit(planning):
     listed = planning["supervisor"].get(path).json()["data"]
     assert next(row for row in listed if row["year"] == 2030)["name"] == "PTA 2030"
     assert "edit" in listed[0]["allowed_actions"]
-    context = planning["agent"].get(f"{path}/2030").json()
+    context = planning["agent"].get(f"{path}2030/").json()
     assert context["pta"]["name"] == "PTA 2030"
     assert "edit" not in context["pta"]["allowed_actions"]
     assert (
-        patch(
+        put(
             planning["supervisor"],
-            f"/api/v1/ptas/{item['id']}",
+            f"/api/v1/ptas/{item['id']}/",
             {
                 "name": "Priorités annuelles",
                 "description": "Objectif",
@@ -142,18 +142,18 @@ def test_pta_migration_round_trip_preserves_legacy_plan(planning):
     from alembic.config import Config
 
     _, _, project = references(planning)
-    path = f"/api/v1/projects/{project['id']}/ptas"
+    path = f"/api/v1/projects/{project['id']}/ptas/"
     item = post(planning["validator"], path, {"year": 2029, "name": "PTA 2029"}).json()
     command.downgrade(Config("alembic.ini"), "0026_partner_description")
     command.upgrade(Config("alembic.ini"), "head")
-    actual = planning["agent"].get(f"{path}/2029").json()["pta"]
+    actual = planning["agent"].get(f"{path}2029/").json()["pta"]
     assert actual["id"] == item["id"]
     assert actual["name"] == "PTA 2029"
     assert actual["description"] is None
     assert actual["version"] == 1
-    updated = patch(
+    updated = put(
         planning["validator"],
-        f"/api/v1/ptas/{item['id']}",
+        f"/api/v1/ptas/{item['id']}/",
         {"name": "Nom à conserver", "expected_version": 1},
     )
     assert updated.status_code == 200
@@ -162,7 +162,7 @@ def test_pta_migration_round_trip_preserves_legacy_plan(planning):
     with pytest.raises(RuntimeError, match="Preserve PTA metadata"):
         command.downgrade(Config("alembic.ini"), "0026_partner_description")
     assert (
-        planning["agent"].get(f"{path}/2029").json()["pta"]["name"] == "Nom à conserver"
+        planning["agent"].get(f"{path}2029/").json()["pta"]["name"] == "Nom à conserver"
     )
 
 
@@ -172,27 +172,27 @@ def test_activity_creation_requires_explicit_pta(planning):
     from tests.planning.test_planning import plan
 
     _, operation_type, project = references(planning)
-    path = f"/api/v1/projects/{project['id']}/ptas/2031"
+    path = f"/api/v1/projects/{project['id']}/ptas/2031/"
     context = planning["agent"].get(path).json()
     assert "create_activity" not in context["allowed_actions"]
     body = {
         **plan(operation_type, planned_start="2031-01-01", planned_end="2031-03-31"),
         "request_key": str(uuid4()),
     }
-    refused = post(planning["agent"], path + "/activities", body)
+    refused = post(planning["agent"], path + "activities", body)
     assert refused.status_code == 409
     assert refused.json()["code"] == "pta_required"
     assert planning["agent"].get(path).json()["pta"] is None
     created = post(
         planning["supervisor"],
-        f"/api/v1/projects/{project['id']}/ptas",
+        f"/api/v1/projects/{project['id']}/ptas/",
         {"year": 2031, "name": "Programme 2031"},
     )
     assert created.status_code == 201
-    activity = post(planning["agent"], path + "/activities", body)
+    activity = post(planning["agent"], path + "activities", body)
     assert activity.status_code == 201, activity.text
     assert activity.json()["pta_id"] == created.json()["id"]
-    assert post(planning["agent"], path + "/activities", body).status_code == 200
+    assert post(planning["agent"], path + "activities", body).status_code == 200
 
 
 def test_transfer_requires_reviewer_created_destination(planning):
@@ -213,7 +213,7 @@ def test_transfer_requires_reviewer_created_destination(planning):
     assert refused.json()["code"] == "pta_required"
     destination = post(
         planning["supervisor"],
-        f"/api/v1/projects/{activity['project_id']}/ptas",
+        f"/api/v1/projects/{activity['project_id']}/ptas/",
         {"year": 2031, "name": "Programme suivant"},
     )
     assert destination.status_code == 201
@@ -229,7 +229,7 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
     from tests.planning.test_amendments import approved_activity
 
     activity, _ = approved_activity(planning)
-    destination_path = f"/api/v1/projects/{activity['project_id']}/ptas"
+    destination_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
     target = post(
         planning["supervisor"], destination_path, {"year": 2031, "name": "PTA 2031"}
     ).json()

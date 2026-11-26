@@ -36,7 +36,7 @@ test('dashboard attention titles and actions link to their activity workflow', a
         }
       else if (path === '/api/v1/projects/')
         body = list([{ id: 'project', name: 'Projet' }])
-      else if (path === '/api/v1/projects/project/ptas')
+      else if (path === '/api/v1/projects/project/ptas/')
         body = list([{ id: 'pta', year: 2026 }])
       else if (path === '/api/v1/ptas/pta/dashboard')
         body = {
@@ -235,6 +235,7 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
   )
   const protectedKeys = [
     [ApiUrls.projects, 'agent', { cursor: 'older' }],
+    [ApiUrls.ptas, 'agent', { projectId: 'project-private', cursor: 'older' }],
     ['planning', 'agent', 'projects', 'older'],
     ['planning', 'agent', 'ptas', 'project-private', 'older'],
     ['planning', 'agent', 'project', 'previous-selection'],

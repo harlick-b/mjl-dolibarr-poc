@@ -43,7 +43,7 @@ def approved_execution_activity(
     if today.year != 2027:
         created_pta = post(
             clients["supervisor"],
-            f"/api/v1/projects/{project['id']}/ptas",
+            f"/api/v1/projects/{project['id']}/ptas/",
             {"year": today.year, "name": f"PTA {today.year}"},
         )
         assert created_pta.status_code == 201, created_pta.text

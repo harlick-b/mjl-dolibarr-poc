@@ -9,4 +9,4 @@ def test_project_openapi_uses_standard_collection_and_item_contracts() -> None:
     assert set(paths["/api/v1/projects/{identifier}/"]) == {"get", "put"}
     assert "/api/v1/projects" not in paths
     assert "/api/v1/projects/{identifier}" not in paths
-    assert "/api/v1/projects/{identifier}/ptas" in paths
+    assert "/api/v1/projects/{identifier}/ptas/" in paths

@@ -110,7 +110,7 @@ test('PTA waits for its activities after context arrives instead of claiming it 
         expires_at: new Date(Date.now() + 3600000).toISOString(),
         user: { id: 'agent', email: 'user@example.test', role: 'AGENT_SAISIE' },
       }
-    if (path === '/api/v1/projects/project/ptas/2026')
+    if (path === '/api/v1/projects/project/ptas/2026/')
       body = {
         project: { id: 'project', name: 'Projet test' },
         year: 2026,

@@ -1,0 +1,179 @@
+from datetime import datetime
+from urllib.parse import urlencode
+from uuid import UUID
+
+from sqlalchemy import select, tuple_
+from sqlalchemy.orm import Session
+
+from app.auth.service import AuthError, AuthService
+from app.planning.core.models import AnnualPTA, Partner, Project
+from app.planning.core.presentation import (
+    approved_plans,
+    planning_state_counts,
+    planning_summary,
+)
+from app.planning.core.service import (
+    CONTEXT,
+    Cursor,
+    cutoff_value,
+    locked_read,
+    page_rows,
+    principal,
+)
+from app.query.projects import get_project
+from app.serializers.projects import project_item
+from app.serializers.ptas import pta_item
+
+
+def list_ptas(
+    auth: AuthService,
+    session_id: str | None,
+    limit: int,
+    token: str | None,
+    project_id: str | None = None,
+) -> dict[str, object]:
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id)
+        if project_id:
+            get_project(db, project_id)
+        cursor = Cursor(auth, "project-ptas", project_id or CONTEXT, limit)
+        marker, direction = cursor.decode(token)
+        base = (
+            (AnnualPTA.project_id == project_id,)
+            if project_id
+            else (AnnualPTA.context_id == CONTEXT,)
+        )
+        conditions = list(base)
+        if marker:
+            try:
+                marker_created_raw, marker_id_raw = marker.split("|", 1)
+                marker_created = datetime.fromisoformat(marker_created_raw)
+                marker_id = str(UUID(marker_id_raw))
+            except ValueError:
+                raise AuthError(422, "cursor_invalid") from None
+            conditions.append(
+                tuple_(AnnualPTA.created_at, AnnualPTA.id)
+                < tuple_(marker_created, marker_id)
+                if direction == "next"
+                else tuple_(AnnualPTA.created_at, AnnualPTA.id)
+                > tuple_(marker_created, marker_id)
+            )
+        ordering = (
+            (AnnualPTA.created_at.desc(), AnnualPTA.id.desc())
+            if direction == "next"
+            else (AnnualPTA.created_at.asc(), AnnualPTA.id.asc())
+        )
+        rows, total = page_rows(
+            db,
+            AnnualPTA,
+            base,
+            tuple(conditions),
+            ordering,
+            limit,
+        )
+        more = len(rows) > limit
+        rows = rows[:limit]
+        if direction == "previous":
+            rows.reverse()
+
+        def link(row: AnnualPTA, move: str) -> str:
+            value = cursor.encode(f"{row.created_at.isoformat()}|{row.id}", move)
+            query = urlencode({"limit": limit, "cursor": value})
+            path = f"/projects/{project_id}/ptas/" if project_id else "/ptas/"
+            return f"{auth.policy.origin}/api/v1{path}?{query}"
+
+        project_rows = {
+            project.id: project
+            for project in db.scalars(
+                select(Project).where(Project.id.in_([row.project_id for row in rows]))
+            )
+        }
+        partner_names = dict(
+            db.execute(
+                select(Partner.id, Partner.name).where(
+                    Partner.id.in_(
+                        [project.partner_id for project in project_rows.values()]
+                    )
+                )
+            ).all()
+        )
+        plans = approved_plans(
+            db, [(row.project_id, row.year) for row in rows], auth.now(db)
+        )
+        counts = planning_state_counts(db, [row.id for row in rows], actor.id)
+        return {
+            "object": "list",
+            "count": total,
+            "data": [
+                {
+                    **pta_item(row, actor.role),
+                    "project_name": project_rows[row.project_id].name,
+                    "project_state": project_rows[row.project_id].state,
+                    "partner_name": partner_names.get(
+                        project_rows[row.project_id].partner_id
+                    ),
+                    "summary": planning_summary(
+                        counts.get(row.id, {}),
+                        plans[(row.project_id, row.year)]["allocation"],
+                    ),
+                }
+                for row in rows
+            ],
+            "next": link(rows[-1], "next")
+            if rows and ((direction == "next" and more) or direction == "previous")
+            else None,
+            "previous": link(rows[0], "previous")
+            if rows
+            and ((direction == "previous" and more) or (direction == "next" and marker))
+            else None,
+        }
+
+
+def retrieve_pta_context(
+    auth: AuthService,
+    session_id: str | None,
+    project_id: str,
+    year: int,
+    as_of: str | None,
+) -> dict[str, object]:
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id)
+        project = get_project(db, project_id)
+        if not 2000 <= year <= 2200:
+            raise AuthError(422, "input_invalid")
+        pta = db.scalar(
+            select(AnnualPTA).where(
+                AnnualPTA.project_id == project.id, AnnualPTA.year == year
+            )
+        )
+        cutoff = cutoff_value(db, as_of)
+        plan = approved_plans(db, [(project.id, year)], cutoff)[(project.id, year)]
+        counts = planning_state_counts(db, [pta.id] if pta else [], actor.id)
+        return {
+            "project": {
+                **project_item(project, actor.role),
+                "partner_name": db.scalar(
+                    select(Partner.name).where(
+                        Partner.id == project.partner_id, Partner.context_id == CONTEXT
+                    )
+                ),
+            },
+            "year": year,
+            "pta": None if not pta else pta_item(pta, actor.role),
+            "allowed_actions": ["read"]
+            + (
+                ["create_activity"]
+                if pta
+                and actor.role
+                in {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
+                and project.state == "active"
+                else []
+            ),
+            "approved_plan": plan,
+            "summary": planning_summary(
+                counts.get(pta.id, {}) if pta else {},
+                plan["allocation"],
+            ),
+        }

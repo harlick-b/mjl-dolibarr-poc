@@ -143,7 +143,7 @@ test('Agent can open a year with no PTA and reach first activity creation', asyn
       },
     }),
   )
-  await page.route('**/api/v1/projects/project-1/ptas/2027', (route) =>
+  await page.route('**/api/v1/projects/project-1/ptas/2027/', (route) =>
     route.fulfill({
       json: {
         project: { id: 'project-1', name: 'Projet autorisé' },
@@ -425,7 +425,7 @@ test('Execution search reaches the API and a PTA switch hides the previous rows'
       },
     }),
   )
-  await page.route('**/api/v1/projects/project-1/ptas', (route) =>
+  await page.route('**/api/v1/projects/project-1/ptas/', (route) =>
     route.fulfill({
       json: {
         ...empty,
@@ -542,7 +542,7 @@ test('Agent creates and selects a category without submitting or losing the acti
   page,
 }) => {
   await setup(page, 'AGENT_SAISIE')
-  await page.route('**/api/v1/projects/project-1/ptas/2027', (route) =>
+  await page.route('**/api/v1/projects/project-1/ptas/2027/', (route) =>
     route.fulfill({
       json: {
         project: { id: 'project-1', name: 'Projet autorisé' },
@@ -607,7 +607,7 @@ test('Agent creates and selects a category without submitting or losing the acti
 
 test('PTA detail selects only its owning sidebar page', async ({ page }) => {
   await setup(page, 'VALIDATEUR_DEFINITIF')
-  await page.route('**/api/v1/projects/project-1/ptas/2027', (route) =>
+  await page.route('**/api/v1/projects/project-1/ptas/2027/', (route) =>
     route.fulfill({
       json: {
         project: { id: 'project-1', name: 'Projet autorisé' },

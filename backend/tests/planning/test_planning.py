@@ -209,7 +209,7 @@ def references(planning):
     assert project.status_code == 201, project.text
     pta = post(
         validator,
-        f"/api/v1/projects/{project.json()['id']}/ptas",
+        f"/api/v1/projects/{project.json()['id']}/ptas/",
         {"year": 2027, "name": "PTA 2027"},
     )
     assert pta.status_code == 201, pta.text
@@ -2156,8 +2156,8 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
         "/api/v1/task-categories/",
         "/api/v1/projects/",
         f"/api/v1/projects/{project['id']}/",
-        f"/api/v1/projects/{project['id']}/ptas",
-        f"/api/v1/projects/{project['id']}/ptas/2027",
+        f"/api/v1/projects/{project['id']}/ptas/",
+        f"/api/v1/projects/{project['id']}/ptas/2027/",
         f"/api/v1/ptas/{activity['pta_id']}/activities",
         f"/api/v1/activities/{activity['id']}",
     ]
@@ -2664,8 +2664,8 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/task-categories/",
         "/api/v1/projects/",
         "/api/v1/projects/{identifier}/",
-        "/api/v1/projects/{identifier}/ptas",
-        "/api/v1/projects/{identifier}/ptas/{year}",
+        "/api/v1/projects/{identifier}/ptas/",
+        "/api/v1/projects/{identifier}/ptas/{year}/",
         "/api/v1/projects/{identifier}/ptas/{year}/activities",
         "/api/v1/ptas/{identifier}/activities",
         "/api/v1/activities/{identifier}",
@@ -3880,8 +3880,8 @@ def responsibility_cases(planning):
         "/api/v1/task-categories/",
         "/api/v1/projects/",
         f"/api/v1/projects/{project['id']}/",
-        f"/api/v1/projects/{project['id']}/ptas",
-        f"/api/v1/projects/{project['id']}/ptas/2027",
+        f"/api/v1/projects/{project['id']}/ptas/",
+        f"/api/v1/projects/{project['id']}/ptas/2027/",
         f"/api/v1/ptas/{pta_id}/activities",
         f"/api/v1/activities/{activity['id']}",
         f"/api/v1/activities/{activity['id']}/revisions",
@@ -4203,12 +4203,12 @@ def test_p03_parent_bound_cursors_and_forged_paths_do_not_cross_trees(planning):
         ).status_code
         == 201
     )
-    page = planning["agent"].get(f"/api/v1/projects/{first['id']}/ptas?limit=1").json()
+    page = planning["agent"].get(f"/api/v1/projects/{first['id']}/ptas/?limit=1").json()
     assert page["count"] == 2 and page["next"]
     token = page["next"].split("cursor=", 1)[1]
     assert (
         planning["agent"]
-        .get(f"/api/v1/projects/{second['id']}/ptas?limit=1&cursor={token}")
+        .get(f"/api/v1/projects/{second['id']}/ptas/?limit=1&cursor={token}")
         .status_code
         == 422
     )

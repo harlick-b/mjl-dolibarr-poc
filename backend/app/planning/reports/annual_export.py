@@ -27,14 +27,18 @@ from app.planning.core.models import (
     VirementConfirmation,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import BUSINESS_ROLES, CONTEXT, principal
+from app.planning.core.service import (
+    BUSINESS_ROLES,
+    CONTEXT,
+    cutoff_value,
+    locked_read,
+    principal,
+)
 from app.planning.reports.annual_pdf import pdf_artifact
 from app.planning.reports.annual_report import XLSX_MEDIA_TYPE, workbook_artifact
 from app.planning.routes import (
     MUTATION_HEADERS,
     annual_metrics_data,
-    cutoff_value,
-    locked_read,
 )
 
 router = APIRouter(

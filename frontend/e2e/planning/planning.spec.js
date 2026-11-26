@@ -305,14 +305,14 @@ test('V19 planning, correction and final approval browser journey', async ({
   const activity = (
     await api(
       agent,
-      `/ptas/${(await api(agent, `/projects/${project.id}/ptas/2027`)).body.pta.id}/activities`,
+      `/ptas/${(await api(agent, `/projects/${project.id}/ptas/2027/`)).body.pta.id}/activities`,
     )
   ).body.data[0]
   expect(
     (
       await api(
         agent,
-        `/ptas/${(await api(agent, `/projects/${project.id}/ptas/2027`)).body.pta.id}/activities`,
+        `/ptas/${(await api(agent, `/projects/${project.id}/ptas/2027/`)).body.pta.id}/activities`,
       )
     ).body.count,
   ).toBe(1)
@@ -321,8 +321,8 @@ test('V19 planning, correction and final approval browser journey', async ({
     '/task-categories/',
     '/projects/',
     `/projects/${project.id}/`,
-    `/projects/${project.id}/ptas`,
-    `/projects/${project.id}/ptas/2027`,
+    `/projects/${project.id}/ptas/`,
+    `/projects/${project.id}/ptas/2027/`,
     `/ptas/${activity.pta_id}/activities`,
     `/activities/${activity.id}`,
     '/assignment-agents',

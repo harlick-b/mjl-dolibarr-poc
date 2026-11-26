@@ -83,7 +83,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
     ).json()
     detail_path = f"/api/v1/activities/{created['id']}"
     list_path = f"/api/v1/ptas/{created['pta_id']}/activities"
-    context_path = f"/api/v1/projects/{project['id']}/ptas/2027"
+    context_path = f"/api/v1/projects/{project['id']}/ptas/2027/"
 
     assert planning["agent"].get(detail_path).status_code == 200
     assert planning["agent"].get(context_path).json()["summary"]["draft"] == 1
@@ -208,7 +208,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
         assert (
             post(
                 planning["supervisor"],
-                f"/api/v1/projects/{project['id']}/ptas",
+                f"/api/v1/projects/{project['id']}/ptas/",
                 {"year": today.year, "name": "PTA courant"},
             ).status_code
             == 201
@@ -816,7 +816,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     assert listed["count"] == 1 and listed["data"][0]["allocation"] is None
     assert listed["data"][0]["planned_end"] is None
     context = (
-        planning["agent"].get(f"/api/v1/projects/{project['id']}/ptas/2027").json()
+        planning["agent"].get(f"/api/v1/projects/{project['id']}/ptas/2027/").json()
     )
     assert context["summary"]["draft"] == 1
     assert context["summary"]["approved_allocation"] == "0"

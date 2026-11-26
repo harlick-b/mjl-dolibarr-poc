@@ -799,6 +799,75 @@ cd frontend && npm run build
 # all passed; build retains the existing large-chunk warning
 ```
 
+### PTA resource contract
+
+This slice covers annual PTA metadata and its internal list, creation, context and
+edit consumers. It does not move the shared `AnnualPTA` SQLAlchemy mapping or any
+Activity, execution, finance, metric, export or Partner-portal route. It does not
+change the current PTA page design.
+
+| Operation    | Preserved contract and adopted structure                                                                                                                                                                                                                               | Consumers and checks                                                                                           |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| List/create  | `GET /api/v1/ptas/` and `GET/POST /api/v1/projects/{project_id}/ptas/`; default 60/max 100 cursor list and 201 plus canonical `Location`. Internal business roles read; Supervisor/final Validator create for an active Project; Admin and Agent creation stay denied. | Planning index, Dashboard/Execution PTA selection, create modal, scoped cursor links and role/resource checks. |
+| Context/edit | `GET /api/v1/projects/{project_id}/ptas/{year}/` and `PUT /api/v1/ptas/{id}/`. Project/year stay immutable; Supervisor/final Validator edit name/description using the starting version; stale writes return 409 and audit stays atomic.                               | PTA detail loading, edit/reconciliation flows, immutable-input, duplicate, stale and denied-write checks.      |
+
+`AnnualPTA` remains in `planning/core/models.py` because Activities, execution,
+reports and historical migrations share it. Those nested workflows remain in the
+Planning router. The metadata resource owners are `webapi/ptas.py`,
+`query/ptas.py`, `controllers/ptas.py`, `serializers/ptas.py` and
+`frontend/src/hooks/usePTAs.js`. Shared Planning read locks and historical cutoffs
+moved to `planning/core/service.py` so both resource and unchanged workflow owners
+import the same mechanism.
+
+**Completed — 2026-11-26:** seven focused disposable-PostgreSQL checks passed the
+canonical OpenAPI contract, create/list/context/edit behavior, authorization,
+normalization, immutable fields, duplicate and stale-write handling. One PTA hook
+cache-isolation check, four Dashboard cache checks and eight PTA modal checks
+passed. The full PTA metadata
+file passed eight and failed three on the already recorded design-era assertion
+that a saved PTA name, rather than the current Project identity, owns the page H1.
+The broader explicit-PTA file passed four and failed four on existing irreversible
+migration barriers, dated transfer fixtures and the global attachment OpenAPI
+validation gap; the final owned selection excluded those four unrelated cases and
+passed seven. The focused Chromium metadata journey reached the current page and
+failed on the same design-era PTA-name H1 assertion as the unit file; it did not
+expose a resource-contract failure. Ruff, strict mypy, ESLint, Prettier and the
+production build passed; the build retains the existing large-chunk warning.
+
+```text
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:55440/mjl_test_base .venv/bin/pytest -q tests/planning/test_explicit_pta.py
+# 4 passed, 4 failed, 1 warning
+cd frontend && npm run test:unit -- src/features/planning/pages/pta-metadata.test.jsx
+# 8 passed, 3 failed
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:55440/mjl_test_base .venv/bin/pytest -q tests/webapi/ptas tests/webapi/projects/test_contract.py tests/planning/test_explicit_pta.py -k 'not migration_round_trip and not transfer_requires and not pre_cutover and not project_choices'
+# 7 passed, 4 deselected, 1 warning
+cd frontend && npm run test:unit -- src/hooks/usePTAs.test.jsx
+# 1 passed
+cd frontend && npm run test:unit -- src/features/dashboard/dashboard.test.jsx
+# 4 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/pta-metadata.test.jsx -t '^(?!reviewer creates|a lost write response|dismissing a submitted).*$'
+# 8 passed, 3 skipped
+cd frontend && MJL_PLAYWRIGHT_PORT=4203 npx playwright test e2e/planning/planning-design.spec.js -g 'PTA metadata modals follow the reference'
+# 1 failed on the existing PTA-name H1 assertion
+cd backend && .venv/bin/ruff check app/controllers/ptas.py app/query/ptas.py app/serializers/ptas.py app/webapi/ptas.py app/webapi/__init__.py app/planning/core/service.py app/planning/operations/documents.py app/planning/operations/fiche.py app/planning/reports/annual_export.py app/partner_portal/routes.py app/planning/routes.py tests/webapi/ptas tests/webapi/projects/test_contract.py tests/planning/test_explicit_pta.py tests/planning/test_activity_briefs.py tests/planning/test_transfers.py tests/planning/test_withdrawals.py tests/planning/test_planning.py tests/planning/test_catalog_editing.py tests/execution/test_execution.py tests/execution/test_weighted_tasks.py tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/ruff format --check app/controllers/ptas.py app/query/ptas.py app/serializers/ptas.py app/webapi/ptas.py app/webapi/__init__.py app/planning/core/service.py app/planning/operations/documents.py app/planning/operations/fiche.py app/planning/reports/annual_export.py app/partner_portal/routes.py app/planning/routes.py tests/webapi/ptas tests/webapi/projects/test_contract.py tests/planning/test_explicit_pta.py tests/planning/test_activity_briefs.py tests/planning/test_transfers.py tests/planning/test_withdrawals.py tests/planning/test_planning.py tests/planning/test_catalog_editing.py tests/execution/test_execution.py tests/execution/test_weighted_tasks.py tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/mypy app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePTAs.js src/hooks/usePTAs.test.jsx src/features/dashboard/WorkspaceOverview.jsx src/features/dashboard/dashboard.test.jsx src/features/planning/components/PTAModal.jsx src/features/planning/pages/PlanningIndex.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/pta-metadata.test.jsx e2e/auth/empty-states.spec.js e2e/auth/page-loading.spec.js e2e/auth/role-pages.spec.js e2e/planning/activity-submission.spec.js e2e/planning/planning-design.spec.js e2e/planning/planning.spec.js e2e/reports/metrics.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePTAs.js src/hooks/usePTAs.test.jsx src/features/dashboard/WorkspaceOverview.jsx src/features/dashboard/dashboard.test.jsx src/features/planning/components/PTAModal.jsx src/features/planning/pages/PlanningIndex.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/pta-metadata.test.jsx e2e/auth/empty-states.spec.js e2e/auth/page-loading.spec.js e2e/auth/role-pages.spec.js e2e/planning/activity-submission.spec.js e2e/planning/planning-design.spec.js e2e/planning/planning.spec.js e2e/reports/metrics.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# all static checks passed; build retains the existing large-chunk warning
+```
+
+Independent specification review found two stale browser caller URLs and a
+double-slash transfer helper; the corrected callers and helper were returned to
+the same reviewer and cleared. Independent standards review found incomplete PTA
+cache cleanup after a scoped denial and an evidence record that did not show the
+unfiltered failing commands. The resource hook now removes every user-scoped PTA
+page and has a focused regression check; the exact broad and focused outcomes are
+separate above. The same standards reviewer independently passed that check and
+cleared the corrected documentation. Neither reviewer reports a remaining
+blocking or medium finding.
+
 ### Step 6 — Expand through paired resource slices
 
 Use the pilot pattern for remaining catalogs/PTAs, notifications/history/reports,

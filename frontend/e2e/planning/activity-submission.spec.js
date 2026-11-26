@@ -56,7 +56,7 @@ test('an assigned Agent submits an Activity for Supervisor review', async ({
   expect(project.status).toBe(201)
   const pta = await api(
     validator,
-    `/projects/${project.body.id}/ptas`,
+    `/projects/${project.body.id}/ptas/`,
     'POST',
     { year: 2027, name: 'PTA soumission connectée' },
   )

@@ -306,7 +306,7 @@ function Workspace({ screen, session, onDenied }) {
       api,
       user.id,
       ['pta', projectId, year],
-      `/projects/${projectId}/ptas/${year}`,
+      `/projects/${projectId}/ptas/${year}/`,
       onDenied,
     ),
     enabled:

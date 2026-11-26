@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import func, or_, select, text, tuple_
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -25,15 +25,12 @@ from app.planning.core.models import (
     AnnualPTA,
     Operation,
     OperationType,
-    Partner,
     Project,
     Subtask,
 )
 from app.planning.core.presentation import (
     activity_rows,
     approved_plans,
-    planning_state_counts,
-    planning_summary,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -41,10 +38,12 @@ from app.planning.core.service import (
     activity_item,
     assert_types,
     build_revision_snapshot,
+    cutoff_value,
     fingerprint,
     get_activity,
     get_activity_for_command,
     locked_mutation,
+    locked_read,
     page_rows,
     principal,
     reference,
@@ -67,8 +66,6 @@ from app.planning.notifications.workflow_notifications import (
     record_review_notifications,
 )
 from app.query.projects import get_project
-from app.serializers.projects import ProjectRead as ProjectOutput
-from app.serializers.projects import project_item
 
 router = APIRouter(
     prefix="/api/v1",
@@ -117,14 +114,6 @@ class NamedDescriptionInput(NameInput):
     @classmethod
     def normalized_description(cls, value: object) -> object:
         return (value.strip() or None) if isinstance(value, str) else value
-
-
-class PTACreate(NamedDescriptionInput):
-    year: int = Field(ge=2000, le=2200, strict=True)
-
-
-class PTAUpdate(NamedDescriptionInput):
-    expected_version: int = Field(gt=0, strict=True)
 
 
 class SubtaskInput(Input):
@@ -485,35 +474,6 @@ class ActivityDetailOutput(ActivityOutput):
     pta_name: str
 
 
-class PTAOutput(Input):
-    name: str
-    description: str | None
-    version: int
-    project_name: str | None = None
-    partner_name: str | None = None
-    project_state: str | None = None
-    summary: dict[str, int | str] | None = None
-    id: str
-    project_id: str
-    year: int
-    allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
-
-
-class ApprovedPlanOutput(Input):
-    as_of: str
-    activity_count: int = Field(ge=0)
-    allocation: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
-
-
-class PTAContextOutput(Input):
-    summary: dict[str, int | str]
-    project: ProjectOutput
-    year: int
-    pta: PTAOutput | None
-    allowed_actions: list[str]
-    approved_plan: ApprovedPlanOutput
-
-
 class PhysicalMetricOutput(Input):
     closed_activities: int = Field(ge=0)
     approved_activities: int = Field(ge=0)
@@ -604,24 +564,6 @@ def annual_metrics_data(
             "approved_allocation": plan["allocation"],
         },
     }
-
-
-def locked_read(db: Session) -> None:
-    db.execute(text("SELECT pg_advisory_xact_lock_shared(1843201)"))
-
-
-def cutoff_value(db: Session, raw: str | None) -> datetime:
-    now = db.scalar(select(func.statement_timestamp()))
-    assert isinstance(now, datetime)
-    if raw is None:
-        return now
-    try:
-        cutoff = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        raise AuthError(422, "as_of_invalid") from None
-    if cutoff.tzinfo is None or cutoff.astimezone(UTC) > now.astimezone(UTC):
-        raise AuthError(422, "as_of_invalid")
-    return cutoff.astimezone(UTC)
 
 
 class SnapshotIdentity(Input):
@@ -800,265 +742,6 @@ def created(
     if status == 201:
         response.headers["Location"] = f"{request.app.state.auth.policy.origin}{path}"
     return response
-
-
-def pta_metadata(item: AnnualPTA, role: str) -> dict[str, Any]:
-    return {
-        "id": item.id,
-        "project_id": item.project_id,
-        "year": item.year,
-        "name": item.name,
-        "description": item.description,
-        "version": item.version,
-        "allowed_actions": ["read", "edit"]
-        if role in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
-        else ["read"],
-    }
-
-
-@router.post(
-    "/projects/{identifier}/ptas",
-    status_code=201,
-    response_model=PTAOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def create_pta(
-    identifier: str, body: PTACreate, request: Request, auth: Auth
-) -> Response:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        project = get_project(db, identifier, lock=True)
-        if project.state != "active":
-            raise AuthError(409, "project_closed")
-        if db.scalar(
-            select(AnnualPTA.id).where(
-                AnnualPTA.project_id == identifier, AnnualPTA.year == body.year
-            )
-        ):
-            raise AuthError(409, "pta_exists")
-        item = AnnualPTA(
-            context_id=CONTEXT,
-            project_id=identifier,
-            year=body.year,
-            name=body.name,
-            description=body.description,
-            version=1,
-            creator_id=actor.id,
-            created_at=auth.now(db),
-        )
-        db.add(item)
-        db.flush()
-        result = pta_metadata(item, actor.role)
-        auth.business_audit(
-            db,
-            "pta.create",
-            actor.id,
-            item.id,
-            {"context_id": CONTEXT, "after": result},
-        )
-        return created(
-            request, f"/api/v1/projects/{identifier}/ptas/{body.year}", result
-        )
-
-
-@router.patch(
-    "/ptas/{identifier}", response_model=PTAOutput, openapi_extra=MUTATION_HEADERS
-)
-def update_pta(
-    identifier: str, body: PTAUpdate, request: Request, auth: Auth
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *evidence(request, auth),
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        item = db.get(AnnualPTA, identifier, with_for_update=True)
-        if not item or item.context_id != CONTEXT:
-            raise AuthError(404, "pta_not_found")
-        if item.version != body.expected_version:
-            raise AuthError(409, "pta_stale")
-        before = pta_metadata(item, actor.role)
-        if item.name == body.name and item.description == body.description:
-            return before
-        item.name, item.description = body.name, body.description
-        item.version += 1
-        db.flush()
-        result = pta_metadata(item, actor.role)
-        auth.business_audit(
-            db,
-            "pta.update",
-            actor.id,
-            item.id,
-            {"context_id": CONTEXT, "before": before, "after": result},
-        )
-        return result
-
-
-@router.get("/ptas", response_model=ListOutput[PTAOutput])
-@router.get("/projects/{identifier}/ptas", response_model=ListOutput[PTAOutput])
-def project_ptas(
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-    identifier: str | None = None,
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(db, auth, evidence(request, auth)[0])
-        if identifier:
-            get_project(db, identifier)
-        limit, token = args
-        cursor = Cursor(auth, "project-ptas", identifier or CONTEXT, limit)
-        marker, direction = cursor.decode(token)
-        base = (
-            (AnnualPTA.project_id == identifier,)
-            if identifier
-            else (AnnualPTA.context_id == CONTEXT,)
-        )
-        conditions = list(base)
-        if marker:
-            try:
-                marker_created_raw, marker_id_raw = marker.split("|", 1)
-                marker_created = datetime.fromisoformat(marker_created_raw)
-                marker_id = str(UUID(marker_id_raw))
-            except ValueError:
-                raise AuthError(422, "cursor_invalid") from None
-            conditions.append(
-                tuple_(AnnualPTA.created_at, AnnualPTA.id)
-                < tuple_(marker_created, marker_id)
-                if direction == "next"
-                else tuple_(AnnualPTA.created_at, AnnualPTA.id)
-                > tuple_(marker_created, marker_id)
-            )
-        ordering = (
-            (AnnualPTA.created_at.desc(), AnnualPTA.id.desc())
-            if direction == "next"
-            else (AnnualPTA.created_at.asc(), AnnualPTA.id.asc())
-        )
-        rows, total = page_rows(
-            db,
-            AnnualPTA,
-            base,
-            tuple(conditions),
-            ordering,
-            limit,
-        )
-        more = len(rows) > limit
-        rows = rows[:limit]
-        if direction == "previous":
-            rows.reverse()
-
-        def link(row: AnnualPTA, move: str) -> str:
-            value = cursor.encode(f"{row.created_at.isoformat()}|{row.id}", move)
-            query = urlencode({"limit": limit, "cursor": value})
-            path = f"/projects/{identifier}/ptas" if identifier else "/ptas"
-            return f"{auth.policy.origin}/api/v1{path}?{query}"
-
-        project_rows = {
-            p.id: p
-            for p in db.scalars(
-                select(Project).where(Project.id.in_([row.project_id for row in rows]))
-            )
-        }
-        partner_names = dict(
-            db.execute(
-                select(Partner.id, Partner.name).where(
-                    Partner.id.in_([p.partner_id for p in project_rows.values()])
-                )
-            ).all()
-        )
-        plans = approved_plans(
-            db, [(row.project_id, row.year) for row in rows], auth.now(db)
-        )
-        counts = planning_state_counts(db, [row.id for row in rows], actor.id)
-        return {
-            "object": "list",
-            "count": total,
-            "data": [
-                {
-                    **pta_metadata(row, actor.role),
-                    "project_name": project_rows[row.project_id].name,
-                    "project_state": project_rows[row.project_id].state,
-                    "partner_name": partner_names.get(
-                        project_rows[row.project_id].partner_id
-                    ),
-                    "year": row.year,
-                    "summary": planning_summary(
-                        counts.get(row.id, {}),
-                        plans[(row.project_id, row.year)]["allocation"],
-                    ),
-                }
-                for row in rows
-            ],
-            "next": link(rows[-1], "next")
-            if rows and ((direction == "next" and more) or direction == "previous")
-            else None,
-            "previous": link(rows[0], "previous")
-            if rows
-            and ((direction == "previous" and more) or (direction == "next" and marker))
-            else None,
-        }
-
-
-@router.get("/projects/{identifier}/ptas/{year}", response_model=PTAContextOutput)
-def pta_context(
-    identifier: str,
-    year: int,
-    request: Request,
-    auth: Auth,
-    as_of: Annotated[str | None, Query()] = None,
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(db, auth, evidence(request, auth)[0])
-        project = get_project(db, identifier)
-        if not 2000 <= year <= 2200:
-            raise AuthError(422, "input_invalid")
-        pta = db.scalar(
-            select(AnnualPTA).where(
-                AnnualPTA.project_id == project.id, AnnualPTA.year == year
-            )
-        )
-        cutoff = cutoff_value(db, as_of)
-        plan = approved_plans(db, [(project.id, year)], cutoff)[(project.id, year)]
-        counts = planning_state_counts(db, [pta.id] if pta else [], actor.id)
-        return {
-            "project": {
-                **project_item(project, actor.role),
-                "partner_name": db.scalar(
-                    select(Partner.name).where(
-                        Partner.id == project.partner_id, Partner.context_id == CONTEXT
-                    )
-                ),
-            },
-            "year": year,
-            "pta": None if not pta else pta_metadata(pta, actor.role),
-            "allowed_actions": ["read"]
-            + (
-                ["create_activity"]
-                if pta
-                and actor.role
-                in {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
-                and project.state == "active"
-                else []
-            ),
-            "approved_plan": plan,
-            "summary": planning_summary(
-                counts.get(pta.id, {}) if pta else {},
-                plan["allocation"],
-            ),
-        }
 
 
 def normalized_body(body: PlanningInput | DraftPlanningInput) -> dict[str, Any]:

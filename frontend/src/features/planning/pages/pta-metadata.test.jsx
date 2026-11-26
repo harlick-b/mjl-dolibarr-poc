@@ -68,7 +68,7 @@ function setup({
         user: { id: 'reviewer', role, email: 'reviewer@example.test' },
         expires_at: new Date(Date.now() + 3600000).toISOString(),
       }
-    else if (options.method === 'POST' || options.method === 'PATCH') {
+    else if (options.method === 'POST' || options.method === 'PUT') {
       if (save) return save(options)
       pta = {
         id: 'pta-1',
@@ -81,7 +81,7 @@ function setup({
     } else if (path === '/api/v1/projects/') {
       if (projectReply) return projectReply()
       body = { ...empty, count: projects.length, data: projects }
-    } else if (path === '/api/v1/ptas')
+    } else if (path === '/api/v1/ptas/')
       body = {
         ...empty,
         count: pta ? 1 : 0,
@@ -96,7 +96,7 @@ function setup({
             ]
           : [],
       }
-    else if (/\/projects\/project-1\/ptas\/\d{4}$/.test(path))
+    else if (/\/projects\/project-1\/ptas\/\d{4}\/$/.test(path))
       body = {
         project,
         year: pta?.year || 2027,
@@ -193,7 +193,7 @@ test('PTA edit preloads metadata and submits its original version without changi
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   )
-  const call = fetcher.mock.calls.find(([, o]) => o.method === 'PATCH')
+  const call = fetcher.mock.calls.find(([, o]) => o.method === 'PUT')
   expect(JSON.parse(call[1].body)).toEqual({
     name: 'Programme révisé',
     description: 'Objectifs initiaux',
@@ -263,7 +263,7 @@ test('a background refresh cannot replace the version of an open edit draft', as
   expect(
     within(dialog).getByRole('button', { name: 'Enregistrer' }),
   ).toBeDisabled()
-  const call = fetcher.mock.calls.find(([, o]) => o.method === 'PATCH')
+  const call = fetcher.mock.calls.find(([, o]) => o.method === 'PUT')
   expect(JSON.parse(call[1].body).expected_version).toBe(3)
 })
 
@@ -389,7 +389,7 @@ test('dismissing a submitted PTA edit lets it settle and refreshes the owning pa
   await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() =>
     expect(
-      fetcher.mock.calls.some(([, options]) => options.method === 'PATCH'),
+      fetcher.mock.calls.some(([, options]) => options.method === 'PUT'),
     ).toBe(true),
   )
   fireEvent.keyDown(dialog, { key: 'Escape' })
@@ -398,7 +398,7 @@ test('dismissing a submitted PTA edit lets it settle and refreshes the owning pa
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   )
   const call = fetcher.mock.calls.find(
-    ([, options]) => options.method === 'PATCH',
+    ([, options]) => options.method === 'PUT',
   )
   expect(call[1].signal.aborted).toBe(false)
   replacePTA({ name: 'Enregistré après fermeture', version: 4 })

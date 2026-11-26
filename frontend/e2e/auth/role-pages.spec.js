@@ -80,7 +80,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
       },
     }),
   )
-  await page.route('**/api/v1/projects/project-1/ptas', (route) =>
+  await page.route('**/api/v1/projects/project-1/ptas/', (route) =>
     route.fulfill({
       json: {
         ...list,
@@ -89,7 +89,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
       },
     }),
   )
-  await page.route('**/api/v1/ptas', (route) =>
+  await page.route('**/api/v1/ptas/', (route) =>
     route.fulfill({
       json: {
         ...list,

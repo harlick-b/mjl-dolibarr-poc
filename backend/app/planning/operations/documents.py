@@ -37,11 +37,12 @@ from app.planning.core.service import (
     Cursor,
     is_assigned_agent,
     locked_mutation,
+    locked_read,
     principal,
     require_activity_visible,
     require_agent_assignment,
 )
-from app.planning.routes import MUTATION_HEADERS, locked_read
+from app.planning.routes import MUTATION_HEADERS
 
 router = APIRouter(
     prefix="/api/v1",

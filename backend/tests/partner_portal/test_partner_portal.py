@@ -132,7 +132,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
     ).json()
     pta = post(
         planning["validator"],
-        f"/api/v1/projects/{project['id']}/ptas",
+        f"/api/v1/projects/{project['id']}/ptas/",
         {"year": 2029, "name": "PTA 2029"},
     )
     assert pta.status_code == 201, pta.text
