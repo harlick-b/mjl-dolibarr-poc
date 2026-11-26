@@ -931,6 +931,51 @@ and standards reviewers independently reran all 10 checks, inspected the databas
 failure boundary, and cleared the correction with no remaining blocking or medium
 finding.
 
+### Global History list resource contract
+
+This slice covers the bounded global History list only. It does not move CSV
+export routing, Activity-specific History routing, audit recording or either
+History presentation.
+
+`GET /api/v1/audit-events/` now has dedicated `webapi/audit_history.py`,
+`query/audit_history.py` and `serializers/audit_history.py` owners. The public
+projection moved to `audit/presentation.py` because the remaining Activity
+History and CSV routes must keep the same sanitized representation. The query
+preserves Admin/final-Validator access, Validator redaction, default 60/max 100
+pagination, opaque cursor binding, filter validation and newest-first ordering.
+The frontend uses `ApiUrls.auditEvents`, `RestClient.list` and `useAuditHistory`
+while retaining list metadata. Existing page layout, labels and interactions are
+unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/audit_history/test_contract.py tests/webapi/audit_filter_options/test_contract.py
+# 2 passed
+docker compose --env-file /tmp/mjl-notification-review.env -p mjl-audit-history-review -f compose.rebuild.yaml exec -T backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/audit_history/test_behavior.py tests/audit/test_audit_history.py::test_history_project_filters_include_project_and_activity_and_export tests/audit/test_audit_history.py::test_validator_history_excludes_administration_in_rows_options_and_csv tests/audit/test_audit_history.py::test_activity_business_history_uses_global_events_and_resource_guards'
+# 8 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/useAuditHistory.test.jsx src/features/audit/audit-history.test.jsx --run
+# 6 passed
+cd backend && .venv/bin/ruff check app/audit/routes.py app/audit/presentation.py app/query/audit_history.py app/serializers/audit_history.py app/webapi/audit_history.py app/webapi/__init__.py tests/webapi/audit_history tests/audit/test_audit_history.py tests/auth/test_lifecycle.py tests/execution/test_zero_spending.py tests/partner_portal/test_partner_portal.py tests/planning/test_activity_briefs.py tests/planning/test_explicit_pta.py
+cd backend && .venv/bin/ruff format --check app/audit/routes.py app/audit/presentation.py app/query/audit_history.py app/serializers/audit_history.py app/webapi/audit_history.py app/webapi/__init__.py tests/webapi/audit_history tests/audit/test_audit_history.py tests/auth/test_lifecycle.py tests/execution/test_zero_spending.py tests/partner_portal/test_partner_portal.py tests/planning/test_activity_briefs.py tests/planning/test_explicit_pta.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/useAuditHistory.js src/hooks/useAuditHistory.test.jsx src/features/audit/AuditHistoryView.jsx src/features/audit/audit-history.test.jsx e2e/audit/audit-history.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useAuditHistory.js src/hooks/useAuditHistory.test.jsx src/features/audit/AuditHistoryView.jsx src/features/audit/audit-history.test.jsx e2e/audit/audit-history.spec.js
+cd frontend && npm run build
+# static checks passed; build retains the existing large-chunk warning
+```
+
+Independent review found that the new resource folder initially owned only its
+OpenAPI check and that one run of the combined frontend command timed out. Global
+authorization, projection, pagination, cursor and filtering cases now live under
+`tests/webapi/audit_history/`; the adjacent Activity and CSV assertions remain
+with their existing owners. The exact combined frontend command then passed all
+six checks. The same reviewer independently reran the six frontend checks, both OpenAPI
+checks, focused Ruff/formatting and `git diff --check`, then cleared both findings
+with no remaining blocking or medium finding. The reviewer inspected the final
+eight-test PostgreSQL selection and recorded result but did not recreate that
+disposable database run.
+
 ### History filter-options resource contract
 
 This slice covers only the bounded choices used by global History filters. It does

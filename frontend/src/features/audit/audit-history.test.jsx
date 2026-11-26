@@ -104,7 +104,7 @@ test('validator browses the sanitized global history', async () => {
                 activity: null,
               },
             ],
-            next: `${window.location.origin}/api/v1/audit-events?limit=60&cursor=next-page`,
+            next: `${window.location.origin}/api/v1/audit-events/?limit=60&cursor=next-page`,
             previous: null,
           }),
         ),

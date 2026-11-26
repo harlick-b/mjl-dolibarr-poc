@@ -6,6 +6,30 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Global History standards slice — 2026-11-26
+
+The global History page now reads the canonical `GET /api/v1/audit-events/`
+resource through a dedicated API router, actor-scoped query and serializer. Its
+frontend data owner uses `ApiUrls`, `RestClient.list` and Query while preserving
+the list count and cursor links. The shared audit projection moved out of the
+legacy route so the global list, Activity History and CSV export continue to use
+one public representation.
+
+Permissions, filtering, ordering and displayed content are unchanged: only Admin
+and final Validator may read global History, Validator results exclude
+administrative events, cursor and filter validation remain server-side, and the
+page remains newest first. This slice did not change the completed History or
+Activity presentation. Activity History and CSV routing remain later layout
+slices.
+
+Eight focused PostgreSQL journeys passed global authorization, projection,
+pagination, project/activity filters, export reuse, Validator redaction and
+Activity resource guards. The
+OpenAPI contract and six frontend hook/page interactions passed, together with
+Ruff, strict mypy, ESLint, Prettier and the production build. The build retains
+the existing large-chunk warning. Exact commands and independent review results
+are recorded in the adoption plan.
+
 ## History filter-options standards slice — 2026-11-26
 
 The global History filters now use the canonical

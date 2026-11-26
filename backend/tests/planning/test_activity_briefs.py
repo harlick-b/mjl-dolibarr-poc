@@ -820,19 +820,19 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     )
     assert context["summary"]["draft"] == 1
     assert context["summary"]["approved_allocation"] == "0"
-    history = planning["validator"].get("/api/v1/audit-events").json()
+    history = planning["validator"].get("/api/v1/audit-events/").json()
     assert not any(
         row.get("activity", {}).get("id") == item["id"]
         for row in history["data"]
         if row.get("activity")
     )
     filtered_history = planning["validator"].get(
-        "/api/v1/audit-events", params={"activity": item["id"]}
+        "/api/v1/audit-events/", params={"activity": item["id"]}
     )
     assert filtered_history.status_code == 200
     assert filtered_history.json()["count"] == 0
     admin_history = planning["admin"].get(
-        "/api/v1/audit-events", params={"activity": item["id"]}
+        "/api/v1/audit-events/", params={"activity": item["id"]}
     )
     assert admin_history.json()["count"] == 1
     audit_export = post(

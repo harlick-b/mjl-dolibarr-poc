@@ -841,7 +841,7 @@ def test_late_otp_delivery_never_restores_authority(
         "/api/v1/auth/session",
         "/api/v1/access/users?page=1&size=20",
         "/api/v1/access/invitations?page=1&size=20",
-        "/api/v1/audit-events",
+        "/api/v1/audit-events/",
     ],
 )
 def test_page_reads_can_overlap_same_session(admin, path):

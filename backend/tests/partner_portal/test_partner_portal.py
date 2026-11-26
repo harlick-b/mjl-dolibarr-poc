@@ -347,7 +347,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         )
         for denied_path in (
             "/api/v1/notifications/",
-            "/api/v1/audit-events",
+            "/api/v1/audit-events/",
             f"/api/v1/activities/{activity['id']}/documents",
             f"/api/v1/activities/{activity['id']}/execution",
         ):

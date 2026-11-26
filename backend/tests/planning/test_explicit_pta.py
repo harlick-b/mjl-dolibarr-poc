@@ -126,7 +126,7 @@ def test_pta_access_validation_and_audit(planning):
         planning["validator"], f"/api/v1/ptas/{item['id']}/exports", {"format": "csv"}
     )
     assert exported.status_code == 200, exported.text
-    events = planning["validator"].get("/api/v1/audit-events").json()["data"]
+    events = planning["validator"].get("/api/v1/audit-events/").json()["data"]
     assert "pta.export" not in {row["action"] for row in events}
     history_csv = post(
         planning["validator"], "/api/v1/reports/audit/exports", {"format": "csv"}

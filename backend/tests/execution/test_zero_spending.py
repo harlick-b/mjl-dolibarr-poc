@@ -111,7 +111,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
     assert "Solde non dépensé\n" in content
     assert "Montant reversé (enregistré)" in content
     assert "Reversement enregistré" not in content
-    history = planning["validator"].get("/api/v1/audit-events?limit=100").json()
+    history = planning["validator"].get("/api/v1/audit-events/?limit=100").json()
     projected = {row["action"]: row["label"] for row in history["data"]}
     assert projected["zero_spending.submit"] == "Déclaration sans dépense soumise"
     assert projected["zero_spending.prevalidated"] == "Dépense nulle prévalidée"

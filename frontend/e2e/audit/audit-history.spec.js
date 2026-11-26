@@ -27,7 +27,7 @@ test('validator reads the global history on desktop and mobile', async ({
             'attachment; filename="historique-audit-test.csv"',
         },
       })
-    if (path === '/api/v1/audit-events')
+    if (path === '/api/v1/audit-events/')
       return route.fulfill({
         json: {
           object: 'list',

@@ -14,12 +14,7 @@ import { authorization } from '@/features/auth/session/authorization'
 import { PageLoading, RefreshIndicator } from '@/shared/ui/PageLoading'
 import { strings } from '@/locales/fr/AuditHistoryView'
 import { useEffect, useRef, useState } from 'react'
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
 import { toast } from 'sonner'
@@ -30,6 +25,7 @@ import { RetryableError } from '@/shared/ui/RetryableError'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
 import { useScopedPagination } from '@/shared/hooks/useScopedPagination'
 import { Pagination } from '@/shared/ui/Pagination'
+import { useAuditHistory } from '@/hooks/useAuditHistory'
 
 const historyRoot = ['audit-history']
 
@@ -88,21 +84,12 @@ function History({ session, onDenied }) {
     return navigate({ to: Urls.history, search: {} })
   }
   const canOpenActivity = authorization(session).can('business')
-  const result = useQuery({
+  const result = useAuditHistory({
+    userId: session.user.id,
+    cursor,
+    filters,
     enabled: !denied,
-    placeholderData: keepPreviousData,
-    queryKey: [...historyRoot, session.user.id, cursor, 60, filterQuery],
-    queryFn: async ({ signal }) => {
-      try {
-        return await api.request(
-          `/api/v1/audit-events${filterQuery || cursor ? '?' + new URLSearchParams({ ...filters, ...(cursor ? { cursor } : {}) }) : ''}`,
-          { signal },
-        )
-      } catch (error) {
-        handleDenied(error)
-        throw error
-      }
-    },
+    onDenied: handleDenied,
   })
   useEffect(
     () => () => {
@@ -153,7 +140,7 @@ function History({ session, onDenied }) {
         )}
       </RetryableError>
     )
-  const move = (link) => setCursor(cursorFrom(link, '/audit-events'))
+  const move = (link) => setCursor(cursorFrom(link, '/audit-events/'))
   return (
     <section className="grid gap-6" aria-busy={result.isFetching}>
       <Helmet>
@@ -223,7 +210,7 @@ function History({ session, onDenied }) {
           </span>
           <span className="text-muted-foreground">{strings.newestFirst}</span>
         </div>
-        {result.data.data.length === 0 ? (
+        {result.data.length === 0 ? (
           <EmptyContent
             kind={filterQuery ? 'search' : 'history'}
             large
@@ -246,7 +233,7 @@ function History({ session, onDenied }) {
               </tr>
             </thead>
             <tbody>
-              {result.data.data.map((item) => (
+              {result.data.map((item) => (
                 <tr key={item.id}>
                   <td>
                     <time dateTime={item.occurred_at}>
