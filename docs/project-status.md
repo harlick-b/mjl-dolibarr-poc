@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Partner PTA collection standards slice — 2026-11-27
+
+The Partner portal PTA collection now reads the canonical
+`GET /api/v1/partner-portal/projects/{project_id}/ptas/` resource through a
+dedicated API router, scoped query and serializer. The portal uses
+`RestClient.list` and a Query hook for the collection and copied-link selection
+across cursor pages.
+
+Business behavior and design are unchanged. Only a verified Partner account may
+read PTAs under its own Project, and a PTA remains visible only when it contains
+an approved, non-withdrawn Activity. Results remain newest first and retain the
+same annual physical and financial metrics. A collection denial cancels sibling
+reads and clears retained Partner pages and dependent projections while
+preserving the valid session. Activity, document, download and export resources
+keep their existing owners and contracts.
+
+Five focused PostgreSQL-backed checks passed the canonical PTA and adjacent
+Project contracts plus the complete Partner portfolio workflow. Twenty-eight
+frontend hook/page/document/export checks and the controlled Partner browser
+journey passed, together with Ruff, strict mypy, ESLint, Prettier and the
+production build. The build retains the existing large-chunk warning. Exact
+commands and independent review results are recorded in the adoption plan.
+
 ## Partner projects standards slice — 2026-11-27
 
 The Partner portal Project collection now reads the canonical

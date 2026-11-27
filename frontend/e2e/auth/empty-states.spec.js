@@ -193,7 +193,7 @@ test('Partner Exports loads only scoped selection data and uses protected CSV', 
     }),
   )
   await page.route(
-    '**/api/v1/partner-portal/projects/project-1/ptas?*',
+    '**/api/v1/partner-portal/projects/project-1/ptas/?*',
     (route) =>
       route.fulfill({
         json: {

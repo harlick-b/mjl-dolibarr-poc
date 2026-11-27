@@ -25,6 +25,7 @@ import { cursorFrom, findPaginatedItem } from '@/shared/lib/pagination'
 import { deliverBlobDownload } from '@/shared/lib/download'
 import { usePartnerProfile } from '@/hooks/usePartnerProfile'
 import { usePartnerProjects } from '@/hooks/usePartnerProjects'
+import { usePartnerPTAs } from '@/hooks/usePartnerPTAs'
 
 const emptyList = { data: [] }
 
@@ -148,6 +149,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
         client.setQueriesData({ queryKey: ['partner-portal', user?.id] }, null)
       } else if (
         queryKey[2] === 'projects' ||
+        queryKey[2] === 'ptas' ||
         String(queryKey[2]).startsWith('selected-')
       ) {
         const currentQuery = client
@@ -208,27 +210,27 @@ export function PartnerPortalView({ screen = 'projects' }) {
   const selectedProject = search.project
     ? projectOnPage || selectedProjectQuery.data
     : projectRows[0]
-  const ptas = useQuery(
-    portalQuery(
-      api,
-      [user?.id, 'ptas', selectedProject?.id, cursors.ptaCursor],
-      `projects/${selectedProject?.id}/ptas?${new URLSearchParams({
-        limit: '60',
-        ...(cursors.ptaCursor ? { cursor: cursors.ptaCursor } : {}),
-      })}`,
-      deny,
-      permitted && Boolean(selectedProject),
-    ),
-  )
-  const ptaRows = ptas.data?.data || emptyList.data
+  const ptas = usePartnerPTAs({
+    userId: user?.id,
+    projectId: selectedProject?.id,
+    cursor: cursors.ptaCursor,
+    enabled: permitted && Boolean(selectedProject),
+    onDenied: deny,
+  })
+  const ptaRows = ptas.data || emptyList.data
   const ptaOnPage = ptaRows.find((item) => item.id === search.pta)
   const selectedPtaQuery = useQuery(
     portalSelectionQuery({
       api,
       key: [user?.id, 'selected-pta', selectedProject?.id, search.pta],
-      path: `/partner-portal/projects/${selectedProject?.id}/ptas`,
+      path: `/partner-portal/projects/${selectedProject?.id}/ptas/`,
       id: search.pta,
       firstPage: cursors.ptaCursor ? undefined : ptas.data,
+      readPage: ({ cursor, limit, signal }) =>
+        api.list(ApiUrls.partnerPortalPTAs(selectedProject?.id), {
+          limit,
+          ...(cursor ? { cursor } : {}),
+        })({ signal }),
       onDenied: deny,
       enabled: Boolean(
         permitted && selectedProject && search.pta && ptas.data && !ptaOnPage,
@@ -544,7 +546,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
             <PortalPagination
               page={ptas.data}
               label={strings.ptaLabel}
-              path={`/partner-portal/projects/${selectedProject.id}/ptas`}
+              path={`/partner-portal/projects/${selectedProject.id}/ptas/`}
               change={(ptaCursor) => changeSearch({ ptaCursor, pta: '' })}
             />
           </>
@@ -731,7 +733,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
               <PortalPagination
                 page={ptas.data}
                 label={strings.ptaLabel}
-                path={`/partner-portal/projects/${selectedProject.id}/ptas`}
+                path={`/partner-portal/projects/${selectedProject.id}/ptas/`}
                 change={(ptaCursor) =>
                   changeSearch({
                     ptaCursor,

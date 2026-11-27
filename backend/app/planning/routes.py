@@ -30,7 +30,7 @@ from app.planning.core.models import (
 )
 from app.planning.core.presentation import (
     activity_rows,
-    approved_plans,
+    annual_metrics_data,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -532,38 +532,6 @@ class DashboardAttentionOutput(Input):
 class DashboardOutput(AnnualMetricsOutput):
     finance: DashboardFinanceOutput
     attention: DashboardAttentionOutput
-
-
-def annual_metrics_data(
-    db: Session, pta: AnnualPTA, cutoff: datetime
-) -> dict[str, Any]:
-    plan = approved_plans(db, [(pta.project_id, pta.year)], cutoff)[
-        (pta.project_id, pta.year)
-    ]
-    realized = db.execute(
-        select(
-            func.count(func.distinct(Activity.id)).label("activity_count"),
-            func.coalesce(func.sum(Operation.actual_spent), 0).label("spending"),
-        )
-        .join(Operation, Operation.activity_id == Activity.id)
-        .where(
-            Activity.pta_id == pta.id,
-            Activity.state == "closed",
-            Operation.removed_at.is_(None),
-        )
-    ).one()
-    return {
-        "pta_id": pta.id,
-        "as_of": plan["as_of"],
-        "physical": {
-            "closed_activities": int(realized.activity_count),
-            "approved_activities": plan["activity_count"],
-        },
-        "financial": {
-            "closed_spending": str(realized.spending),
-            "approved_allocation": plan["allocation"],
-        },
-    }
 
 
 class SnapshotIdentity(Input):

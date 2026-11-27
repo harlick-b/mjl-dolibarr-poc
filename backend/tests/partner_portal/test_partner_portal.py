@@ -198,7 +198,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         assert projects.json()["count"] == 1
         assert [row["id"] for row in projects.json()["data"]] == [project["id"]]
 
-        ptas = partner.get(f"/api/v1/partner-portal/projects/{project['id']}/ptas")
+        ptas = partner.get(f"/api/v1/partner-portal/projects/{project['id']}/ptas/")
         assert ptas.status_code == 200, ptas.text
         assert ptas.json()["count"] == 1
         pta = ptas.json()["data"][0]
@@ -309,7 +309,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
 
         assert (
             partner.get(
-                f"/api/v1/partner-portal/projects/{second_project['id']}/ptas"
+                f"/api/v1/partner-portal/projects/{second_project['id']}/ptas/"
             ).status_code
             == 404
         )
@@ -536,7 +536,7 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
             "history@example.test",
         )
         ptas = portal.get(
-            f"/api/v1/partner-portal/projects/{project['id']}/ptas?limit=100"
+            f"/api/v1/partner-portal/projects/{project['id']}/ptas/?limit=100"
         )
         assert ptas.status_code == 200, ptas.text
         by_year = {row["year"]: row["id"] for row in ptas.json()["data"]}

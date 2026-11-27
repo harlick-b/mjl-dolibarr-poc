@@ -59,7 +59,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
         ]),
       })
     if (
-      path === '/api/v1/partner-portal/projects/project-1/ptas' &&
+      path === '/api/v1/partner-portal/projects/project-1/ptas/' &&
       method === 'GET'
     )
       return route.fulfill({

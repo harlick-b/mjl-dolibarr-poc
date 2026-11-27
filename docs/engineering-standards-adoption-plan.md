@@ -1,8 +1,8 @@
 # Engineering standards adoption plan
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
-Notifications, History, Profile, Partner-profile and Partner-projects Step 6
-slices are complete. The remaining resources stay in Steps 6–7.
+Notifications, History, Profile, Partner-profile, Partner-projects and Partner-PTAs
+Step 6 slices are complete. The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -1048,6 +1048,67 @@ strict mypy and diff validation, then cleared the correction with no remaining
 blocking or medium finding. Its nonblocking duplicated-branch observation was
 also folded into one cleanup condition; both denial regressions and static checks
 passed afterward, and the reviewer cleared that final refactor.
+
+### Partner PTA collection resource contract
+
+This slice covers only the Partner portal PTA collection beneath one Project. It
+does not move the dependent Activity, document, protected-download or export
+resources, and it does not change the completed portal presentation.
+
+`GET /api/v1/partner-portal/projects/{project_id}/ptas/` now has dedicated
+`webapi/partner_ptas.py`, `query/partner_ptas.py` and `serializers/partner_ptas.py`
+owners. The query reuses the verified Partner principal, checks that the requested
+Project belongs to the bound Partner, and preserves the existing rule that only
+PTAs containing an approved, non-withdrawn Activity are visible. The response
+retains newest-created cursor ordering and the same annual physical and financial
+metrics. The shared visibility predicate moved from the legacy combined router to
+`partner_portal/visibility.py` because both the new collection and the remaining
+legacy Partner resources use it. The existing annual metrics projection moved
+from the planning route to `planning/core/presentation.py`, so the new query and
+the established planning/export callers share the calculation without making a
+serializer depend on a router.
+
+The frontend uses `RestClient.list` through `usePartnerPTAs`. Copied PTA selection
+follows canonical cursor links through the same `ApiUrls`-owned collection URL. A PTA
+collection denial cancels sibling Partner reads before clearing all retained
+Partner pages and dependent projections, preventing an older cursor page or late
+response from leaving protected data visible. Existing page structure, labels,
+metrics, loading, exports and Activity presentation remain unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_ptas/test_contract.py
+# Red: canonical collection absent; green: 1 passed
+cd frontend && npm run test:unit -- --run src/hooks/usePartnerPTAs.test.jsx
+# Red: hook module absent; green: 1 passed
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/webapi/partner_ptas tests/webapi/partner_projects tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio'
+# Initial run lacked TEST_DATABASE_URL and stopped during fixture setup; the first configured run found one incorrect new expected allocation (1 failed, 4 passed)
+# Final configured run after correcting that test expectation to the established 300,000 XOF fixture: 5 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- --run src/hooks/usePartnerPTAs.test.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx
+# Final run: 28 passed, including PTA denial with a late dependent read and copied-PTA selection across cursor pages
+cd backend && .venv/bin/ruff check app/planning/core/presentation.py app/planning/routes.py app/planning/reports/annual_export.py app/partner_portal/routes.py app/partner_portal/visibility.py app/query/partner_ptas.py app/serializers/partner_ptas.py app/webapi/partner_ptas.py app/webapi/__init__.py tests/webapi/partner_ptas tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/ruff format --check app/planning/core/presentation.py app/planning/routes.py app/planning/reports/annual_export.py app/partner_portal/routes.py app/partner_portal/visibility.py app/query/partner_ptas.py app/serializers/partner_ptas.py app/webapi/partner_ptas.py app/webapi/__init__.py tests/webapi/partner_ptas tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePartnerPTAs.js src/hooks/usePartnerPTAs.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePartnerPTAs.js src/hooks/usePartnerPTAs.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static/type/format checks and build passed; build retains the existing large-chunk warning
+cd frontend && MJL_PLAYWRIGHT_PORT=4200 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# Final corrected production artifact: 1 journey passed; an earlier sandboxed preview attempt could not bind a local port
+```
+
+The first independent review found three medium gaps: the dynamic PTA URL lived
+in the hook instead of `ApiUrls`, the serializer depended upward on a route-owned
+database projection, and PTA denial had no direct cancellation/redaction check.
+A separate specification pass also found copied-PTA cursor selection unverified.
+The corrections centralize the URL, move the unchanged metrics projection to the
+planning presentation owner, and add focused denial/late-response and copied-PTA
+pagination regressions. The specification reviewer reran the complete 15-case
+Partner portal page file and cleared both gaps. The standards reviewer reran the
+16 hook/page checks, backend contract, Ruff, strict mypy, ESLint, Prettier and
+diff validation, then cleared all three medium findings and the corrected
+`ApiUrls` ownership wording. No blocking, medium or low review finding remains.
 
 ### Profile resource contract
 

@@ -56,7 +56,7 @@ function fixture(download) {
       else if (path.endsWith('/profile/')) body = { name: 'Partenaire' }
       else if (path.includes('/projects/?'))
         body = list([{ id: 'project', name: 'Projet', state: 'active' }])
-      else if (path.includes('/ptas?'))
+      else if (path.includes('/ptas/?'))
         body = list(
           ['pta-1', 'pta-2'].map((id, i) => ({
             id,

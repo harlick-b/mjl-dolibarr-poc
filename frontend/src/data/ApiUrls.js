@@ -7,6 +7,8 @@ export const ApiUrls = Object.freeze({
   partners: '/api/v1/partners',
   partnerPortalProfile: '/api/v1/partner-portal/profile',
   partnerPortalProjects: '/api/v1/partner-portal/projects',
+  partnerPortalPTAs: (projectId) =>
+    `/api/v1/partner-portal/projects/${encodeURIComponent(projectId)}/ptas`,
   profile: '/api/v1/auth/profile',
   projects: '/api/v1/projects',
   ptas: '/api/v1/ptas',

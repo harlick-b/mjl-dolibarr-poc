@@ -20,6 +20,7 @@ from app.core.pagination import list_args
 from app.partner_portal.access import partner_principal
 from app.partner_portal.export import artifact as partner_csv
 from app.partner_portal.fiche import render_partner_fiche
+from app.partner_portal.visibility import visible_pta
 from app.planning.core.models import (
     Activity,
     ActivityDocument,
@@ -40,6 +41,7 @@ from app.planning.core.models import (
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
+from app.planning.core.presentation import annual_metrics_data
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -54,10 +56,7 @@ from app.planning.core.task_hierarchy import (
     percentage,
 )
 from app.planning.reports import annual_export as annual_csv
-from app.planning.routes import (
-    MUTATION_HEADERS,
-    annual_metrics_data,
-)
+from app.planning.routes import MUTATION_HEADERS
 
 router = APIRouter(
     prefix="/api/v1/partner-portal",
@@ -85,29 +84,6 @@ class PDFResponse(Response):
 
 class Output(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class MetricPhysical(Output):
-    closed_activities: int
-    approved_activities: int
-
-
-class MetricFinancial(Output):
-    closed_spending: str
-    approved_allocation: str
-
-
-class Metrics(Output):
-    pta_id: str
-    as_of: str
-    physical: MetricPhysical
-    financial: MetricFinancial
-
-
-class PTAItem(Output):
-    id: str
-    year: int
-    metrics: Metrics
 
 
 class ActivityItem(Output):
@@ -184,19 +160,6 @@ class ListOutput[Item](Output):
     data: list[Item]
     next: str | None
     previous: str | None
-
-
-def visible_pta(pta_id: Any) -> Any:
-    return (
-        select(Activity.id)
-        .where(
-            Activity.context_id == CONTEXT,
-            Activity.pta_id == pta_id,
-            Activity.approved_revision_id.is_not(None),
-            Activity.state != "withdrawn",
-        )
-        .exists()
-    )
 
 
 def visible_activity(
@@ -511,54 +474,6 @@ def scoped_page(
         )
         previous_link = f"{base}?{urlencode(params)}"
     return rows, total, next_link, previous_link
-
-
-@router.get("/projects/{project_id}/ptas", response_model=ListOutput[PTAItem])
-def ptas(
-    project_id: str,
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        _actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
-        project = db.get(Project, project_id)
-        if (
-            not project
-            or project.context_id != CONTEXT
-            or project.partner_id != partner.id
-        ):
-            raise AuthError(404, "portal_resource_not_found")
-        rows, total, next_link, previous_link = scoped_page(
-            db,
-            auth,
-            model=AnnualPTA,
-            resource=f"projects/{project.id}/ptas",
-            parent=project.id,
-            conditions=(
-                AnnualPTA.context_id == CONTEXT,
-                AnnualPTA.project_id == project.id,
-                visible_pta(AnnualPTA.id),
-            ),
-            limit=args[0],
-            token=args[1],
-        )
-        cutoff = cutoff_value(db, None)
-        return {
-            "object": "list",
-            "count": total,
-            "data": [
-                {
-                    "id": row.id,
-                    "year": row.year,
-                    "metrics": annual_metrics_data(db, row, cutoff),
-                }
-                for row in rows
-            ],
-            "next": next_link,
-            "previous": previous_link,
-        }
 
 
 @router.get("/ptas/{pta_id}/activities", response_model=ListOutput[ActivityItem])

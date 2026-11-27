@@ -1073,6 +1073,250 @@ test('a denied copied Project cancels late sibling portfolio reads', async () =>
   ).toBe(true)
 })
 
+test('a denied PTA collection cancels late dependent reads and clears every retained page', async () => {
+  let ptaReads = 0
+  let denyPtas
+  let releaseLateActivity
+  const page = (data, next = null) => ({
+    object: 'list',
+    count: data.length,
+    data,
+    next,
+    previous: null,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url) => {
+      const path = String(url)
+      if (path.includes('/auth/session'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              state: 'verified',
+              csrf: 'fixture',
+              user: {
+                id: 'partner-user',
+                email: 'partner@example.test',
+                role: 'PARTENAIRE',
+              },
+              expires_at: new Date(Date.now() + 60_000).toISOString(),
+            }),
+          ),
+        )
+      if (path.endsWith('/partner-portal/profile/'))
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: 'partner', name: 'Partenaire' })),
+        )
+      if (path.includes('/partner-portal/projects/?'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              page([
+                {
+                  id: 'project-1',
+                  reference: 'PRJ-001',
+                  name: 'Projet',
+                  state: 'active',
+                },
+              ]),
+            ),
+          ),
+        )
+      if (path.includes('/projects/project-1/ptas/?')) {
+        ptaReads += 1
+        if (ptaReads > 1)
+          return new Promise((resolve) => {
+            denyPtas = () => resolve(new Response('{}', { status: 403 }))
+          })
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              page([
+                {
+                  id: 'pta-1',
+                  year: 2027,
+                  metrics: {
+                    physical: {
+                      closed_activities: 0,
+                      approved_activities: 1,
+                    },
+                    financial: {
+                      closed_spending: '0',
+                      approved_allocation: '100',
+                    },
+                  },
+                },
+              ]),
+            ),
+          ),
+        )
+      }
+      if (path.includes('/ptas/pta-1/activities?'))
+        return Promise.resolve(new Response(JSON.stringify(page([]))))
+      return Promise.resolve(new Response('{}', { status: 404 }))
+    }),
+  )
+  const router = makeRouter(
+    createMemoryHistory({ initialEntries: ['/partner'] }),
+  )
+  const client = router.options.context.queryClient
+  render(<App router={router} />)
+  expect(await screen.findByRole('heading', { name: 'PTA 2027' })).toBeVisible()
+  client.setQueryData(
+    ['partner-portal', 'partner-user', 'ptas', 'project-1', 'older'],
+    Object.assign([{ id: 'private-pta' }], {
+      object: 'list',
+      count: 1,
+      next: null,
+      previous: null,
+    }),
+  )
+  client.setQueryData(
+    ['partner-portal', 'partner-user', 'activities', 'private-pta', ''],
+    { data: [{ id: 'private-activity' }] },
+  )
+  const lateRead = client
+    .fetchQuery({
+      queryKey: [
+        'partner-portal',
+        'partner-user',
+        'activities',
+        'pta-1',
+        'late',
+      ],
+      queryFn: () =>
+        new Promise((resolve) => {
+          releaseLateActivity = () =>
+            resolve({ data: [{ id: 'late-private-activity' }] })
+        }),
+    })
+    .catch(() => null)
+
+  void client.invalidateQueries({
+    queryKey: ['partner-portal', 'partner-user', 'ptas', 'project-1', ''],
+    exact: true,
+  })
+  await waitFor(() => expect(denyPtas).toBeTypeOf('function'))
+  await act(async () => denyPtas())
+  await waitFor(() =>
+    expect(
+      client
+        .getQueriesData({ queryKey: ['partner-portal', 'partner-user'] })
+        .every(([, data]) => data === null),
+    ).toBe(true),
+  )
+  releaseLateActivity()
+  await lateRead
+
+  expect(client.getQueryData(['auth', 'session'])?.user?.role).toBe(
+    'PARTENAIRE',
+  )
+  expect(
+    client
+      .getQueriesData({ queryKey: ['partner-portal', 'partner-user'] })
+      .every(([, data]) => data === null),
+  ).toBe(true)
+})
+
+test('a copied PTA URL resolves the requested year across cursor pages', async () => {
+  const ptaRequests = []
+  const page = (data, next = null, previous = null) => ({
+    object: 'list',
+    count: 2,
+    data,
+    next,
+    previous,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/auth/session'))
+        return new Response(
+          JSON.stringify({
+            state: 'verified',
+            csrf: 'fixture',
+            user: {
+              id: 'partner-user',
+              email: 'partner@example.test',
+              role: 'PARTENAIRE',
+            },
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+          }),
+        )
+      if (path.endsWith('/partner-portal/profile/'))
+        return new Response(
+          JSON.stringify({ id: 'partner', name: 'Partenaire' }),
+        )
+      if (path.includes('/partner-portal/projects/?'))
+        return new Response(
+          JSON.stringify({
+            object: 'list',
+            count: 1,
+            data: [
+              {
+                id: 'project-1',
+                reference: 'PRJ-001',
+                name: 'Projet',
+                state: 'active',
+              },
+            ],
+            next: null,
+            previous: null,
+          }),
+        )
+      if (path.includes('/projects/project-1/ptas/?')) {
+        ptaRequests.push(path)
+        const metrics = {
+          physical: { closed_activities: 0, approved_activities: 1 },
+          financial: { closed_spending: '0', approved_allocation: '100' },
+        }
+        return new Response(
+          JSON.stringify(
+            path.includes('cursor=next')
+              ? page(
+                  [{ id: 'pta-2', year: 2028, metrics }],
+                  null,
+                  '/api/v1/partner-portal/projects/project-1/ptas/?limit=60&cursor=previous',
+                )
+              : page(
+                  [{ id: 'pta-1', year: 2027, metrics }],
+                  '/api/v1/partner-portal/projects/project-1/ptas/?limit=60&cursor=next',
+                ),
+          ),
+        )
+      }
+      if (path.includes('/ptas/pta-2/activities?'))
+        return new Response(
+          JSON.stringify({
+            object: 'list',
+            count: 0,
+            data: [],
+            next: null,
+            previous: null,
+          }),
+        )
+      return new Response('{}', { status: 404 })
+    }),
+  )
+
+  render(
+    <App
+      router={makeRouter(
+        createMemoryHistory({
+          initialEntries: ['/partner?project=project-1&pta=pta-2'],
+        }),
+      )}
+    />,
+  )
+
+  expect(await screen.findByRole('heading', { name: 'PTA 2028' })).toBeVisible()
+  expect(ptaRequests).toHaveLength(2)
+  expect(ptaRequests[1]).toContain(
+    '/api/v1/partner-portal/projects/project-1/ptas/?limit=60&cursor=next',
+  )
+})
+
 test('a copied Partner URL cannot display an Activity from another PTA', async () => {
   const page = (data) => ({
     object: 'list',
@@ -1111,7 +1355,7 @@ test('a copied Partner URL cannot display an Activity from another PTA', async (
           ]),
         ),
       )
-    if (path.includes('/projects/project-1/ptas?'))
+    if (path.includes('/projects/project-1/ptas/?'))
       return new Response(
         JSON.stringify(
           page([
