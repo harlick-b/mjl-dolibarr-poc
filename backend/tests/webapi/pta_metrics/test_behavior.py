@@ -2,13 +2,13 @@
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
 from tests.planning.test_amendments import approved_activity, open_amendment
-from tests.planning.test_planning import admin, planning, post
+from tests.planning.test_planning import admin, assign_agents, planning, post
 from tests.planning.test_transfers import approve_transfer, request_transfer
 from tests.planning.test_withdrawals import request_withdrawal
 
 
 def metrics_path(activity):
-    return f"/api/v1/ptas/{activity['pta_id']}/metrics"
+    return f"/api/v1/ptas/{activity['pta_id']}/metrics/"
 
 
 def test_current_pta_metrics_use_closed_activity_and_approved_plan(planning):
@@ -53,7 +53,7 @@ def test_metrics_require_a_business_identity(planning):
     )
     assert denied.status_code == 403, denied.text
 
-    missing = planning["agent"].get("/api/v1/ptas/not-a-pta/metrics")
+    missing = planning["agent"].get("/api/v1/ptas/not-a-pta/metrics/")
     assert missing.status_code == 404, missing.text
 
 
@@ -81,7 +81,8 @@ def test_metrics_keep_approved_baseline_pending_and_exclude_approved_withdrawal(
     )
     assert cancelled.status_code == 200, cancelled.text
 
-    withdrawal = request_withdrawal(planning, cancelled.json())
+    assigned = assign_agents(planning, cancelled.json(), planning["agent2"])
+    withdrawal = request_withdrawal(planning, assigned)
     prevalidated = post(
         planning["supervisor"],
         f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions",
@@ -114,6 +115,7 @@ def test_metrics_keep_approved_baseline_pending_and_exclude_approved_withdrawal(
 
 def test_metrics_move_to_the_destination_only_after_transfer_approval(planning):
     approved, _operation_type = approved_activity(planning)
+    approved = assign_agents(planning, approved, planning["agent2"])
     source_path = metrics_path(approved)
     transfer = request_transfer(planning, approved)
 

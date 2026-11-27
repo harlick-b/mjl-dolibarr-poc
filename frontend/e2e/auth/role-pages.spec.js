@@ -116,14 +116,6 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
       },
     }),
   )
-  await page.route('**/api/v1/ptas/pta-1/metrics', (route) =>
-    route.fulfill({
-      json: {
-        physical: { closed_activities: 2, approved_activities: 4 },
-        financial: { closed_spending: '25', approved_allocation: '100' },
-      },
-    }),
-  )
   await page.route('**/api/v1/ptas/pta-1/dashboard', (route) =>
     route.fulfill({
       json: {

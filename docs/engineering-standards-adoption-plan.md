@@ -85,12 +85,12 @@ checks and review condition. The baseline inventory is:
 | BE-001   | Standards are authoritative and linked from README, AGENTS and the engineering guide. Apply accepted rules only; keep product decisions and explicit adaptations.                                                                                                                                            | Prevent source examples from changing permissions, data or workflows. Review the matrix after every slice.                                                            | Step 2 compliant.                                                                                                                |
 | BE-002   | Application entry and settings now have their exact `AppMain` owners; feature packages still differ from the final responsibility folders. Adopt remaining target names with real resource owners only.                                                                                                      | Startup, imports and Alembic metadata can break during moves. Verify both launch paths and migration discovery.                                                       | Step 4 entry/settings complete; Partner, Task Category and Project ownership implemented; remaining resources stay in Steps 6–7. |
 | BE-003   | Current Python is typed and checked with Ruff/mypy. Retain Ruff/pyproject as the user-approved project tooling adaptation; use the standard naming/interface rules.                                                                                                                                          | A move must not hide mismatches behind `Any` or forwarding modules. Run Ruff/mypy and inspect dependency direction.                                                   | Approved adaptation; ongoing.                                                                                                    |
-| BE-004   | Planning currently combines Pydantic input/output, scoped queries, projections and mutations in `planning/routes.py` and `core/service.py`. Split read/write serializers, actor-scoped queries and transaction-owning controllers. Keep SQLAlchemy models and database validation appropriate to PostgreSQL. | Reject server-owned input; preserve scoped list/detail/search/export/aggregate reads and atomic audit.                                                                | Partner, Task Category and Project splits implemented; remaining resources stay in Step 6.                                       |
-| BE-005   | FastAPI composition is in `AppMain/asgi.py`; several large routers still mix resources. Aggregate resource routers in `app/webapi/` during their paired slices and keep declared output aligned.                                                                                                             | Update Docker/dev/CLI imports and OpenAPI together. Change each contract only with all consumers.                                                                     | Step 4 composition plus Partner, Task Category and Project routing implemented; remaining resources stay in Step 6.              |
+| BE-004   | Planning currently combines Pydantic input/output, scoped queries, projections and mutations in `planning/routes.py` and `core/service.py`. Split read/write serializers, actor-scoped queries and transaction-owning controllers. Keep SQLAlchemy models and database validation appropriate to PostgreSQL. | Reject server-owned input; preserve scoped list/detail/search/export/aggregate reads and atomic audit.                                                                | Partner, Task Category, Project and PTA metrics splits implemented; remaining resources stay in Step 6.                          |
+| BE-005   | FastAPI composition is in `AppMain/asgi.py`; several large routers still mix resources. Aggregate resource routers in `app/webapi/` during their paired slices and keep declared output aligned.                                                                                                             | Update Docker/dev/CLI imports and OpenAPI together. Change each contract only with all consumers.                                                                     | Step 4 composition plus Partner, Task Category, Project and PTA metrics routing implemented; remaining resources stay in Step 6. |
 | BE-006   | Mail/provider adapters and scheduled commands currently live with feature owners. Move external clients to `xlib/` and real background/operational work to `tasks/` without adding queues or retries.                                                                                                        | Preserve one bounded mail attempt and keep network work outside transactions. Mock external work in ordinary tests.                                                   | Step 6 pending.                                                                                                                  |
 | BE-007   | MJL auth already enforces server credentials, authorization and scoped sessions, but ownership differs from the standard layout. MJL invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                                                                  | Reorganize only after auth flow coverage; preserve revocation, abuse limits, cookies and CSRF.                                                                        | Approved product adaptation; Step 6 migration.                                                                                   |
 | BE-008   | Retain PostgreSQL/SQLAlchemy/Alembic, uv/pyproject, Ruff and mypy as explicitly approved. Do not install MongoDB, Beanie or sapx or copy source-project versions.                                                                                                                                            | Verify locked dependencies and existing configured checks; no dependency-wide upgrade.                                                                                | Approved adaptation.                                                                                                             |
-| BE-009   | Tests currently use domain folders with shared disposable PostgreSQL fixtures. Move touched endpoint tests to `tests/webapi/<resource>/` and pure logic to `tests/unit/` while preserving isolated real PostgreSQL.                                                                                          | Do not weaken exact status/body/database/authorization assertions or rewrite untouched tests only for uniformity.                                                     | Partner, Task Category and Project endpoint contract tests moved; remaining folder migration stays in Step 6.                    |
+| BE-009   | Tests currently use domain folders with shared disposable PostgreSQL fixtures. Move touched endpoint tests to `tests/webapi/<resource>/` and pure logic to `tests/unit/` while preserving isolated real PostgreSQL.                                                                                          | Do not weaken exact status/body/database/authorization assertions or rewrite untouched tests only for uniformity.                                                     | Partner, Task Category, Project and PTA metrics endpoint tests moved; remaining folder migration stays in Step 6.                |
 | FE-001   | Standards and staged adoption are now linked from onboarding. Existing deviations migrate deliberately.                                                                                                                                                                                                      | Do not claim repository-wide compliance from a single pilot.                                                                                                          | Step 2 compliant.                                                                                                                |
 | FE-002   | Current `src/app`, `features` and `shared` layout differs from the exact target. Move only coherent owners into `App`, `pages`, `components`, `hooks`, `context`, `helpers`, `data`, `lib`, `locales` and `assets`.                                                                                          | Preserve CSS order, aliases, PWA entry and tests; avoid empty scaffolding.                                                                                            | Step 4 shared owners and Step 5 Partner page implemented; remaining ownership stays in Steps 6–7.                                |
 | FE-003   | Current JavaScript/JSX naming is largely compatible; imports still reflect the old layout. Apply component/helper naming and direct shared imports during moves.                                                                                                                                             | ESLint plus review must catch barrel cycles, deprecated paths and stale aliases.                                                                                      | Ongoing.                                                                                                                         |
@@ -653,6 +653,54 @@ source uses the new contract but its isolated database/mail journey was not run.
 Independent standards and specification reviewers found stale browser contracts,
 test ownership, local-error and guide inconsistencies. After correction, the same
 reviewers cleared the candidate with no remaining finding.
+
+### PTA annual metrics resource contract
+
+This slice covers only the standalone internal whole-PTA metrics read. It does
+not change the dashboard resource or presentation, the annual planning summary,
+metric formulas, approval/withdrawal/transfer rules or any Activity design.
+
+`GET /api/v1/ptas/{identifier}/metrics/` now has its route in
+`webapi/ptas.py`, its actor-scoped transaction in `query/ptas.py` and its
+response models in `serializers/ptas.py`. The query preserves the shared read
+lock, internal business identity requirement, context isolation and current
+database cutoff. The existing projection still returns exact supporting facts:
+closed Activities and final closed spending against the approved whole-PTA
+Activity count and exact XOF allocation. Dashboard keeps the same projection
+through its existing resource owner.
+
+There is no active production frontend caller for this standalone endpoint.
+Adding a Query hook or API constant would create an unused abstraction, so the
+slice instead removed the dead Planning and browser responses that described the
+unused old path.
+
+Evidence for the candidate:
+
+```text
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run pytest tests/webapi/pta_metrics/test_contract.py -q
+# Red: canonical resource absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-pta-metrics-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/pta_metrics'
+# 5 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- --run src/features/planning/pages/planning.test.jsx -t "annual plan"
+# 3 passed, 76 skipped by the focused name filter
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run ruff check app/planning/routes.py app/query/ptas.py app/serializers/ptas.py app/webapi/ptas.py tests/webapi/pta_metrics tests/planning/test_planning.py
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run ruff format --check app/planning/routes.py app/query/ptas.py app/serializers/ptas.py app/webapi/ptas.py tests/webapi/pta_metrics tests/planning/test_planning.py
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run mypy AppMain app
+# Static, type and format checks passed
+```
+
+The combined metrics and dashboard PostgreSQL run passed nine cases and failed
+three setup paths. The two moved metrics setups called transfer/withdrawal as an
+unassigned Agent; assigning that actor through the supported API corrected the
+fixtures and all five metrics cases then passed. The remaining dashboard failure
+occurs while assigning its newly created Activity, before the dashboard read,
+and remains an adjacent verification gap outside this route-only slice.
+
+Independent review found one low documentation gap: project status said the
+review outcome was recorded here before this section contained that outcome.
+This paragraph corrects the record. The reviewer independently passed the
+OpenAPI contract, all five PostgreSQL metrics cases, Ruff, formatting, mypy and
+`git diff --check`; it found no code, behavior, security or structure issue.
 
 ### Assignment Agents resource contract
 

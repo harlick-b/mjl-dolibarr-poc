@@ -39,18 +39,6 @@ test('current annual metrics remain visible on desktop and mobile', async ({
           approved_plan: { activity_count: 5, allocation: '9200000' },
         },
       })
-    if (path === '/api/v1/ptas/pta-1/metrics')
-      return route.fulfill({
-        json: {
-          pta_id: 'pta-1',
-          as_of: '2027-10-30T10:00:00Z',
-          physical: { closed_activities: 1, approved_activities: 5 },
-          financial: {
-            closed_spending: '1000000',
-            approved_allocation: '9200000',
-          },
-        },
-      })
     if (path === '/api/v1/ptas/pta-1/exports') {
       const format = route.request().postDataJSON().format
       expect(route.request().method()).toBe('POST')

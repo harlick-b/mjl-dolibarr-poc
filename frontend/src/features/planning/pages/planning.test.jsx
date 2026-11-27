@@ -327,20 +327,6 @@ function annualPageFetch(exportReply, role = 'AGENT_SAISIE') {
           }),
         ),
       )
-    if (path.endsWith('/ptas/pta-1/metrics'))
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            pta_id: 'pta-1',
-            as_of: '2027-10-30T10:00:00Z',
-            physical: { closed_activities: 1, approved_activities: 5 },
-            financial: {
-              closed_spending: '1000000',
-              approved_allocation: '9200000',
-            },
-          }),
-        ),
-      )
     if (path.includes('/ptas/pta-1/activity-agents'))
       return Promise.resolve(
         new Response(

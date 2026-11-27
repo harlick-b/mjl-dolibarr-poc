@@ -88,3 +88,26 @@ class PTAContextRead(BaseModel):
     pta: PTARead | None
     allowed_actions: list[str]
     approved_plan: ApprovedPlanRead
+
+
+class PhysicalMetricOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    closed_activities: int = Field(ge=0)
+    approved_activities: int = Field(ge=0)
+
+
+class FinancialMetricOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    closed_spending: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
+    approved_allocation: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
+
+
+class AnnualMetricsOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pta_id: str
+    as_of: str
+    physical: PhysicalMetricOutput
+    financial: FinancialMetricOutput

@@ -67,6 +67,7 @@ from app.planning.notifications.workflow_notifications import (
 )
 from app.query.projects import get_project
 from app.serializers.assignment_agents import AgentOutput
+from app.serializers.ptas import AnnualMetricsOutput
 
 router = APIRouter(
     prefix="/api/v1",
@@ -467,23 +468,6 @@ class ActivityDetailOutput(ActivityOutput):
     project_name: str
     partner_name: str
     pta_name: str
-
-
-class PhysicalMetricOutput(Input):
-    closed_activities: int = Field(ge=0)
-    approved_activities: int = Field(ge=0)
-
-
-class FinancialMetricOutput(Input):
-    closed_spending: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
-    approved_allocation: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
-
-
-class AnnualMetricsOutput(Input):
-    pta_id: str
-    as_of: str
-    physical: PhysicalMetricOutput
-    financial: FinancialMetricOutput
 
 
 class DashboardFinanceOutput(Input):
@@ -959,18 +943,6 @@ def create_activity(
                 deliver_assignment_notification, auth, notification_id
             )
         return created(request, f"/api/v1/activities/{item.id}", result)
-
-
-@router.get("/ptas/{identifier}/metrics", response_model=AnnualMetricsOutput)
-def annual_metrics(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        principal(db, auth, evidence(request, auth)[0])
-        pta = db.get(AnnualPTA, identifier)
-        if not pta or pta.context_id != CONTEXT:
-            raise AuthError(404, "pta_not_found")
-        cutoff = cutoff_value(db, None)
-        return annual_metrics_data(db, pta, cutoff)
 
 
 @router.get("/ptas/{identifier}/dashboard", response_model=DashboardOutput)

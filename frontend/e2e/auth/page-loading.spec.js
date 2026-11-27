@@ -117,11 +117,6 @@ test('PTA waits for its activities after context arrives instead of claiming it 
         pta: { id: 'pta' },
         allowed_actions: [],
       }
-    if (path === '/api/v1/ptas/pta/metrics')
-      body = {
-        physical: { closed_activities: '0', approved_activities: '0' },
-        financial: { closed_spending: '0', approved_allocation: '0' },
-      }
     if (path === '/api/v1/ptas/pta/activities')
       await new Promise((resolve) => {
         releaseActivities = resolve

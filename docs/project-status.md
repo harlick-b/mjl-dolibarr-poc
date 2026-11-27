@@ -6,6 +6,27 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## PTA annual metrics standards slice — 2026-11-27
+
+The internal annual metrics read now uses the canonical
+`GET /api/v1/ptas/{pta_id}/metrics/` route through the PTA API router, scoped
+query and serializer. Its behavior tests now live with the resource contract.
+
+Business behavior and design are unchanged. The response still counts closed
+Activities and their final spending against the approved whole-PTA baseline,
+uses the current database cutoff, excludes effective withdrawals and moves an
+approved transfer to its destination PTA. All three internal business roles may
+read it; Admin remains denied. The active frontend has no production caller for
+this standalone endpoint, so no unused hook was added; stale frontend fixtures
+were removed or aligned with the canonical path. The dashboard remains a
+separate resource and keeps its current route and presentation.
+
+Five focused PostgreSQL-backed contract and behavior checks passed. The adjacent
+dashboard run passed six cases and exposed one existing Activity-assignment setup
+failure before the dashboard read; it is recorded as a verification gap rather
+than attributed to this route move. Exact evidence and independent review are
+recorded in the adoption plan.
+
 ## Assignment Agents standards slice — 2026-11-27
 
 The active-Agent picker now reads the canonical

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.service import AuthError, AuthService
 from app.planning.core.models import AnnualPTA, Partner, Project
 from app.planning.core.presentation import (
+    annual_metrics_data,
     approved_plans,
     planning_state_counts,
     planning_summary,
@@ -177,3 +178,17 @@ def retrieve_pta_context(
                 plan["allocation"],
             ),
         }
+
+
+def retrieve_pta_metrics(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+) -> dict[str, object]:
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        principal(db, auth, session_id)
+        pta = db.get(AnnualPTA, identifier)
+        if not pta or pta.context_id != CONTEXT:
+            raise AuthError(404, "pta_not_found")
+        return annual_metrics_data(db, pta, cutoff_value(db, None))

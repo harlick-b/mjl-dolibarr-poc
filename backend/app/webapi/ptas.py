@@ -8,8 +8,9 @@ from app.auth.dto import ErrorResponse
 from app.auth.routes import Auth, evidence
 from app.controllers.ptas import create_pta, update_pta
 from app.core.pagination import list_args
-from app.query.ptas import list_ptas, retrieve_pta_context
+from app.query.ptas import list_ptas, retrieve_pta_context, retrieve_pta_metrics
 from app.serializers.ptas import (
+    AnnualMetricsOutput,
     PTAContextRead,
     PTACreate,
     PTAList,
@@ -96,3 +97,10 @@ def retrieve_context(
     return retrieve_pta_context(
         auth, evidence(request, auth)[0], identifier, year, as_of
     )
+
+
+@router.get("/ptas/{identifier}/metrics/", response_model=AnnualMetricsOutput)
+def retrieve_metrics(
+    identifier: str, request: Request, auth: Auth
+) -> dict[str, object]:
+    return retrieve_pta_metrics(auth, evidence(request, auth)[0], identifier)
