@@ -7,8 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Respons
 from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, or_, select, tuple_
-from sqlalchemy.orm import Session, aliased
-from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.orm import Session
 
 from app.auth.dto import ErrorResponse
 from app.auth.models import Audit, User
@@ -407,11 +406,6 @@ class ActivityListItem(Input):
     allocation: str | None
     approved_revision_id: str | None
     review_action: Literal["prevalidate", "approve"] | None
-
-
-class ActivityAgentOption(Input):
-    id: str
-    label: str
 
 
 class ActivityOutput(Input):
@@ -1073,102 +1067,6 @@ def activities(
             "object": "list",
             "count": total,
             "data": activity_rows(db, rows, actor_id=actor.id, actor_role=actor.role),
-            "next": link(rows[-1], "next")
-            if rows and ((direction == "next" and more) or direction == "previous")
-            else None,
-            "previous": link(rows[0], "previous")
-            if rows
-            and ((direction == "previous" and more) or (direction == "next" and marker))
-            else None,
-        }
-
-
-@router.get(
-    "/ptas/{identifier}/activity-agents",
-    response_model=ListOutput[ActivityAgentOption],
-)
-def activity_agents(
-    identifier: str,
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-    q: Annotated[str, Query(max_length=200)] = "",
-    selected: UUID | None = None,
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        pta = db.get(AnnualPTA, identifier)
-        if not pta or pta.context_id != CONTEXT:
-            raise AuthError(404, "pta_not_found")
-        limit, token = args
-        q = q.strip()
-        scope = (
-            pta.id
-            if not q and not selected
-            else fingerprint({"pta": pta.id, "q": q, "selected": str(selected or "")})
-        )
-        cursor = Cursor(auth, "pta-activity-agents", scope, limit)
-        marker, direction = cursor.decode(token)
-        listed_assignment = aliased(ActivityAssignment)
-        assigned = (
-            select(listed_assignment.id)
-            .join(Activity, Activity.id == listed_assignment.activity_id)
-            .where(
-                Activity.pta_id == pta.id,
-                visible_activity_condition(actor.id),
-                listed_assignment.agent_id == User.id,
-                listed_assignment.ended_at.is_(None),
-            )
-            .exists()
-        )
-        base: list[ColumnElement[bool]] = [assigned]
-        if selected:
-            base.append(User.id == str(selected))
-        if q:
-            base.append(
-                func.lower(
-                    func.coalesce(User.full_name, "") + " " + User.email
-                ).contains(q.lower(), autoescape=True)
-            )
-        conditions = list(base)
-        if marker:
-            try:
-                marker = str(UUID(marker))
-            except ValueError:
-                raise AuthError(422, "cursor_invalid") from None
-            conditions.append(
-                User.id > marker if direction == "next" else User.id < marker
-            )
-        rows, total = page_rows(
-            db,
-            User,
-            tuple(base),
-            tuple(conditions),
-            (User.id.asc() if direction == "next" else User.id.desc(),),
-            limit,
-        )
-        more = len(rows) > limit
-        rows = rows[:limit]
-        if direction == "previous":
-            rows.reverse()
-
-        def link(row: User, move: str) -> str:
-            query = urlencode(
-                {
-                    "limit": limit,
-                    "cursor": cursor.encode(row.id, move),
-                    **({"q": q} if q else {}),
-                    **({"selected": str(selected)} if selected else {}),
-                }
-            )
-            return f"{auth.policy.origin}/api/v1/ptas/{pta.id}/activity-agents?{query}"
-
-        return {
-            "object": "list",
-            "count": total,
-            "data": [
-                {"id": row.id, "label": row.full_name or row.email} for row in rows
-            ],
             "next": link(rows[-1], "next")
             if rows and ((direction == "next" and more) or direction == "previous")
             else None,

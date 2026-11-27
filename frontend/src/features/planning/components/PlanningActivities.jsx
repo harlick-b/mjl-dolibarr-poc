@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { strings } from '@/locales/fr/PlanningView'
 import { formatDate, formatXof } from '@/shared/lib/format'
 import { ActivityExplorerFilters } from '@/shared/ui/ActivityExplorerFilters'
+import { ApiUrls } from '@/data/ApiUrls'
 import { Button } from '@/shared/ui/button'
 import { AgentNames } from '@/shared/ui/AgentNames'
 import { EmptyContent } from '@/shared/ui/EmptyContent'
@@ -62,7 +63,7 @@ export function PlanningActivities({
       <ActivityExplorerFilters
         value={filters}
         onChange={onFilter}
-        agentPath={ptaId ? `/ptas/${ptaId}/activity-agents` : undefined}
+        agentPath={ptaId ? ApiUrls.ptaActivityAgents(ptaId) : undefined}
         reviewLabel={reviewLabel}
         searchLabel={strings.searchActivities}
         stateLabel={strings.validation}

@@ -2272,7 +2272,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
 def test_activity_list_filters_share_normalized_cursor_scope(planning):
     _partner, operation_type, project, first, _body = create_activity(planning)
     second_response = post(
-        planning["agent"],
+        planning["agent2"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities",
         {
             **plan(
@@ -2285,7 +2285,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
         },
     )
     assert second_response.status_code == 201, second_response.text
-    second = assign_agents(planning, second_response.json(), planning["agent2"])
+    second = second_response.json()
     start_only_response = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities",
@@ -2370,7 +2370,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
     by_second_agent = planning["agent"].get(path, params={"agent": agent2_id})
     assert [row["id"] for row in by_second_agent.json()["data"]] == [second["id"]]
     agent_options = planning["agent"].get(
-        f"/api/v1/ptas/{first['pta_id']}/activity-agents"
+        f"/api/v1/ptas/{first['pta_id']}/activity-agents/"
     )
     assert agent_options.status_code == 200, agent_options.text
     assert {row["id"] for row in agent_options.json()["data"]} == {
@@ -2378,7 +2378,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
         agent2_id,
     }
     selected_agent = planning["agent"].get(
-        f"/api/v1/ptas/{first['pta_id']}/activity-agents",
+        f"/api/v1/ptas/{first['pta_id']}/activity-agents/",
         params={"selected": agent2_id},
     )
     assert [row["id"] for row in selected_agent.json()["data"]] == [agent2_id]

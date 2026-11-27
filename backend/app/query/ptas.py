@@ -2,11 +2,19 @@ from datetime import datetime
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select, tuple_
+from sqlalchemy.orm import Session, aliased
+from sqlalchemy.sql.elements import ColumnElement
 
+from app.auth.models import User
 from app.auth.service import AuthError, AuthService
-from app.planning.core.models import AnnualPTA, Partner, Project
+from app.planning.core.models import (
+    Activity,
+    ActivityAssignment,
+    AnnualPTA,
+    Partner,
+    Project,
+)
 from app.planning.core.presentation import (
     annual_metrics_data,
     approved_plans,
@@ -17,9 +25,11 @@ from app.planning.core.service import (
     CONTEXT,
     Cursor,
     cutoff_value,
+    fingerprint,
     locked_read,
     page_rows,
     principal,
+    visible_activity_condition,
 )
 from app.planning.dashboard import dashboard_attention_data, dashboard_finance_data
 from app.query.projects import get_project
@@ -211,4 +221,96 @@ def retrieve_pta_dashboard(
             **metrics,
             "finance": dashboard_finance_data(db, pta, metrics),
             "attention": dashboard_attention_data(db, pta, actor),
+        }
+
+
+def list_pta_activity_agents(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    limit: int,
+    token: str | None,
+    q: str,
+    selected: UUID | None,
+) -> dict[str, object]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(db, auth, session_id)
+        pta = db.get(AnnualPTA, identifier)
+        if not pta or pta.context_id != CONTEXT:
+            raise AuthError(404, "pta_not_found")
+        q = q.strip()
+        scope = (
+            pta.id
+            if not q and not selected
+            else fingerprint({"pta": pta.id, "q": q, "selected": str(selected or "")})
+        )
+        cursor = Cursor(auth, "pta-activity-agents", scope, limit)
+        marker, direction = cursor.decode(token)
+        listed_assignment = aliased(ActivityAssignment)
+        assigned = (
+            select(listed_assignment.id)
+            .join(Activity, Activity.id == listed_assignment.activity_id)
+            .where(
+                Activity.pta_id == pta.id,
+                visible_activity_condition(actor.id),
+                listed_assignment.agent_id == User.id,
+                listed_assignment.ended_at.is_(None),
+            )
+            .exists()
+        )
+        base: list[ColumnElement[bool]] = [assigned]
+        if selected:
+            base.append(User.id == str(selected))
+        if q:
+            base.append(
+                func.lower(
+                    func.coalesce(User.full_name, "") + " " + User.email
+                ).contains(q.lower(), autoescape=True)
+            )
+        conditions = list(base)
+        if marker:
+            try:
+                marker = str(UUID(marker))
+            except ValueError:
+                raise AuthError(422, "cursor_invalid") from None
+            conditions.append(
+                User.id > marker if direction == "next" else User.id < marker
+            )
+        rows, total = page_rows(
+            db,
+            User,
+            tuple(base),
+            tuple(conditions),
+            (User.id.asc() if direction == "next" else User.id.desc(),),
+            limit,
+        )
+        more = len(rows) > limit
+        rows = rows[:limit]
+        if direction == "previous":
+            rows.reverse()
+
+        def link(row: User, move: str) -> str:
+            query = urlencode(
+                {
+                    "limit": limit,
+                    "cursor": cursor.encode(row.id, move),
+                    **({"q": q} if q else {}),
+                    **({"selected": str(selected)} if selected else {}),
+                }
+            )
+            return f"{auth.policy.origin}/api/v1/ptas/{pta.id}/activity-agents/?{query}"
+
+        return {
+            "object": "list",
+            "count": total,
+            "data": [
+                {"id": row.id, "label": row.full_name or row.email} for row in rows
+            ],
+            "next": link(rows[-1], "next")
+            if rows and ((direction == "next" and more) or direction == "previous")
+            else None,
+            "previous": link(rows[0], "previous")
+            if rows
+            and ((direction == "previous" and more) or (direction == "next" and marker))
+            else None,
         }

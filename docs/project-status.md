@@ -6,6 +6,23 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## PTA Activity Agent options standards slice — 2026-11-27
+
+The Agent choices used by the internal PTA Activity filter now read the canonical
+`GET /api/v1/ptas/{pta_id}/activity-agents/` resource through the PTA API router,
+scoped query and serializers. The Planning page owns the URL in `ApiUrls` and
+keeps its existing shared Query-backed searchable filter.
+
+Business behavior and design are unchanged. Choices still contain only Agents
+with a current assignment to an Activity visible to the reader in that PTA.
+Search, selected-Agent resolution, stable ordering, cursor scope, Admin denial
+and PTA concealment remain in force.
+
+Four PostgreSQL-backed resource and adjacent filtering checks, three focused
+frontend interactions, static checks and the production build passed. The broad
+Planning unit and browser runs retain separately recorded unrelated failures;
+exact evidence and independent review status are in the adoption plan.
+
 ## PTA dashboard standards slice — 2026-11-27
 
 The internal dashboard now reads the canonical

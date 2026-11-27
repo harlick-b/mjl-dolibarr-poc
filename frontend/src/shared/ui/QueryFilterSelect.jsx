@@ -45,9 +45,13 @@ export function QueryFilterSelect({
   const resource =
     path === '/audit-events/filter-options'
       ? ApiUrls.auditFilterOptions
-      : `/api/v1${path}`
+      : path.startsWith('/api/v1/')
+        ? path
+        : `/api/v1${path}`
   const paginationPath =
-    resource === ApiUrls.auditFilterOptions ? `${path}/` : path
+    resource === ApiUrls.auditFilterOptions
+      ? `${path}/`
+      : resource.slice('/api/v1'.length)
   const { query, selectedQuery } = useFilterOptions({
     userId: user.id,
     resource,

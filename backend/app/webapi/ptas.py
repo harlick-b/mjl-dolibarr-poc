@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -9,6 +10,7 @@ from app.auth.routes import Auth, evidence
 from app.controllers.ptas import create_pta, update_pta
 from app.core.pagination import list_args
 from app.query.ptas import (
+    list_pta_activity_agents,
     list_ptas,
     retrieve_pta_context,
     retrieve_pta_dashboard,
@@ -17,6 +19,7 @@ from app.query.ptas import (
 from app.serializers.ptas import (
     AnnualMetricsOutput,
     DashboardOutput,
+    PTAActivityAgentList,
     PTAContextRead,
     PTACreate,
     PTAList,
@@ -117,3 +120,17 @@ def retrieve_dashboard(
     identifier: str, request: Request, auth: Auth
 ) -> dict[str, object]:
     return retrieve_pta_dashboard(auth, evidence(request, auth)[0], identifier)
+
+
+@router.get("/ptas/{identifier}/activity-agents/", response_model=PTAActivityAgentList)
+def activity_agents(
+    identifier: str,
+    request: Request,
+    auth: Auth,
+    args: Annotated[tuple[int, str | None], Depends(list_args)],
+    q: Annotated[str, Query(max_length=200)] = "",
+    selected: UUID | None = None,
+) -> dict[str, object]:
+    return list_pta_activity_agents(
+        auth, evidence(request, auth)[0], identifier, *args, q, selected
+    )

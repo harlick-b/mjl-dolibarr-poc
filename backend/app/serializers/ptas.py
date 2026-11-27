@@ -71,6 +71,23 @@ class PTAList(BaseModel):
     previous: str | None
 
 
+class PTAActivityAgentRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+
+
+class PTAActivityAgentList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    object: Literal["list"]
+    count: int
+    data: list[PTAActivityAgentRead]
+    next: str | None
+    previous: str | None
+
+
 class ApprovedPlanRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

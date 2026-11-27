@@ -144,7 +144,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
           },
         ],
       }
-    else if (/\/projects\/project-1\/ptas\/\d{4}$/.test(path))
+    else if (/\/projects\/project-1\/ptas\/\d{4}\/$/.test(path))
       json = {
         project,
         year: pta.year,
@@ -159,7 +159,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         count: 1,
         data: [{ ...activity, agents: ['Agent de test'] }],
       }
-    else if (path === '/api/v1/ptas/pta-1/activity-agents')
+    else if (path === '/api/v1/ptas/pta-1/activity-agents/')
       json = {
         ...empty,
         count: 1,
