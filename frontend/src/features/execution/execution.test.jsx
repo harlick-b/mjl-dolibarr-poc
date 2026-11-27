@@ -537,7 +537,7 @@ test('activity tabs keep one header and preserve the execution sidebar context',
         })
       if (path.endsWith('/activities/activity-1/execution'))
         return new Response(JSON.stringify(execution))
-      if (path.endsWith('/activities/activity-1'))
+      if (path.endsWith('/activities/activity-1/'))
         return new Response(JSON.stringify(activity))
       if (path.endsWith('/funding-requests'))
         return new Response('{}', { status: 503 })

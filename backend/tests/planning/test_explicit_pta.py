@@ -257,7 +257,7 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
     with planning["auth"].engine.begin() as db:
         db.execute(text("DELETE FROM pta_annual WHERE id=:id"), {"id": target["id"]})
     detail_path = f"/api/v1/activities/{activity['id']}"
-    before = planning["agent"].get(detail_path).json()
+    before = planning["agent"].get(detail_path + "/").json()
     command = {
         "expected_version": prevalidated["activity_version"],
         "decision": "approve",
@@ -265,7 +265,7 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
     failed = post(planning["validator"], decision_path, command)
     assert failed.status_code == 409
     assert failed.json()["code"] == "pta_required"
-    assert planning["agent"].get(detail_path).json() == before
+    assert planning["agent"].get(detail_path + "/").json() == before
     created = post(
         planning["supervisor"],
         destination_path,
@@ -274,7 +274,10 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
     assert created.status_code == 201
     accepted = post(planning["validator"], decision_path, command)
     assert accepted.status_code == 201, accepted.text
-    assert planning["agent"].get(detail_path).json()["pta_id"] == created.json()["id"]
+    assert (
+        planning["agent"].get(detail_path + "/").json()["pta_id"]
+        == created.json()["id"]
+    )
 
 
 def test_project_choices_filter_before_cursor_pagination(planning):

@@ -99,7 +99,7 @@ test('Agent reads Activity history changes on desktop and mobile', async ({
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (request.method() === 'GET' && path === '/api/v1/activities/activity-1')
+    if (request.method() === 'GET' && path === '/api/v1/activities/activity-1/')
       return route.fulfill({
         json: {
           id: 'activity-1',

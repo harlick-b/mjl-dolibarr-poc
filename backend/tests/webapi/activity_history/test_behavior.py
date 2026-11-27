@@ -94,7 +94,7 @@ def test_activity_history_omits_submission_and_creation_snapshot_noise(planning)
         },
     )
     assert returned.status_code == 201, returned.text
-    current = planning["agent"].get(f"/api/v1/activities/{created['id']}").json()
+    current = planning["agent"].get(f"/api/v1/activities/{created['id']}/").json()
     corrected = patch(
         planning["agent"],
         f"/api/v1/activities/{created['id']}",

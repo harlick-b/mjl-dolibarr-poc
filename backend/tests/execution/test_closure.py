@@ -212,7 +212,7 @@ def test_terminal_activity_does_not_hide_unfinished_sibling(planning):
         planning["agent"], close_path(activity), {"expected_version": version}
     )
     assert closed.status_code == 200, closed.text
-    terminal = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    terminal = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     operation_type = {"id": terminal["tasks"][0]["type_id"]}
     draft = post(
         planning["agent2"],
@@ -685,7 +685,9 @@ def test_closed_activity_rejects_execution_and_settlement_changes(planning):
         {"expected_version": version + 1, "agent_ids": [agent_id]},
     )
     assert assignment.status_code == 409
-    planning_detail = planning["supervisor"].get(f"/api/v1/activities/{activity['id']}")
+    planning_detail = planning["supervisor"].get(
+        f"/api/v1/activities/{activity['id']}/"
+    )
     assert planning_detail.status_code == 200
     assert planning_detail.json()["state"] == "closed"
     assert "assign_agents" not in planning_detail.json()["allowed_actions"]

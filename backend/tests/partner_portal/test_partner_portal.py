@@ -80,7 +80,7 @@ def approve_in_project(clients, project, operation_type, *, name="Activité port
         },
     )
     assert approved.status_code == 201, approved.text
-    detail = clients["agent"].get(f"/api/v1/activities/{created['id']}").json()
+    detail = clients["agent"].get(f"/api/v1/activities/{created['id']}/").json()
     return assign_agents(clients, detail, clients["agent"], clients["agent2"])
 
 

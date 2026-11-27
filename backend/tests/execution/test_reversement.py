@@ -293,7 +293,7 @@ def test_reversement_enforces_roles_origin_scope_and_active_session(planning):
 
 def test_reversement_rejects_already_inactive_agent(planning):
     activity, _source, request, confirmation, _ = confirmed_virement(planning)
-    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     assign_agents(planning, current, planning["agent"])
     account = next(
         row
@@ -596,7 +596,7 @@ def test_reversement_failure_rolls_back_all_effects(planning, monkeypatch, failu
 
 def test_deactivation_serializes_before_reversement(planning):
     activity, _source, request, confirmation, _ = confirmed_virement(planning)
-    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     assign_agents(planning, current, planning["agent"])
     account = next(
         row

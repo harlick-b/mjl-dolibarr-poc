@@ -6,6 +6,25 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity detail standards slice — 2026-11-27
+
+The internal Activity detail now reads the canonical
+`GET /api/v1/activities/{activity_id}/` resource through a dedicated API router,
+scoped query and serializers. The Planning and Execution workspace reads it
+through `ApiUrls`, the Axios-backed `RestClient` and a dedicated Query hook.
+
+Business behavior and design are unchanged. Private initial Drafts remain
+concealed from unassigned users, approved and candidate planning remain distinct,
+and the same assignment, review evidence and role-specific actions are returned.
+Activity write paths and detail subresources retain their existing contracts;
+successful creation now points its `Location` header at the canonical slashed
+detail read. When detail access is lost, retained detail, History and document
+data for that Activity are removed from the browser cache.
+
+Focused PostgreSQL resource and private-Draft checks, the hook checks, a Planning
+submission interaction, static checks and typing passed. Exact commands and the
+independent review result are recorded in the adoption plan.
+
 ## PTA Activity collection standards slice — 2026-11-27
 
 The internal annual-plan Activity list now uses the canonical

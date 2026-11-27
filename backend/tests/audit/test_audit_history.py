@@ -345,7 +345,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     )
     assert failed.status_code == 409
     assert agent.get(path + "/history/").json()["count"] == 2
-    assert agent.get(path).json()["name"] == created["name"]
+    assert agent.get(path + "/").json()["name"] == created["name"]
 
 
 def test_representative_history_journey_finance_reasons_exports_and_partner_denial(

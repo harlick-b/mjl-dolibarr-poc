@@ -4,8 +4,8 @@ Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
-PTA-Activity-collection Step 6 slices are complete. The remaining resources stay
-in Steps 6–7.
+PTA-Activity-collection and Activity-detail Step 6 slices are complete. The
+remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -709,6 +709,77 @@ check above, including the six-case PostgreSQL run and build, and also passed tw
 Planning access-denial cases that verify retained calendar results are cleared.
 The full 79-test Planning file and browser journey were not rerun. Re-review of the
 documentation correction cleared the prior low finding with no remaining finding.
+
+### Activity detail resource contract
+
+This slice covers only the internal Activity detail read and its active Planning
+and Execution-page consumer. It does not move Activity creation or editing,
+submissions, revisions, amendments, transfers, withdrawals, assignments,
+documents, execution detail, finance or any workflow write, and it does not
+change the Activity page design.
+
+`GET /api/v1/activities/{identifier}/` now has dedicated
+`webapi/activity_detail.py`, `query/activity_detail.py` and
+`serializers/activity_detail.py` owners. The query retains the shared row lock,
+internal actor scope, private initial-Draft concealment and the existing detail
+projection, including approved and candidate planning, Agent assignments,
+review evidence and role-specific actions. The unslashed resource remains the
+existing write owner and no longer declares a GET operation.
+
+The Planning workspace now reads the canonical resource through
+`ApiUrls.activities`, the Axios-backed `RestClient.retrieve` and `useActivity`.
+The hook preserves the existing user-scoped Query key and shared cache defaults.
+A 403 or 404 clears retained detail, History and document data for that Activity;
+a 401 still invokes the workspace access-loss handler. Existing route navigation,
+forms, mutations and visual composition are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_detail/test_contract.py
+# Red: canonical resource absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-detail-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_detail tests/planning/test_activity_briefs.py::test_initial_drafts_are_visible_only_to_creator_and_assigned_agents'
+# 3 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/useActivity.test.jsx
+# 2 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx -t "an eligible Agent confirms submission"
+# 1 passed, 78 skipped by the focused name filter
+cd backend && .venv/bin/mypy AppMain app
+# 138 source files passed
+cd backend && .venv/bin/ruff check .
+cd backend && .venv/bin/ruff format --check .
+# All checks passed; 293 files already formatted
+cd frontend && npm run lint
+# Passed with one existing access-verification exhaustive-deps warning
+cd frontend && npm run format:check
+# Passed
+cd frontend && npm run build
+# Passed with the existing large-chunk warning
+cd frontend && npm run test:unit -- src/App/state-handling.test.jsx
+# 2 passed
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx -t "activity tabs keep one header"
+# 1 passed, 55 skipped by the focused name filter
+cd frontend && npm run test:unit -- src/hooks/useActivity.test.jsx src/App/state-handling.test.jsx src/features/planning/pages/planning.test.jsx -t "an eligible Agent confirms submission|mask|upload|workflow"
+# 6 passed, 77 skipped; one file had no matching test
+```
+
+The first adjacent PostgreSQL run used the retired unslashed detail GET through
+a shared test path and received the expected 405 after both new resource cases
+had passed. Updating only its GET calls to the canonical path produced the clean
+three-case rerun above; writes and detail subresources retained their existing
+paths. A later caller scan aligned additional exact Planning and Execution mocks;
+six focused workflow, upload and masking checks passed with 77 unrelated cases
+skipped. No browser E2E suite was run.
+
+Independent review found one medium contract mismatch: Activity creation still
+advertised the retired unslashed detail URI in its `Location` header. Creation now
+returns the canonical slashed resource, and the behavior test follows that exact
+header to a successful detail read. The PostgreSQL selection passed all three
+cases after the correction. The same reviewer cleared the implementation fix and
+requested this final evidence and status correction. It independently reproduced
+the contract, hook, Ruff, mypy and lint checks, but did not rerun the disposable
+PostgreSQL command or browser E2E. Final documentation re-review cleared the
+record with no remaining finding.
 
 ### PTA Activity Agent options resource contract
 

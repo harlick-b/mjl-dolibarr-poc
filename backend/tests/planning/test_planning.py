@@ -538,7 +538,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
     )
     assert approved.status_code == 201, approved.text
 
-    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}")
+    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/")
     assert detail.status_code == 200
     assert detail.json()["state"] == "approved"
     assert detail.json()["approved_allocation"] == "300000"
@@ -757,7 +757,7 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
     submitted = submitted.json()
     reassigned = assign_agents(
         planning,
-        planning["agent"].get(f"/api/v1/activities/{created['id']}").json(),
+        planning["agent"].get(f"/api/v1/activities/{created['id']}/").json(),
         planning["agent"],
     )
     submitted["activity_version"] = reassigned["version"]
@@ -907,7 +907,7 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
         )
         reassigned = assign_agents(
             planning,
-            planning["agent"].get(f"/api/v1/activities/{activity['id']}").json(),
+            planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json(),
             successor,
         )
         revision["activity_version"] = reassigned["version"]
@@ -1356,7 +1356,7 @@ def test_v12_edit_and_submission_races_serialize_in_both_orders(planning):
     )
     assert (edited.status_code, stale_submit.status_code) == (200, 409)
     assert (
-        planning["agent"].get(f"/api/v1/activities/{edit_first['id']}").json()["state"]
+        planning["agent"].get(f"/api/v1/activities/{edit_first['id']}/").json()["state"]
         == "draft"
     )
 
@@ -1378,7 +1378,7 @@ def test_v12_edit_and_submission_races_serialize_in_both_orders(planning):
         ),
     )
     assert (submitted.status_code, stale_edit.status_code) == (201, 409)
-    detail = planning["agent"].get(f"/api/v1/activities/{submit_first['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{submit_first['id']}/").json()
     frozen = (
         planning["agent"]
         .get(
@@ -1439,7 +1439,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
     )
     assert (returned.status_code, approval.status_code) == (201, 409)
     returned_activity = (
-        planning["agent"].get(f"/api/v1/activities/{first['id']}").json()
+        planning["agent"].get(f"/api/v1/activities/{first['id']}/").json()
     )
     correction = patch(
         planning["agent"],
@@ -1497,7 +1497,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
     assert approval.status_code == 201
     assert returned.status_code == 409
     approved_activity = (
-        planning["agent"].get(f"/api/v1/activities/{second['id']}").json()
+        planning["agent"].get(f"/api/v1/activities/{second['id']}/").json()
     )
     correction = patch(
         planning["agent"],
@@ -1562,7 +1562,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
             },
         ).json()
         returned_activity = (
-            planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+            planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
         )
 
         def request():
@@ -1686,7 +1686,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
         monkeypatch.setattr(auth, "business_audit", real_audit)
         retried = request()
         assert retried.status_code == 201
-        detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+        detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
         assert detail["state"] == "submitted"
         assert detail["current_revision_id"] == retried.json()["id"]
 
@@ -1758,7 +1758,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
             "reason": "Correction après la date planifiée",
         },
     ).json()
-    detail = planning["agent"].get(f"/api/v1/activities/{late['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{late['id']}/").json()
     changed = patch(
         planning["agent"],
         f"/api/v1/activities/{late['id']}",
@@ -1805,7 +1805,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
             "reason": "Conserver le total sans avis chiffré",
         },
     ).json()
-    detail = planning["agent"].get(f"/api/v1/activities/{late['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{late['id']}/").json()
     first, second_operation = detail["tasks"]
     first_update = {
         key: value
@@ -1909,7 +1909,7 @@ def test_v15_submission_waits_when_last_supervisor_is_deactivated(planning):
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201
-    detail = planning["validator"].get(f"/api/v1/activities/{activity['id']}").json()
+    detail = planning["validator"].get(f"/api/v1/activities/{activity['id']}/").json()
     assert detail["state"] == "submitted"
     assert "approve" not in detail["allowed_actions"]
     with Session(planning["auth"].engine) as db:
@@ -2389,6 +2389,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/projects/{identifier}/ptas/{year}/activities",
         "/api/v1/ptas/{identifier}/activities/",
         "/api/v1/activities/{identifier}",
+        "/api/v1/activities/{identifier}/",
         "/api/v1/activities/{identifier}/amendments",
         "/api/v1/activities/{identifier}/amendments/{amendment_id}",
         "/api/v1/activities/{identifier}/amendments/{amendment_id}/cancellation",
@@ -3966,7 +3967,7 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
             "reason": "Créer une seconde révision",
         },
     ).json()
-    detail = planning["agent"].get(f"/api/v1/activities/{activities[0]['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{activities[0]['id']}/").json()
     corrected = patch(
         planning["agent"],
         f"/api/v1/activities/{activities[0]['id']}",
@@ -4305,7 +4306,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
             },
         ).json()
         returned_activity = (
-            planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+            planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
         )
 
     def mutate(client):

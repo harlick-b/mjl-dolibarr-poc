@@ -165,7 +165,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         count: 1,
         data: [{ id: 'agent-1', label: 'Agent de test' }],
       }
-    else if (path === '/api/v1/activities/activity-1')
+    else if (path === '/api/v1/activities/activity-1/')
       json = {
         ...activity,
         planned_end: null,

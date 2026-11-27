@@ -228,7 +228,7 @@ for (const kind of ['disbursement', 'virement']) {
         })
       if (path === '/api/v1/notifications/' && method === 'GET')
         return route.fulfill({ json: empty })
-      if (path === '/api/v1/activities/activity-1' && method === 'GET')
+      if (path === '/api/v1/activities/activity-1/' && method === 'GET')
         return route.fulfill({ json: activity })
       if (
         path === '/api/v1/activities/activity-1/execution' &&

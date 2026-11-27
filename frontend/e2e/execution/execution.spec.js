@@ -767,7 +767,7 @@ test('the Task execution modal keeps its planned period inside the viewport', as
       })
     if (path.endsWith('/activities/activity-layout/execution'))
       return route.fulfill({ json: execution })
-    if (path.endsWith('/activities/activity-layout'))
+    if (path.endsWith('/activities/activity-layout/'))
       return route.fulfill({ json: activity })
     if (path.endsWith('/funding-requests'))
       return route.fulfill({ json: emptyFunding })
@@ -948,7 +948,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
           previous: null,
         },
       })
-    if (path.endsWith('/activities/activity-1'))
+    if (path.endsWith('/activities/activity-1/'))
       return route.fulfill({ json: planningActivity() })
     if (path.endsWith('/virement-requests') && incoming.method() === 'POST') {
       if (virement?.state === 'returned')

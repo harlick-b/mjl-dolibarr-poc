@@ -56,7 +56,7 @@ def test_w01_agent_requests_withdrawal_without_changing_approved_content(plannin
     assert revision["snapshot"]["withdrawal"]["reason"] == (
         "Le programme annuel ne permet plus cette activité."
     )
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["state"] == "submitted"
     assert detail["execution_paused"] is True
     assert detail["approved"] == approved["approved"]
@@ -123,7 +123,7 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
         },
     )
     assert accepted.status_code == 201, accepted.text
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["state"] == "withdrawn"
     assert detail["approved_revision_id"] == approved["approved_revision_id"]
     assert detail["execution_paused"] is False
@@ -227,7 +227,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert final.status_code == 201, final.text
-    amended = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    amended = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     with Session(planning["auth"].engine) as db:
         amendment_effective_at = db.scalar(
             text(
@@ -910,7 +910,7 @@ def test_c01_c07_inactive_cross_resource_and_malformed_requests_deny(planning):
         cancellation,
     )
     assert crossed.status_code == 409
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["withdrawal"]["id"] == withdrawal_id
 
     session = planning["agent"].get("/api/v1/auth/session").json()
@@ -952,7 +952,7 @@ def test_w05_return_requires_reason_and_correction_gets_fresh_chain(planning):
         },
     )
     assert returned.status_code == 201, returned.text
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     corrected = post(
         planning["agent2"],
         f"/api/v1/activities/{approved['id']}/withdrawals",
@@ -1095,7 +1095,7 @@ def test_c03_cancel_and_final_approval_have_one_serial_winner(planning, approval
     )
     assert first.status_code == (201 if approval_first else 200)
     assert second.status_code == 409
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["state"] in {"approved", "withdrawn"}
 
 
@@ -1423,7 +1423,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
     paths = {
         "context": f"/api/v1/projects/{project_id}/ptas/2027/",
         "list": f"/api/v1/ptas/{approved['pta_id']}/activities/",
-        "detail": f"/api/v1/activities/{approved['id']}",
+        "detail": f"/api/v1/activities/{approved['id']}/",
         "history": f"/api/v1/activities/{approved['id']}/revisions",
     }
     reader = TestClient(planning["admin"].app, base_url="http://localhost")
@@ -1566,7 +1566,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
         revision["id"],
         withdrawn=not read_first,
     )
-    final = planning["agent2"].get(f"/api/v1/activities/{approved['id']}")
+    final = planning["agent2"].get(f"/api/v1/activities/{approved['id']}/")
     assert final.status_code == 200
     assert final.json()["state"] == "withdrawn"
 

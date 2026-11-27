@@ -52,7 +52,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
     )
     assert declaration["state"] == "submitted"
     planning_detail = (
-        planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     )
     assert "open_amendment" not in planning_detail["allowed_actions"]
 
@@ -235,7 +235,7 @@ def test_return_releases_correction_and_preserves_history(planning):
     assert (
         "open_amendment"
         in planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}")
+        .get(f"/api/v1/activities/{activity['id']}/")
         .json()["allowed_actions"]
     )
     corrected = patch(

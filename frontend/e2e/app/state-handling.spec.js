@@ -88,7 +88,7 @@ async function fixture(
       }
     else if (
       method === 'GET' &&
-      url.pathname === '/api/v1/activities/state-activity'
+      url.pathname === '/api/v1/activities/state-activity/'
     )
       body = activity
     else if (method === 'GET' && url.pathname === '/api/v1/task-categories/')

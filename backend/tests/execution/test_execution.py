@@ -108,7 +108,7 @@ def approved_execution_activity(
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert approved.status_code == 201, approved.text
-    return clients["agent"].get(f"/api/v1/activities/{created['id']}").json()
+    return clients["agent"].get(f"/api/v1/activities/{created['id']}/").json()
 
 
 def test_first_operation_submission_records_start_and_result_with_history(planning):
@@ -560,7 +560,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
         ).status_code
         == 201
     )
-    withdrawn = planning["agent"].get(f"/api/v1/activities/{withdrawn['id']}").json()
+    withdrawn = planning["agent"].get(f"/api/v1/activities/{withdrawn['id']}/").json()
     assert (
         patch(
             planning["agent"],
@@ -1087,7 +1087,7 @@ def test_first_submission_and_lifecycle_request_serialize(planning, kind, first)
     )
     assert one.status_code in {200, 201}
     assert two.status_code == 409
-    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     execution = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )

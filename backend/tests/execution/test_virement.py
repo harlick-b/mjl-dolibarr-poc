@@ -145,9 +145,7 @@ def approved_virement(clients, *, amounts=(100_000, 200_000), allocations=None):
 
 def test_agent_declares_exact_external_transfer_and_corrects_with_history(planning):
     activity, _source, request = approved_virement(planning)
-    execution = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/execution"
-    )
+    execution = planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution")
     assert execution.status_code == 200, execution.text
     assert execution.json()["virement_context"]["current_request_id"] == request["id"]
     assert execution.json()["virement_context"]["current_state"] == "approved"
@@ -233,9 +231,9 @@ def test_execution_advances_external_confirmation_across_partial_virements(plann
         return approved.json()
 
     first = approve_request("100000", source["activity_version"])
-    projected = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/execution"
-    ).json()
+    projected = (
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
+    )
     assert projected["virement_context"]["current_request_id"] == first["id"]
     assert projected["virement_context"]["can_submit"] is True
 
@@ -251,9 +249,9 @@ def test_execution_advances_external_confirmation_across_partial_virements(plann
     )
     assert confirmed.status_code == 201, confirmed.text
 
-    projected = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/execution"
-    ).json()
+    projected = (
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
+    )
     assert projected["virement_context"]["current_request_id"] == first["id"]
     first_detail = planning["agent"].get(
         f"{virement_collection(activity)}/{first['id']}"
@@ -430,7 +428,7 @@ def test_agent_deactivation_wins_before_confirmation_correction(planning):
             "note": None,
         },
     ).json()
-    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     assign_agents(planning, current, planning["agent"])
     account = next(
         row

@@ -720,7 +720,7 @@ def test_activity_submission_survives_review_email_failure_without_retry(
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
-    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}")
+    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/")
     assert detail.status_code == 200
     assert detail.json()["state"] == "submitted"
     notice = planning["supervisor"].get("/api/v1/notifications/").json()["data"][0]

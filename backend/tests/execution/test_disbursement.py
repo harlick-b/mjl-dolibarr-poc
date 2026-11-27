@@ -105,7 +105,7 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
     assert frozen_execution["mutation_unavailable_reason"] == "disbursement_frozen"
     assert all(not row["allowed_actions"] for row in frozen_execution["tasks"])
     planning_detail = (
-        planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     )
     assert "open_amendment" not in planning_detail["allowed_actions"]
 

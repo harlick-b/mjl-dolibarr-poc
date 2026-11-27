@@ -101,7 +101,7 @@ test.each(['saved', 'absent'])(
             },
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }
-        else if (path.endsWith('/activities/activity-upload')) body = activity
+        else if (path.endsWith('/activities/activity-upload/')) body = activity
         return new Response(JSON.stringify(body))
       }),
     )

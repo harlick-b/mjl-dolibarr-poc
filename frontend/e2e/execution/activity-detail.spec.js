@@ -173,7 +173,7 @@ test('Activity realization and finance follow the approved detail composition', 
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path === '/api/v1/activities/activity-1')
+    if (path === '/api/v1/activities/activity-1/')
       return route.fulfill({ json: activity })
     if (path === '/api/v1/activities/activity-1/execution')
       return executionFails

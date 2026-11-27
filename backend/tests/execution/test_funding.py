@@ -9,7 +9,7 @@ from tests.planning.test_planning import patch, planning, post, references
 
 
 def detail(clients, activity):
-    response = clients["agent"].get(f"/api/v1/activities/{activity['id']}")
+    response = clients["agent"].get(f"/api/v1/activities/{activity['id']}/")
     assert response.status_code == 200, response.text
     return response.json()
 

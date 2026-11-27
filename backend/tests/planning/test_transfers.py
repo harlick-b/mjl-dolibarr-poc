@@ -114,7 +114,7 @@ def approve_transfer(clients, activity, revision):
         },
     )
     assert approved.status_code == 201, approved.text
-    return clients["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    return clients["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
 
 
 def test_transfer_preserves_source_until_distinct_two_stage_approval(planning):
@@ -122,7 +122,7 @@ def test_transfer_preserves_source_until_distinct_two_stage_approval(planning):
     source_pta_id = approved["pta_id"]
     revision = request_transfer(planning, approved)
 
-    pending = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    pending = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert pending["pta_id"] == source_pta_id
     assert pending["planned_start"] == approved["planned_start"]
     assert pending["transfer"]["target_year"] == 2028
@@ -252,7 +252,7 @@ def test_transfer_authorization_versions_and_dates_fail_closed(planning):
         {**body, "planned_start": "2201-01-01", "planned_end": "2201-02-01"},
     )
     assert out_of_range.status_code == 422
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["version"] == approved["version"]
     assert detail["transfer"] is None
 
@@ -686,7 +686,7 @@ def test_concurrent_transfer_requests_serialize_to_one_current_request(planning)
         lambda: send(planning["agent2"], 2029),
     )
     assert sorted([first.status_code, second.status_code]) == [201, 409]
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["transfer"]["target_year"] in {2028, 2029}
 
 
@@ -894,7 +894,7 @@ def test_transfer_approval_and_cancellation_have_one_serial_winner(
     )
     assert first.status_code in {200, 201}
     assert second.status_code == 409
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["transfer"] is None
     assert detail["state"] == "approved"
     assert detail["placement_year"] == (2028 if approval_first else 2027)
@@ -919,7 +919,7 @@ def test_transfer_approval_rechecks_locked_project_state(planning):
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert response.status_code == 409
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["placement_year"] == 2027
     assert detail["transfer"]["target_year"] == 2028
 
@@ -1054,7 +1054,7 @@ def test_transfer_activation_and_public_annual_reads_are_coherent(
         assert bool(matching) is read_first
         if matching:
             assert matching[0]["state"] == "prevalidated"
-    final = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    final = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert final["placement_year"] == 2028
 
 
@@ -1172,7 +1172,7 @@ def test_transfer_request_rolls_back_when_audit_fails(planning, monkeypatch):
         },
     )
     assert response.status_code == 503
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["version"] == approved["version"]
     assert detail["transfer"] is None
 
@@ -1357,7 +1357,7 @@ def test_transfer_approval_rolls_back_target_and_state_on_audit_failure(
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert response.status_code == 503
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     assert detail["state"] == "prevalidated"
     assert detail["placement_year"] == 2027
     with Session(planning["auth"].engine) as db:

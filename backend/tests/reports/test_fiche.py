@@ -145,7 +145,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
             "reason": "Préciser le résultat attendu.",
         },
     ).json()
-    detail = planning["agent"].get(f"/api/v1/activities/{created['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{created['id']}/").json()
     corrected = patch(
         planning["agent"],
         f"/api/v1/activities/{created['id']}",
@@ -236,7 +236,7 @@ def test_fiche_keeps_historical_amounts_for_successive_amendments(planning):
             },
         )
         assert approved.status_code == 201, approved.text
-        activity = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+        activity = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
 
     content = re.sub(
         r"\s+", " ", pdf_text(planning["validator"].get(fiche_path(activity)))
@@ -343,7 +343,7 @@ def test_fiche_renders_requested_amount_and_audit_reasons_in_french(planning):
 
     cancellation_reason = "Abandonner cette correction budgétaire."
     returned_activity = (
-        planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+        planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     )
     cancelled = cancel_amendment(
         planning, returned_activity, reason=cancellation_reason

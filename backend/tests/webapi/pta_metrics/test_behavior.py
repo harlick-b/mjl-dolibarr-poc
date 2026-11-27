@@ -68,7 +68,7 @@ def test_metrics_keep_approved_baseline_pending_and_exclude_approved_withdrawal(
     assert pending.json()["physical"]["approved_activities"] == 1
     assert pending.json()["financial"]["approved_allocation"] == approved["allocation"]
 
-    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}").json()
+    detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     cancelled = post(
         planning["agent"],
         f"/api/v1/activities/{approved['id']}/amendments/"

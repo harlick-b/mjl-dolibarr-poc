@@ -115,7 +115,7 @@ def approve_named(clients, name):
         },
     )
     assert accepted.status_code == 201, accepted.text
-    return clients["agent"].get(f"/api/v1/activities/{created['id']}").json()
+    return clients["agent"].get(f"/api/v1/activities/{created['id']}/").json()
 
 
 def approve_in_project(clients, project_id, operation_type, name):
@@ -143,7 +143,7 @@ def approve_in_project(clients, project_id, operation_type, name):
         },
     )
     assert accepted.status_code == 201, accepted.text
-    return clients["agent"].get(f"/api/v1/activities/{created['id']}").json()
+    return clients["agent"].get(f"/api/v1/activities/{created['id']}/").json()
 
 
 def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning):

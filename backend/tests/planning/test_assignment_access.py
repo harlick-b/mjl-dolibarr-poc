@@ -11,8 +11,8 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     other_id = other.get("/api/v1/auth/session").json()["user"]["id"]
     path = f"/api/v1/activities/{activity['id']}"
     assert activity["agent_ids"] == [first_id]
-    assert other.get(path).status_code == 200
-    assert other.get(path).json()["allowed_actions"] == ["read"]
+    assert other.get(path + "/").status_code == 200
+    assert other.get(path + "/").json()["allowed_actions"] == ["read"]
     assert patch(other, path, replace_body(activity)).status_code == 403
     assert (
         post(
@@ -47,15 +47,15 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     )
     assert replay.status_code == 200, replay.text
     assert replay.json()["agent_ids"] == [other_id]
-    assert agent.get(path).json()["allowed_actions"] == ["read"]
+    assert agent.get(path + "/").json()["allowed_actions"] == ["read"]
     stale = put(
         planning["validator"],
         path + "/assignments",
         {"expected_version": activity["version"], "agent_ids": [first_id, other_id]},
     )
     assert stale.status_code == 409
-    assert other.get(path).json()["agent_ids"] == [other_id]
-    latest = other.get(path).json()
+    assert other.get(path + "/").json()["agent_ids"] == [other_id]
+    latest = other.get(path + "/").json()
     shared = put(
         planning["validator"],
         path + "/assignments",
@@ -64,7 +64,7 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     assert shared.status_code == 200, shared.text
     assert set(shared.json()["agent_ids"]) == {first_id, other_id}
     for client in [agent, other]:
-        assert "edit" in client.get(path).json()["allowed_actions"]
+        assert "edit" in client.get(path + "/").json()["allowed_actions"]
 
 
 def test_reassignment_blocks_execution_finance_and_documents(planning):

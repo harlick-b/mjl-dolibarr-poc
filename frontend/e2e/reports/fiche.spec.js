@@ -25,7 +25,7 @@ test('an approved Activity exposes its guarded Fiche download on mobile', async 
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path === '/api/v1/activities/activity-1')
+    if (path === '/api/v1/activities/activity-1/')
       return route.fulfill({
         json: {
           id: 'activity-1',

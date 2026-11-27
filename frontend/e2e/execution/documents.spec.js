@@ -29,7 +29,7 @@ test('an Agent adds an optional Activity attachment', async ({ page }) => {
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path === '/api/v1/activities/activity-1')
+    if (path === '/api/v1/activities/activity-1/')
       return route.fulfill({
         json: {
           id: 'activity-1',

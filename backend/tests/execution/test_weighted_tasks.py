@@ -436,7 +436,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     )
     assert released.status_code == 201, released.text
 
-    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     opened_response = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/amendments",
@@ -592,7 +592,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     }
 
     approved_detail = (
-        planning["agent"].get(f"/api/v1/activities/{activity['id']}").json()
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     )
     second_open_response = post(
         planning["agent"],

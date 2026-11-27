@@ -3,6 +3,7 @@ import { ApiUrls } from '@/data/ApiUrls'
 import { useProjects } from '@/hooks/useProjects'
 import { useTaskCategories } from '@/hooks/useTaskCategories'
 import { useAssignmentAgents } from '@/hooks/useAssignmentAgents'
+import { useActivity } from '@/hooks/useActivity'
 import { usePTAActivities } from '@/hooks/usePTAActivities'
 import {
   activityHistoryPath,
@@ -313,15 +314,11 @@ function Workspace({ screen, session, onDenied }) {
     enabled:
       ['pta', 'activityNew'].includes(screen) && Boolean(projectId && year),
   })
-  const activity = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['activity', params.activityId],
-      `/activities/${params.activityId}`,
-      onDenied,
-    ),
+  const activity = useActivity({
+    userId: user.id,
+    activityId: params.activityId,
     enabled: Boolean(params.activityId),
+    onDenied,
   })
   const historyActive =
     screen === 'activity' &&

@@ -138,7 +138,7 @@ test('an approved Activity shows its due administrative reminder without repeati
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/reminder-activity'))
+      if (path.endsWith('/activities/reminder-activity/'))
         return new Response(JSON.stringify(activity))
       if (path.endsWith('/activities/reminder-activity/execution'))
         return new Response(
@@ -241,7 +241,7 @@ test('a returned Activity presents the existing correction in the shared notice'
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/returned-activity'))
+      if (path.endsWith('/activities/returned-activity/'))
         return new Response(JSON.stringify(activity))
       return new Response(
         JSON.stringify({
@@ -849,7 +849,7 @@ test('an eligible Agent confirms submission of the current Activity version', as
         new Response(JSON.stringify(revision), { status: 201 }),
       )
     }
-    if (url === '/api/v1/activities/activity-1' && method === 'GET') {
+    if (url === '/api/v1/activities/activity-1/' && method === 'GET') {
       if (activity.state === 'submitted') submittedActivityReads += 1
       return Promise.resolve(new Response(JSON.stringify(activity)))
     }
@@ -1004,7 +1004,7 @@ function renderActivityWorkflowPage(action) {
         { status: 201 },
       )
     }
-    if (path.endsWith('/activities/workflow-activity'))
+    if (path.endsWith('/activities/workflow-activity/'))
       return new Response(JSON.stringify(activity))
     return new Response(
       JSON.stringify({
@@ -1362,7 +1362,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
         ),
       )
     }
-    if (path.endsWith('/activities/activity-1'))
+    if (path.endsWith('/activities/activity-1/'))
       return Promise.resolve(new Response(JSON.stringify(activity)))
     if (path.includes('/activities/activity-1/revisions'))
       return Promise.resolve(
@@ -1740,7 +1740,7 @@ function amendmentHistoryFetch({ failed = false, historyFailed = false } = {}) {
               }),
             ),
       )
-    if (path.endsWith('/activities/activity-1'))
+    if (path.endsWith('/activities/activity-1/'))
       return Promise.resolve(new Response(JSON.stringify(activity)))
     if (historyFailed && path.includes('/activities/activity-1/history/'))
       return Promise.resolve(
@@ -2146,7 +2146,7 @@ test('assignment edits retain their base version and can discard a stale draft',
           },
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }
-      else if (path.endsWith('/activities/assignment-1')) body = activity
+      else if (path.endsWith('/activities/assignment-1/')) body = activity
       else if (path.includes('/assignment-agents'))
         body = {
           ...body,
@@ -2370,7 +2370,7 @@ test.each([['is unavailable', false]])(
             }),
           )
         }
-        if (path.endsWith('/activities/review-1'))
+        if (path.endsWith('/activities/review-1/'))
           return new Response(JSON.stringify(activity))
         return new Response(
           JSON.stringify({
@@ -3225,7 +3225,7 @@ test.each(['success', 'failure'])(
             }),
           ),
         )
-      if (path.endsWith('/activities/activity-next'))
+      if (path.endsWith('/activities/activity-next/'))
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -3240,7 +3240,7 @@ test.each(['success', 'failure'])(
         committed = true
         return Promise.reject(new TypeError('lost response'))
       }
-      if (path.endsWith('/activities/activity-uncertain')) {
+      if (path.endsWith('/activities/activity-uncertain/')) {
         activityReads += 1
         if (committed) return activityRefetch
         return Promise.resolve(new Response(JSON.stringify(draft)))

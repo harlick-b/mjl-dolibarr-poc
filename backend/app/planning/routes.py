@@ -56,7 +56,12 @@ from app.planning.notifications.workflow_notifications import (
     record_review_notifications,
 )
 from app.query.projects import get_project
-from app.serializers.assignment_agents import AgentOutput
+from app.serializers.activity_detail import (
+    ActivityOutput,
+    AmendmentPlanningProjection,
+    TaskOutput,
+    TransferSourceOutput,
+)
 
 router = APIRouter(
     prefix="/api/v1",
@@ -305,138 +310,6 @@ class DecisionInput(Input):
     @classmethod
     def normalized_reason(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
-
-
-class SubtaskOutput(Input):
-    id: str
-    name: str
-    description: str
-    allocation: str
-    weight: str | None
-    planned_start: str | None
-    planned_end: str | None
-    position: int
-
-
-class TaskOutput(Input):
-    id: str
-    type_id: str | None
-    type_label: str | None = None
-    name: str
-    description: str = ""
-    allocation: str
-    weight: str | None = None
-    planned_start: str | None = None
-    planned_end: str | None = None
-    position: int
-    subtasks: list[SubtaskOutput] = Field(default_factory=list)
-
-
-class CorrectionOutput(Input):
-    actor_id: str
-    actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
-    reason: str
-    requested_amount: str | None
-
-
-class PlanningProjection(Input):
-    name: str
-    description: str
-    planned_start: str
-    planned_end: str
-    allocation: str
-    tasks: list[TaskOutput]
-
-
-class AmendmentTaskOutput(TaskOutput):
-    type_label: str | None = None
-
-
-class AmendmentPlanningProjection(Input):
-    name: str
-    description: str
-    planned_start: str | None
-    planned_end: str | None
-    allocation: str | None
-    tasks: list[AmendmentTaskOutput]
-
-
-class AmendmentOutput(Input):
-    id: str
-    reason: str
-
-
-class WithdrawalOutput(Input):
-    id: str
-    reason: str
-    base_approved_revision_id: str
-    current_revision_id: str
-    status: Literal["pending", "withdrawn"]
-    final_decision_at: str | None
-
-
-class TransferSourceOutput(Input):
-    id: str
-    year: int
-
-
-class TransferOutput(Input):
-    id: str
-    reason: str
-    base_approved_revision_id: str
-    source_pta: TransferSourceOutput
-    target_year: int
-    current_revision_id: str
-
-
-class ActivityOutput(Input):
-    id: str
-    pta_id: str
-    project_id: str
-    reference: str
-    name: str
-    description: str
-    planned_start: str | None
-    planned_end: str | None
-    allocation: str | None
-    state: Literal[
-        "draft",
-        "amendment_draft",
-        "submitted",
-        "prevalidated",
-        "returned_supervisor",
-        "returned_validator",
-        "approved",
-        "withdrawn",
-        "closed",
-    ]
-    version: int
-    current_revision_id: str | None
-    approved_revision_id: str | None
-    approved_allocation: str | None
-    approved: PlanningProjection | None
-    candidate: AmendmentPlanningProjection | None
-    amendment: AmendmentOutput | None
-    withdrawal: WithdrawalOutput | None
-    transfer: TransferOutput | None
-    placement_year: int
-    execution_paused: bool
-    correction: CorrectionOutput | None
-    tasks: list[TaskOutput]
-    agent_ids: list[str]
-    allowed_actions: list[str]
-    closure: dict[str, str] | None
-
-
-class ActivityDetailOutput(ActivityOutput):
-    agents: list[AgentOutput]
-    creator: AgentOutput
-    current_revision_number: int | None
-    current_submitter: AgentOutput | None
-    latest_decision_actor: AgentOutput | None
-    project_name: str
-    partner_name: str
-    pta_name: str
 
 
 class SnapshotIdentity(Input):
@@ -868,15 +741,7 @@ def create_activity(
             background_tasks.add_task(
                 deliver_assignment_notification, auth, notification_id
             )
-        return created(request, f"/api/v1/activities/{item.id}", result)
-
-
-@router.get("/activities/{identifier}", response_model=ActivityDetailOutput)
-def activity_detail(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        item = get_activity(db, identifier, actor=actor, shared=True)
-        return activity_item(db, item, actor.role, actor.id, presentation=True)
+        return created(request, f"/api/v1/activities/{item.id}/", result)
 
 
 def _reviewed_transfer_dates(

@@ -45,7 +45,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
     assert filtered.status_code == 200, filtered.text
     assert end_only.json()["id"] not in {row["id"] for row in filtered.json()["data"]}
 
-    detail = planning["agent"].get(f"/api/v1/activities/{draft['id']}")
+    detail = planning["agent"].get(f"/api/v1/activities/{draft['id']}/")
     assert detail.status_code == 200, detail.text
     assert detail.json()["name"] == "Brouillon terrain"
     assert (
@@ -85,11 +85,11 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
     list_path = f"/api/v1/ptas/{created['pta_id']}/activities/"
     context_path = f"/api/v1/projects/{project['id']}/ptas/2027/"
 
-    assert planning["agent"].get(detail_path).status_code == 200
+    assert planning["agent"].get(detail_path + "/").status_code == 200
     assert planning["agent"].get(context_path).json()["summary"]["draft"] == 1
     assert planning["supervisor"].get(context_path).json()["summary"]["draft"] == 0
     for client in (planning["agent2"], planning["supervisor"], planning["validator"]):
-        assert client.get(detail_path).status_code == 404
+        assert client.get(detail_path + "/").status_code == 404
         listing = client.get(list_path)
         assert listing.status_code == 200, listing.text
         assert created["id"] not in {row["id"] for row in listing.json()["data"]}
@@ -109,7 +109,9 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
         {"expected_version": created["version"], "agent_ids": [agent2_id]},
     )
     assert rejected_assignment.status_code == 404
-    assert planning["agent"].get(detail_path).json()["version"] == created["version"]
+    assert (
+        planning["agent"].get(detail_path + "/").json()["version"] == created["version"]
+    )
 
     completed = patch(
         planning["agent"],
@@ -122,7 +124,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
         {"expected_version": completed["version"]},
     )
     assert submitted.status_code == 201, submitted.text
-    assert planning["supervisor"].get(detail_path).status_code == 200
+    assert planning["supervisor"].get(detail_path + "/").status_code == 200
     assert planning["supervisor"].get(context_path).json()["summary"]["review"] == 1
 
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
@@ -136,10 +138,10 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
         },
     ).json()
     reviewer_path = f"/api/v1/activities/{reviewer_draft['id']}"
-    assert planning["supervisor"].get(reviewer_path).status_code == 200
-    assert planning["agent"].get(reviewer_path).status_code == 200
-    assert planning["agent2"].get(reviewer_path).status_code == 404
-    assert planning["validator"].get(reviewer_path).status_code == 404
+    assert planning["supervisor"].get(reviewer_path + "/").status_code == 200
+    assert planning["agent"].get(reviewer_path + "/").status_code == 200
+    assert planning["agent2"].get(reviewer_path + "/").status_code == 404
+    assert planning["validator"].get(reviewer_path + "/").status_code == 404
     assert planning["supervisor"].get(context_path).json()["summary"]["draft"] == 1
     assert planning["validator"].get(context_path).json()["summary"]["draft"] == 0
 
@@ -182,7 +184,7 @@ def test_removed_agent_notification_does_not_reveal_current_private_draft(
         },
     )
     assert changed.status_code == 200, changed.text
-    hidden_activity = planning["agent"].get(f"/api/v1/activities/{created['id']}")
+    hidden_activity = planning["agent"].get(f"/api/v1/activities/{created['id']}/")
     assert hidden_activity.status_code == 404
 
     inbox = planning["agent"].get("/api/v1/notifications/")
@@ -243,7 +245,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
         "partner_name",
         "pta_name",
     }.intersection(item)
-    detail = planning[creator].get(f"/api/v1/activities/{item['id']}").json()
+    detail = planning[creator].get(f"/api/v1/activities/{item['id']}/").json()
     assert detail["agents"] == [
         {
             "id": agent_id,
@@ -811,7 +813,9 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     created = post(planning["supervisor"], path, body)
     assert created.status_code == 201, created.text
     item = created.json()
-    assert planning["agent2"].get(f"/api/v1/activities/{item['id']}").status_code == 404
+    assert (
+        planning["agent2"].get(f"/api/v1/activities/{item['id']}/").status_code == 404
+    )
     listed = planning["agent"].get(f"/api/v1/ptas/{item['pta_id']}/activities/").json()
     assert listed["count"] == 1 and listed["data"][0]["allocation"] is None
     assert listed["data"][0]["planned_end"] is None
@@ -862,7 +866,7 @@ def test_brief_migration_preserves_complete_legacy_data_and_refuses_loss(plannin
     command.downgrade(Config("alembic.ini"), "0027_pta_metadata")
     command.upgrade(Config("alembic.ini"), "head")
     assert (
-        planning["agent"].get(f"/api/v1/activities/{old['id']}").json()["allocation"]
+        planning["agent"].get(f"/api/v1/activities/{old['id']}/").json()["allocation"]
         == old["allocation"]
     )
     agent = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
