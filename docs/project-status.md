@@ -6,6 +6,27 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Partner Activity Fiche standards slice — 2026-11-27
+
+The Partner portal Activity Fiche PDF now runs through a dedicated transaction
+controller and API router at the unchanged
+`GET /api/v1/partner-portal/activities/{activity_id}/fiche.pdf` route. The portal
+uses the centralized API URL with its existing protected preview behavior.
+
+Business behavior and design are unchanged. Only the verified Partner that owns
+the Activity may generate the Fiche; foreign, draft and withdrawn Activities
+remain concealed. The PDF retains the same approved plan, live execution,
+definitive finance, shared-document facts, filename and audit. Fiche generation
+and its audit remain atomic. Shared-document list/preview/download and PTA export
+remain under their existing owners.
+
+Three PDF renderer checks, three focused PostgreSQL-backed Partner workflows and
+29 frontend portal/document/export checks passed. The database workflows cover
+normal and transferred Activities, closed-finance facts, Fiche content and audit
+creation. The existing zero-spending rollback scenario still stops in its
+unchanged closure helper with a 503 before calling the Fiche route. Exact commands
+and final independent review results are recorded in the adoption plan.
+
 ## Partner Activity detail standards slice — 2026-11-27
 
 The Partner portal Activity detail now reads the canonical

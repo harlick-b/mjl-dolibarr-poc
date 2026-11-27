@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
-from sqlalchemy import select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
@@ -277,6 +277,10 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         )
         assert fiche.status_code == 200, fiche.text
         assert fiche.headers["content-type"] == "application/pdf"
+        assert fiche.headers["content-disposition"] == (
+            f'attachment; filename="fiche-partenaire-{activity["reference"]}.pdf"'
+        )
+        assert fiche.headers["content-length"] == str(len(fiche.content))
         assert fiche.headers["cache-control"] == "no-store"
         content = pdf_text(fiche)
         assert activity["name"] in content
@@ -706,8 +710,6 @@ def test_partner_zero_spending_result_and_fiche_audit_rollback(planning, auth_en
             ):
                 raise OperationalError(statement, parameters, Exception("synthetic"))
 
-        from sqlalchemy import event
-
         event.listen(planning["auth"].engine, "before_cursor_execute", reject)
         try:
             failed = portal.get(
@@ -716,6 +718,45 @@ def test_partner_zero_spending_result_and_fiche_audit_rollback(planning, auth_en
         finally:
             event.remove(planning["auth"].engine, "before_cursor_execute", reject)
         assert failed.status_code == 503
+
+
+def test_partner_fiche_audit_failure_rolls_back(planning, auth_env):
+    partner, operation, project = references(planning)
+    activity = approve_in_project(planning, project, operation)
+    with ExitStack() as stack:
+        portal, _identity, _invitation = invite_partner(
+            planning,
+            auth_env,
+            stack,
+            partner["id"],
+            "fiche-rollback-partner@example.test",
+        )
+
+        def reject(_connection, _cursor, statement, parameters, _context, _many):
+            if (
+                "INSERT INTO auth_audit" in statement
+                and "activity.fiche_generated" in str(parameters)
+            ):
+                raise OperationalError(statement, parameters, Exception("synthetic"))
+
+        event.listen(planning["auth"].engine, "before_cursor_execute", reject)
+        try:
+            failed = portal.get(
+                f"/api/v1/partner-portal/activities/{activity['id']}/fiche.pdf"
+            )
+        finally:
+            event.remove(planning["auth"].engine, "before_cursor_execute", reject)
+        assert failed.status_code == 503
+        with Session(planning["auth"].engine) as db:
+            assert (
+                db.scalar(
+                    select(Audit).where(
+                        Audit.action == "activity.fiche_generated",
+                        Audit.target == activity["id"],
+                    )
+                )
+                is None
+            )
 
 
 def test_partner_recovery_preserves_permanent_binding(planning, auth_env):

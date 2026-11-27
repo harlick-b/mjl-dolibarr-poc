@@ -837,7 +837,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
                 </div>
                 <ProtectedFilePreview
                   key={detail.data.id}
-                  path={`/api/v1/partner-portal/activities/${detail.data.id}/fiche.pdf`}
+                  path={ApiUrls.partnerPortalActivityFiche(detail.data.id)}
                   title={strings.activityFicheTitle}
                   kind="pdf"
                   onDenied={(status) =>

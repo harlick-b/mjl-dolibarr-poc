@@ -2,8 +2,8 @@
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
-Partner-Activities and Partner-Activity-detail Step 6 slices are complete. The
-remaining resources stay in Steps 6–7.
+Partner-Activities, Partner-Activity-detail and Partner-Activity-Fiche Step 6
+slices are complete. The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -1110,6 +1110,62 @@ Partner portal page file and cleared both gaps. The standards reviewer reran the
 16 hook/page checks, backend contract, Ruff, strict mypy, ESLint, Prettier and
 diff validation, then cleared all three medium findings and the corrected
 `ApiUrls` ownership wording. No blocking, medium or low review finding remains.
+
+### Partner Activity Fiche resource contract
+
+This slice covers only the Partner portal Activity Fiche PDF. It does not move
+shared-document list/preview/download or PTA export, and it does not change the
+portal presentation or the PDF design and content.
+
+`GET /api/v1/partner-portal/activities/{activity_id}/fiche.pdf` now has dedicated
+`webapi/partner_activity_fiche.py` and `controllers/partner_activity_fiche.py`
+owners. The controller keeps the verified Partner scope, concealed foreign or
+withdrawn resource response, immutable approved facts, current execution facts,
+definitive closed finance, PDF rendering and audit in one transaction. The HTTP
+router returns the same PDF media type, attachment filename and content length.
+The shared document visibility predicate moved to `partner_portal/visibility.py`
+so the Fiche and remaining document routes keep one rule.
+
+The frontend uses the existing protected-file preview through the
+`ApiUrls.partnerPortalActivityFiche` resource path. Its abort, late-response,
+denial and object-URL cleanup behavior is unchanged. The screen, wording and
+download interaction are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/partner_portal/test_partner_fiche.py
+# 3 passed
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-fiche-review run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio tests/partner_portal/test_partner_portal.py::test_partner_projection_follows_effective_withdrawal_and_transfer tests/partner_portal/test_partner_portal.py::test_partner_closed_finance_uses_latest_definitive_facts'
+# 3 passed, 1 existing Starlette/httpx deprecation warning
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-fiche-review run --rm backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/partner_portal/test_partner_portal.py::test_partner_zero_spending_result_and_fiche_audit_rollback'
+# 1 failed in the unchanged zero-spending closure helper with 503 before the Fiche route was called; 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx
+# 29 passed
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-fiche-review run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio tests/partner_portal/test_partner_portal.py::test_partner_fiche_audit_failure_rolls_back tests/partner_portal/test_partner_documents.py::test_sharing_lifecycle_and_partner_scope tests/partner_portal/test_partner_documents.py::test_visibility_pagination_and_public_contract'
+# Corrected final candidate: 4 passed, including exact Fiche attachment headers/length, a route-reaching audit failure rollback, document withdrawal/revocation, Partner scope and pagination; 1 existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/ruff check app/controllers/partner_activity_fiche.py app/webapi/partner_activity_fiche.py app/webapi/__init__.py app/partner_portal/routes.py app/partner_portal/visibility.py tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/ruff format --check app/controllers/partner_activity_fiche.py app/webapi/partner_activity_fiche.py app/webapi/__init__.py app/partner_portal/routes.py app/partner_portal/visibility.py tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/features/partner-portal/PartnerPortalView.jsx
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/partner-portal/PartnerPortalView.jsx ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static/type/format checks and production build passed; the build retains the existing large-chunk warning
+git diff --check
+# Passed
+```
+
+The specification/security reviewer and standards reviewer found no code defect.
+They reported two medium verification gaps and one medium evidence-record gap:
+exact attachment headers and a route-reaching audit rollback were not asserted,
+the moved shared-document predicate lacked backend lifecycle verification, and
+the plan still contained a review placeholder. The correction adds the exact
+header and rollback assertions, passes both focused document lifecycle cases and
+records the final checks here. The unchanged zero-spending scenario remains a
+separate verification gap because its closure helper returns 503 before the Fiche
+route is called. The corrected candidate returned to the same reviewers for final
+clearance; both independently reported no remaining blocking, medium or low
+finding. Review is not user acceptance or production readiness.
 
 ### Partner Activity detail resource contract
 

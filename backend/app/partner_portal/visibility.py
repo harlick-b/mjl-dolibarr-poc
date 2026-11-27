@@ -4,7 +4,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.service import AuthError
-from app.planning.core.models import Activity, AnnualPTA, Partner, Project
+from app.planning.core.models import (
+    Activity,
+    ActivityDocument,
+    ActivityDocumentWithdrawal,
+    AnnualPTA,
+    Partner,
+    Project,
+)
 from app.planning.core.service import CONTEXT
 
 
@@ -40,3 +47,14 @@ def visible_activity(
     ):
         raise AuthError(404, "portal_resource_not_found")
     return activity, pta, project
+
+
+def shared_document_conditions(activity_id: str) -> tuple[Any, ...]:
+    return (
+        ActivityDocument.context_id == CONTEXT,
+        ActivityDocument.activity_id == activity_id,
+        ActivityDocument.partner_shared.is_(True),
+        ~select(ActivityDocumentWithdrawal.document_id)
+        .where(ActivityDocumentWithdrawal.document_id == ActivityDocument.id)
+        .exists(),
+    )
