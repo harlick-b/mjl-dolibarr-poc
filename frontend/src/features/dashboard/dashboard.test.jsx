@@ -38,7 +38,7 @@ test('dashboard attention titles and actions link to their activity workflow', a
         body = list([{ id: 'project', name: 'Projet' }])
       else if (path === '/api/v1/projects/project/ptas/')
         body = list([{ id: 'pta', year: 2026 }])
-      else if (path === '/api/v1/ptas/pta/dashboard')
+      else if (path === '/api/v1/ptas/pta/dashboard/')
         body = {
           physical: { closed_activities: 0, approved_activities: 0 },
           financial: { closed_spending: '0', approved_allocation: '0' },

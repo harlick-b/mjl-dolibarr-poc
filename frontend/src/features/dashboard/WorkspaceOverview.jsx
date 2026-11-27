@@ -22,6 +22,7 @@ import { strings } from '@/locales/fr/WorkspaceOverview'
 import { useState } from 'react'
 import { useScopedPagination } from '@/shared/hooks/useScopedPagination'
 import { usePTAList } from '@/hooks/usePTAs'
+import { usePTADashboard } from '@/hooks/usePTADashboard'
 
 async function findPlanningSelection({
   api,
@@ -263,11 +264,10 @@ function BusinessOverview({ screen, user }) {
     retry: false,
   })
   const pta = selectedPta ? ptaOnPage || selectedPtaQuery.data : ptas.data?.[0]
-  const metrics = useQuery({
-    queryKey: ['planning', user.id, 'pta-dashboard', pta?.id],
-    queryFn: ({ signal }) =>
-      api.request(`/api/v1/ptas/${pta.id}/dashboard`, { signal }),
-    enabled: !selectionDenied && screen === 'dashboard' && Boolean(pta),
+  const metrics = usePTADashboard({
+    userId: user.id,
+    ptaId: pta?.id,
+    enabled: !selectionDenied && screen === 'dashboard',
   })
   const executionFilters = Object.fromEntries(
     ['q', 'state', 'agent', 'from', 'to']

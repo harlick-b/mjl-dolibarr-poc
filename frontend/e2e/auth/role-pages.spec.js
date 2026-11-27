@@ -63,7 +63,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
   page,
 }) => {
   await session(page, 'AGENT_SAISIE')
-  await page.route('**/api/v1/projects/', (route) =>
+  await page.route(/\/api\/v1\/projects\/(?:\?.*)?$/, (route) =>
     route.fulfill({
       json: {
         ...list,
@@ -80,16 +80,18 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
       },
     }),
   )
-  await page.route('**/api/v1/projects/project-1/ptas/', (route) =>
-    route.fulfill({
-      json: {
-        ...list,
-        count: 1,
-        data: [{ id: 'pta-1', project_id: 'project-1', year: 2026 }],
-      },
-    }),
+  await page.route(
+    /\/api\/v1\/projects\/project-1\/ptas\/(?:\?.*)?$/,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...list,
+          count: 1,
+          data: [{ id: 'pta-1', project_id: 'project-1', year: 2026 }],
+        },
+      }),
   )
-  await page.route('**/api/v1/ptas/', (route) =>
+  await page.route(/\/api\/v1\/ptas\/(?:\?.*)?$/, (route) =>
     route.fulfill({
       json: {
         ...list,
@@ -116,7 +118,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
       },
     }),
   )
-  await page.route('**/api/v1/ptas/pta-1/dashboard', (route) =>
+  await page.route('**/api/v1/ptas/pta-1/dashboard/', (route) =>
     route.fulfill({
       json: {
         pta_id: 'pta-1',
@@ -126,8 +128,8 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
         finance: {
           approved_allocation: '100',
           recorded_spending: '60',
-          recorded_operations: 2,
-          approved_operations: 4,
+          recorded_tasks: 2,
+          approved_tasks: 4,
           closed_spending: '25',
           reversement_due: '15',
           reversement_confirmed: null,
@@ -170,7 +172,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
   const finance = page.getByRole('region', { name: 'Suivi financier' })
   await expect(finance.getByText('100 F CFA', { exact: true })).toBeVisible()
   await expect(finance.getByText('60 F CFA', { exact: true })).toBeVisible()
-  await expect(finance.getByText('2 / 4 opérations')).toBeVisible()
+  await expect(finance.getByText('2 / 4 tâches')).toBeVisible()
   await expect(finance.getByText('15 F CFA', { exact: true })).toBeVisible()
   await expect(finance.getByText('-', { exact: true })).toBeVisible()
   const attention = page.getByRole('region', { name: 'À votre attention' })
@@ -178,7 +180,7 @@ test('PTA entry pages load bounded selected project data and keep sidebar visibl
     attention.getByText('Correction demandée', { exact: true }),
   ).toBeVisible()
   await expect(
-    attention.getByRole('link', { name: 'Revoir la programmation' }).first(),
+    attention.getByRole('link', { name: 'Corriger l’activité' }).first(),
   ).toHaveAttribute('href', '/planning/activities/activity-1')
   await expect(
     attention.getByRole('link', { name: 'Déclarer le reversement' }),

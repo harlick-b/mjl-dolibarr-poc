@@ -6,6 +6,25 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## PTA dashboard standards slice — 2026-11-27
+
+The internal dashboard now reads the canonical
+`GET /api/v1/ptas/{pta_id}/dashboard/` resource through the PTA API router,
+scoped query and serializers. The frontend owns the URL in `ApiUrls` and reads it
+through a dedicated Query hook; its cards, filters, links and visual design are
+unchanged.
+
+The resource still combines approved whole-PTA metrics with exact current
+finance facts and at most three role-specific attention items. Agent assignment,
+review eligibility, no-self-review exclusions, transfer/withdrawal handling,
+reversement state and Admin denial are unchanged. Its behavior tests now live
+with the resource contract.
+
+Eleven PostgreSQL-backed dashboard and adjacent metrics checks, four dashboard
+unit checks, the focused populated-dashboard browser journey, static checks and
+the production build passed. Exact evidence and the cleared independent review
+are recorded in the adoption plan.
+
 ## PTA annual metrics standards slice — 2026-11-27
 
 The internal annual metrics read now uses the canonical

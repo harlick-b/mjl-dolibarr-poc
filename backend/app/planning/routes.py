@@ -28,17 +28,13 @@ from app.planning.core.models import (
     Project,
     Subtask,
 )
-from app.planning.core.presentation import (
-    activity_rows,
-    annual_metrics_data,
-)
+from app.planning.core.presentation import activity_rows
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
     activity_item,
     assert_types,
     build_revision_snapshot,
-    cutoff_value,
     fingerprint,
     get_activity,
     get_activity_for_command,
@@ -55,7 +51,6 @@ from app.planning.core.service import (
     visible_activity_condition,
 )
 from app.planning.core.task_hierarchy import percentage
-from app.planning.dashboard import dashboard_attention_data, dashboard_finance_data
 from app.planning.notifications.assignment_notifications import (
     deliver_assignment_notification,
     record_assignment_notification,
@@ -67,7 +62,6 @@ from app.planning.notifications.workflow_notifications import (
 )
 from app.query.projects import get_project
 from app.serializers.assignment_agents import AgentOutput
-from app.serializers.ptas import AnnualMetricsOutput
 
 router = APIRouter(
     prefix="/api/v1",
@@ -468,49 +462,6 @@ class ActivityDetailOutput(ActivityOutput):
     project_name: str
     partner_name: str
     pta_name: str
-
-
-class DashboardFinanceOutput(Input):
-    approved_allocation: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
-    recorded_spending: str | None = Field(pattern=r"^(0|[1-9][0-9]*)$")
-    recorded_tasks: int = Field(ge=0)
-    approved_tasks: int = Field(ge=0)
-    closed_spending: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
-    reversement_due: str | None = Field(pattern=r"^(0|[1-9][0-9]*)$")
-    reversement_confirmed: str | None = Field(pattern=r"^(0|[1-9][0-9]*)$")
-
-
-class DashboardAttentionItem(Input):
-    activity_id: str
-    reference: str
-    name: str
-    reason: Literal[
-        "draft_to_complete",
-        "correction_requested",
-        "planning_prevalidation",
-        "planning_approval",
-        "funding_prevalidation",
-        "funding_approval",
-        "disbursement_prevalidation",
-        "disbursement_approval",
-        "zero_spending_prevalidation",
-        "zero_spending_approval",
-        "virement_prevalidation",
-        "virement_approval",
-        "reversement_required",
-    ]
-    action: Literal["review_planning", "review_finance", "declare_reversement"]
-    destination: Literal["planning", "execution"]
-
-
-class DashboardAttentionOutput(Input):
-    count: int = Field(ge=0)
-    items: list[DashboardAttentionItem] = Field(max_length=3)
-
-
-class DashboardOutput(AnnualMetricsOutput):
-    finance: DashboardFinanceOutput
-    attention: DashboardAttentionOutput
 
 
 class SnapshotIdentity(Input):
@@ -943,28 +894,6 @@ def create_activity(
                 deliver_assignment_notification, auth, notification_id
             )
         return created(request, f"/api/v1/activities/{item.id}", result)
-
-
-@router.get("/ptas/{identifier}/dashboard", response_model=DashboardOutput)
-def dashboard(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(
-            db,
-            auth,
-            evidence(request, auth)[0],
-            roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
-        )
-        pta = db.get(AnnualPTA, identifier)
-        if not pta or pta.context_id != CONTEXT:
-            raise AuthError(404, "pta_not_found")
-        cutoff = cutoff_value(db, None)
-        metrics = annual_metrics_data(db, pta, cutoff)
-        return {
-            **metrics,
-            "finance": dashboard_finance_data(db, pta, metrics),
-            "attention": dashboard_attention_data(db, pta, actor),
-        }
 
 
 @router.get(

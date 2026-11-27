@@ -21,6 +21,7 @@ from app.planning.core.service import (
     page_rows,
     principal,
 )
+from app.planning.dashboard import dashboard_attention_data, dashboard_finance_data
 from app.query.projects import get_project
 from app.serializers.projects import project_item
 from app.serializers.ptas import pta_item
@@ -192,3 +193,22 @@ def retrieve_pta_metrics(
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
         return annual_metrics_data(db, pta, cutoff_value(db, None))
+
+
+def retrieve_pta_dashboard(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+) -> dict[str, object]:
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id)
+        pta = db.get(AnnualPTA, identifier)
+        if not pta or pta.context_id != CONTEXT:
+            raise AuthError(404, "pta_not_found")
+        metrics = annual_metrics_data(db, pta, cutoff_value(db, None))
+        return {
+            **metrics,
+            "finance": dashboard_finance_data(db, pta, metrics),
+            "attention": dashboard_attention_data(db, pta, actor),
+        }

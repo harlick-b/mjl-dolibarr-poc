@@ -111,3 +111,52 @@ class AnnualMetricsOutput(BaseModel):
     as_of: str
     physical: PhysicalMetricOutput
     financial: FinancialMetricOutput
+
+
+class DashboardFinanceOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    approved_allocation: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
+    recorded_spending: str | None = Field(pattern=r"^(0|[1-9][0-9]*)$")
+    recorded_tasks: int = Field(ge=0)
+    approved_tasks: int = Field(ge=0)
+    closed_spending: str = Field(pattern=r"^(0|[1-9][0-9]*)$")
+    reversement_due: str | None = Field(pattern=r"^(0|[1-9][0-9]*)$")
+    reversement_confirmed: str | None = Field(pattern=r"^(0|[1-9][0-9]*)$")
+
+
+class DashboardAttentionItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    activity_id: str
+    reference: str
+    name: str
+    reason: Literal[
+        "draft_to_complete",
+        "correction_requested",
+        "planning_prevalidation",
+        "planning_approval",
+        "funding_prevalidation",
+        "funding_approval",
+        "disbursement_prevalidation",
+        "disbursement_approval",
+        "zero_spending_prevalidation",
+        "zero_spending_approval",
+        "virement_prevalidation",
+        "virement_approval",
+        "reversement_required",
+    ]
+    action: Literal["review_planning", "review_finance", "declare_reversement"]
+    destination: Literal["planning", "execution"]
+
+
+class DashboardAttentionOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int = Field(ge=0)
+    items: list[DashboardAttentionItem] = Field(max_length=3)
+
+
+class DashboardOutput(AnnualMetricsOutput):
+    finance: DashboardFinanceOutput
+    attention: DashboardAttentionOutput
