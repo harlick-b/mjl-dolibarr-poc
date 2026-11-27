@@ -43,7 +43,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
         },
       })
     }
-    if (path === '/api/v1/partner-portal/profile' && method === 'GET')
+    if (path === '/api/v1/partner-portal/profile/' && method === 'GET')
       return route.fulfill({
         json: { id: 'partner-1', name: 'Partenaire Démo' },
       })
@@ -245,7 +245,8 @@ test('Partner reads public portfolio facts and protected downloads without inter
   await expect(
     page
       .getByRole('region', { name: 'Documents partagés' })
-      .getByText(/photo\.png/),
+      .getByRole('listitem')
+      .filter({ hasText: 'photo.png' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Aperçu', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()

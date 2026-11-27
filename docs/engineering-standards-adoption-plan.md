@@ -1,8 +1,8 @@
 # Engineering standards adoption plan
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
-Notifications, History and Profile Step 6 slices are complete. The remaining
-resources stay in Steps 6–7.
+Notifications, History, Profile and Partner-profile Step 6 slices are complete.
+The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -930,6 +930,63 @@ observer after denial. Both now have focused regressions; the same specification
 and standards reviewers independently reran all 10 checks, inspected the database
 failure boundary, and cleared the correction with no remaining blocking or medium
 finding.
+
+### Partner profile resource contract
+
+This slice covers only the Partner portal's current Partner identity read. It does
+not move portal Projects, PTAs, Activities, documents, protected downloads or
+exports, and it does not change the completed portal presentation.
+
+`GET /api/v1/partner-portal/profile/` now has dedicated
+`webapi/partner_profile.py`, `query/partner_profile.py` and
+`serializers/partner_profile.py` owners. The existing Partner-principal guard moved
+to `partner_portal/access.py` so the new query and remaining portal routes share
+the same verified Partner role, permanent binding, current-context and active
+Partner checks. The frontend uses `ApiUrls.partnerPortalProfile` and
+`usePartnerProfile`; a denial first cancels in-flight dependent portal reads, then
+clears the identity resource and dependent portal queries so a late response
+cannot restore private Partner data. Loss of Partner capability removes both
+cache scopes. Existing loading, retry, greeting and export presentation remain in
+the page.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_profile/test_contract.py
+# 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean -f compose.rebuild.yaml run --rm backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/partner_profile'
+# Initial run: contract passed and behavior setup errored because the imported planning fixture's admin dependency was not registered in the new module
+# Final run after registering the existing fixture: 2 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/usePartnerProfile.test.jsx src/features/partner-portal/partner-portal.test.jsx --run
+# 13 passed
+cd frontend && MJL_PLAYWRIGHT_PORT=4193 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# The journey reached the portal and failed on an existing ambiguous photo.png selector
+cd frontend && MJL_PLAYWRIGHT_PORT=4194 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# The exact-text correction did not match the composed file row
+cd frontend && MJL_PLAYWRIGHT_PORT=4195 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# 1 passed after scoping the assertion to the document list item
+cd backend && .venv/bin/ruff check app/partner_portal/access.py app/partner_portal/routes.py app/query/partner_profile.py app/serializers/partner_profile.py app/webapi/partner_profile.py app/webapi/__init__.py tests/webapi/partner_profile tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/ruff format --check app/partner_portal/access.py app/partner_portal/routes.py app/query/partner_profile.py app/serializers/partner_profile.py app/webapi/partner_profile.py app/webapi/__init__.py tests/webapi/partner_profile tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePartnerProfile.js src/hooks/usePartnerProfile.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js e2e/app/state-handling.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePartnerProfile.js src/hooks/usePartnerProfile.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js e2e/app/state-handling.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# static/type/format checks and build passed; build retains the existing large-chunk warning
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean -f compose.rebuild.yaml run --rm backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/partner_portal'
+# 20 passed; 3 failed before Partner authorization in the unchanged approve_zero_and_close helper because the pta_validate_activity_closure database trigger reported "Incomplete Activity closure"
+```
+
+The first independent review found two medium gaps: profile denial did not cancel
+in-flight dependent reads before clearing their cache, and moving the shared
+Partner-principal helper needed broader authorization evidence. The late-response
+regression now proves a canceled Project response cannot restore private data.
+The complete 23-case Partner suite exercised the shared guard across portal
+resources; all 20 cases that reached those resources passed. The three remaining
+failures stop in an unchanged Activity closure helper before any Partner route is
+called and are recorded rather than misrepresented as a full-suite pass. Final
+independent correction review reran the 13 frontend checks, the OpenAPI contract,
+Ruff, ESLint, Prettier and diff validation, then cleared both findings with no
+remaining blocking or medium issue.
 
 ### Profile resource contract
 

@@ -6,6 +6,30 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Partner profile standards slice — 2026-11-27
+
+The Partner portal identity card now reads the canonical
+`GET /api/v1/partner-portal/profile/` resource. A dedicated API router, scoped
+query and serializer own the contract, while one shared Partner-principal helper
+keeps the same authorization boundary for the profile and the remaining portal
+routes. The portal uses an `ApiUrls`/Query hook for this identity read.
+
+Behavior and design are unchanged. Only a verified Partner account permanently
+bound to the active Partner in the current MJL context may read the Partner ID and
+name; internal roles remain denied. A profile denial cancels in-flight dependent
+reads before clearing the cached identity and portal projections, and leaving
+Partner access removes that resource cache. Projects, PTAs, Activities, documents,
+protected downloads and exports remain with their existing owners and contracts.
+
+Two focused PostgreSQL-backed checks passed the canonical route, exact Partner
+projection and internal-role denial. Twenty of 23 broader Partner checks passed;
+the other three stop in an unchanged Activity closure helper before a Partner
+route is called and remain recorded as failures. Thirteen frontend hook/portal
+checks and the controlled desktop/mobile Partner journey passed, together with
+Ruff, strict mypy, ESLint, Prettier and the production build. The build retains
+the existing large-chunk warning. Exact commands and independent review results
+are recorded in the adoption plan.
+
 ## Profile standards slice — 2026-11-26
 
 The signed-in user's personal profile now uses the canonical

@@ -5,6 +5,7 @@ export const ApiUrls = Object.freeze({
   auditEvents: '/api/v1/audit-events',
   notifications: '/api/v1/notifications',
   partners: '/api/v1/partners',
+  partnerPortalProfile: '/api/v1/partner-portal/profile',
   profile: '/api/v1/auth/profile',
   projects: '/api/v1/projects',
   ptas: '/api/v1/ptas',

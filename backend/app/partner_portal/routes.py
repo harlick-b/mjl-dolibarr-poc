@@ -14,10 +14,10 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.auth.dto import ErrorResponse
-from app.auth.models import User
 from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError
 from app.core.pagination import list_args
+from app.partner_portal.access import partner_principal
 from app.partner_portal.export import artifact as partner_csv
 from app.partner_portal.fiche import render_partner_fiche
 from app.planning.core.models import (
@@ -85,11 +85,6 @@ class PDFResponse(Response):
 
 class Output(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class PartnerProfile(Output):
-    id: str
-    name: str
 
 
 class ProjectItem(Output):
@@ -196,24 +191,6 @@ class ListOutput[Item](Output):
     data: list[Item]
     next: str | None
     previous: str | None
-
-
-def partner_principal(
-    db: Session, auth: Auth, request: Request
-) -> tuple[User, Partner]:
-    actor = auth.principal(
-        db,
-        evidence(request, auth)[0],
-        roles={"PARTENAIRE"},
-        forbidden="partner_required",
-    )
-    if not actor.partner_id:
-        raise AuthError(403, "partner_required")
-    auth.environment_verified(db)
-    partner = db.get(Partner, actor.partner_id)
-    if not partner or partner.context_id != CONTEXT or not partner.active:
-        raise AuthError(403, "partner_required")
-    return actor, partner
 
 
 def visible_pta(pta_id: Any) -> Any:
@@ -543,14 +520,6 @@ def scoped_page(
     return rows, total, next_link, previous_link
 
 
-@router.get("/profile", response_model=PartnerProfile)
-def profile(request: Request, auth: Auth) -> PartnerProfile:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        _actor, partner = partner_principal(db, auth, request)
-        return PartnerProfile(id=partner.id, name=partner.name)
-
-
 @router.get("/projects", response_model=ListOutput[ProjectItem])
 def projects(
     request: Request,
@@ -559,7 +528,7 @@ def projects(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        _actor, partner = partner_principal(db, auth, request)
+        _actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         rows, total, next_link, previous_link = scoped_page(
             db,
             auth,
@@ -599,7 +568,7 @@ def ptas(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        _actor, partner = partner_principal(db, auth, request)
+        _actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         project = db.get(Project, project_id)
         if (
             not project
@@ -647,7 +616,7 @@ def activities(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        _actor, partner = partner_principal(db, auth, request)
+        _actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         pta = db.get(AnnualPTA, pta_id)
         project = db.get(Project, pta.project_id) if pta else None
         if (
@@ -724,7 +693,7 @@ def activities(
 def activity_detail(activity_id: str, request: Request, auth: Auth) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        _actor, partner = partner_principal(db, auth, request)
+        _actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         activity, pta, project = visible_activity(db, partner, activity_id)
         return activity_detail_data(db, partner, activity, pta, project)
 
@@ -733,7 +702,7 @@ def activity_detail(activity_id: str, request: Request, auth: Auth) -> dict[str,
 def activity_fiche(activity_id: str, request: Request, auth: Auth) -> Response:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, request)
+        actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         activity, pta, project = visible_activity(db, partner, activity_id)
         generated_at = auth.now(db)
         detail = activity_detail_data(db, partner, activity, pta, project)
@@ -938,7 +907,7 @@ def shared_documents(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, request)
+        actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         visible_activity(db, partner, activity_id)
         limit, token = args
         cursor = Cursor(auth, "partner_documents", f"{actor.id}:{activity_id}", limit)
@@ -1029,7 +998,7 @@ def shared_document_bytes(
 ) -> Response:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, request)
+        actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         visible_activity(db, partner, activity_id)
         item = db.scalar(
             select(ActivityDocument).where(
@@ -1110,7 +1079,7 @@ def export_pta(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         auth.guard(db, *evidence(request, auth))
-        actor, partner = partner_principal(db, auth, request)
+        actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
         pta = db.get(AnnualPTA, pta_id)
         project = db.get(Project, pta.project_id) if pta else None
         if (

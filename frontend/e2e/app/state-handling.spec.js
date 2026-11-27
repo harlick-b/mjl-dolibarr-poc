@@ -109,7 +109,7 @@ async function fixture(
       body = empty
     else if (
       method === 'GET' &&
-      url.pathname === '/api/v1/partner-portal/profile'
+      url.pathname === '/api/v1/partner-portal/profile/'
     )
       body = { id: 'partner-1', name: 'Partenaire synthétique' }
     else if (strict)

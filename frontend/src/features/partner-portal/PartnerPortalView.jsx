@@ -1,4 +1,5 @@
 import { Urls } from '@/data/Urls'
+import { ApiUrls } from '@/data/ApiUrls'
 import { Select } from '@/shared/ui/select'
 import { EmptyContent } from '@/shared/ui/EmptyContent'
 import { Button } from '@/shared/ui/button'
@@ -22,6 +23,7 @@ import { ProtectedFilePreview } from '@/shared/ui/ProtectedFilePreview'
 import { Pagination } from '@/shared/ui/Pagination'
 import { cursorFrom, findPaginatedItem } from '@/shared/lib/pagination'
 import { deliverBlobDownload } from '@/shared/lib/download'
+import { usePartnerProfile } from '@/hooks/usePartnerProfile'
 
 const emptyList = { data: [] }
 
@@ -72,7 +74,7 @@ function portalQuery(api, key, path, onDenied, enabled = true) {
         return await api.request(`/api/v1/partner-portal/${path}`, { signal })
       } catch (error) {
         if ([401, 403, 404].includes(error?.status))
-          onDenied(error.status, queryKey)
+          await onDenied(error.status, queryKey)
         throw error
       }
     },
@@ -98,7 +100,7 @@ function portalSelectionQuery({
         return await findPaginatedItem({ api, path, id, signal, firstPage })
       } catch (error) {
         if ([401, 403, 404].includes(error?.status))
-          onDenied(error.status, queryKey)
+          await onDenied(error.status, queryKey)
         throw error
       }
     },
@@ -126,14 +128,16 @@ export function PartnerPortalView({ screen = 'projects' }) {
   useProtectedCleanup(() => downloadGuard.revoke())
   useProtectedCleanup(() => ficheScope.abort())
   const deny = useCallback(
-    (status, queryKey) => {
+    async (status, queryKey) => {
       downloadGuard.revoke()
       ficheScope.abort()
       setFicheScope(new AbortController())
       if (![403, 404].includes(status) || !queryKey) return
-      if (queryKey[2] === 'profile')
+      if (queryKey[0] === ApiUrls.partnerPortalProfile) {
+        await client.cancelQueries({ queryKey: ['partner-portal', user?.id] })
+        client.setQueryData(queryKey, null)
         client.setQueriesData({ queryKey: ['partner-portal', user?.id] }, null)
-      else if (String(queryKey[2]).startsWith('selected-')) {
+      } else if (String(queryKey[2]).startsWith('selected-')) {
         client.setQueriesData(
           {
             queryKey: ['partner-portal', user?.id],
@@ -160,9 +164,11 @@ export function PartnerPortalView({ screen = 'projects' }) {
     },
     [client, downloadGuard, ficheScope, user?.id],
   )
-  const profile = useQuery(
-    portalQuery(api, [user?.id, 'profile'], 'profile', deny, permitted),
-  )
+  const profile = usePartnerProfile({
+    userId: user?.id,
+    enabled: permitted,
+    onDenied: deny,
+  })
   const projects = useQuery(
     portalQuery(
       api,
@@ -288,7 +294,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
       deliverBlobDownload({ blob, filename })
     },
     onError: (error) => {
-      if (error?.status === 401) deny(error.status)
+      if (error?.status === 401) void deny(error.status)
     },
   })
   useEffect(() => {
@@ -300,6 +306,8 @@ export function PartnerPortalView({ screen = 'projects' }) {
       downloadGuard.revoke()
       void client.cancelQueries({ queryKey: ['partner-portal'] })
       client.removeQueries({ queryKey: ['partner-portal'] })
+      void client.cancelQueries({ queryKey: [ApiUrls.partnerPortalProfile] })
+      client.removeQueries({ queryKey: [ApiUrls.partnerPortalProfile] })
       client.getMutationCache().clear()
     }
   }, [client, downloadGuard, permitted])

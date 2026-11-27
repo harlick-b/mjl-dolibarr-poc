@@ -180,7 +180,7 @@ test('Partner Exports loads only scoped selection data and uses protected CSV', 
   page.on('request', (request) => {
     if (request.url().includes('/api/v1/')) requests.push(request.url())
   })
-  await page.route('**/api/v1/partner-portal/profile', (route) =>
+  await page.route('**/api/v1/partner-portal/profile/', (route) =>
     route.fulfill({ json: { name: 'Partenaire autorisé' } }),
   )
   await page.route('**/api/v1/partner-portal/projects?*', (route) =>

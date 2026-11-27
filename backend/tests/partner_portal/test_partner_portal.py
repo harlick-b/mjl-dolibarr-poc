@@ -172,18 +172,6 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             "role": "PARTENAIRE",
         }
 
-        profile = partner.get("/api/v1/partner-portal/profile")
-        assert profile.status_code == 200, profile.text
-        assert profile.json() == {
-            "id": first_partner["id"],
-            "name": first_partner["name"],
-        }
-        assert (
-            planning["agent"].get("/api/v1/partner-portal/profile").status_code == 403
-        )
-        assert (
-            planning["admin"].get("/api/v1/partner-portal/profile").status_code == 403
-        )
         contract = partner.get("/openapi.json").json()
         paths = contract["paths"]
         assert "get" in paths["/api/v1/partner-portal/activities/{activity_id}"]
@@ -460,7 +448,7 @@ def test_partner_invitation_binding_constraints_and_deactivation(planning, auth_
             )
             db.flush()
         assert (
-            partner.get("/api/v1/partner-portal/profile").json()["id"]
+            partner.get("/api/v1/partner-portal/profile/").json()["id"]
             == partner_row["id"]
         )
 
@@ -496,7 +484,7 @@ def test_partner_invitation_binding_constraints_and_deactivation(planning, auth_
             json={"email": "partner-one@example.test", "password": PASSWORD},
         )
         assert denied_login.status_code == 401, denied_login.text
-        assert partner.get("/api/v1/partner-portal/profile").status_code == 401
+        assert partner.get("/api/v1/partner-portal/profile/").status_code == 401
         with Session(planning["auth"].engine) as db:
             audit = db.scalar(
                 select(Audit).where(
