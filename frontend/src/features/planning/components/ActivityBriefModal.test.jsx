@@ -24,23 +24,20 @@ function setup(post, extra = {}) {
     csrf: 'csrf',
   })
   const saved = vi.fn()
+  const agents = Object.assign(
+    [
+      {
+        id: 'agent-1',
+        full_name: 'Aïcha HOUNKPATIN',
+        email: 'a@example.test',
+      },
+    ],
+    { object: 'list', count: 1, next: null, previous: null },
+  )
   const api = {
-    request: vi.fn(async (_path, options) =>
-      options?.method === 'POST'
-        ? (post?.(options) ?? { id: 'activity-1' })
-        : {
-            object: 'list',
-            count: 1,
-            data: [
-              {
-                id: 'agent-1',
-                full_name: 'Aïcha HOUNKPATIN',
-                email: 'a@example.test',
-              },
-            ],
-            next: null,
-            previous: null,
-          },
+    list: vi.fn(() => async () => agents),
+    request: vi.fn(
+      async (_path, options) => post?.(options) ?? { id: 'activity-1' },
     ),
   }
   const rendered = render(
@@ -87,10 +84,9 @@ async function fillBrief() {
 test('reviewer assigns a brief without inventing an end date, operations or budget', async () => {
   const { api, saved } = setup()
   await waitFor(() =>
-    expect(api.request).toHaveBeenCalledWith(
-      '/api/v1/assignment-agents?limit=10',
-      expect.any(Object),
-    ),
+    expect(api.list).toHaveBeenCalledWith('/api/v1/assignment-agents/', {
+      limit: 10,
+    }),
   )
   const user = await fillBrief()
   await user.click(screen.getByRole('button', { name: 'Créer l’activité' }))

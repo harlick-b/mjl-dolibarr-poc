@@ -174,7 +174,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         operation_count: 0,
         ...detail,
       }
-    else if (path === '/api/v1/assignment-agents')
+    else if (path === '/api/v1/assignment-agents/')
       json =
         url.searchParams.get('q') === 'personne'
           ? empty
@@ -463,7 +463,7 @@ test('reviewer brief uses nested calendars, searchable assignment and retained s
 }) => {
   await setup(page, 'AGENT_VERIFICATEUR')
   const sent = []
-  await page.route('**/api/v1/assignment-agents*', (route) =>
+  await page.route('**/api/v1/assignment-agents/*', (route) =>
     route.fulfill({
       json: {
         ...empty,

@@ -2,6 +2,7 @@ import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
 import { useProjects } from '@/hooks/useProjects'
 import { useTaskCategories } from '@/hooks/useTaskCategories'
+import { useAssignmentAgents } from '@/hooks/useAssignmentAgents'
 import {
   activityHistoryPath,
   useActivityHistory,
@@ -1624,7 +1625,6 @@ function AssignmentModal({
   onDenied,
   onSave,
 }) {
-  const { api } = useAPI()
   const [query, setQuery] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [cursor, setCursor] = useState('')
@@ -1636,31 +1636,23 @@ function AssignmentModal({
     }, 250)
     return () => window.clearTimeout(timeout)
   }, [query])
-  const choices = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['assignment-agents', searchQuery, cursor],
-      `/assignment-agents?${new URLSearchParams({
-        ...(searchQuery ? { q: searchQuery } : {}),
-        ...(cursor ? { cursor } : {}),
-      })}`,
-      onDenied,
-    ),
+  const choices = useAssignmentAgents({
+    userId: user.id,
+    q: searchQuery,
+    cursor,
+    onUnauthorized: onDenied,
     enabled: open,
   })
   const initialIds = item.agent_ids || []
   const selectedAgents = draft?.agents ?? item.agents ?? []
   const selectedIds = selectedAgents.map((agent) => agent.id)
-  const availableChoices = (choices.data?.data || []).filter(
+  const availableChoices = (choices.data || []).filter(
     (agent) => !selectedIds.includes(agent.id),
   )
   const knownAgents = new Map(
-    [
-      ...selectedAgents,
-      ...(item.agents || []),
-      ...(choices.data?.data || []),
-    ].map((agent) => [agent.id, agent]),
+    [...selectedAgents, ...(item.agents || []), ...(choices.data || [])].map(
+      (agent) => [agent.id, agent],
+    ),
   )
   const changed =
     selectedIds.length !== initialIds.length ||
@@ -1777,12 +1769,15 @@ function AssignmentModal({
                     canNext={Boolean(choices.data?.next)}
                     onPrevious={() =>
                       setCursor(
-                        cursorFrom(choices.data.previous, '/assignment-agents'),
+                        cursorFrom(
+                          choices.data.previous,
+                          '/assignment-agents/',
+                        ),
                       )
                     }
                     onNext={() =>
                       setCursor(
-                        cursorFrom(choices.data.next, '/assignment-agents'),
+                        cursorFrom(choices.data.next, '/assignment-agents/'),
                       )
                     }
                   />

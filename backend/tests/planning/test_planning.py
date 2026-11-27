@@ -2165,11 +2165,11 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
         for path in read_paths[:-1]:
             assert planning[actor].get(path).status_code == 200, (actor, path)
     assert admin.get("/api/v1/partners/").status_code == 200
-    for path in [*read_paths[1:], "/api/v1/assignment-agents"]:
+    for path in [*read_paths[1:], "/api/v1/assignment-agents/"]:
         assert admin.get(path).status_code == 403, path
-    assert planning["agent"].get("/api/v1/assignment-agents").status_code == 403
+    assert planning["agent"].get("/api/v1/assignment-agents/").status_code == 403
     for actor in ("supervisor", "validator"):
-        assert planning[actor].get("/api/v1/assignment-agents").status_code == 200
+        assert planning[actor].get("/api/v1/assignment-agents/").status_code == 200
 
     restricted_reference_writes = [
         ("/api/v1/partners/", {"name": "Interdit"}),
@@ -2702,7 +2702,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/activities/{identifier}/virement-requests/{request_id}/reversement",
         "/api/v1/activities/{identifier}/virement-requests/{request_id}/reversement/corrections",
         "/api/v1/activities/{identifier}/virement-requests/{request_id}/reversement/history",
-        "/api/v1/assignment-agents",
+        "/api/v1/assignment-agents/",
     }
     assert planning_paths <= set(paths)
     assert all("context_id" not in str(paths[path]) for path in planning_paths)
@@ -3886,7 +3886,7 @@ def responsibility_cases(planning):
         f"/api/v1/activities/{activity['id']}",
         f"/api/v1/activities/{activity['id']}/revisions",
         f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}",
-        "/api/v1/assignment-agents",
+        "/api/v1/assignment-agents/",
     ]
     mutations = [
         ("POST", "/api/v1/partners/", {"name": "Refusé"}),

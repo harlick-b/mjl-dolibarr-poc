@@ -325,7 +325,7 @@ test('V19 planning, correction and final approval browser journey', async ({
     `/projects/${project.id}/ptas/2027/`,
     `/ptas/${activity.pta_id}/activities`,
     `/activities/${activity.id}`,
-    '/assignment-agents',
+    '/assignment-agents/',
   ]
   // The synthetic browser identities share loopback. Reset only this owned
   // test database's shared-IP bucket before the complete denial matrix.

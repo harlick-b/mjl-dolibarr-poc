@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import useAPI from '@/hooks/useAPI'
 import { useSessionQuery } from '@/features/auth/session/SessionProvider'
@@ -15,6 +15,7 @@ import { cursorFrom } from '@/shared/lib/pagination'
 import { localDateInput } from '@/shared/lib/format'
 import { strings } from '@/locales/fr/ActivityBriefModal'
 import { toast } from 'sonner'
+import { useAssignmentAgents } from '@/hooks/useAssignmentAgents'
 
 export function ActivityBriefModal({
   context,
@@ -65,24 +66,18 @@ export function ActivityBriefModal({
       client.invalidateQueries({ queryKey: ['planning', session.user.id] }),
       client.invalidateQueries({ queryKey: ['audit-history'] }),
     ])
-  const agents = useQuery({
-    queryKey: ['planning', session.user.id, 'brief-agents', search, cursor],
-    queryFn: async ({ signal }) => {
-      try {
-        return await api.request(
-          `/api/v1/assignment-agents?${new URLSearchParams({ limit: '10', ...(search ? { q: search } : {}), ...(cursor ? { cursor } : {}) })}`,
-          { signal },
-        )
-      } catch (error) {
-        if ([403, 404].includes(error.status) && active.current) {
-          onClose()
-          onDenied?.()
-          client.removeQueries({ queryKey: ['planning', session.user.id] })
-        }
-        throw error
-      }
-    },
+  const agents = useAssignmentAgents({
+    userId: session.user.id,
+    q: search,
+    cursor,
+    limit: 10,
     enabled: open,
+    onUnavailable: () => {
+      if (!active.current) return
+      onClose()
+      onDenied?.()
+      client.removeQueries({ queryKey: ['planning', session.user.id] })
+    },
   })
   const save = useMutation({
     retry: false,
@@ -241,7 +236,7 @@ export function ActivityBriefModal({
                               setCursor(
                                 cursorFrom(
                                   agents.data[direction],
-                                  '/assignment-agents',
+                                  '/assignment-agents/',
                                 ),
                               )
                             }
@@ -260,7 +255,7 @@ export function ActivityBriefModal({
                 }}
               >
                 {!agents.isError &&
-                  agents.data?.data.map((agent) => {
+                  agents.data?.map((agent) => {
                     const checked = selected.some((row) => row.id === agent.id)
                     return (
                       <Button

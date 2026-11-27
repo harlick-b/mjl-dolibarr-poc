@@ -1012,22 +1012,3 @@ def test_brief_assignment_serializes_with_agent_deactivation(planning, creation_
     assert [result.status_code for result in results] == (
         [201, 409] if creation_first else [200, 409]
     )
-
-
-def test_agent_picker_search_and_cursor_scope(planning):
-    path = "/api/v1/assignment-agents"
-    first = planning["supervisor"].get(path + "?limit=1&q=agent").json()
-    assert first["count"] == 2 and len(first["data"]) == 1 and first["next"]
-    second = planning["supervisor"].get(first["next"]).json()
-    assert second["count"] == 2 and second["data"][0]["id"] != first["data"][0]["id"]
-    assert (
-        planning["supervisor"].get(second["previous"]).json()["data"] == first["data"]
-    )
-    assert (
-        planning["supervisor"]
-        .get(first["next"].replace("q=agent", "q=unknown"))
-        .status_code
-        == 422
-    )
-    assert planning["supervisor"].get(path + "?q=agent2").json()["count"] == 1
-    assert planning["agent"].get(path).status_code == 403

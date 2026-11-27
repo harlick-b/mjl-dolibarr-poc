@@ -127,7 +127,7 @@ def test_global_history_rejects_invalid_pagination(planning):
         .status_code
         == 422
     )
-    foreign = planning["validator"].get("/api/v1/assignment-agents?limit=1").json()
+    foreign = planning["validator"].get("/api/v1/assignment-agents/?limit=1").json()
     foreign_token = parse_qs(urlsplit(foreign["next"]).query)["cursor"][0]
     assert (
         planning["validator"]

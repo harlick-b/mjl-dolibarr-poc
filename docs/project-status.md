@@ -6,6 +6,23 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Assignment Agents standards slice — 2026-11-27
+
+The active-Agent picker now reads the canonical
+`GET /api/v1/assignment-agents/` collection through a dedicated scoped query,
+serializer and API router. Activity brief creation and Activity reassignment use
+one centralized API URL and Query hook through the Axios-backed `RestClient`.
+
+Business behavior and design are unchanged. Only Supervisors and final
+Validators may search this catalog; results contain active Agents de saisie only,
+remain ordered by stable ID and retain bounded cursor pagination tied to the
+normalized search and limit. Assignment writes, at-least-one-Agent integrity,
+notifications and Activity visibility remain under their existing owners.
+
+Focused resource, adjacent assignment and frontend evidence, the broader
+presentation-test gaps and the independent review result are recorded in the
+adoption plan.
+
 ## Partner PTA export standards slice — 2026-11-27
 
 The Partner portal CSV export now uses the canonical

@@ -66,6 +66,7 @@ from app.planning.notifications.workflow_notifications import (
     record_review_notifications,
 )
 from app.query.projects import get_project
+from app.serializers.assignment_agents import AgentOutput
 
 router = APIRouter(
     prefix="/api/v1",
@@ -411,12 +412,6 @@ class ActivityListItem(Input):
     allocation: str | None
     approved_revision_id: str | None
     review_action: Literal["prevalidate", "approve"] | None
-
-
-class AgentOutput(Input):
-    id: str
-    email: str
-    full_name: str | None
 
 
 class ActivityAgentOption(Input):
@@ -2906,80 +2901,3 @@ def replace_assignments(
                 deliver_assignment_notification, auth, notification_id
             )
         return result
-
-
-@router.get("/assignment-agents", response_model=ListOutput[AgentOutput])
-def assignment_agents(
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-    q: Annotated[str, Query(max_length=200)] = "",
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        principal(
-            db,
-            auth,
-            evidence(request, auth)[0],
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
-        )
-        limit, token = args
-        q = q.strip()
-        cursor = Cursor(
-            auth,
-            "assignment-agents",
-            CONTEXT if not q else fingerprint({"context": CONTEXT, "q": q}),
-            limit,
-        )
-        marker, direction = cursor.decode(token)
-        filters = [User.role == "AGENT_SAISIE", User.state == "active"]
-        if q:
-            filters.append(
-                func.lower(
-                    func.coalesce(User.full_name, "") + " " + User.email
-                ).contains(q.lower(), autoescape=True)
-            )
-        conditions = list(filters)
-        if marker:
-            try:
-                marker = str(UUID(marker))
-            except ValueError:
-                raise AuthError(422, "cursor_invalid") from None
-            conditions.append(
-                User.id > marker if direction == "next" else User.id < marker
-            )
-        order = User.id.asc() if direction == "next" else User.id.desc()
-        rows, total = page_rows(
-            db,
-            User,
-            tuple(filters),
-            tuple(conditions),
-            (order,),
-            limit,
-        )
-        more = len(rows) > limit
-        rows = rows[:limit]
-        if direction == "previous":
-            rows.reverse()
-
-        def link(row: User, move: str) -> str:
-            value = cursor.encode(row.id, move)
-            query = urlencode(
-                {"limit": limit, "cursor": value, **({"q": q} if q else {})}
-            )
-            return f"{auth.policy.origin}/api/v1/assignment-agents?{query}"
-
-        return {
-            "object": "list",
-            "count": total,
-            "data": [
-                {"id": row.id, "email": row.email, "full_name": row.full_name}
-                for row in rows
-            ],
-            "next": link(rows[-1], "next")
-            if rows and ((direction == "next" and more) or direction == "previous")
-            else None,
-            "previous": link(rows[0], "previous")
-            if rows
-            and ((direction == "previous" and more) or (direction == "next" and marker))
-            else None,
-        }

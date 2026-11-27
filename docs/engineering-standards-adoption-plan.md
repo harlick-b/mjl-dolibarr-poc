@@ -3,8 +3,8 @@
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
-Partner-Activity-documents Step 6 slices are complete. The remaining resources
-stay in Steps 6–7.
+Partner-Activity-documents, Partner-PTA-export and Assignment-Agents Step 6
+slices are complete. The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -654,6 +654,59 @@ Independent standards and specification reviewers found stale browser contracts,
 test ownership, local-error and guide inconsistencies. After correction, the same
 reviewers cleared the candidate with no remaining finding.
 
+### Assignment Agents resource contract
+
+This slice covers only the searchable active-Agent catalog used when a Supervisor
+or final Validator creates an Activity brief or changes Activity responsibility.
+It does not change assignment commands, eligibility rules, notifications,
+Activity visibility or either completed picker design.
+
+`GET /api/v1/assignment-agents/` now has dedicated
+`webapi/assignment_agents.py`, `query/assignment_agents.py` and
+`serializers/assignment_agents.py` owners. The query preserves the exact
+Supervisor/final-Validator scope, active Agent-only projection, case-insensitive
+name/email search, stable ID ordering, authorized count and cursor binding to the
+normalized search and limit. Both frontend pickers use the complete canonical
+`ApiUrls.assignmentAgents` resource through `RestClient.list` and one Query hook;
+their existing debounce, pagination, error, access-loss and selection behavior
+remain with the screens.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/assignment_agents/test_contract.py
+# Red: canonical resource absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-assignment-agents-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/assignment_agents tests/planning/test_activity_briefs.py::test_brief_assignment_serializes_with_agent_deactivation tests/planning/test_planning.py::test_p02_p12_p13_role_matrix_and_coordination_assignment tests/planning/test_planning.py::test_p13_assignment_rejects_duplicate_inactive_and_wrong_role'
+# 6 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- --run src/hooks/useAssignmentAgents.test.jsx src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/planning.test.jsx -t "assignment|assigns a brief"
+# 3 passed, 82 skipped by the focused name filter
+cd frontend && npm run test:unit -- --run src/hooks/useAssignmentAgents.test.jsx src/features/planning/components/ActivityBriefModal.test.jsx
+# 8 passed, including scoped denial cleanup and authentication-loss handling
+cd backend && .venv/bin/ruff check AppMain/asgi.py app/planning/routes.py app/query/assignment_agents.py app/serializers/assignment_agents.py app/webapi/assignment_agents.py app/webapi/__init__.py tests/webapi/assignment_agents tests/planning/test_activity_briefs.py tests/planning/test_planning.py tests/webapi/audit_history/test_behavior.py
+cd backend && .venv/bin/ruff format --check AppMain/asgi.py app/planning/routes.py app/query/assignment_agents.py app/serializers/assignment_agents.py app/webapi/assignment_agents.py app/webapi/__init__.py tests/webapi/assignment_agents tests/planning/test_activity_briefs.py tests/planning/test_planning.py tests/webapi/audit_history/test_behavior.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/useAssignmentAgents.js src/hooks/useAssignmentAgents.test.jsx src/features/planning/components/ActivityBriefModal.jsx src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/planning/planning.spec.js e2e/planning/planning-design.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/useAssignmentAgents.js src/hooks/useAssignmentAgents.test.jsx src/features/planning/components/ActivityBriefModal.jsx src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/planning/planning.spec.js e2e/planning/planning-design.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static/type/format checks and build passed; build retains the existing large-chunk warning
+```
+
+The complete Planning unit file had 72 passes, four existing skips and three
+presentation failures whose expected planning card was absent; the focused
+assignment cases pass. The controlled reviewer-brief browser case likewise
+stopped at its pre-existing legacy direct-creation URL redirect assertion before
+opening the brief or requesting this catalog. Neither incomplete run is presented
+as a pass for the candidate.
+
+Independent review found one medium cache-lifecycle issue: a 403/404 cleared only
+the failing search page, so a different cached Agent search could survive lost
+access. The hook now cancels and removes every sibling Assignment Agents query for
+that user before clearing the failing page. A two-variant denial regression and a
+separate 401 callback check cover the correction. The corrected candidate was
+returned to the same reviewer, who reran the focused hook/picker checks, targeted
+ESLint and Prettier, and `git diff --check`, then cleared the correction with no
+remaining blocking, medium or low finding.
+
 ### Task Categories resource contract
 
 This slice covers the Task Category choices used while creating or editing an
@@ -1181,7 +1234,8 @@ The frontend uses `ApiUrls`, `RestClient.list` and `usePartnerDocuments` for the
 collection and centralized protected preview/download URLs for the bytes. The
 existing abort scope still discards late bytes after navigation, offline changes,
 list refreshes, sharing withdrawal or fresh authorization denial. Labels, layout
-and interactions are unchanged. PTA export remains in the legacy Partner router.
+and interactions are unchanged. PTA export retained its existing owner during
+that slice and moved separately afterward.
 
 Evidence for the candidate:
 
