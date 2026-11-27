@@ -209,7 +209,7 @@ def test_partner_export_closed_finance_matches_portal(planning, auth_env):
             "closed-export@example.test",
         )
         detail = portal.get(
-            f"/api/v1/partner-portal/activities/{activity['id']}"
+            f"/api/v1/partner-portal/activities/{activity['id']}/"
         ).json()
         response = export(portal, activity["pta_id"])
         assert response.status_code == 200, response.text

@@ -159,7 +159,7 @@ function portalFixture(binary) {
           },
         ]),
       )
-    if (path.endsWith('/activities/activity'))
+    if (path.endsWith('/activities/activity/'))
       return reply({
         id: 'activity',
         name: 'Activité',

@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Partner Activity detail standards slice — 2026-11-27
+
+The Partner portal Activity detail now reads the canonical
+`GET /api/v1/partner-portal/activities/{activity_id}/` resource through a
+dedicated API router, scoped query and serializer. The portal uses the centralized
+API URL and a Query hook while retaining its existing detail cache and denial
+cleanup.
+
+Business behavior and design are unchanged. Only the verified Partner that owns
+the Project may read the Activity. Draft, withdrawn and foreign Activities remain
+concealed. Detail facts still combine the immutable approved revision with current
+execution progress, public approval milestones and definitive closed finance.
+Fiche and document routes reuse the same visibility and projection helpers; their
+contracts, protected downloads and PTA exports remain under their existing owners.
+
+The two dedicated PostgreSQL resource checks passed the exact public projection,
+Partner scope, internal-role denial and canonical OpenAPI contract. Five adjacent
+detail, transfer, finance, Fiche and export checks passed; one existing
+zero-spending workflow stopped in its unchanged closure helper before calling a
+Partner route. Thirty-one frontend hook/page/document/export checks passed,
+including scoped denial handoff and dependent document cleanup. Exact commands
+and final review results are recorded in the adoption plan.
+
 ## Partner Activity collection standards slice — 2026-11-27
 
 The Partner portal Activity collection now reads the canonical

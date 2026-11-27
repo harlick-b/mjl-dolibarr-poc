@@ -1,8 +1,10 @@
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.planning.core.models import Activity
+from app.auth.service import AuthError
+from app.planning.core.models import Activity, AnnualPTA, Partner, Project
 from app.planning.core.service import CONTEXT
 
 
@@ -17,3 +19,24 @@ def visible_pta(pta_id: Any) -> Any:
         )
         .exists()
     )
+
+
+def visible_activity(
+    db: Session, partner: Partner, activity_id: str
+) -> tuple[Activity, AnnualPTA, Project]:
+    activity = db.get(Activity, activity_id)
+    pta = db.get(AnnualPTA, activity.pta_id) if activity else None
+    project = db.get(Project, pta.project_id) if pta else None
+    if (
+        not activity
+        or activity.context_id != CONTEXT
+        or not activity.approved_revision_id
+        or activity.state == "withdrawn"
+        or not pta
+        or pta.context_id != CONTEXT
+        or not project
+        or project.context_id != CONTEXT
+        or project.partner_id != partner.id
+    ):
+        raise AuthError(404, "portal_resource_not_found")
+    return activity, pta, project

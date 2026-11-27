@@ -27,6 +27,7 @@ import { usePartnerProfile } from '@/hooks/usePartnerProfile'
 import { usePartnerProjects } from '@/hooks/usePartnerProjects'
 import { usePartnerPTAs } from '@/hooks/usePartnerPTAs'
 import { usePartnerActivities } from '@/hooks/usePartnerActivities'
+import { usePartnerActivity } from '@/hooks/usePartnerActivity'
 
 const emptyList = { data: [] }
 
@@ -66,24 +67,6 @@ function PortalPagination({ page, change, label, path }) {
       onNext={() => change(cursorFrom(page.next, path))}
     />
   )
-}
-
-function portalQuery(api, key, path, onDenied, enabled = true) {
-  const queryKey = ['partner-portal', ...key]
-  return {
-    queryKey,
-    queryFn: async ({ signal }) => {
-      try {
-        return await api.request(`/api/v1/partner-portal/${path}`, { signal })
-      } catch (error) {
-        if ([401, 403, 404].includes(error?.status))
-          await onDenied(error.status, queryKey)
-        throw error
-      }
-    },
-    enabled,
-    retry: false,
-  }
 }
 
 function portalSelectionQuery({
@@ -278,15 +261,12 @@ export function PartnerPortalView({ screen = 'projects' }) {
   )
   const selectedActivityId =
     activityOnPage?.id || selectedActivityQuery.data?.id || ''
-  const detail = useQuery(
-    portalQuery(
-      api,
-      [user?.id, 'detail', selectedActivityId],
-      `activities/${selectedActivityId}`,
-      deny,
-      permitted && Boolean(selectedActivityId) && screen !== 'exports',
-    ),
-  )
+  const detail = usePartnerActivity({
+    userId: user?.id,
+    activityId: selectedActivityId,
+    enabled: permitted && Boolean(selectedActivityId) && screen !== 'exports',
+    onDenied: deny,
+  })
   const csvExport = useMutation({
     retry: false,
     networkMode: 'always',

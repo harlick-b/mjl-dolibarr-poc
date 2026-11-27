@@ -120,7 +120,7 @@ test('a Partner sees only the read-only portfolio projection', async () => {
           next: null,
           previous: null,
         }
-      else if (path.endsWith('/activities/activity-1'))
+      else if (path.endsWith('/activities/activity-1/'))
         body = {
           id: 'activity-1',
           reference: 'ACT-001',
@@ -395,9 +395,9 @@ test('Partner detail distinguishes unfinished and validated-zero finance', async
             }),
           ),
         )
-      const activityId = path.endsWith('/activities/open')
+      const activityId = path.endsWith('/activities/open/')
         ? 'open'
-        : path.endsWith('/activities/zero')
+        : path.endsWith('/activities/zero/')
           ? 'zero'
           : null
       if (activityId) {
@@ -1568,7 +1568,7 @@ test('a copied Activity URL resolves the requested item across cursor pages', as
           ),
         )
       }
-      if (path.endsWith('/partner-portal/activities/activity-2')) {
+      if (path.endsWith('/partner-portal/activities/activity-2/')) {
         selectedDetailRequested = true
         return new Response('{}')
       }
@@ -1687,7 +1687,7 @@ test('a copied Partner URL cannot display an Activity from another PTA', async (
   await waitFor(() =>
     expect(
       fetch.mock.calls.some(([url]) =>
-        String(url).endsWith('/partner-portal/activities/foreign-activity'),
+        String(url).endsWith('/partner-portal/activities/foreign-activity/'),
       ),
     ).toBe(false),
   )

@@ -1,9 +1,9 @@
 # Engineering standards adoption plan
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
-Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs
-and Partner-Activities Step 6 slices are complete. The remaining resources stay
-in Steps 6–7.
+Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
+Partner-Activities and Partner-Activity-detail Step 6 slices are complete. The
+remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -1110,6 +1110,66 @@ Partner portal page file and cleared both gaps. The standards reviewer reran the
 16 hook/page checks, backend contract, Ruff, strict mypy, ESLint, Prettier and
 diff validation, then cleared all three medium findings and the corrected
 `ApiUrls` ownership wording. No blocking, medium or low review finding remains.
+
+### Partner Activity detail resource contract
+
+This slice covers only the Partner portal Activity detail read. It does not move
+Fiche generation, shared documents, protected downloads or PTA export, and it
+does not change the completed portal presentation.
+
+`GET /api/v1/partner-portal/activities/{activity_id}/` now has dedicated
+`webapi/partner_activity_detail.py`, `query/partner_activity_detail.py` and
+`serializers/partner_activity_detail.py` owners. The query preserves the verified
+Partner principal, concealed foreign/draft/withdrawn resource response, immutable
+approved snapshot, live execution progress, public approval milestones and final
+finance projection. The same projection and Activity visibility helpers remain
+shared with the existing Fiche and document routes, so those established outputs
+keep one source of truth.
+
+The frontend uses the `ApiUrls`-owned resource through `usePartnerActivity` and
+the shared `RestClient.retrieve` Query factory. Its existing Query key and denial
+cleanup remain unchanged, including removal of dependent document reads. Page
+layout, labels, navigation, Fiche, documents, downloads and exports are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_activity_detail/test_contract.py
+# Red: canonical resource absent; green: 1 passed
+cd frontend && npm run test:unit -- src/hooks/usePartnerActivity.test.jsx
+# Red: hook module absent; green: 1 passed
+cd frontend && npm run test:unit -- src/helpers/RestClient/rest-client.test.js src/hooks/usePartnerActivity.test.jsx
+# Review correction red: retrieve absent and hook still used raw request; green: 17 passed, including canonical encoded URL, cancellation and scoped denial handoff
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/webapi/partner_activity_detail'
+# First behavior run corrected the established zero-progress string from "0" to "0.00"; final run: 2 passed, 1 existing Starlette/httpx deprecation warning
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/webapi/partner_activity_detail tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio tests/partner_portal/test_partner_portal.py::test_partner_projection_follows_effective_withdrawal_and_transfer tests/partner_portal/test_partner_portal.py::test_partner_closed_finance_uses_latest_definitive_facts tests/partner_portal/test_partner_portal.py::test_partner_closed_finance_consolidates_partial_virements tests/partner_portal/test_partner_portal.py::test_partner_zero_spending_result_and_fiche_audit_rollback tests/partner_portal/test_partner_export.py::test_partner_export_closed_finance_matches_portal'
+# Final candidate: 7 passed, 1 failed, 1 existing Starlette/httpx warning, exit 1. Both dedicated resource tests and all five non-zero adjacent workflows passed. The zero-spending case failed in its unchanged closure helper with the previously recorded 503 before any Partner route was called.
+cd frontend && npm run test:unit -- src/hooks/usePartnerActivity.test.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx
+# 31 passed after correcting one stale old-path fixture and adding the scoped denial handoff check
+cd backend && .venv/bin/ruff check app/partner_portal/routes.py app/partner_portal/presentation.py app/partner_portal/visibility.py app/query/partner_activity_detail.py app/serializers/partner_activity_detail.py app/webapi/partner_activity_detail.py app/webapi/__init__.py tests/webapi/partner_activity_detail tests/partner_portal/test_partner_portal.py tests/partner_portal/test_partner_export.py
+cd backend && .venv/bin/ruff format --check app/partner_portal/routes.py app/partner_portal/presentation.py app/partner_portal/visibility.py app/query/partner_activity_detail.py app/serializers/partner_activity_detail.py app/webapi/partner_activity_detail.py app/webapi/__init__.py tests/webapi/partner_activity_detail tests/partner_portal/test_partner_portal.py tests/partner_portal/test_partner_export.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/helpers/RestClient/index.js src/helpers/RestClient/rest-client.test.js src/hooks/usePartnerActivity.js src/hooks/usePartnerActivity.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/helpers/RestClient/index.js src/helpers/RestClient/rest-client.test.js src/hooks/usePartnerActivity.js src/hooks/usePartnerActivity.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static/type/format checks and build passed; build retains the existing large-chunk warning
+cd frontend && MJL_PLAYWRIGHT_PORT=4202 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# 1 controlled desktop/mobile Partner journey passed against the production build; the first sandboxed preview attempt could not start its local server
+```
+
+The independent reviews found three medium verification/adoption gaps: the first
+candidate kept the detail hook on raw `request` instead of the accepted
+`RestClient.retrieve` Query factory, the extracted hook lacked a direct scoped
+denial assertion, and the backend result accounting did not bind the final test
+count. The correction adds and tests `retrieve`, verifies the exact detail denial
+key, and records the final eight-test PostgreSQL result. The existing page
+integration supplies the dependent cleanup evidence: detail and document caches
+are removed, a late protected response cannot create a new object URL and the
+verified Partner session remains mounted. The standards reviewer independently
+reran the focused client tests and cleared the implementation and evidence
+corrections. The specification reviewer independently passed the 46 frontend
+checks and static gates; final evidence-count clearance followed the exact
+candidate rerun. No blocking, medium or low implementation finding remains.
 
 ### Partner Activity collection resource contract
 

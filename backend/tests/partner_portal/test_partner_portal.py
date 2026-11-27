@@ -174,7 +174,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
 
         contract = partner.get("/openapi.json").json()
         paths = contract["paths"]
-        assert "get" in paths["/api/v1/partner-portal/activities/{activity_id}"]
+        assert "get" in paths["/api/v1/partner-portal/activities/{activity_id}/"]
         fiche_operation = paths[
             "/api/v1/partner-portal/activities/{activity_id}/fiche.pdf"
         ]["get"]
@@ -237,7 +237,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         assert "Brouillon interne" not in activities.text
         assert foreign["id"] not in {item["id"] for item in activities.json()["data"]}
 
-        detail = partner.get(f"/api/v1/partner-portal/activities/{activity['id']}")
+        detail = partner.get(f"/api/v1/partner-portal/activities/{activity['id']}/")
         assert detail.status_code == 200, detail.text
         assert detail.json()["finance"] is None
         assert detail.json()["decisions"] == [
@@ -257,7 +257,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         assert "reason" not in detail.text
         assert (
             partner.get(
-                f"/api/v1/partner-portal/activities/{foreign['id']}"
+                f"/api/v1/partner-portal/activities/{foreign['id']}/"
             ).status_code
             == 404
         )
@@ -268,7 +268,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             == 404
         )
         assert (
-            partner.get(f"/api/v1/partner-portal/activities/{draft['id']}").status_code
+            partner.get(f"/api/v1/partner-portal/activities/{draft['id']}/").status_code
             == 404
         )
 
@@ -472,7 +472,7 @@ def test_partner_invitation_binding_constraints_and_deactivation(planning, auth_
                 headers=headers(planning["admin"]),
                 json={"expected_version": account["version"], "deactivate": True},
             ),
-            lambda: partner.get(f"/api/v1/partner-portal/activities/{activity['id']}"),
+            lambda: partner.get(f"/api/v1/partner-portal/activities/{activity['id']}/"),
         )
         assert deactivated.status_code == 200, deactivated.text
         assert denied_detail.status_code == 401, denied_detail.text
@@ -553,13 +553,13 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
         assert [row["id"] for row in destination_rows["data"]] == [moved["id"]]
         assert destination_rows["data"][0]["planned_start"] == "2028-02-01"
 
-        for suffix in ("", "/fiche.pdf"):
+        for suffix in ("/", "/fiche.pdf"):
             denied = portal.get(
                 f"/api/v1/partner-portal/activities/{withdrawn['id']}{suffix}"
             )
             assert denied.status_code == 404, denied.text
 
-        detail = portal.get(f"/api/v1/partner-portal/activities/{moved['id']}")
+        detail = portal.get(f"/api/v1/partner-portal/activities/{moved['id']}/")
         assert detail.status_code == 200, detail.text
         assert detail.json()["context"]["year"] == 2028
         assert detail.json()["planned_start"] == "2028-02-01"
@@ -607,7 +607,7 @@ def test_partner_closed_finance_uses_latest_definitive_facts(planning, auth_env)
             partner_id,
             "finance-partner@example.test",
         )
-        detail = portal.get(f"/api/v1/partner-portal/activities/{activity['id']}")
+        detail = portal.get(f"/api/v1/partner-portal/activities/{activity['id']}/")
         assert detail.status_code == 200, detail.text
         assert detail.json()["finance"] == {
             "approved_allocation": "300000",
@@ -668,7 +668,7 @@ def test_partner_closed_finance_consolidates_partial_virements(planning, auth_en
             partner_id,
             "partial-finance-partner@example.test",
         )
-        detail = portal.get(f"/api/v1/partner-portal/activities/{activity['id']}")
+        detail = portal.get(f"/api/v1/partner-portal/activities/{activity['id']}/")
         assert detail.status_code == 200, detail.text
         assert detail.json()["finance"]["confirmed_transfer_amount"] == "300000"
         assert detail.json()["finance"]["confirmed_transfer_date"] == "2026-10-28"
@@ -685,7 +685,7 @@ def test_partner_zero_spending_result_and_fiche_audit_rollback(planning, auth_en
             partner_id,
             "zero-partner@example.test",
         )
-        detail = portal.get(f"/api/v1/partner-portal/activities/{closed['id']}")
+        detail = portal.get(f"/api/v1/partner-portal/activities/{closed['id']}/")
         assert detail.status_code == 200, detail.text
         assert detail.json()["finance"] == {
             "approved_allocation": "300000",

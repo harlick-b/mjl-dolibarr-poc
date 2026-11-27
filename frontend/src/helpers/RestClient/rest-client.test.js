@@ -117,6 +117,25 @@ test('Partner resource methods use slash routes and preserve list metadata', asy
   ])
 })
 
+test('retrieve builds an encoded canonical resource query and forwards cancellation', async () => {
+  const client = new RestClient()
+  const activity = { id: 'activity /1', name: 'Activité' }
+  client.request = vi.fn(() => Promise.resolve(activity))
+  const signal = new AbortController().signal
+
+  const result = await client.retrieve(
+    '/api/v1/partner-portal/activities',
+    'activity /1',
+    { view: 'public' },
+  )({ signal })
+
+  expect(result).toEqual(activity)
+  expect(client.request).toHaveBeenCalledWith(
+    '/api/v1/partner-portal/activities/activity%20%2F1/?view=public',
+    { signal },
+  )
+})
+
 test('sends protected file bodies without forcing a JSON content type', async () => {
   const file = new File(['evidence'], 'evidence.pdf', {
     type: 'application/pdf',

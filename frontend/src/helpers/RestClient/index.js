@@ -272,6 +272,16 @@ export class RestClient {
     }
   }
 
+  retrieve(resource, id = 'current', params = {}) {
+    return async ({ signal } = {}) => {
+      const path = `${resource.replace(/\/$/, '')}/${encodeURIComponent(id)}/`
+      const search = new URLSearchParams(params)
+      return this.request(`${path}${search.size ? `?${search}` : ''}`, {
+        signal,
+      })
+    }
+  }
+
   create(resource, data, options = {}) {
     return this.request(`${resource.replace(/\/$/, '')}/`, {
       ...options,
