@@ -118,7 +118,7 @@ def test_dashboard_attention_follows_existing_planning_review_roles(planning):
 
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     supervisor = planning["supervisor"].get(path)

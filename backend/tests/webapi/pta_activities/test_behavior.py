@@ -65,7 +65,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
 
     first_submission = post(
         planning["agent"],
-        f"/api/v1/activities/{first['id']}/submissions",
+        f"/api/v1/activities/{first['id']}/submissions/",
         {"expected_version": first["version"]},
     ).json()
     assert (
@@ -83,7 +83,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
     )
     second_submission = post(
         planning["agent2"],
-        f"/api/v1/activities/{second['id']}/submissions",
+        f"/api/v1/activities/{second['id']}/submissions/",
         {"expected_version": second["version"]},
     ).json()
     second_prevalidation = post(
@@ -291,7 +291,7 @@ def test_activity_list_review_filter_only_returns_work_the_reviewer_can_do(plann
     for activity in (eligible, excluded):
         submitted = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": activity["version"]},
         )
         assert submitted.status_code == 201, submitted.text

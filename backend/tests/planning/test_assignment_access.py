@@ -16,7 +16,7 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     assert patch(other, path, replace_body(activity)).status_code == 403
     assert (
         post(
-            other, path + "/submissions", {"expected_version": activity["version"]}
+            other, path + "/submissions/", {"expected_version": activity["version"]}
         ).status_code
         == 403
     )

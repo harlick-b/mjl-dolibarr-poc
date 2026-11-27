@@ -208,7 +208,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
     ).json()
     amended_revision = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": changed["version"]},
     ).json()
     prevalidated = post(
@@ -443,7 +443,7 @@ def test_w01_w06_ineligible_activity_states_fail_closed(planning):
     assert draft_response.status_code == 409
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{draft['id']}/submissions",
+        f"/api/v1/activities/{draft['id']}/submissions/",
         {"expected_version": draft["version"]},
     ).json()
     initial_review = post(

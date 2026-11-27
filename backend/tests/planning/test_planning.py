@@ -465,7 +465,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
 
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -587,7 +587,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     ).json()
     first = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     returned = post(
@@ -602,7 +602,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     assert returned.status_code == 201, returned.text
     unchanged = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": returned.json()["activity_version"]},
     )
     assert unchanged.status_code == 201, unchanged.text
@@ -630,7 +630,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     assert validator_return.status_code == 201, validator_return.text
     third = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": validator_return.json()["activity_version"]},
     )
     assert third.status_code == 201, third.text
@@ -750,7 +750,7 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
     created = completed.json()
     submitted = post(
         planning["agent2"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -894,7 +894,7 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
         ).json()
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": removed["version"]},
         ).json()
 
@@ -979,7 +979,7 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
     ).json()
     revision = post(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": assigned["version"]},
     ).json()
     frozen = revision["snapshot"]
@@ -1056,7 +1056,7 @@ def test_v08_database_constraints_reject_invalid_decision_chains(planning):
     ).json()
     second_revision = post(
         planning["agent"],
-        f"/api/v1/activities/{second_activity['id']}/submissions",
+        f"/api/v1/activities/{second_activity['id']}/submissions/",
         {"expected_version": second_activity["version"]},
     ).json()
     with pytest.raises(DBAPIError):
@@ -1133,7 +1133,7 @@ def test_v10_v11_concurrent_supervisor_decisions_have_one_winner(planning, auth_
         ).json()
         submitted = post(
             planning["agent"],
-            f"/api/v1/activities/{created['id']}/submissions",
+            f"/api/v1/activities/{created['id']}/submissions/",
             {"expected_version": created["version"]},
         ).json()
         path = (
@@ -1180,7 +1180,7 @@ def test_v10_v11_concurrent_supervisor_decisions_have_one_winner(planning, auth_
         ).json()
         validator_revision = post(
             planning["agent"],
-            f"/api/v1/activities/{validator_activity['id']}/submissions",
+            f"/api/v1/activities/{validator_activity['id']}/submissions/",
             {"expected_version": validator_activity["version"]},
         ).json()
         prevalidated = post(
@@ -1241,7 +1241,7 @@ def test_v08_v20_runtime_role_cannot_mutate_evidence_or_administer_schema(planni
     ).json()
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     ).json()
     role = "mjl_runtime_" + uuid4().hex
@@ -1283,7 +1283,7 @@ def test_v08_v20_runtime_role_cannot_mutate_evidence_or_administer_schema(planni
 def test_v04_snapshot_overflow_rolls_back_without_truncating_lineage(
     planning, monkeypatch
 ):
-    from app.planning import activity_review
+    from app.controllers import activity_review
 
     _partner, operation_type, project = references(planning)
     activity = post(
@@ -1302,7 +1302,7 @@ def test_v04_snapshot_overflow_rolls_back_without_truncating_lineage(
     monkeypatch.setattr(activity_review, "build_revision_snapshot", oversized_snapshot)
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert response.status_code == 422
@@ -1350,7 +1350,7 @@ def test_v12_edit_and_submission_races_serialize_in_both_orders(planning):
         ),
         lambda: post(
             planning["agent2"],
-            f"/api/v1/activities/{edit_first['id']}/submissions",
+            f"/api/v1/activities/{edit_first['id']}/submissions/",
             {"expected_version": edit_first["version"]},
         ),
     )
@@ -1368,7 +1368,7 @@ def test_v12_edit_and_submission_races_serialize_in_both_orders(planning):
         planning["auth"],
         lambda: post(
             planning["agent2"],
-            f"/api/v1/activities/{submit_first['id']}/submissions",
+            f"/api/v1/activities/{submit_first['id']}/submissions/",
             {"expected_version": submit_first["version"]},
         ),
         lambda: patch(
@@ -1403,7 +1403,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
         ).json()
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": activity["version"]},
         ).json()
         decision = post(
@@ -1548,7 +1548,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
     if workflow_action != "submission":
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": activity["version"]},
         ).json()
     if workflow_action == "correction":
@@ -1580,7 +1580,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
         def request():
             return post(
                 planning["agent"],
-                f"/api/v1/activities/{activity['id']}/submissions",
+                f"/api/v1/activities/{activity['id']}/submissions/",
                 {"expected_version": activity["version"]},
             )
     elif workflow_action in {"prevalidate", "return_supervisor"}:
@@ -1702,7 +1702,7 @@ def test_v13_v15_reviewer_deactivation_preserves_decision_and_never_blocks(
     ).json()
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     prevalidated = post(
@@ -1746,7 +1746,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
     ).json()
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{late['id']}/submissions",
+        f"/api/v1/activities/{late['id']}/submissions/",
         {"expected_version": late["version"]},
     ).json()
     returned = post(
@@ -1776,7 +1776,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
     assert (
         post(
             planning["agent"],
-            f"/api/v1/activities/{late['id']}/submissions",
+            f"/api/v1/activities/{late['id']}/submissions/",
             {"expected_version": reverted["version"]},
         ).status_code
         == 409
@@ -1788,7 +1788,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
     ).json()
     second = post(
         planning["agent"],
-        f"/api/v1/activities/{late['id']}/submissions",
+        f"/api/v1/activities/{late['id']}/submissions/",
         {"expected_version": current["version"]},
     ).json()
     prevalidated = post(
@@ -1839,14 +1839,14 @@ def test_v10_duplicate_submission_and_decision_add_no_evidence(planning):
     ).json()
     first = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert first.status_code == 201
     assert (
         post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": activity["version"]},
         ).status_code
         == 409
@@ -1905,7 +1905,7 @@ def test_v15_submission_waits_when_last_supervisor_is_deactivated(planning):
     ).json()
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201
@@ -1943,7 +1943,7 @@ def test_v13_review_and_reviewer_lifecycle_serialize_in_both_orders(planning, au
             ).json()
             revision = post(
                 planning["agent"],
-                f"/api/v1/activities/{created['id']}/submissions",
+                f"/api/v1/activities/{created['id']}/submissions/",
                 {"expected_version": created["version"]},
             ).json()
             return created, revision
@@ -2388,7 +2388,6 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/projects/{identifier}/ptas/{year}/",
         "/api/v1/projects/{identifier}/ptas/{year}/activities/",
         "/api/v1/ptas/{identifier}/activities/",
-        "/api/v1/activities/{identifier}",
         "/api/v1/activities/{identifier}/",
         "/api/v1/activities/{identifier}/amendments",
         "/api/v1/activities/{identifier}/amendments/{amendment_id}",
@@ -2398,7 +2397,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/activities/{identifier}/transfers",
         "/api/v1/activities/{identifier}/transfers/{transfer_id}/cancellation",
         "/api/v1/activities/{identifier}/assignments",
-        "/api/v1/activities/{identifier}/submissions",
+        "/api/v1/activities/{identifier}/submissions/",
         "/api/v1/activities/{identifier}/revisions",
         "/api/v1/activities/{identifier}/revisions/{revision_id}",
         "/api/v1/activities/{identifier}/revisions/{revision_id}/decisions",
@@ -2984,7 +2983,7 @@ def test_v20_used_pta2a_database_refuses_destructive_downgrade(planning, auth_en
     ).json()
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -3640,7 +3639,7 @@ def responsibility_cases(planning):
         ),
         (
             "POST",
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": 1},
         ),
         (
@@ -3832,7 +3831,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["agent"],
             "POST",
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": 1},
         ),
         (
@@ -3955,7 +3954,7 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
     ]
     first_revision = post(
         planning["agent"],
-        f"/api/v1/activities/{activities[0]['id']}/submissions",
+        f"/api/v1/activities/{activities[0]['id']}/submissions/",
         {"expected_version": activities[0]["version"]},
     ).json()
     returned = post(
@@ -3979,7 +3978,7 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
     ).json()
     post(
         planning["agent"],
-        f"/api/v1/activities/{activities[0]['id']}/submissions",
+        f"/api/v1/activities/{activities[0]['id']}/submissions/",
         {"expected_version": corrected["version"]},
     )
     page = (
@@ -4144,7 +4143,7 @@ def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env
             ).json()
             revision = post(
                 planning["agent"],
-                f"/api/v1/activities/{activity['id']}/submissions",
+                f"/api/v1/activities/{activity['id']}/submissions/",
                 {"expected_version": activity["version"]},
             ).json()
             return activity, revision
@@ -4229,7 +4228,7 @@ def test_v16_password_reset_and_review_are_serial_in_both_orders(planning, auth_
             ).json()
             revision = post(
                 planning["agent"],
-                f"/api/v1/activities/{activity['id']}/submissions",
+                f"/api/v1/activities/{activity['id']}/submissions/",
                 {"expected_version": activity["version"]},
             ).json()
             return activity, revision
@@ -4292,7 +4291,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
     if mutation in {"correction", "decision"}:
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": activity["version"]},
         ).json()
     if mutation == "correction":
@@ -4313,7 +4312,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
         if mutation == "submission":
             return post(
                 client,
-                f"/api/v1/activities/{activity['id']}/submissions",
+                f"/api/v1/activities/{activity['id']}/submissions/",
                 {"expected_version": activity["version"]},
             )
         if mutation == "correction":

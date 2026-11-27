@@ -250,7 +250,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert activity["tasks"][0]["subtasks"][0]["allocation"] == "500000"
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -535,7 +535,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert len(changed["candidate"]["tasks"][0]["subtasks"]) == 3
     amendment_revision_response = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": changed["version"]},
     )
     assert amendment_revision_response.status_code == 201, (
@@ -791,7 +791,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     activity = created.json()
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -930,7 +930,7 @@ def test_legacy_completion_survives_weighted_amendment_spending_correction(plann
     assert changed.status_code == 200, changed.text
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": changed.json()["version"]},
     ).json()
     prevalidated = post(

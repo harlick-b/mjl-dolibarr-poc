@@ -98,7 +98,7 @@ def approve_named(clients, name):
     ).json()
     revision = post(
         clients["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     prevalidated = post(
@@ -126,7 +126,7 @@ def approve_in_project(clients, project_id, operation_type, name):
     ).json()
     revision = post(
         clients["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     prevalidated = post(

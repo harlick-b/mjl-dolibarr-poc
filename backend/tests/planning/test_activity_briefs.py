@@ -51,7 +51,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
     assert (
         post(
             planning["agent"],
-            f"/api/v1/activities/{draft['id']}/submissions",
+            f"/api/v1/activities/{draft['id']}/submissions/",
             {"expected_version": draft["version"]},
         ).status_code
         == 409
@@ -67,7 +67,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
     assert completed.status_code == 200, completed.text
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{draft['id']}/submissions",
+        f"/api/v1/activities/{draft['id']}/submissions/",
         {"expected_version": completed.json()["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -120,7 +120,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
     ).json()
     submitted = post(
         planning["agent"],
-        detail_path + "/submissions",
+        detail_path + "/submissions/",
         {"expected_version": completed["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -278,7 +278,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     assert "submit" not in planning["agent"].get(url).json()["allowed_actions"]
     assert (
         post(
-            planning["agent"], url + "/submissions", {"expected_version": 1}
+            planning["agent"], url + "/submissions/", {"expected_version": 1}
         ).status_code
         == 409
     )
@@ -296,7 +296,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     assert updated.status_code == 200, updated.text
     submitted = post(
         planning["agent"],
-        url + "/submissions",
+        url + "/submissions/",
         {"expected_version": updated.json()["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -969,7 +969,7 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     change_role("AGENT_VERIFICATEUR")
     submitted = post(
         planning["agent"],
-        url + "/submissions",
+        url + "/submissions/",
         {"expected_version": reassigned.json()["version"]},
     )
     assert submitted.status_code == 201, submitted.text

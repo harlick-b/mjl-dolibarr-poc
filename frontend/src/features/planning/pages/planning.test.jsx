@@ -829,7 +829,7 @@ test('an eligible Agent confirms submission of the current Activity version', as
         ),
       )
     if (
-      url === '/api/v1/activities/activity-1/submissions' &&
+      url === '/api/v1/activities/activity-1/submissions/' &&
       method === 'POST'
     ) {
       activity = {
@@ -870,7 +870,7 @@ test('an eligible Agent confirms submission of the current Activity version', as
   )
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/activities/activity-1/submissions',
+      '/api/v1/activities/activity-1/submissions/',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ expected_version: 1 }),
@@ -3235,7 +3235,7 @@ test.each(['success', 'failure'])(
             }),
           ),
         )
-      if (path.endsWith('/activities/activity-uncertain/submissions')) {
+      if (path.endsWith('/activities/activity-uncertain/submissions/')) {
         submissionCalls += 1
         committed = true
         return Promise.reject(new TypeError('lost response'))

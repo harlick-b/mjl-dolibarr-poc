@@ -20,7 +20,7 @@ def test_activity_submission_accepts_an_empty_description(
 
     submitted = post(
         planning_fixture["agent"],
-        f"/api/v1/activities/{created.json()['id']}/submissions",
+        f"/api/v1/activities/{created.json()['id']}/submissions/",
         {"expected_version": created.json()["version"]},
     )
 

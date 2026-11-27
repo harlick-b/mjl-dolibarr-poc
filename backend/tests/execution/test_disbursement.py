@@ -589,7 +589,7 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
         ).json()
         revision = post(
             planning["agent2"],
-            f"/api/v1/activities/{current['id']}/submissions",
+            f"/api/v1/activities/{current['id']}/submissions/",
             {"expected_version": changed["version"]},
         ).json()
         prevalidated = post(

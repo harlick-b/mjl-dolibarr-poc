@@ -37,7 +37,7 @@ def increase(clients, activity, increment=20000):
     assert changed.status_code == 200, changed.text
     revision = post(
         clients["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": changed.json()["version"]},
     )
     assert revision.status_code == 201, revision.text

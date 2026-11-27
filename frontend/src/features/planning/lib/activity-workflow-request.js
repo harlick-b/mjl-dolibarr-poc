@@ -1,3 +1,5 @@
+import { ApiUrls } from '@/data/ApiUrls'
+
 export function buildActivityWorkflowRequest({
   action,
   item,
@@ -16,7 +18,8 @@ export function buildActivityWorkflowRequest({
     case 'submit':
       return {
         ...baseRequest,
-        path: `/activities/${item.id}/submissions`,
+        path: `/activities/${item.id}/submissions/`,
+        resource: ApiUrls.activitySubmissions(item.id),
       }
     case 'open_amendment':
       return lifecycleRequest(`/activities/${item.id}/amendments`, item, reason)

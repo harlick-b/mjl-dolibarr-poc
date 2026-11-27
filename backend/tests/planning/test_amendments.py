@@ -41,7 +41,7 @@ def approved_activity(clients):
     ).json()
     revision = post(
         clients["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     prevalidated = post(
@@ -243,7 +243,7 @@ def test_m03_m04_m05_amendment_edits_are_isolated_and_submit_frozen_base(plannin
     assert detail["candidate"]["allocation"] == "350000"
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": detail["version"]},
     )
     assert revision.status_code == 201, revision.text
@@ -381,7 +381,7 @@ def test_m04_editable_amendments_can_clear_dates_and_keep_audit_history(
     assert changed.status_code == 200, changed.text
     submission = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": changed.json()["version"]},
     )
     assert submission.status_code == 201, submission.text
@@ -605,7 +605,7 @@ def test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically(plannin
     ).json()
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": changed["version"]},
     ).json()
     skipped = post(
@@ -700,7 +700,7 @@ def test_m07_m13_cancellation_from_every_open_state_preserves_history(planning):
         if phase != "amendment_draft":
             submitted = post(
                 planning["agent"],
-                f"/api/v1/activities/{activity['id']}/submissions",
+                f"/api/v1/activities/{activity['id']}/submissions/",
                 {"expected_version": current["version"]},
             ).json()
             revision_numbers.append(submitted["revision_number"])
@@ -800,7 +800,7 @@ def test_m09_m10_cancel_and_approval_race_has_one_serial_winner(planning):
         changed = edit_amendment(planning, opened, operation_type, description)
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": changed["version"]},
         ).json()
         prevalidated = post(
@@ -881,7 +881,7 @@ def test_m10_cancellation_serializes_against_every_candidate_mutation(
     if competing_action in {"return_supervisor", "prevalidate", "return_validator"}:
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/submissions",
+            f"/api/v1/activities/{approved['id']}/submissions/",
             {"expected_version": current["version"]},
         ).json()
         current = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
@@ -912,7 +912,7 @@ def test_m10_cancellation_serializes_against_every_candidate_mutation(
         if competing_action == "submit":
             return post(
                 planning["agent"],
-                f"/api/v1/activities/{approved['id']}/submissions",
+                f"/api/v1/activities/{approved['id']}/submissions/",
                 {"expected_version": current["version"]},
             )
         role = (
@@ -1209,7 +1209,7 @@ def test_m14_amendment_workflow_constraint_failures_roll_back(
     }:
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/submissions",
+            f"/api/v1/activities/{approved['id']}/submissions/",
             {"expected_version": current["version"]},
         ).json()
         current = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
@@ -1277,7 +1277,7 @@ def test_m14_amendment_workflow_constraint_failures_roll_back(
     elif action == "submit":
         response = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/submissions",
+            f"/api/v1/activities/{approved['id']}/submissions/",
             {"expected_version": current["version"]},
         )
     else:
@@ -1342,7 +1342,7 @@ def test_m03_m05_late_dates_same_year_and_unchanged_submission(planning):
     opened = open_amendment(planning, approved, "Calendrier tardif")
     unchanged = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": opened["version"]},
     )
     assert unchanged.status_code == 409
@@ -1411,7 +1411,7 @@ def test_m15_m17_lineage_guard_and_maximum_candidate_remain_cancellable(planning
     assert changed.status_code == 200, changed.text
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": changed.json()["version"]},
     ).json()
     prevalidated = post(
@@ -1464,7 +1464,7 @@ def test_m15_m17_lineage_guard_and_maximum_candidate_remain_cancellable(planning
     edited = edit_amendment(planning, reopened, operation_type, "Lignée candidate")
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": edited["version"]},
     ).json()
     with pytest.raises(DBAPIError):
@@ -1570,7 +1570,7 @@ def test_m06_cancelled_candidate_contributor_cannot_later_review(planning, auth_
         ).json()
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/submissions",
+            f"/api/v1/activities/{approved['id']}/submissions/",
             {"expected_version": revised["version"]},
         ).json()
         denied = post(

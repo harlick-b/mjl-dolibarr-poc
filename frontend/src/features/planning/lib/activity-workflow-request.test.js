@@ -14,7 +14,8 @@ const item = {
 describe('activity workflow requests', () => {
   test('builds submission and reviewer decisions', () => {
     expect(buildActivityWorkflowRequest({ action: 'submit', item })).toEqual({
-      path: '/activities/activity-1/submissions',
+      path: '/activities/activity-1/submissions/',
+      resource: '/api/v1/activities/activity-1/submissions/',
       method: 'POST',
       body: { expected_version: 7 },
     })

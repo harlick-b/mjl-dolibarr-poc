@@ -63,7 +63,7 @@ def approve_in_project(clients, project, operation_type, *, name="Activité port
     ).json()
     revision = post(
         clients["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     prevalidated = post(

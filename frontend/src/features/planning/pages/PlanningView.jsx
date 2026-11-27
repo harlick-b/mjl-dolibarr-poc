@@ -122,7 +122,7 @@ function cursorPath(path, token) {
 
 function workflowActivityId(path) {
   return path.match(
-    /^\/activities\/([^/]+)\/(?:submissions|amendments(?:\/[^/]+\/cancellation)?|withdrawals(?:\/[^/]+\/cancellation)?|transfers(?:\/[^/]+\/cancellation)?|revisions\/[^/]+\/decisions)$/,
+    /^\/activities\/([^/]+)\/(?:submissions|amendments(?:\/[^/]+\/cancellation)?|withdrawals(?:\/[^/]+\/cancellation)?|transfers(?:\/[^/]+\/cancellation)?|revisions\/[^/]+\/decisions)\/?$/,
   )?.[1]
 }
 
@@ -131,7 +131,7 @@ function planningSuccessMessage({ path, method = 'POST', body }) {
     return strings.activityDraftCreated
   if (/^\/activities\/[^/]+\/$/.test(path) && method === 'PATCH')
     return strings.activityDraftUpdated
-  if (/\/submissions$/.test(path)) return strings.activitySubmitted
+  if (/\/submissions\/$/.test(path)) return strings.activitySubmitted
   if (/\/assignments$/.test(path)) return strings.activityAssignmentsUpdated
   if (/\/amendments\/[^/]+\/cancellation$/.test(path))
     return strings.amendmentCancelled
@@ -661,7 +661,8 @@ function Workspace({ screen, session, onDenied }) {
               if (intent === 'submit') {
                 try {
                   await mutation.mutateAsync({
-                    path: `/activities/${row.id}/submissions`,
+                    path: `/activities/${row.id}/submissions/`,
+                    resource: ApiUrls.activitySubmissions(row.id),
                     body: { expected_version: row.version },
                   })
                 } finally {
@@ -2004,7 +2005,8 @@ function ActivityDetail({
             if (intent === 'submit') {
               try {
                 await mutation.mutateAsync({
-                  path: `/activities/${item.id}/submissions`,
+                  path: `/activities/${item.id}/submissions/`,
+                  resource: ApiUrls.activitySubmissions(item.id),
                   body: { expected_version: saved.version },
                 })
               } finally {

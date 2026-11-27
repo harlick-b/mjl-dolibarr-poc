@@ -133,7 +133,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
     ).json()
     first = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     returned = post(
@@ -161,7 +161,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
     ).json()
     second = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": corrected["version"]},
     ).json()
     prevalidated = post(
@@ -216,7 +216,7 @@ def test_fiche_keeps_historical_amounts_for_successive_amendments(planning):
         ).json()
         revision = post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/submissions",
+            f"/api/v1/activities/{activity['id']}/submissions/",
             {"expected_version": changed["version"]},
         ).json()
         prevalidated = post(
@@ -313,7 +313,7 @@ def test_fiche_renders_requested_amount_and_audit_reasons_in_french(planning):
     )
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": candidate["version"]},
     ).json()
     prevalidated = post(
@@ -572,7 +572,7 @@ def test_fiche_splits_valid_maximum_length_description(planning):
     ).json()
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     prevalidated = post(

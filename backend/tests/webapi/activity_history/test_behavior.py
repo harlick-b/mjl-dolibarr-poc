@@ -70,7 +70,7 @@ def test_activity_history_omits_submission_and_creation_snapshot_noise(planning)
     ).json()
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -107,7 +107,7 @@ def test_activity_history_omits_submission_and_creation_snapshot_noise(planning)
     assert corrected.status_code == 200, corrected.text
     resubmitted = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": corrected.json()["version"]},
     )
     assert resubmitted.status_code == 201, resubmitted.text

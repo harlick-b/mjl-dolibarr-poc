@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity submission standards slice — 2026-11-27
+
+Assigned Agents now submit complete Activity Drafts and returned corrections
+through the canonical `POST /api/v1/activities/{activity_id}/submissions/`
+collection. The route has a dedicated API owner, revision inputs and outputs have
+their prescribed serializer owner, and the existing transaction is owned by the
+controllers package. All three current browser submission paths use `ApiUrls` and
+the Axios-backed `RestClient`.
+
+Business behavior and design are unchanged. Submission still requires an assigned
+Agent, an editable Activity state, the current version, complete dates and Task
+categories, exact XOF amount equality and exact 100% Task/Subtask weights. It
+creates one immutable revision, contributor evidence, atomic audit and durable
+Supervisor notifications in the same transaction, then attempts delivery after
+commit. Review decisions retain their existing contract.
+
+The canonical contract and behavior, exact revision approval, correction
+resubmission, frontend request and reconciliation checks, static checks, typing and
+the production build passed. One adjacent assignment scenario retains a stale
+private-Draft visibility assertion, and another sends invalid disbursement input
+before its expected assignment denial. Both are outside this extraction; the
+exact evidence and independent review result are recorded in the adoption plan.
+
 ## Activity edit standards slice — 2026-11-27
 
 The existing Activity editor now writes the canonical

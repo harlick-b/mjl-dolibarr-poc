@@ -81,7 +81,7 @@ def approved_execution_activity(
     created = created_response.json()
     revision = post(
         clients["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     )
     assert revision.status_code == 201, revision.text
@@ -828,7 +828,7 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
     ).json()
     revision = post(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": changed["version"]},
     ).json()
     prevalidated = post(

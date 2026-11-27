@@ -4,8 +4,8 @@ Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
-PTA-Activity-collection, Activity-detail, Activity-creation and Activity-edit
-Step 6 slices are complete. The
+PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit and
+Activity-submission Step 6 slices are complete. The
 remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
@@ -839,6 +839,76 @@ Prettier and `git diff --check`. It did not independently rerun disposable
 PostgreSQL behavior, Playwright or the production build; the implementer's
 recorded results for those checks remain separate evidence. The three broader
 PostgreSQL failures above remain suite-level gaps outside this extraction.
+
+### Activity submission resource contract
+
+This slice covers an assigned Agent's existing submission of a complete Activity
+Draft or returned correction for Supervisor review. It does not change planning
+validation, reviewer decisions, assignment, amendments, transfers, withdrawals,
+execution, finance, documents, notifications or the approved Activity-page design.
+
+`POST /api/v1/activities/{identifier}/submissions/` now has a dedicated
+`webapi/activity_submission.py` owner and uses the extracted revision contracts in
+`serializers/activity_revision.py`. The existing combined Activity submission and
+review use cases moved unchanged from `planning/activity_review.py` to the
+prescribed `controllers/activity_review.py` owner because submission and review
+share their immutable revision, audit and lifecycle helpers. The review-decision
+API contract is unchanged. The submission transaction retains its assignment and
+state checks, exact complete-plan validation, stale-write protection, immutable
+snapshot and contributor evidence, atomic audit and durable notification records;
+delivery remains post-commit.
+
+The Activity creation flow, editor and workflow dialog now submit through
+`ApiUrls.activitySubmissions(...)` and the Axios-backed `RestClient.create(...)`.
+All repository test callers now exercise the canonical trailing-slash collection
+directly. Query invalidation, uncertain-response reconciliation, localized
+messages, temporary dialog state and visual composition are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_submission/test_contract.py
+# Red: canonical collection absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-submission-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_submission tests/planning/test_planning.py::test_v04_v05_assigned_submission_and_exact_revision_approval tests/planning/test_planning.py::test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalidation tests/planning/test_assignment_access.py'
+# 4 passed, 2 failed, 1 existing Starlette/httpx deprecation warning
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-submission-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_submission/test_behavior.py tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface'
+# 2 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/features/planning/lib/activity-workflow-request.test.js
+# 4 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx -t 'an eligible Agent confirms submission|an uncertain workflow response stays blocked'
+# 3 passed, 76 skipped by the focused name filter
+cd backend && .venv/bin/ruff check .
+cd backend && .venv/bin/ruff format --check .
+# Passed; 311 files already formatted
+cd backend && .venv/bin/mypy AppMain app
+# 147 source files passed
+cd frontend && npx eslint src/data/ApiUrls.js src/features/planning/lib/activity-workflow-request.js src/features/planning/lib/activity-workflow-request.test.js src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/planning/planning-design.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/planning/lib/activity-workflow-request.js src/features/planning/lib/activity-workflow-request.test.js src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/planning/planning-design.spec.js
+# Passed
+cd frontend && npm run build
+# Passed with the existing large-chunk warning
+```
+
+The four PostgreSQL passes cover the canonical contract and behavior, exact
+revision approval and unchanged correction resubmission. The two failures are in
+the adjacent assignment file: one expects an unassigned Agent to read a private
+initial Draft, contrary to the current visibility rule; the other expects an
+assignment denial for an incomplete disbursement request that currently fails
+input validation first. Neither failure reaches the extracted submission path;
+both remain recorded suite-level gaps rather than changes to privacy or finance.
+The first OpenAPI-surface check also retained the already retired unslashed
+Activity edit resource; removing that obsolete expectation and rebuilding the
+tested image produced the two-case pass recorded above.
+
+Independent review found no implementation or specification defect. It found one
+low status-wording issue: the private-Draft assertion conflicts with the current
+visibility rule, while the disbursement case supplies invalid input and therefore
+does not reach its expected assignment denial. The corrected status now preserves
+that distinction. The reviewer independently passed the canonical OpenAPI
+contract, all four workflow-request unit checks, touched lint/format and
+`git diff --check`, and confirmed the controller move is byte-for-byte identical.
+It did not independently recreate the disposable-PostgreSQL runs or production
+build. Re-review cleared the correction with no remaining finding.
 
 ### Activity detail resource contract
 

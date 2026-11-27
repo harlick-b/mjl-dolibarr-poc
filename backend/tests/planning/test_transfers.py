@@ -330,7 +330,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     ).json()
     initial_revision = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     approved = approve_transfer(planning, created, initial_revision)
@@ -371,7 +371,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     ).json()
     amendment_revision = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/submissions",
+        f"/api/v1/activities/{approved['id']}/submissions/",
         {"expected_version": changed["version"]},
     ).json()
     amended = approve_transfer(planning, approved, amendment_revision)
@@ -475,7 +475,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     assert total(target_path) == "120"
     later_revision = post(
         planning["agent"],
-        f"/api/v1/activities/{moved['id']}/submissions",
+        f"/api/v1/activities/{moved['id']}/submissions/",
         {"expected_version": later_changed["version"]},
     ).json()
     later_approved = approve_transfer(planning, moved, later_revision)
@@ -509,7 +509,7 @@ def test_original_create_replay_returns_same_activity_after_transfer(planning):
     ).json()
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     ).json()
     approved = approve_transfer(planning, created, submitted)

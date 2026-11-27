@@ -71,7 +71,7 @@ def test_activity_detail_preserves_projection_visibility_and_review_actions(
 
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{created['id']}/submissions",
+        f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
     )
     assert submitted.status_code == 201, submitted.text

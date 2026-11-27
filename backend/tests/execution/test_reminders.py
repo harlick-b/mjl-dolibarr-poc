@@ -192,7 +192,7 @@ def test_approved_end_date_change_creates_a_new_cycle_and_keeps_history(planning
     assert dispatch_due_reminders(planning["auth"], date(2028, 3, 10)) == 0
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": edited.json()["version"]},
     ).json()
     amendment_review_mail = [
@@ -262,7 +262,7 @@ def test_same_end_date_amendment_keeps_the_existing_delivery_cycle(
     ).json()
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": edited["version"]},
     ).json()
     prevalidated = post(
@@ -618,7 +618,7 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
     _partner, _operation_type, _project, activity, _body = create_activity(planning)
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -716,7 +716,7 @@ def test_activity_submission_survives_review_email_failure_without_retry(
     monkeypatch.setattr(planning["auth"].mail, "send", fail)
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": activity["version"]},
     )
     assert submitted.status_code == 201, submitted.text
@@ -729,7 +729,7 @@ def test_activity_submission_survives_review_email_failure_without_retry(
 
     replay = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/submissions",
+        f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": submitted.json()["activity_version"]},
     )
     assert replay.status_code == 409
