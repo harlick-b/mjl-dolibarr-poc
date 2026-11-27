@@ -102,7 +102,7 @@ def test_partner_export_scope_contract_and_audit(planning, auth_env, monkeypatch
             == 422
         )
         page = portal.get(
-            f"/api/v1/partner-portal/ptas/{activity['pta_id']}/activities?limit=1"
+            f"/api/v1/partner-portal/ptas/{activity['pta_id']}/activities/?limit=1"
         )
         assert len(page.json()["data"]) == 1
         response = export(portal, activity["pta_id"])

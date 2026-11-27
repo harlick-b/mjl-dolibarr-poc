@@ -910,18 +910,16 @@ class Cursor:
             raise AuthError(422, "cursor_invalid") from None
 
 
-def list_rows(
+def cursor_page(
     db: Session,
     auth: AuthService,
     model: Any,
     resource: str,
     parent: str,
-    role: str,
     limit: int,
     token: str | None,
-    serializer: Callable[[Any, str], dict[str, Any]],
     where: tuple[Any, ...] = (),
-) -> dict[str, Any]:
+) -> tuple[list[Any], int, str | None, str | None]:
     if not 1 <= limit <= 100:
         raise AuthError(422, "input_invalid")
     cursor = Cursor(auth, resource, parent, limit)
@@ -969,6 +967,24 @@ def list_rows(
             f"{rows[0].created_at.isoformat()}|{rows[0].id}", "previous"
         )
         previous_link = f"{auth.policy.origin}/api/v1/{resource}?{urlencode(params)}"
+    return rows, total, next_link, previous_link
+
+
+def list_rows(
+    db: Session,
+    auth: AuthService,
+    model: Any,
+    resource: str,
+    parent: str,
+    role: str,
+    limit: int,
+    token: str | None,
+    serializer: Callable[[Any, str], dict[str, Any]],
+    where: tuple[Any, ...] = (),
+) -> dict[str, Any]:
+    rows, total, next_link, previous_link = cursor_page(
+        db, auth, model, resource, parent, limit, token, where
+    )
     return {
         "object": "list",
         "count": total,

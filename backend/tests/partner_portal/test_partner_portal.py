@@ -206,7 +206,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         assert 2029 not in {row["year"] for row in ptas.json()["data"]}
         assert (
             partner.get(
-                f"/api/v1/partner-portal/ptas/{draft_only_year['pta_id']}/activities"
+                f"/api/v1/partner-portal/ptas/{draft_only_year['pta_id']}/activities/"
             ).status_code
             == 404
         )
@@ -215,7 +215,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             "approved_activities": 2,
         }
 
-        activities = partner.get(f"/api/v1/partner-portal/ptas/{pta['id']}/activities")
+        activities = partner.get(f"/api/v1/partner-portal/ptas/{pta['id']}/activities/")
         assert activities.status_code == 200, activities.text
         row = next(
             item for item in activities.json()["data"] if item["id"] == activity["id"]
@@ -288,7 +288,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             assert hidden not in content
 
         first_page = partner.get(
-            f"/api/v1/partner-portal/ptas/{pta['id']}/activities?limit=1"
+            f"/api/v1/partner-portal/ptas/{pta['id']}/activities/?limit=1"
         ).json()
         assert first_page["count"] == 2 and first_page["next"]
         second_page = partner.get(first_page["next"]).json()
@@ -315,7 +315,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         )
         assert (
             partner.get(
-                f"/api/v1/partner-portal/ptas/{foreign['pta_id']}/activities"
+                f"/api/v1/partner-portal/ptas/{foreign['pta_id']}/activities/"
             ).status_code
             == 404
         )
@@ -543,12 +543,12 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
         assert set(by_year) == {2028}
         assert (
             portal.get(
-                f"/api/v1/partner-portal/ptas/{source['pta_id']}/activities?limit=100"
+                f"/api/v1/partner-portal/ptas/{source['pta_id']}/activities/?limit=100"
             ).status_code
             == 404
         )
         destination_rows = portal.get(
-            f"/api/v1/partner-portal/ptas/{by_year[2028]}/activities?limit=100"
+            f"/api/v1/partner-portal/ptas/{by_year[2028]}/activities/?limit=100"
         ).json()
         assert [row["id"] for row in destination_rows["data"]] == [moved["id"]]
         assert destination_rows["data"][0]["planned_start"] == "2028-02-01"

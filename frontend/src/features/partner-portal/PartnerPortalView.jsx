@@ -26,6 +26,7 @@ import { deliverBlobDownload } from '@/shared/lib/download'
 import { usePartnerProfile } from '@/hooks/usePartnerProfile'
 import { usePartnerProjects } from '@/hooks/usePartnerProjects'
 import { usePartnerPTAs } from '@/hooks/usePartnerPTAs'
+import { usePartnerActivities } from '@/hooks/usePartnerActivities'
 
 const emptyList = { data: [] }
 
@@ -150,6 +151,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
       } else if (
         queryKey[2] === 'projects' ||
         queryKey[2] === 'ptas' ||
+        queryKey[2] === 'activities' ||
         String(queryKey[2]).startsWith('selected-')
       ) {
         const currentQuery = client
@@ -240,19 +242,14 @@ export function PartnerPortalView({ screen = 'projects' }) {
   const selectedPta = search.pta
     ? ptaOnPage || selectedPtaQuery.data
     : ptaRows[0]
-  const activities = useQuery(
-    portalQuery(
-      api,
-      [user?.id, 'activities', selectedPta?.id, cursors.activityCursor],
-      `ptas/${selectedPta?.id}/activities?${new URLSearchParams({
-        limit: '60',
-        ...(cursors.activityCursor ? { cursor: cursors.activityCursor } : {}),
-      })}`,
-      deny,
-      permitted && Boolean(selectedPta) && screen !== 'exports',
-    ),
-  )
-  const activityRows = activities.data?.data || emptyList.data
+  const activities = usePartnerActivities({
+    userId: user?.id,
+    ptaId: selectedPta?.id,
+    cursor: cursors.activityCursor,
+    enabled: permitted && Boolean(selectedPta) && screen !== 'exports',
+    onDenied: deny,
+  })
+  const activityRows = activities.data || emptyList.data
   const activityOnPage = activityRows.find(
     (activity) => activity.id === search.activity,
   )
@@ -260,9 +257,14 @@ export function PartnerPortalView({ screen = 'projects' }) {
     portalSelectionQuery({
       api,
       key: [user?.id, 'selected-activity', selectedPta?.id, search.activity],
-      path: `/partner-portal/ptas/${selectedPta?.id}/activities`,
+      path: `/partner-portal/ptas/${selectedPta?.id}/activities/`,
       id: search.activity,
       firstPage: cursors.activityCursor ? undefined : activities.data,
+      readPage: ({ cursor, limit, signal }) =>
+        api.list(ApiUrls.partnerPortalActivities(selectedPta?.id), {
+          limit,
+          ...(cursor ? { cursor } : {}),
+        })({ signal }),
       onDenied: deny,
       enabled: Boolean(
         permitted &&
@@ -777,7 +779,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
                     page: strings.activitiesLabel,
                   })}
                 />
-              ) : activities.data?.data.length ? (
+              ) : activityRows.length ? (
                 <ul
                   className="grid gap-0 p-0 list-none [&_li]:min-h-13 [&_li]:border-t [&_li]:border-t-border [&_li]:flex [&_li]:items-center [&_li]:justify-between [&_li]:gap-4"
                   data-ui="planning-list"
@@ -819,7 +821,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
               <PortalPagination
                 page={activities.data}
                 label={strings.activitiesLabel}
-                path={`/partner-portal/ptas/${selectedPta.id}/activities`}
+                path={`/partner-portal/ptas/${selectedPta.id}/activities/`}
                 change={(activityCursor) =>
                   changeSearch({ activityCursor, activity: '' })
                 }

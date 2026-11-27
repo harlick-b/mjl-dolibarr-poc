@@ -1,8 +1,9 @@
 # Engineering standards adoption plan
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
-Notifications, History, Profile, Partner-profile, Partner-projects and Partner-PTAs
-Step 6 slices are complete. The remaining resources stay in Steps 6–7.
+Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs
+and Partner-Activities Step 6 slices are complete. The remaining resources stay
+in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -1109,6 +1110,63 @@ Partner portal page file and cleared both gaps. The standards reviewer reran the
 16 hook/page checks, backend contract, Ruff, strict mypy, ESLint, Prettier and
 diff validation, then cleared all three medium findings and the corrected
 `ApiUrls` ownership wording. No blocking, medium or low review finding remains.
+
+### Partner Activity collection resource contract
+
+This slice covers only the Partner portal Activity collection beneath one PTA. It
+does not move Activity detail, Fiche generation, shared documents, protected
+downloads or PTA export, and it does not change the completed portal presentation.
+
+`GET /api/v1/partner-portal/ptas/{pta_id}/activities/` now has dedicated
+`webapi/partner_activities.py`, `query/partner_activities.py` and
+`serializers/partner_activities.py` owners. The query preserves the verified
+Partner principal, PTA and Project ownership checks, PTA visibility requirement,
+approved and non-withdrawn Activity filter, newest-created cursor ordering and
+batch approved-revision projection. The response continues to expose only the
+public Activity ID, reference, approved name, approved dates, approved allocation,
+approved/closed state and approved revision number. The existing `list_rows`
+cursor window and link construction now has a shared `cursor_page` seam, allowing
+this resource to batch its revision projection without duplicating pagination or
+introducing per-row database reads.
+
+The frontend uses the `ApiUrls`-owned dynamic collection through
+`RestClient.list` and `usePartnerActivities`. Copied Activity selection follows
+canonical cursor links. A collection denial cancels sibling Partner reads before
+clearing retained Activity pages and dependent detail/document projections. Page
+layout, labels, metrics, detail, documents, downloads and exports are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_activities/test_contract.py
+# Red: canonical collection absent; green: 1 passed
+cd frontend && npm run test:unit -- --run src/hooks/usePartnerActivities.test.jsx
+# Red: hook module absent; green: 1 passed
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/webapi/partner_activities tests/webapi/partner_ptas tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio'
+# First configured run: one new assertion used dates from a different fixture (1 failed, 4 passed)
+# Final run after aligning the assertion with the established planning fixture: 5 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- --run src/hooks/usePartnerPTAs.test.jsx src/hooks/usePartnerActivities.test.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx
+# 31 passed, including Activity denial with a late dependent read and copied-Activity selection across cursor pages
+cd backend && .venv/bin/ruff check app/partner_portal/routes.py app/query/partner_activities.py app/serializers/partner_activities.py app/webapi/partner_activities.py app/webapi/__init__.py tests/webapi/partner_activities tests/partner_portal/test_partner_portal.py tests/partner_portal/test_partner_export.py
+cd backend && .venv/bin/ruff format --check app/partner_portal/routes.py app/query/partner_activities.py app/serializers/partner_activities.py app/webapi/partner_activities.py app/webapi/__init__.py tests/webapi/partner_activities tests/partner_portal/test_partner_portal.py tests/partner_portal/test_partner_export.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePartnerActivities.js src/hooks/usePartnerActivities.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePartnerActivities.js src/hooks/usePartnerActivities.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static checks and build passed; build retains the existing large-chunk warning
+cd frontend && MJL_PLAYWRIGHT_PORT=4201 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# 1 controlled desktop/mobile Partner journey passed against the production build
+```
+
+The specification review found no contract defect. The standards review found one
+low duplication risk because the first candidate repeated the cursor window/link
+algorithm to retain its batch revision projection. The correction extracts that
+mechanism from the existing `list_rows` helper as `cursor_page`; existing simple
+lists and this batch-projecting query now share it. The corrected PostgreSQL set,
+three related OpenAPI contracts, Ruff and strict mypy pass. The same standards
+reviewer inspected both callers and the set-based revision query, cleared the
+correction and reported no remaining blocking, medium or low finding. The
+specification reviewer likewise reported no contract finding.
 
 ### Profile resource contract
 

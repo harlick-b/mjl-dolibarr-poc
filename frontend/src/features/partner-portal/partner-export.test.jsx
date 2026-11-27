@@ -67,7 +67,7 @@ function fixture(download) {
             },
           })),
         )
-      else if (path.includes('/activities?')) body = list([])
+      else if (path.includes('/activities/?')) body = list([])
       else return new Response('{}', { status: 404 })
       return new Response(JSON.stringify(body))
     }),
