@@ -108,7 +108,7 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
         assert pdf(portal, activity["pta_id"]).status_code == 403
         assert (
             portal.post(
-                f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports",
+                f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports/",
                 headers=headers(portal),
                 json={"format": "pdf"},
             ).status_code

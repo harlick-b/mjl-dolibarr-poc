@@ -274,7 +274,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
       if (!navigator.onLine) throw new TypeError('Offline')
       const request = downloadGuard.begin()
       const { blob, filename } = await api.download(
-        `/api/v1/partner-portal/ptas/${ptaId}/exports`,
+        ApiUrls.partnerPortalPTAExports(ptaId),
         {
           method: 'POST',
           csrf: session.data?.csrf,

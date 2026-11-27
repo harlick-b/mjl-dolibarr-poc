@@ -1112,6 +1112,53 @@ Partner portal page file and cleared both gaps. The standards reviewer reran the
 diff validation, then cleared all three medium findings and the corrected
 `ApiUrls` ownership wording. No blocking, medium or low review finding remains.
 
+### Partner PTA export resource contract
+
+This slice covers only the Partner portal's selected-PTA CSV export. It does not
+change export fields, public visibility, business permissions, audit meaning or
+the completed Partner portal presentation.
+
+`POST /api/v1/partner-portal/ptas/{pta_id}/exports/` now has dedicated
+`webapi/partner_pta_export.py`, `controllers/partner_pta_export.py` and
+`serializers/partner_pta_export.py` owners. The controller preserves the Partner
+principal and visible-PTA checks, shared lifecycle lock, current approved-row
+projection, public annual metrics, formula-safe semicolon CSV, row limit and
+atomic `pta.export` evidence. The frontend's centralized `ApiUrls` entry owns the
+complete canonical resource used by `RestClient.download`; its existing Query mutation retains CSRF,
+cancellation, stale-authorization rejection and one-time file delivery. The
+former combined Partner router was retired because export was its final route.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_pta_export/test_contract.py
+# Red: canonical resource absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-export-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/partner_pta_export/test_contract.py tests/partner_portal/test_partner_export.py tests/reports/test_annual_pdf.py::test_pdf_scope_bound_and_audit_failure tests/reports/test_annual_excel.py::test_excel_authorization_bounds_and_rollback'
+# 8 passed; the existing zero-spending setup failed with 503 in Activity closure before requesting export
+cd frontend && npm run test:unit -- --run src/features/partner-portal/partner-export.test.jsx
+# 5 passed
+cd frontend && npm run test:unit -- --run src/hooks/usePartnerPTAs.test.jsx src/hooks/usePartnerActivities.test.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx
+# 32 passed
+cd frontend && MJL_PLAYWRIGHT_PORT=4202 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# 1 controlled desktop/mobile Partner journey passed against the production build
+cd backend && .venv/bin/ruff check AppMain/asgi.py app/controllers/partner_pta_export.py app/serializers/partner_pta_export.py app/webapi/partner_pta_export.py app/webapi/__init__.py tests/webapi/partner_pta_export tests/partner_portal/test_partner_export.py tests/reports/test_annual_pdf.py tests/reports/test_annual_excel.py
+cd backend && .venv/bin/ruff format --check AppMain/asgi.py app/controllers/partner_pta_export.py app/serializers/partner_pta_export.py app/webapi/partner_pta_export.py app/webapi/__init__.py tests/webapi/partner_pta_export tests/partner_portal/test_partner_export.py tests/reports/test_annual_pdf.py tests/reports/test_annual_excel.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static/type/format checks and build passed; build retains the existing large-chunk warning
+```
+
+Independent review found one medium URL-ownership issue: the first candidate
+stored the export resource without its canonical slash and appended that slash in
+the page. `ApiUrls` now owns the complete encoded canonical URL, the page passes
+it directly to `RestClient.download`, and the focused test asserts the exact
+path. The same reviewer reran the five export tests, targeted ESLint and Prettier,
+and `git diff --check`, then cleared the correction with no remaining blocking,
+medium or low finding. The reviewer inspected the recorded PostgreSQL, browser,
+mypy and build evidence without independently rerunning it.
+
 ### Partner Activity documents resource contract
 
 This slice covers only the Partner portal's shared-document collection, preview

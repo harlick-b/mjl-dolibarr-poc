@@ -6,6 +6,28 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Partner PTA export standards slice — 2026-11-27
+
+The Partner portal CSV export now uses the canonical
+`POST /api/v1/partner-portal/ptas/{pta_id}/exports/` resource. A dedicated
+controller, serializer and API router own the transaction and contract, and the
+portal uses its centralized API URL through the existing Axios-backed protected
+download client. The former combined Partner router has been retired because
+export was its final route.
+
+Business behavior and design are unchanged. Only the verified Partner that owns
+the visible PTA may export its public approved Activity facts. The semicolon CSV,
+formula escaping, exact XOF values, filename, row bound and `pta.export` evidence
+remain unchanged, and generation plus audit recording remain atomic. CSRF/origin
+checks, cancellation, stale-response rejection and one-time browser delivery are
+preserved.
+
+Eight PostgreSQL-backed export and adjacent format cases passed. The existing
+zero-spending setup still returns 503 while closing its Activity before it calls
+the export route. Thirty-two focused Partner frontend checks and the controlled
+desktop/mobile journey passed; exact commands and final independent review
+results are recorded in the adoption plan.
+
 ## Partner Activity documents standards slice — 2026-11-27
 
 The Partner portal shared-document collection now reads the canonical

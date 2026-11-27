@@ -39,7 +39,7 @@ function fixture(download) {
       const path = String(url)
       if (denied && path.includes('/projects/?'))
         return new Response('{}', { status: 403 })
-      if (path.endsWith('/exports')) return requests(path, options)
+      if (path.endsWith('/exports/')) return requests(path, options)
       let body
       if (path.includes('/auth/session'))
         body = {
@@ -91,7 +91,7 @@ test('selected PTA CSV uses protected POST and downloads once without replay', a
   fireEvent.click(await screen.findByRole('button', { name: label }))
   await waitFor(() => expect(click).toHaveBeenCalledOnce())
   const [path, options] = requests.mock.calls[0]
-  expect(path).toContain('/ptas/pta-2/exports')
+  expect(path).toBe('/api/v1/partner-portal/ptas/pta-2/exports/')
   expect(options.method).toBe('POST')
   expect(options.headers['X-CSRF-Token']).toBe('csv-csrf')
   expect(JSON.parse(options.body)).toEqual({ format: 'csv' })

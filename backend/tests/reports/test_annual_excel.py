@@ -147,7 +147,7 @@ def test_excel_authorization_bounds_and_rollback(planning, auth_env, monkeypatch
         assert excel(portal, activity["pta_id"]).status_code == 403
         assert (
             portal.post(
-                f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports",
+                f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports/",
                 headers=headers(portal),
                 json={"format": "xlsx"},
             ).status_code

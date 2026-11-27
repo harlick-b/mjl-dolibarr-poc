@@ -23,7 +23,6 @@ from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
-from app.partner_portal.routes import router as partner_portal_router
 from app.planning.finance.disbursement import router as disbursement_router
 from app.planning.finance.funding import router as funding_router
 from app.planning.finance.reversement import router as reversement_router
@@ -82,7 +81,6 @@ def create_app(
     app.include_router(documents_router)
     app.include_router(zero_spending_router)
     app.include_router(annual_export_router)
-    app.include_router(partner_portal_router)
     if frontend_directory is not None:
         app.mount(
             "/",

@@ -29,7 +29,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
         },
       })
     if (
-      path === '/api/v1/partner-portal/ptas/pta-1/exports' &&
+      path === '/api/v1/partner-portal/ptas/pta-1/exports/' &&
       method === 'POST'
     ) {
       expect(request.headers()['x-csrf-token']).toBe('csv-csrf')

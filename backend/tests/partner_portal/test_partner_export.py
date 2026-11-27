@@ -9,7 +9,7 @@ from tests.reports.test_annual_export import activity_rows, records
 
 def export(client, pta_id):
     return client.post(
-        f"/api/v1/partner-portal/ptas/{pta_id}/exports",
+        f"/api/v1/partner-portal/ptas/{pta_id}/exports/",
         headers=headers(client),
         json={"format": "csv"},
     )
@@ -81,7 +81,7 @@ def test_partner_export_scope_contract_and_audit(planning, auth_env, monkeypatch
         portal, _, _ = invite_partner(
             planning, auth_env, stack, partner["id"], "scope-export@example.test"
         )
-        path = f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports"
+        path = f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports/"
         for role in ("agent", "supervisor", "validator", "admin"):
             assert export(planning[role], activity["pta_id"]).status_code == 403
         assert export(portal, foreign["pta_id"]).status_code == 404
@@ -125,7 +125,7 @@ def test_partner_export_scope_contract_and_audit(planning, auth_env, monkeypatch
             assert audit.details["row_count"] == 2
             assert audit.details["role"] == "PARTENAIRE"
         operation_schema = portal.get("/openapi.json").json()["paths"][
-            "/api/v1/partner-portal/ptas/{pta_id}/exports"
+            "/api/v1/partner-portal/ptas/{pta_id}/exports/"
         ]["post"]
         assert "text/csv" in operation_schema["responses"]["200"]["content"]
         assert {item["name"] for item in operation_schema["parameters"]} >= {

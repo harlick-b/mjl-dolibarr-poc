@@ -13,6 +13,7 @@ from app.webapi.partner_activity_documents import (
 from app.webapi.partner_activity_fiche import router as partner_activity_fiche_router
 from app.webapi.partner_profile import router as partner_profile_router
 from app.webapi.partner_projects import router as partner_projects_router
+from app.webapi.partner_pta_export import router as partner_pta_export_router
 from app.webapi.partner_ptas import router as partner_ptas_router
 from app.webapi.partners import router as partners_router
 from app.webapi.profile import router as profile_router
@@ -34,6 +35,7 @@ router.include_router(partners_router)
 router.include_router(partner_profile_router)
 router.include_router(partner_projects_router)
 router.include_router(partner_ptas_router)
+router.include_router(partner_pta_export_router)
 router.include_router(profile_router)
 router.include_router(ptas_router)
 router.include_router(projects_router)
