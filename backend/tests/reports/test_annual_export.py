@@ -103,12 +103,12 @@ def approve_named(clients, name):
     ).json()
     prevalidated = post(
         clients["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     accepted = post(
         clients["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -131,12 +131,12 @@ def approve_in_project(clients, project_id, operation_type, name):
     ).json()
     prevalidated = post(
         clients["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     accepted = post(
         clients["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",

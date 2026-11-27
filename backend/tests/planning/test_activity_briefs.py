@@ -313,7 +313,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     assert (
         post(
             planning["supervisor"],
-            url + f"/revisions/{revision['id']}/decisions",
+            url + f"/revisions/{revision['id']}/decisions/",
             {
                 "decision": "prevalidate",
                 "expected_version": revision["activity_version"],
@@ -324,7 +324,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     )
     reviewed = post(
         planning["supervisor"],
-        url + f"/revisions/{revision['id']}/decisions",
+        url + f"/revisions/{revision['id']}/decisions/",
         {
             "decision": "prevalidate",
             "expected_version": revision["activity_version"],
@@ -335,7 +335,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     assert reviewed.json()["reason"] == "Programmation vérifiée."
     approved = post(
         planning["validator"],
-        url + f"/revisions/{revision['id']}/decisions",
+        url + f"/revisions/{revision['id']}/decisions/",
         {
             "decision": "approve",
             "expected_version": reviewed.json()["activity_version"],
@@ -976,7 +976,7 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     revision = submitted.json()
     denied = post(
         planning["supervisor"],
-        url + f"/revisions/{revision['id']}/decisions",
+        url + f"/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     )
     assert denied.status_code == 409 and denied.json()["code"] == "reviewer_contributed"

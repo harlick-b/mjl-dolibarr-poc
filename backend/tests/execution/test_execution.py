@@ -97,14 +97,14 @@ def approved_execution_activity(
     assert assigned.status_code == 200, assigned.text
     prevalidated = post(
         clients["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": assigned.json()["version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
     prevalidated = prevalidated.json()
     approved = post(
         clients["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert approved.status_code == 201, approved.text
@@ -546,13 +546,13 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{withdrawn['id']}/revisions/{request['id']}/decisions",
+        f"/api/v1/activities/{withdrawn['id']}/revisions/{request['id']}/decisions/",
         {"expected_version": request["activity_version"], "decision": "prevalidate"},
     ).json()
     assert (
         post(
             planning["validator"],
-            f"/api/v1/activities/{withdrawn['id']}/revisions/{request['id']}/decisions",
+            f"/api/v1/activities/{withdrawn['id']}/revisions/{request['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -833,12 +833,12 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert approved.status_code == 201, approved.text

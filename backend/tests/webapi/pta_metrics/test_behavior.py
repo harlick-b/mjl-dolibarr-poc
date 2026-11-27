@@ -85,7 +85,7 @@ def test_metrics_keep_approved_baseline_pending_and_exclude_approved_withdrawal(
     withdrawal = request_withdrawal(planning, assigned)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions/",
         {
             "expected_version": withdrawal["activity_version"],
             "decision": "prevalidate",
@@ -93,7 +93,7 @@ def test_metrics_keep_approved_baseline_pending_and_exclude_approved_withdrawal(
     )
     accepted = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",

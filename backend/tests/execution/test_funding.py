@@ -45,7 +45,7 @@ def increase(clients, activity, increment=20000):
     for role, decision in [("supervisor", "prevalidate"), ("validator", "approve")]:
         response = post(
             clients[role],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision.json()['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision.json()['id']}/decisions/",
             {"expected_version": value["activity_version"], "decision": decision},
         )
         assert response.status_code == 201, response.text

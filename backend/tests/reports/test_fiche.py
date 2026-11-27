@@ -138,7 +138,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
     ).json()
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{first['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{first['id']}/decisions/",
         {
             "expected_version": first["activity_version"],
             "decision": "return",
@@ -166,7 +166,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{second['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{second['id']}/decisions/",
         {
             "expected_version": second["activity_version"],
             "decision": "prevalidate",
@@ -174,7 +174,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{second['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{second['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -221,7 +221,7 @@ def test_fiche_keeps_historical_amounts_for_successive_amendments(planning):
         ).json()
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -229,7 +229,7 @@ def test_fiche_keeps_historical_amounts_for_successive_amendments(planning):
         ).json()
         approved = post(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -318,7 +318,7 @@ def test_fiche_renders_requested_amount_and_audit_reasons_in_french(planning):
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "prevalidate",
@@ -326,7 +326,7 @@ def test_fiche_renders_requested_amount_and_audit_reasons_in_french(planning):
     ).json()
     returned = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "return",
@@ -577,12 +577,12 @@ def test_fiche_splits_valid_maximum_length_description(planning):
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert approved.status_code == 201, approved.text

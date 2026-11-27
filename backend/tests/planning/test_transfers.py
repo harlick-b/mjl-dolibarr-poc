@@ -101,13 +101,13 @@ def shifted_transfer_tasks(activity, new_start):
 def approve_transfer(clients, activity, revision):
     prevalidated = post(
         clients["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
     approved = post(
         clients["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -171,13 +171,13 @@ def test_pending_legacy_transfer_with_unshifted_task_dates_requires_resubmission
         db.execute(text("ALTER TABLE pta_activity_revision ENABLE TRIGGER USER"))
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
     rejected = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -262,7 +262,7 @@ def test_returned_transfer_requires_changed_correction_and_fresh_review(planning
     revision = request_transfer(planning, approved)
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "return",
@@ -860,14 +860,14 @@ def test_transfer_approval_and_cancellation_have_one_serial_winner(
     revision = request_transfer(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
 
     def approval():
         return post(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -905,7 +905,7 @@ def test_transfer_approval_rechecks_locked_project_state(planning):
     revision = request_transfer(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     with Session(planning["auth"].engine) as db, db.begin():
@@ -915,7 +915,7 @@ def test_transfer_approval_rechecks_locked_project_state(planning):
         )
     response = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert response.status_code == 409
@@ -952,7 +952,7 @@ def test_transfer_activation_and_public_annual_reads_are_coherent(
     revision = request_transfer(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     paths = {
@@ -1002,7 +1002,7 @@ def test_transfer_activation_and_public_annual_reads_are_coherent(
     def approve():
         return post(
             writer,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -1101,14 +1101,14 @@ def test_transfer_and_ordinary_creation_share_explicit_target_pta(
     revision = request_transfer(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
 
     def approve():
         return post(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -1201,7 +1201,7 @@ def test_every_transfer_responsibility_rolls_back(
     if responsibility == "correction":
         returned = post(
             planning["supervisor"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": current_version,
                 "decision": "return",
@@ -1212,7 +1212,7 @@ def test_every_transfer_responsibility_rolls_back(
     elif responsibility in {"return_validator", "approve"}:
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {"expected_version": current_version, "decision": "prevalidate"},
         ).json()
         current_version = prevalidated["activity_version"]
@@ -1303,7 +1303,7 @@ def test_every_transfer_responsibility_rolls_back(
         )
         response = post(
             reviewer,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": current_version,
                 "decision": decision,
@@ -1340,7 +1340,7 @@ def test_transfer_approval_rolls_back_target_and_state_on_audit_failure(
     revision = request_transfer(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     original = planning["auth"].business_audit
@@ -1353,7 +1353,7 @@ def test_transfer_approval_rolls_back_target_and_state_on_audit_failure(
     monkeypatch.setattr(planning["auth"], "business_audit", fail)
     response = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert response.status_code == 503

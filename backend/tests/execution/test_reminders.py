@@ -203,12 +203,12 @@ def test_approved_end_date_change_creates_a_new_cycle_and_keeps_history(planning
     assert f"/execution/activities/{activity['id']}" in amendment_review_mail["html"]
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -267,12 +267,12 @@ def test_same_end_date_amendment_keeps_the_existing_delivery_cycle(
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -320,12 +320,12 @@ def test_withdrawn_activity_stops_reminders(planning):
     revision = request_withdrawal(planning, assigned)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert approved.status_code == 201

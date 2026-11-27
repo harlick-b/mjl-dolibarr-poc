@@ -910,6 +910,71 @@ contract, all four workflow-request unit checks, touched lint/format and
 It did not independently recreate the disposable-PostgreSQL runs or production
 build. Re-review cleared the correction with no remaining finding.
 
+### Activity review-decision resource contract
+
+This slice covers the existing Supervisor and final-Validator decisions on the
+current immutable Activity revision. It does not change submission, revision
+reads, assignments, amendment/withdrawal/transfer request routes, execution,
+finance, documents, notifications or the approved Activity-page design.
+
+`POST /api/v1/activities/{identifier}/revisions/{revision_id}/decisions/` now
+has the dedicated `webapi/activity_review_decision.py` owner and uses the existing
+decision contracts in `serializers/activity_revision.py`. The established
+`controllers/activity_review.py` use case continues to own one transaction for
+authorization, lock ordering, exact version and revision checks, no-self-review,
+the two distinct review stages, lifecycle effects, immutable decision evidence,
+atomic audit and durable notification records. Post-commit notification delivery
+and the existing revision-detail `Location` are preserved. The retired unslashed
+collection no longer declares POST.
+
+The Planning workflow builder now supplies the canonical URL through
+`ApiUrls.activityRevisionDecisions(...)`, so prevalidate, approve and return use
+the Axios-backed `RestClient.create(...)`. Query invalidation, uncertain-response
+reconciliation, localized messages, temporary dialog state and visual composition
+are unchanged. Repository Activity-revision decision callers now exercise the
+canonical trailing-slash collection; unrelated finance and execution decision
+collections retain their current contracts.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_review_decision/test_contract.py
+# Red: canonical collection absent; green: 1 passed
+cd frontend && npm run test:unit -- src/features/planning/lib/activity-workflow-request.test.js
+# Red: canonical resource absent from the decision request; green: 4 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-review-decision -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_review_decision tests/planning/test_planning.py::test_v04_v05_assigned_submission_and_exact_revision_approval tests/planning/test_planning.py::test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalidation tests/planning/test_planning.py::test_v03_v08_contributors_and_review_evidence_remain_immutable tests/planning/test_amendments.py::test_m03_m04_m05_amendment_edits_are_isolated_and_submit_frozen_base tests/planning/test_withdrawals.py::test_w02_fresh_two_stage_approval_withdraws_activity tests/planning/test_transfers.py::test_transfer_preserves_source_until_distinct_two_stage_approval'
+# 5 passed, 2 failed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/features/planning/lib/activity-workflow-request.test.js src/features/planning/pages/planning.test.jsx -t 'decision attachment'
+# 1 passed, 82 skipped by the focused name filter; the request-builder file was excluded by the filter and had already passed all 4 tests above
+cd backend && .venv/bin/ruff check .
+cd backend && .venv/bin/ruff format --check .
+# Passed; 314 files already formatted
+cd backend && .venv/bin/mypy AppMain app
+# 148 source files passed
+cd frontend && npx eslint src/data/ApiUrls.js src/features/planning/lib/activity-workflow-request.js src/features/planning/lib/activity-workflow-request.test.js src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/planning/lib/activity-workflow-request.js src/features/planning/lib/activity-workflow-request.test.js src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx
+# Passed
+cd frontend && npm run build
+# Passed with the existing large-chunk warning
+```
+
+The PostgreSQL passes cover the canonical contract, exact revision approval,
+Supervisor and Validator returns with a fresh review chain, immutable contributor
+and decision evidence, and transfer approval. The amendment failure occurs during
+an edit by unassigned `agent2`; the withdrawal failure occurs while unassigned
+`agent2` opens the request. Both return `403 activity_assignment_required` before
+the review-decision endpoint and therefore remain adjacent verification gaps,
+rather than reasons to weaken assignment enforcement.
+
+Independent review found no blocking or medium Standards or Specification
+finding. The reviewer independently passed the canonical OpenAPI contract, all
+four workflow-request checks, the affected Planning interaction and
+`git diff --check`. It verified that the wide backend-test diff only aligns
+Activity revision-decision callers with the canonical trailing slash and that
+the two recorded PostgreSQL failures contradict the assigned-Agent rule before
+reaching this endpoint. Docker access was unavailable to the reviewer, so the
+implementer's five-pass/two-gap PostgreSQL result remains separate evidence.
+
 ### Activity detail resource contract
 
 This slice covers only the internal Activity detail read and its active Planning

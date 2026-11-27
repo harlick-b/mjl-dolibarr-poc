@@ -4,6 +4,9 @@ from app.webapi.activity_creation import router as activity_creation_router
 from app.webapi.activity_detail import router as activity_detail_router
 from app.webapi.activity_edit import router as activity_edit_router
 from app.webapi.activity_history import router as activity_history_router
+from app.webapi.activity_review_decision import (
+    router as activity_review_decision_router,
+)
 from app.webapi.activity_submission import router as activity_submission_router
 from app.webapi.assignment_agents import router as assignment_agents_router
 from app.webapi.audit_export import router as audit_export_router
@@ -32,6 +35,7 @@ router.include_router(activity_creation_router)
 router.include_router(activity_detail_router)
 router.include_router(activity_edit_router)
 router.include_router(activity_history_router)
+router.include_router(activity_review_decision_router)
 router.include_router(activity_submission_router)
 router.include_router(assignment_agents_router)
 router.include_router(audit_export_router)

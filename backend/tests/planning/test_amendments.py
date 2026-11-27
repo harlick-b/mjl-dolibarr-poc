@@ -46,12 +46,12 @@ def approved_activity(clients):
     ).json()
     prevalidated = post(
         clients["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         clients["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert approved.status_code == 201, approved.text
@@ -388,7 +388,7 @@ def test_m04_editable_amendments_can_clear_dates_and_keep_audit_history(
     revision = submission.json()
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "return",
@@ -461,7 +461,7 @@ def test_editable_date_constraint_protects_returned_non_editable_content(
         revision = request_transfer(planning, approved)
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "return",
@@ -610,18 +610,18 @@ def test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically(plannin
     ).json()
     skipped = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "approve"},
     )
     assert skipped.status_code == 409
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     accepted = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert accepted.status_code == 201, accepted.text
@@ -805,7 +805,7 @@ def test_m09_m10_cancel_and_approval_race_has_one_serial_winner(planning):
         ).json()
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -830,7 +830,7 @@ def test_m09_m10_cancel_and_approval_race_has_one_serial_winner(planning):
         ),
         lambda: post(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -847,7 +847,7 @@ def test_m09_m10_cancel_and_approval_race_has_one_serial_winner(planning):
         planning["auth"],
         lambda: post(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -888,7 +888,7 @@ def test_m10_cancellation_serializes_against_every_candidate_mutation(
     if competing_action == "return_validator":
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {"expected_version": current["version"], "decision": "prevalidate"},
         ).json()
         current = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
@@ -922,7 +922,7 @@ def test_m10_cancellation_serializes_against_every_candidate_mutation(
         )
         return post(
             role,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": current["version"],
                 "decision": "prevalidate"
@@ -1216,7 +1216,7 @@ def test_m14_amendment_workflow_constraint_failures_roll_back(
     if action in {"return_validator", "activate"}:
         result = post(
             planning["supervisor"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {"expected_version": current["version"], "decision": "prevalidate"},
         ).json()
         current = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
@@ -1288,7 +1288,7 @@ def test_m14_amendment_workflow_constraint_failures_roll_back(
         )
         response = post(
             reviewer,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": current["version"],
                 "decision": (
@@ -1416,12 +1416,12 @@ def test_m15_m17_lineage_guard_and_maximum_candidate_remain_cancellable(planning
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     activated = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     )
     assert activated.status_code == 201, activated.text
@@ -1575,7 +1575,7 @@ def test_m06_cancelled_candidate_contributor_cannot_later_review(planning, auth_
         ).json()
         denied = post(
             reviewer,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",

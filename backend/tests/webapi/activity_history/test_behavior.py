@@ -76,7 +76,7 @@ def test_activity_history_omits_submission_and_creation_snapshot_noise(planning)
     assert submitted.status_code == 201, submitted.text
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted.json()['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{submitted.json()['id']}/decisions/",
         {
             "expected_version": submitted.json()["activity_version"],
             "decision": "prevalidate",
@@ -86,7 +86,7 @@ def test_activity_history_omits_submission_and_creation_snapshot_noise(planning)
     assert prevalidated.status_code == 201, prevalidated.text
     returned = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted.json()['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{submitted.json()['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "return",

@@ -54,8 +54,6 @@ from app.planning.notifications.workflow_notifications import (
 from app.serializers.activity_detail import ActivityOutput
 from app.serializers.activity_revision import (
     AmendmentDetailOutput,
-    DecisionInput,
-    DecisionOutput,
     HistoryOutput,
     RevisionOutput,
     SubmissionInput,
@@ -1175,40 +1173,6 @@ def cancel_amendment(
             },
         )
         return after
-
-
-@router.post(
-    "/activities/{identifier}/revisions/{revision_id}/decisions",
-    status_code=201,
-    response_model=DecisionOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def decide_activity(
-    identifier: str,
-    revision_id: str,
-    body: DecisionInput,
-    request: Request,
-    background_tasks: BackgroundTasks,
-    auth: Auth,
-) -> Response:
-    secret, csrf = evidence(request, auth)
-    result = activity_review.decide_activity(
-        auth,
-        secret,
-        csrf,
-        identifier,
-        revision_id,
-        body.expected_version,
-        body.decision,
-        body.reason,
-        body.requested_amount,
-    )
-    if result.deliver_notifications:
-        for notification_id in result.notification_ids:
-            background_tasks.add_task(
-                deliver_workflow_notification, auth, notification_id
-            )
-    return created(request, result.location, result.payload)
 
 
 @router.get(

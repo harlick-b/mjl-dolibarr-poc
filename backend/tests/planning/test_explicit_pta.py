@@ -245,7 +245,7 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
         },
     ).json()
     decision_path = (
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions"
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/"
     )
     prevalidated = post(
         planning["supervisor"],

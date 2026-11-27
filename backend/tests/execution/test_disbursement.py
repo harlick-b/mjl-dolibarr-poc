@@ -594,7 +594,7 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
         ).json()
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{current['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{current['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -602,7 +602,7 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
         ).json()
         approved = post(
             planning["validator"],
-            f"/api/v1/activities/{current['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{current['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",

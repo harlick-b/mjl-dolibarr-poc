@@ -142,7 +142,7 @@ function planningSuccessMessage({ path, method = 'POST', body }) {
   if (/\/transfers\/[^/]+\/cancellation$/.test(path))
     return strings.transferCancelled
   if (/\/transfers$/.test(path)) return strings.transferRequested
-  if (/\/decisions$/.test(path)) {
+  if (/\/decisions\/?$/.test(path)) {
     if (body?.decision === 'prevalidate') return strings.activityPrevalidated
     if (body?.decision === 'approve') return strings.activityApproved
     if (body?.decision === 'return') return strings.activityReturned

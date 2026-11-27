@@ -27,7 +27,8 @@ describe('activity workflow requests', () => {
         requestedAmount: '120000',
       }),
     ).toEqual({
-      path: '/activities/activity-1/revisions/revision-2/decisions',
+      path: '/activities/activity-1/revisions/revision-2/decisions/',
+      resource: '/api/v1/activities/activity-1/revisions/revision-2/decisions/',
       method: 'POST',
       body: {
         expected_version: 7,

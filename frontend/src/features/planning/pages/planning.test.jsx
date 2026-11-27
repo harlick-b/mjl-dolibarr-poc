@@ -2306,7 +2306,7 @@ test.each([['is unavailable', false]])(
             }),
           )
         if (
-          path.endsWith('/revisions/revision-1/decisions') &&
+          path.endsWith('/revisions/revision-1/decisions/') &&
           options.method === 'POST'
         ) {
           decisionCalls += 1

@@ -270,7 +270,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert assigned.status_code == 200, assigned.text
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": assigned.json()["version"],
             "decision": "prevalidate",
@@ -279,7 +279,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert prevalidated.status_code == 201, prevalidated.text
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -546,7 +546,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert "operations" not in amendment_revision["snapshot"]
     amendment_prevalidation = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{amendment_revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{amendment_revision['id']}/decisions/",
         {
             "expected_version": amendment_revision["activity_version"],
             "decision": "prevalidate",
@@ -555,7 +555,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert amendment_prevalidation.status_code == 201, amendment_prevalidation.text
     amendment_approval = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{amendment_revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{amendment_revision['id']}/decisions/",
         {
             "expected_version": amendment_prevalidation.json()["activity_version"],
             "decision": "approve",
@@ -798,7 +798,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     revision = submitted.json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "prevalidate",
@@ -807,7 +807,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     assert prevalidated.status_code == 201, prevalidated.text
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -935,12 +935,12 @@ def test_legacy_completion_survives_weighted_amendment_spending_correction(plann
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",

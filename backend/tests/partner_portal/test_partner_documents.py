@@ -251,7 +251,7 @@ def test_shared_files_disappear_when_activity_withdrawn(planning, auth_env):
         withdrawal = request_withdrawal(planning, activity)
         pre = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{withdrawal['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{withdrawal['id']}/decisions/",
             {
                 "expected_version": withdrawal["activity_version"],
                 "decision": "prevalidate",
@@ -260,7 +260,7 @@ def test_shared_files_disappear_when_activity_withdrawn(planning, auth_env):
         assert (
             post(
                 planning["validator"],
-                f"/api/v1/activities/{activity['id']}/revisions/{withdrawal['id']}/decisions",
+                f"/api/v1/activities/{activity['id']}/revisions/{withdrawal['id']}/decisions/",
                 {"expected_version": pre["activity_version"], "decision": "approve"},
             ).status_code
             == 201

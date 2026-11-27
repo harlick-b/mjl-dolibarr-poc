@@ -129,7 +129,7 @@ def test_dashboard_attention_follows_existing_planning_review_roles(planning):
 
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions/",
         {
             "expected_version": submitted["activity_version"],
             "decision": "prevalidate",

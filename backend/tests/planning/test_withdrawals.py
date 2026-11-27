@@ -110,13 +110,13 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
     }
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
     accepted = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -240,7 +240,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
     project_id = withdrawal["snapshot"]["project"]["id"]
     withdrawal_prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions/",
         {
             "expected_version": withdrawal["activity_version"],
             "decision": "prevalidate",
@@ -248,7 +248,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
     ).json()
     withdrawal_final = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{withdrawal['id']}/decisions/",
         {
             "expected_version": withdrawal_prevalidated["activity_version"],
             "decision": "approve",
@@ -325,7 +325,7 @@ def test_w03_cancellation_restores_approval_from_every_pending_phase(planning, p
     revision = request_withdrawal(planning, approved)
     version = revision["activity_version"]
     decision_path = (
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions"
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/"
     )
     if phase == "returned_supervisor":
         version = post(
@@ -507,7 +507,7 @@ def test_c02_guard_is_rechecked_for_decision_cancellation_and_correction(plannin
     approved, _operation_type = approved_activity(planning)
     revision = request_withdrawal(planning, approved)
     decision_path = (
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions"
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/"
     )
     cancellation_path = (
         f"/api/v1/activities/{approved['id']}/withdrawals/"
@@ -672,7 +672,7 @@ def test_c04_every_withdrawal_responsibility_rolls_back(
     if responsibility == "correction":
         returned = post(
             planning["supervisor"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": current_version,
                 "decision": "return",
@@ -684,7 +684,7 @@ def test_c04_every_withdrawal_responsibility_rolls_back(
         assert revision
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -775,7 +775,7 @@ def test_c04_every_withdrawal_responsibility_rolls_back(
         )
         response = post(
             reviewer,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": current_version,
                 "decision": decision,
@@ -935,7 +935,7 @@ def test_c01_c07_inactive_cross_resource_and_malformed_requests_deny(planning):
 def test_w05_return_requires_reason_and_correction_gets_fresh_chain(planning):
     approved, _operation_type = approved_activity(planning)
     first = request_withdrawal(planning, approved)
-    path = f"/api/v1/activities/{approved['id']}/revisions/{first['id']}/decisions"
+    path = f"/api/v1/activities/{approved['id']}/revisions/{first['id']}/decisions/"
     missing_reason = post(
         planning["supervisor"],
         path,
@@ -992,12 +992,12 @@ def test_w06_stale_replay_and_post_effect_cancellation_are_rejected(planning):
     assert replay.status_code == 409
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     final = post(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": prevalidated["activity_version"], "decision": "approve"},
     ).json()
     terminal_request = post(
@@ -1056,12 +1056,12 @@ def test_c03_cancel_and_final_approval_have_one_serial_winner(planning, approval
     revision = request_withdrawal(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     withdrawal_id = revision["snapshot"]["withdrawal"]["id"]
     approval_path = (
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions"
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/"
     )
     withdrawal_path = f"/api/v1/activities/{approved['id']}/withdrawals"
     cancellation_path = f"{withdrawal_path}/{withdrawal_id}/cancellation"
@@ -1177,7 +1177,7 @@ def test_c03_withdrawal_correction_and_content_edit_serialize(planning, first):
     revision = request_withdrawal(planning, approved)
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "return",
@@ -1324,7 +1324,7 @@ def test_c03_final_assignment_ending_and_role_change_serialize(
     revision = request_withdrawal(planning, assigned)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     account = next(
@@ -1336,7 +1336,7 @@ def test_c03_final_assignment_ending_and_role_change_serialize(
     def approve():
         return post(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",
@@ -1409,7 +1409,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
     revision = request_withdrawal(planning, approved)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     with planning["auth"].engine.connect() as db:
@@ -1510,7 +1510,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
     def approve():
         return post(
             writer,
-            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "decision": "approve",

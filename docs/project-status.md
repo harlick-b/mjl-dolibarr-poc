@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity review-decision standards slice — 2026-11-27
+
+Supervisors and final Validators now record Activity review decisions through the
+canonical
+`POST /api/v1/activities/{activity_id}/revisions/{revision_id}/decisions/`
+collection. The route has a dedicated API owner, continues to use the shared
+Activity revision serializers and transactional review controller, and the
+Planning page calls it through `ApiUrls` and the Axios-backed `RestClient`.
+
+Business behavior and design are unchanged. Supervisor prevalidation or return,
+final approval or return, exact-current-revision checks, distinct review stages,
+no-self-review, immutable decisions, exact XOF, atomic audit and durable
+notifications retain their existing rules. Amendment, withdrawal and transfer
+requests continue through the same review controller, while their own route
+extractions remain later slices.
+
+The canonical contract, core approval and return chains, immutable review
+evidence, transfer approval, frontend decision request and affected Planning
+interaction passed. Two adjacent amendment and withdrawal scenarios stop before
+review because they attempt writes as an unassigned Agent; they remain recorded
+as verification gaps. Static checks, typing and the production build passed. The
+exact evidence and independent review result are recorded in the adoption plan.
+
 ## Activity submission standards slice — 2026-11-27
 
 Assigned Agents now submit complete Activity Drafts and returned corrections

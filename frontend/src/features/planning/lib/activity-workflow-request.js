@@ -79,7 +79,11 @@ export function buildActivityWorkflowRequest({
     case 'return':
       return {
         ...baseRequest,
-        path: `/activities/${item.id}/revisions/${item.current_revision_id}/decisions`,
+        path: `/activities/${item.id}/revisions/${item.current_revision_id}/decisions/`,
+        resource: ApiUrls.activityRevisionDecisions(
+          item.id,
+          item.current_revision_id,
+        ),
         body: {
           ...baseRequest.body,
           decision: action,

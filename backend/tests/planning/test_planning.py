@@ -493,7 +493,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
 
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": assigned["version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
@@ -520,7 +520,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
         login_existing(changed_role, auth_env.mailbox, "supervisor@example.test")
         self_approval = post(
             changed_role,
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": prevalidated.json()["activity_version"],
                 "decision": "approve",
@@ -530,7 +530,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
 
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -592,7 +592,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     ).json()
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{first['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{first['id']}/decisions/",
         {
             "expected_version": first["activity_version"],
             "decision": "return",
@@ -611,7 +611,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     assert second.json()["revision_number"] == 2
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{second.json()['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{second.json()['id']}/decisions/",
         {
             "expected_version": second.json()["activity_version"],
             "decision": "prevalidate",
@@ -620,7 +620,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     assert prevalidated.status_code == 201, prevalidated.text
     validator_return = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{second.json()['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{second.json()['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "return",
@@ -637,13 +637,13 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     third_revision = third.json()
     skipped = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/decisions/",
         {"expected_version": third_revision["activity_version"], "decision": "approve"},
     )
     assert skipped.status_code == 409
     fresh_prevalidation = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/decisions/",
         {
             "expected_version": third_revision["activity_version"],
             "decision": "prevalidate",
@@ -652,7 +652,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     assert fresh_prevalidation.status_code == 201, fresh_prevalidation.text
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/decisions/",
         {
             "expected_version": fresh_prevalidation.json()["activity_version"],
             "decision": "approve",
@@ -784,7 +784,7 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
         login_existing(changed_role, auth_env.mailbox, "agent2@example.test")
         rejected = post(
             changed_role,
-            f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions",
+            f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions/",
             {
                 "expected_version": submitted["activity_version"],
                 "decision": "prevalidate",
@@ -794,7 +794,7 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
 
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions/",
         {"expected_version": submitted["activity_version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
@@ -946,7 +946,7 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
         for email in emails[:2]:
             rejected = post(
                 reviewer_clients[email],
-                f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+                f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
                 {
                     "expected_version": revision["activity_version"],
                     "decision": "prevalidate",
@@ -955,7 +955,7 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
             assert rejected.status_code == 409
         eligible = post(
             reviewer_clients[emails[2]],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -1137,7 +1137,7 @@ def test_v10_v11_concurrent_supervisor_decisions_have_one_winner(planning, auth_
             {"expected_version": created["version"]},
         ).json()
         path = (
-            f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions"
+            f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions/"
         )
         first, losing = ordered_advisory_race(
             planning["auth"],
@@ -1408,7 +1408,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
         ).json()
         decision = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -1421,7 +1421,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
         planning["auth"],
         lambda: post(
             planning["validator"],
-            f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions",
+            f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions/",
             {
                 "expected_version": first_prevalidation["activity_version"],
                 "decision": "return",
@@ -1430,7 +1430,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
         ),
         lambda: post(
             planning["validator"],
-            f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions",
+            f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions/",
             {
                 "expected_version": first_prevalidation["activity_version"],
                 "decision": "approve",
@@ -1453,7 +1453,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
     assert correction.status_code == 200, correction.text
     obsolete_approval = post(
         planning["validator"],
-        f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions",
+        f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions/",
         {
             "expected_version": correction.json()["version"],
             "decision": "approve",
@@ -1478,7 +1478,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
         planning["auth"],
         lambda: post(
             planning["validator"],
-            f"/api/v1/activities/{second['id']}/revisions/{second_revision['id']}/decisions",
+            f"/api/v1/activities/{second['id']}/revisions/{second_revision['id']}/decisions/",
             {
                 "expected_version": second_prevalidation["activity_version"],
                 "decision": "approve",
@@ -1486,7 +1486,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
         ),
         lambda: post(
             planning["validator"],
-            f"/api/v1/activities/{second['id']}/revisions/{second_revision['id']}/decisions",
+            f"/api/v1/activities/{second['id']}/revisions/{second_revision['id']}/decisions/",
             {
                 "expected_version": second_prevalidation["activity_version"],
                 "decision": "return",
@@ -1554,7 +1554,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
     if workflow_action == "correction":
         returned = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "return",
@@ -1588,7 +1588,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
         def request():
             return post(
                 planning["supervisor"],
-                f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+                f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
                 {
                     "expected_version": revision["activity_version"],
                     "decision": "prevalidate"
@@ -1604,7 +1604,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
     else:
         prevalidated = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -1614,7 +1614,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
         def request():
             return post(
                 planning["validator"],
-                f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+                f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
                 {
                     "expected_version": prevalidated["activity_version"],
                     "decision": "approve" if workflow_action == "approve" else "return",
@@ -1707,7 +1707,7 @@ def test_v13_v15_reviewer_deactivation_preserves_decision_and_never_blocks(
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions/",
         {"expected_version": submitted["activity_version"], "decision": "prevalidate"},
     ).json()
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
@@ -1721,7 +1721,7 @@ def test_v13_v15_reviewer_deactivation_preserves_decision_and_never_blocks(
     assert planning["supervisor"].get("/api/v1/auth/session").status_code == 401
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{submitted['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -1751,7 +1751,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
     ).json()
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{late['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{late['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": revision["activity_version"],
             "decision": "return",
@@ -1793,12 +1793,12 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
     ).json()
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{late['id']}/revisions/{second['id']}/decisions",
+        f"/api/v1/activities/{late['id']}/revisions/{second['id']}/decisions/",
         {"expected_version": second["activity_version"], "decision": "prevalidate"},
     ).json()
     validator_return = post(
         planning["validator"],
-        f"/api/v1/activities/{late['id']}/revisions/{second['id']}/decisions",
+        f"/api/v1/activities/{late['id']}/revisions/{second['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "return",
@@ -1854,14 +1854,14 @@ def test_v10_duplicate_submission_and_decision_add_no_evidence(planning):
     revision = first.json()
     decision = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     )
     assert decision.status_code == 201
     assert (
         post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",
@@ -2400,7 +2400,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/activities/{identifier}/submissions/",
         "/api/v1/activities/{identifier}/revisions",
         "/api/v1/activities/{identifier}/revisions/{revision_id}",
-        "/api/v1/activities/{identifier}/revisions/{revision_id}/decisions",
+        "/api/v1/activities/{identifier}/revisions/{revision_id}/decisions/",
         "/api/v1/ptas/{identifier}/execution",
         "/api/v1/ptas/{identifier}/metrics/",
         "/api/v1/ptas/{identifier}/dashboard/",
@@ -3644,7 +3644,7 @@ def responsibility_cases(planning):
         ),
         (
             "POST",
-            f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}/decisions/",
             {"expected_version": 1, "decision": "prevalidate"},
         ),
         (
@@ -3837,7 +3837,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["supervisor"],
             "POST",
-            f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}/decisions/",
             {"expected_version": 1, "decision": "prevalidate"},
         ),
         (
@@ -3959,7 +3959,7 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
     ).json()
     returned = post(
         planning["supervisor"],
-        f"/api/v1/activities/{activities[0]['id']}/revisions/{first_revision['id']}/decisions",
+        f"/api/v1/activities/{activities[0]['id']}/revisions/{first_revision['id']}/decisions/",
         {
             "expected_version": first_revision["activity_version"],
             "decision": "return",
@@ -4155,7 +4155,7 @@ def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env
             planning["auth"],
             lambda: post(
                 planning["supervisor"],
-                f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions",
+                f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions/",
                 {
                     "expected_version": first_revision["activity_version"],
                     "decision": "prevalidate",
@@ -4187,7 +4187,7 @@ def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env
             ),
             lambda: post(
                 second,
-                f"/api/v1/activities/{second_activity['id']}/revisions/{second_revision['id']}/decisions",
+                f"/api/v1/activities/{second_activity['id']}/revisions/{second_revision['id']}/decisions/",
                 {
                     "expected_version": second_revision["activity_version"],
                     "decision": "prevalidate",
@@ -4246,7 +4246,7 @@ def test_v16_password_reset_and_review_are_serial_in_both_orders(planning, auth_
             planning["auth"],
             lambda: post(
                 first_reviewer,
-                f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions",
+                f"/api/v1/activities/{first['id']}/revisions/{first_revision['id']}/decisions/",
                 {
                     "expected_version": first_revision["activity_version"],
                     "decision": "prevalidate",
@@ -4267,7 +4267,7 @@ def test_v16_password_reset_and_review_are_serial_in_both_orders(planning, auth_
             ),
             lambda: post(
                 second_reviewer,
-                f"/api/v1/activities/{second['id']}/revisions/{second_revision['id']}/decisions",
+                f"/api/v1/activities/{second['id']}/revisions/{second_revision['id']}/decisions/",
                 {
                     "expected_version": second_revision["activity_version"],
                     "decision": "prevalidate",
@@ -4297,7 +4297,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
     if mutation == "correction":
         returned = post(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "return",
@@ -4327,7 +4327,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
             )
         return post(
             client,
-            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
             {
                 "expected_version": revision["activity_version"],
                 "decision": "prevalidate",

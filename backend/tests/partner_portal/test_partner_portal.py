@@ -68,12 +68,12 @@ def approve_in_project(clients, project, operation_type, *, name="Activité port
     ).json()
     prevalidated = post(
         clients["supervisor"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {"expected_version": revision["activity_version"], "decision": "prevalidate"},
     ).json()
     approved = post(
         clients["validator"],
-        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions",
+        f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -509,7 +509,7 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
     withdrawal = request_withdrawal(planning, withdrawn)
     prevalidated = post(
         planning["supervisor"],
-        f"/api/v1/activities/{withdrawn['id']}/revisions/{withdrawal['id']}/decisions",
+        f"/api/v1/activities/{withdrawn['id']}/revisions/{withdrawal['id']}/decisions/",
         {
             "expected_version": withdrawal["activity_version"],
             "decision": "prevalidate",
@@ -517,7 +517,7 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
     ).json()
     approved = post(
         planning["validator"],
-        f"/api/v1/activities/{withdrawn['id']}/revisions/{withdrawal['id']}/decisions",
+        f"/api/v1/activities/{withdrawn['id']}/revisions/{withdrawal['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
