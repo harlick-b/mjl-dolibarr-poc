@@ -129,7 +129,7 @@ function workflowActivityId(path) {
 function planningSuccessMessage({ path, method = 'POST', body }) {
   if (/\/ptas\/\d+\/activities\/$/.test(path))
     return strings.activityDraftCreated
-  if (/^\/activities\/[^/]+$/.test(path) && method === 'PATCH')
+  if (/^\/activities\/[^/]+\/$/.test(path) && method === 'PATCH')
     return strings.activityDraftUpdated
   if (/\/submissions$/.test(path)) return strings.activitySubmitted
   if (/\/assignments$/.test(path)) return strings.activityAssignmentsUpdated
@@ -194,16 +194,21 @@ function Workspace({ screen, session, onDenied }) {
     retry: false,
     networkMode: 'always',
     meta: { localError: true },
-    mutationFn: async ({ path, resource, body, method }) => {
+    mutationFn: async ({ path, resource, resourceId, body, method }) => {
       const generation = authGeneration.current
       const controller = new AbortController()
       mutationController.current = controller
       const result = resource
         ? (
-            await api.create(resource, body, {
-              csrf: session.csrf,
-              signal: controller.signal,
-            })
+            await (method === 'PATCH'
+              ? api.patch(resource, body, resourceId, {
+                  csrf: session.csrf,
+                  signal: controller.signal,
+                })
+              : api.create(resource, body, {
+                  csrf: session.csrf,
+                  signal: controller.signal,
+                }))
           ).data
         : await api.request(`/api/v1${path}`, {
             body,
@@ -1972,7 +1977,9 @@ function ActivityDetail({
           year={item.placement_year}
           onSubmit={async (body, intent, file) => {
             const saved = await mutation.mutateAsync({
-              path: `/activities/${item.id}`,
+              path: `/activities/${item.id}/`,
+              resource: ApiUrls.activities,
+              resourceId: item.id,
               method: 'PATCH',
               body,
               silentSuccess: intent === 'submit',

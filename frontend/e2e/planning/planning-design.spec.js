@@ -743,6 +743,31 @@ test('workspace navigation remains fully visible at 390 pixels', async ({
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390)
 })
 
+test('activity editing writes the canonical Activity resource', async ({
+  page,
+}) => {
+  await setup(page)
+  await page.goto('/planning/activities/activity-1')
+  await page
+    .getByRole('button', { name: 'Modifier la programmation', exact: true })
+    .click()
+  await page.getByLabel('Description').fill('Brouillon corrigé')
+  const saved = page.waitForRequest((request) => request.method() === 'PATCH')
+
+  await page
+    .getByRole('button', { name: 'Enregistrer le brouillon', exact: true })
+    .click()
+
+  const request = await saved
+  expect(new URL(request.url()).pathname).toBe('/api/v1/activities/activity-1/')
+  expect(request.postDataJSON()).toEqual(
+    expect.objectContaining({
+      expected_version: 1,
+      description: 'Brouillon corrigé',
+    }),
+  )
+})
+
 test('complete activity editing matches the populated desktop and reflow references', async ({
   browser,
 }) => {

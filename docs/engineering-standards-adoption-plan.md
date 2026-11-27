@@ -4,7 +4,8 @@ Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
-PTA-Activity-collection and Activity-detail Step 6 slices are complete. The
+PTA-Activity-collection, Activity-detail, Activity-creation and Activity-edit
+Step 6 slices are complete. The
 remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
@@ -773,6 +774,71 @@ warning. The same reviewer cleared both corrections and reported no remaining
 blocking Standards or Spec finding. It independently passed the OpenAPI contract,
 all five brief tests, targeted Ruff and `git diff --check`; Docker socket access
 prevented an independent PostgreSQL rerun.
+
+### Activity edit resource contract
+
+This slice covers the assigned Agent's existing save of an Activity Draft or
+returned correction, including the same planning fields while an amendment is in
+its editable Draft state. It does not change submission, review, assignment,
+amendment decisions, transfers, withdrawals, execution, finance, documents or
+the approved Activity-page design.
+
+`PATCH /api/v1/activities/{identifier}/` now has dedicated
+`webapi/activity_edit.py`, `controllers/activity_edit.py` and
+`serializers/activity_edit.py` owners. Creation and editing share only the
+planning input structure and payload conversion in
+`serializers/activity_planning.py`. The controller retains one transaction for
+the row lock, assignment and state authorization, exact-XOF planning, stale-write
+protection, submitted-hierarchy protections, immutable contribution evidence and
+atomic audit. The retired unslashed resource no longer declares PATCH.
+
+The current Activity editor now writes the canonical resource through
+`ApiUrls.activities` and the Axios-backed `RestClient.patch(...)`. Query
+invalidation, access-generation protection, localized messages, temporary form
+state and the existing visual composition are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_edit/test_contract.py
+# 1 passed
+cd backend && .venv/bin/pytest -q tests/webapi/activity_creation/test_contract.py tests/webapi/activity_edit/test_contract.py
+# 2 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-edit-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_creation/test_behavior.py tests/webapi/activity_edit/test_behavior.py'
+# 2 passed, 1 existing Starlette/httpx deprecation warning
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-edit-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_edit tests/planning/test_activity_briefs.py::test_initial_drafts_are_visible_only_to_creator_and_assigned_agents tests/planning/test_activity_briefs.py::test_draft_preserves_manual_activity_total_and_a_task_without_category'
+# 4 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/helpers/RestClient/rest-client.test.js
+# 16 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx -t 'an edited Activity retains|an edited Activity keeps|a cleared Activity amount|an Agent can clear|a returned correction can save'
+# 5 passed, 74 skipped by the focused name filter
+cd frontend && MJL_PLAYWRIGHT_PORT=4199 npx playwright test e2e/planning/planning-design.spec.js -g 'activity editing writes the canonical Activity resource'
+# 1 passed
+cd backend && .venv/bin/ruff check .
+cd backend && .venv/bin/ruff format --check .
+# Passed; 306 files already formatted
+cd backend && .venv/bin/mypy AppMain app
+# 145 source files passed
+cd frontend && npm run build
+# Passed with the existing large-chunk warning
+```
+
+A broader adjacent PostgreSQL selection passed the new edit contract and
+behavior plus selected Draft/hierarchy cases, but three old workflow scenarios
+failed after reaching requirements that are outside this extraction: one edits
+as an unassigned Agent, one expects an older migration downgrade error after a
+newer irreversible migration, and one assigns a Validator to a private initial
+Draft that the Validator cannot see. These are recorded as verification gaps;
+the slice does not weaken assignment, migration or private-Draft rules to satisfy
+them.
+
+Independent review found no blocking Standards or Spec defect. The reviewer
+independently passed the two creation/edit OpenAPI contracts, all 16 RestClient
+checks, the five focused Planning edit interactions, targeted Ruff, mypy, ESLint,
+Prettier and `git diff --check`. It did not independently rerun disposable
+PostgreSQL behavior, Playwright or the production build; the implementer's
+recorded results for those checks remain separate evidence. The three broader
+PostgreSQL failures above remain suite-level gaps outside this extraction.
 
 ### Activity detail resource contract
 

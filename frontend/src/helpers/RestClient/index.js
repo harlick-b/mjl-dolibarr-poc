@@ -302,6 +302,18 @@ export class RestClient {
       },
     )
   }
+
+  patch(resource, data, id = 'current', options = {}) {
+    return this.request(
+      `${resource.replace(/\/$/, '')}/${encodeURIComponent(id)}/`,
+      {
+        ...options,
+        method: 'PATCH',
+        body: data,
+        returnResponse: true,
+      },
+    )
+  }
 }
 
 export const api = new RestClient()

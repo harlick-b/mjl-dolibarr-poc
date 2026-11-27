@@ -401,7 +401,12 @@ e.dispose()`,
 
   let writes = 0
   await agent.route('**/api/v1/activities/*', (route) => {
-    if (route.request().method() === 'PATCH') writes += 1
+    if (route.request().method() === 'PATCH') {
+      expect(new URL(route.request().url()).pathname).toMatch(
+        /^\/api\/v1\/activities\/[^/]+\/$/,
+      )
+      writes += 1
+    }
     return route.continue()
   })
   await agent.getByRole('button', { name: 'Modifier' }).click()

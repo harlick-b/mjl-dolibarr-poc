@@ -136,6 +136,36 @@ test('retrieve builds an encoded canonical resource query and forwards cancellat
   )
 })
 
+test('patch sends an encoded canonical resource mutation and returns its response', async () => {
+  const client = new RestClient()
+  client.request = vi.fn(() =>
+    Promise.resolve({ data: { id: 'activity /1', version: 2 }, status: 200 }),
+  )
+  const signal = new AbortController().signal
+
+  const response = await client.patch(
+    '/api/v1/activities',
+    { expected_version: 1, name: 'Draft corrected' },
+    'activity /1',
+    { csrf: 'csrf-current', signal },
+  )
+
+  expect(response).toEqual({
+    data: { id: 'activity /1', version: 2 },
+    status: 200,
+  })
+  expect(client.request).toHaveBeenCalledWith(
+    '/api/v1/activities/activity%20%2F1/',
+    {
+      csrf: 'csrf-current',
+      signal,
+      method: 'PATCH',
+      body: { expected_version: 1, name: 'Draft corrected' },
+      returnResponse: true,
+    },
+  )
+})
+
 test('sends protected file bodies without forcing a JSON content type', async () => {
   const file = new File(['evidence'], 'evidence.pdf', {
     type: 'application/pdf',

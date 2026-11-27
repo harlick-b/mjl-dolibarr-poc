@@ -6,6 +6,26 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity edit standards slice — 2026-11-27
+
+The existing Activity editor now writes the canonical
+`PATCH /api/v1/activities/{activity_id}/` resource through a dedicated API
+router, transactional controller and serializers. The page calls it through
+`ApiUrls` and the Axios-backed `RestClient`.
+
+Business behavior and design are unchanged. Only the assigned Agent can save an
+editable Draft or returned correction. Row locking, allowed states, exact-XOF
+planning, incomplete Draft support, stale-write protection, submitted-hierarchy
+protections, immutable contribution evidence and atomic audit retain their
+existing rules. The same edit mechanism continues to preserve amendment Draft
+content without moving the amendment decision workflow.
+
+The focused canonical contract, disposable-PostgreSQL behavior, RestClient,
+Planning interaction and browser checks passed, as did static checks, typing and
+the production build. Three broader adjacent scenarios retain requirement
+conflicts outside this extraction; the exact failures and independent review
+result are recorded in the adoption plan.
+
 ## Activity creation standards slice — 2026-11-27
 
 The two existing Activity creation modes now use the canonical

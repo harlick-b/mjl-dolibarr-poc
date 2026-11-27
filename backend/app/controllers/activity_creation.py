@@ -32,8 +32,8 @@ from app.query.projects import get_project
 from app.serializers.activity_creation import (
     ActivityBriefCreate,
     ActivityCreate,
-    planning_payload,
 )
+from app.serializers.activity_planning import planning_payload
 
 
 @dataclass(frozen=True)
