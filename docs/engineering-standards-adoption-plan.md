@@ -710,6 +710,70 @@ Planning access-denial cases that verify retained calendar results are cleared.
 The full 79-test Planning file and browser journey were not rerun. Re-review of the
 documentation correction cleared the prior low finding with no remaining finding.
 
+### Activity creation resource contract
+
+This slice covers the two existing Activity creation paths: an Agent saves a full
+Draft, while a Supervisor or final Validator creates a brief and assigns at least
+one active Agent. It does not change Activity editing, submission, review,
+assignment replacement, amendments, transfers, withdrawals, execution, finance,
+documents or the approved Activity-page design.
+
+`POST /api/v1/projects/{project_id}/ptas/{year}/activities/` now has dedicated
+`webapi/activity_creation.py`, `controllers/activity_creation.py` and
+`serializers/activity_creation.py` owners. The controller retains one transaction
+for locking, authorization, exact-XOF planning, request-key replay, assignments,
+immutable contribution evidence, audit and durable notification records. The HTTP
+owner schedules notification delivery only after that transaction returns. A new
+creation returns 201 and the canonical slashed Activity `Location`; an identical
+replay returns 200 without a misleading creation location. The retired unslashed
+collection no longer declares POST.
+
+Both current creation screens now use `ApiUrls`, the Axios-backed `RestClient`
+and `api.create(...)`. Their temporary form state, retry command, Query cache
+refresh, navigation, localized success message and visual composition are
+unchanged. Exact creation URLs in backend and browser fixtures were mechanically
+aligned with the canonical trailing-slash contract.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_creation/test_contract.py
+# 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-creation-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/activity_creation tests/planning/test_activity_briefs.py::test_initial_drafts_are_visible_only_to_creator_and_assigned_agents tests/planning/test_activity_briefs.py::test_brief_validation_visibility_and_atomic_audit'
+# 4 passed, 1 existing Starlette/httpx deprecation warning
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-activity-creation-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/planning/test_activity_briefs.py::test_removed_agent_notification_does_not_reveal_current_private_draft'
+# 1 passed, 1 existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/ruff check .
+cd backend && .venv/bin/ruff format --check .
+# Passed; 299 files already formatted
+cd backend && .venv/bin/mypy AppMain app
+# 141 source files passed
+cd frontend && npm run test:unit -- src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/planning.test.jsx
+# 77 tests passed across both files; 4 skipped. Three unrelated Partner-card tests failed because their current DOM lookup returned no card.
+cd frontend && npm run test:unit -- src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/planning.test.jsx -t 'reviewer assigns a brief|unknown creation retries|a failed Category request does not block saving a new Activity Draft|new activity loads its context'
+# 4 passed, 80 skipped by the focused name filter
+cd frontend && npx eslint src/data/ApiUrls.js src/features/planning/components/ActivityBriefModal.jsx src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/planning/components/ActivityBriefModal.jsx src/features/planning/components/ActivityBriefModal.test.jsx src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/auth/empty-states.spec.js e2e/planning/activity-submission.spec.js e2e/planning/planning-design.spec.js e2e/planning/planning.spec.js
+# Passed
+cd frontend && npm run build
+# Passed with the existing large-chunk warning
+```
+
+The three Partner-card failures occur outside Activity creation and coincide with
+the current design markup; they are recorded as an adjacent verification gap and
+were not changed in this slice.
+
+Independent review found two medium verification defects, without a production
+behavior defect. The Axios test adapter initially discarded the submitted body,
+making its command-reuse comparisons vacuous; it now passes the actual body and
+all five brief tests pass. One notification-isolation test still patched the old
+route owner after extraction; it now patches `webapi.activity_creation`, and its
+focused disposable-PostgreSQL rerun passed with the existing Starlette/httpx
+warning. The same reviewer cleared both corrections and reported no remaining
+blocking Standards or Spec finding. It independently passed the OpenAPI contract,
+all five brief tests, targeted Ruff and `git diff --check`; Docker socket access
+prevented an independent PostgreSQL rerun.
+
 ### Activity detail resource contract
 
 This slice covers only the internal Activity detail read and its active Planning

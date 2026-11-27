@@ -277,22 +277,28 @@ test('V19 planning, correction and final approval browser journey', async ({
   await expect(agent.getByLabel('Nom de l’opération 2')).toHaveCount(0)
   let firstRequestKey
   let lostResponse = false
-  await agent.route('**/api/v1/projects/*/ptas/*/activities', async (route) => {
-    if (route.request().method() !== 'POST' || lostResponse)
-      return route.continue()
-    firstRequestKey = route.request().postDataJSON().request_key
-    const response = await route.fetch()
-    expect(response.status()).toBe(201)
-    lostResponse = true
-    await route.abort('connectionreset')
-  })
+  await agent.route(
+    '**/api/v1/projects/*/ptas/*/activities/',
+    async (route) => {
+      if (route.request().method() !== 'POST' || lostResponse)
+        return route.continue()
+      firstRequestKey = route.request().postDataJSON().request_key
+      const response = await route.fetch()
+      expect(response.status()).toBe(201)
+      lostResponse = true
+      await route.abort('connectionreset')
+    },
+  )
   await agent.getByRole('button', { name: 'Enregistrer' }).click()
   await expect.poll(() => lostResponse).toBe(true)
-  await agent.route('**/api/v1/projects/*/ptas/*/activities', async (route) => {
-    if (route.request().method() === 'POST')
-      expect(route.request().postDataJSON().request_key).toBe(firstRequestKey)
-    await route.continue()
-  })
+  await agent.route(
+    '**/api/v1/projects/*/ptas/*/activities/',
+    async (route) => {
+      if (route.request().method() === 'POST')
+        expect(route.request().postDataJSON().request_key).toBe(firstRequestKey)
+      await route.continue()
+    },
+  )
   await agent.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(
     agent.getByRole('heading', { name: 'Activité navigateur' }),

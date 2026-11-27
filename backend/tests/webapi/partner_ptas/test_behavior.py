@@ -26,7 +26,7 @@ def test_partner_ptas_expose_only_visible_years_for_the_bound_project(
     assert draft_pta.status_code == 201, draft_pta.text
     draft = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2029/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2029/activities/",
         {
             **plan(
                 operation_type,

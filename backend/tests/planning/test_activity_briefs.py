@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-import app.planning.routes as planning_routes
+import app.webapi.activity_creation as activity_creation_webapi
 from app.planning.notifications.assignment_notifications import (
     deliver_assignment_notification,
 )
@@ -14,7 +14,7 @@ from tests.planning.test_planning import planning as planning
 
 def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
     _, category, project = references(planning)
-    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities"
+    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities/"
     created = post(
         planning["agent"],
         path,
@@ -75,7 +75,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
 
 def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning):
     _, category, project = references(planning)
-    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities"
+    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities/"
     created = post(
         planning["agent"],
         path,
@@ -150,14 +150,16 @@ def test_removed_agent_notification_does_not_reveal_current_private_draft(
     planning, monkeypatch
 ):
     monkeypatch.setattr(
-        planning_routes, "deliver_assignment_notification", lambda *_args: None
+        activity_creation_webapi,
+        "deliver_assignment_notification",
+        lambda *_args: None,
     )
     _, _category, project = references(planning)
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     agent2_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
     created = post(
         planning["supervisor"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Brief confidentiel initial",
@@ -215,7 +217,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
             ).status_code
             == 201
         )
-    path = f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities"
+    path = f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/"
     body = {
         "request_key": str(uuid4()),
         "name": "Concertation communale",
@@ -769,7 +771,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     _, _, project = references(planning)
     agent = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     reviewer = planning["supervisor"].get("/api/v1/auth/session").json()["user"]["id"]
-    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities"
+    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities/"
     body = {
         "request_key": str(uuid4()),
         "name": "Brief",
@@ -861,7 +863,7 @@ def test_brief_migration_preserves_complete_legacy_data_and_refuses_loss(plannin
 
     _, category, project = references(planning)
     body = {**plan(category), "request_key": str(uuid4())}
-    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities"
+    path = f"/api/v1/projects/{project['id']}/ptas/2027/activities/"
     old = post(planning["agent"], path, body).json()
     command.downgrade(Config("alembic.ini"), "0027_pta_metadata")
     command.upgrade(Config("alembic.ini"), "head")
@@ -918,7 +920,7 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     )
     created = post(
         planning["supervisor"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Brief",
@@ -997,7 +999,7 @@ def test_brief_assignment_serializes_with_agent_deactivation(planning, creation_
     def create():
         return post(
             planning["supervisor"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             body,
         )
 

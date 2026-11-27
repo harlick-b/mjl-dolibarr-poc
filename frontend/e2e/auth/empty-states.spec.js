@@ -573,7 +573,7 @@ test('Agent creates and selects a category without submitting or losing the acti
     })
   })
   await page.route(
-    '**/api/v1/projects/project-1/ptas/2027/activities',
+    '**/api/v1/projects/project-1/ptas/2027/activities/',
     (route) => {
       activityWrites += 1
       return route.fulfill({ status: 201, json: { id: 'activity-1' } })

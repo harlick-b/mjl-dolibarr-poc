@@ -36,7 +36,7 @@ def approved_activity(clients):
     _partner, operation_type, project = references(clients)
     created = post(
         clients["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     revision = post(

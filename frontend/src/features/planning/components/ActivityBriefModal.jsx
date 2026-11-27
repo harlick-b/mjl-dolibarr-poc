@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ApiUrls } from '@/data/ApiUrls'
 import { Check } from 'lucide-react'
 import useAPI from '@/hooks/useAPI'
 import { useSessionQuery } from '@/features/auth/session/SessionProvider'
@@ -82,7 +83,7 @@ export function ActivityBriefModal({
   const save = useMutation({
     retry: false,
     meta: { localError: true },
-    mutationFn: () => {
+    mutationFn: async () => {
       // An unknown response must be retried with the exact original command.
       submitted.current ??= {
         request_key: requestKey,
@@ -92,10 +93,12 @@ export function ActivityBriefModal({
         planned_end: end || null,
         agent_ids: selected.map((agent) => agent.id),
       }
-      return api.request(
-        `/api/v1/projects/${base.project.id}/ptas/${base.year}/activities`,
-        { method: 'POST', csrf: session.csrf, body: submitted.current },
+      const response = await api.create(
+        ApiUrls.activityCreation(base.project.id, base.year),
+        submitted.current,
+        { csrf: session.csrf },
       )
+      return response.data
     },
     onSuccess: async (result) => {
       if (!sameSession()) return

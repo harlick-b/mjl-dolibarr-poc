@@ -14,7 +14,7 @@ def test_activity_detail_preserves_projection_visibility_and_review_actions(
     _partner, operation_type, project = references(planning)
     creation = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     )
     assert creation.status_code == 201, creation.text

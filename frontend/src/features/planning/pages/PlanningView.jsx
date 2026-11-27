@@ -127,7 +127,8 @@ function workflowActivityId(path) {
 }
 
 function planningSuccessMessage({ path, method = 'POST', body }) {
-  if (/\/ptas\/\d+\/activities$/.test(path)) return strings.activityDraftCreated
+  if (/\/ptas\/\d+\/activities\/$/.test(path))
+    return strings.activityDraftCreated
   if (/^\/activities\/[^/]+$/.test(path) && method === 'PATCH')
     return strings.activityDraftUpdated
   if (/\/submissions$/.test(path)) return strings.activitySubmitted
@@ -193,16 +194,23 @@ function Workspace({ screen, session, onDenied }) {
     retry: false,
     networkMode: 'always',
     meta: { localError: true },
-    mutationFn: async ({ path, body, method }) => {
+    mutationFn: async ({ path, resource, body, method }) => {
       const generation = authGeneration.current
       const controller = new AbortController()
       mutationController.current = controller
-      const result = await api.request(`/api/v1${path}`, {
-        body,
-        method,
-        csrf: session.csrf,
-        signal: controller.signal,
-      })
+      const result = resource
+        ? (
+            await api.create(resource, body, {
+              csrf: session.csrf,
+              signal: controller.signal,
+            })
+          ).data
+        : await api.request(`/api/v1${path}`, {
+            body,
+            method,
+            csrf: session.csrf,
+            signal: controller.signal,
+          })
       if (generation !== authGeneration.current)
         throw new DOMException('Stale authorization', 'AbortError')
       return result
@@ -621,7 +629,8 @@ function Workspace({ screen, session, onDenied }) {
             }
             onSubmit={async (body, intent, file) => {
               const row = await mutation.mutateAsync({
-                path: `/projects/${projectId}/ptas/${year}/activities`,
+                path: `/projects/${projectId}/ptas/${year}/activities/`,
+                resource: ApiUrls.activityCreation(projectId, year),
                 body,
                 silentSuccess: intent === 'submit',
               })

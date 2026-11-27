@@ -71,7 +71,7 @@ def approved_execution_activity(
     ]
     created_response = post(
         clients["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities",
+        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/",
         {
             **plan(operation_type, **plan_changes),
             "request_key": str(uuid4()),
@@ -491,7 +491,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
     year = datetime.now(ZoneInfo("Africa/Porto-Novo")).year
     unapproved = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/{year}/activities",
+        f"/api/v1/projects/{project['id']}/ptas/{year}/activities/",
         {
             **plan(
                 operation_type,

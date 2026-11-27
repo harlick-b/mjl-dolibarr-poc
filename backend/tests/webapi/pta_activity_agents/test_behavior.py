@@ -21,7 +21,7 @@ def test_pta_activity_agents_preserve_visible_assignments_search_and_selection(
     agent2_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
     private = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Brouillon privé",
@@ -37,7 +37,7 @@ def test_pta_activity_agents_preserve_visible_assignments_search_and_selection(
 
     created = post(
         planning["supervisor"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Activité partagée",

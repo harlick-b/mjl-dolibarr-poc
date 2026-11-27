@@ -1,5 +1,7 @@
 export const ApiUrls = Object.freeze({
   activities: '/api/v1/activities',
+  activityCreation: (projectId, year) =>
+    `/api/v1/projects/${encodeURIComponent(projectId)}/ptas/${encodeURIComponent(year)}/activities/`,
   assignmentAgents: '/api/v1/assignment-agents/',
   auditExports: '/api/v1/reports/audit/exports',
   auditFilterOptions: '/api/v1/audit-events/filter-options',

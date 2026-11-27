@@ -17,7 +17,7 @@ def test_global_history_is_bounded_newest_first_and_activity_aware(planning):
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(
                 operation_type,

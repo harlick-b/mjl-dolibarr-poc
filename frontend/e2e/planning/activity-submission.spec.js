@@ -67,7 +67,7 @@ test('an assigned Agent submits an Activity for Supervisor review', async ({
   await acceptInvitation(agent, 'submission-agent@example.test')
   const activity = await api(
     agent,
-    `/projects/${project.body.id}/ptas/2027/activities`,
+    `/projects/${project.body.id}/ptas/2027/activities/`,
     'POST',
     {
       request_key: crypto.randomUUID(),

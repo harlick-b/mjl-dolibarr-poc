@@ -25,7 +25,7 @@ def test_partner_activities_use_approved_snapshots_and_partner_scope(
     )
     draft = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(operation_type, name="Brouillon privé"),
             "request_key": str(uuid4()),

@@ -479,7 +479,7 @@ test('reviewer brief uses nested calendars, searchable assignment and retained s
     }),
   )
   await page.route(
-    '**/api/v1/projects/project-1/ptas/2027/activities',
+    '**/api/v1/projects/project-1/ptas/2027/activities/',
     (route) => {
       sent.push(route.request().postDataJSON())
       return sent.length === 1

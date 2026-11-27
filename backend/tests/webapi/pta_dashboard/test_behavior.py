@@ -104,7 +104,7 @@ def test_dashboard_attention_follows_existing_planning_review_roles(planning):
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     path = f"/api/v1/ptas/{created['pta_id']}/dashboard/"

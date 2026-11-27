@@ -36,9 +36,9 @@ function setup(post, extra = {}) {
   )
   const api = {
     list: vi.fn(() => async () => agents),
-    request: vi.fn(
-      async (_path, options) => post?.(options) ?? { id: 'activity-1' },
-    ),
+    create: vi.fn(async (_resource, body, options) => ({
+      data: post ? await post({ ...options, body }) : { id: 'activity-1' },
+    })),
   }
   const rendered = render(
     <QueryClientProvider client={client}>
@@ -91,15 +91,18 @@ test('reviewer assigns a brief without inventing an end date, operations or budg
   const user = await fillBrief()
   await user.click(screen.getByRole('button', { name: 'Créer l’activité' }))
   await waitFor(() => expect(saved).toHaveBeenCalled())
-  const call = api.request.mock.calls.find(([, o]) => o?.method === 'POST')
-  expect(call[1].body).toEqual({
-    name: 'Concertation communale',
-    description: '',
-    planned_start: '2027-01-01',
-    planned_end: null,
-    agent_ids: ['agent-1'],
-    request_key: expect.any(String),
-  })
+  expect(api.create).toHaveBeenCalledWith(
+    '/api/v1/projects/project-1/ptas/2027/activities/',
+    {
+      name: 'Concertation communale',
+      description: '',
+      planned_start: '2027-01-01',
+      planned_end: null,
+      agent_ids: ['agent-1'],
+      request_key: expect.any(String),
+    },
+    { csrf: 'csrf' },
+  )
 })
 
 test('unknown creation retries the identical command and freezes the draft', async () => {

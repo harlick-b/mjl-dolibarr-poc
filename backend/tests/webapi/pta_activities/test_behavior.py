@@ -27,7 +27,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
     _partner, operation_type, project, first, _body = create_activity(planning)
     second_response = post(
         planning["agent2"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(
                 operation_type,
@@ -42,7 +42,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
     second = second_response.json()
     start_only_response = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(
                 operation_type,
@@ -189,7 +189,7 @@ def test_activity_filtered_cursor_traverses_more_than_one_hundred_rows(planning)
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(
                 operation_type,
@@ -267,7 +267,7 @@ def test_activity_list_review_filter_only_returns_work_the_reviewer_can_do(plann
     _partner, operation_type, project, eligible, _body = create_activity(planning)
     excluded_response = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(operation_type, name="Contribution du superviseur"),
             "request_key": str(uuid4()),

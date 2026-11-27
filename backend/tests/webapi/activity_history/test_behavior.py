@@ -12,7 +12,7 @@ def test_activity_business_history_uses_global_events_and_resource_guards(planni
     _, category, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(category), "request_key": str(uuid4())},
     )
     assert created.status_code == 201
@@ -65,7 +65,7 @@ def test_activity_history_omits_submission_and_creation_snapshot_noise(planning)
     _partner, category, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(category), "request_key": str(uuid4())},
     ).json()
     submitted = post(

@@ -115,7 +115,7 @@ def test_fiche_access_requires_an_approved_activity_and_business_role(planning):
     _partner, operation_type, project = references(planning)
     draft = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     )
     assert draft.status_code == 201, draft.text
@@ -128,7 +128,7 @@ def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     first = post(
@@ -564,7 +564,7 @@ def test_fiche_splits_valid_maximum_length_description(planning):
     description = "É" * 4000
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(operation_type, description=description),
             "request_key": str(uuid4()),

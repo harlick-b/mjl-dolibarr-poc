@@ -10,7 +10,7 @@ def test_activity_submission_accepts_an_empty_description(
     _partner, category, project = references(planning_fixture)
     created = post(
         planning_fixture["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(category, description=""),
             "request_key": str(uuid4()),

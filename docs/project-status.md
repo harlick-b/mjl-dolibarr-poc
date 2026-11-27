@@ -6,6 +6,28 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity creation standards slice — 2026-11-27
+
+The two existing Activity creation modes now use the canonical
+`POST /api/v1/projects/{project_id}/ptas/{year}/activities/` resource through a
+dedicated API router, transactional controller and serializers. Both current
+creation screens call it through `ApiUrls` and the Axios-backed `RestClient`.
+
+Business behavior and design are unchanged. Agents still save a private Draft
+and assign themselves; Supervisors and final Validators still create a brief for
+one or more active Agents. Exact-XOF planning, incomplete Drafts, request-key
+replay, immutable contribution evidence, atomic audit, assignment notifications
+and role/resource isolation retain their existing rules. New resources return a
+canonical slashed detail `Location`; identical replays return the existing
+Activity without claiming another creation.
+
+Focused PostgreSQL creation, privacy, validation and audit checks, the OpenAPI
+contract, frontend creation checks, static checks and typing passed. Three
+unrelated Partner-card tests still fail against the current design markup;
+the exact evidence is recorded in the adoption plan. Independent review found
+and cleared two test-evidence defects, then reported no remaining blocking
+Standards or Spec finding.
+
 ## Activity detail standards slice — 2026-11-27
 
 The internal Activity detail now reads the canonical

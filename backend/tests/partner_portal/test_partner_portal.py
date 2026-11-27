@@ -58,7 +58,7 @@ def activity_partner(auth, activity_id):
 def approve_in_project(clients, project, operation_type, *, name="Activité portail"):
     created = post(
         clients["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type, name=name), "request_key": str(uuid4())},
     ).json()
     revision = post(
@@ -124,7 +124,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
     )
     draft = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(operation_type, name="Brouillon interne"),
             "request_key": str(uuid4()),
@@ -141,7 +141,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
     )
     draft_only_year = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2029/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2029/activities/",
         {
             **plan(
                 operation_type,

@@ -93,7 +93,7 @@ def approve_named(clients, name):
     _partner, operation_type, project = references(clients)
     created = post(
         clients["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type, name=name), "request_key": str(uuid4())},
     ).json()
     revision = post(
@@ -121,7 +121,7 @@ def approve_named(clients, name):
 def approve_in_project(clients, project_id, operation_type, name):
     created = post(
         clients["agent"],
-        f"/api/v1/projects/{project_id}/ptas/2027/activities",
+        f"/api/v1/projects/{project_id}/ptas/2027/activities/",
         {**plan(operation_type, name=name), "request_key": str(uuid4())},
     ).json()
     revision = post(

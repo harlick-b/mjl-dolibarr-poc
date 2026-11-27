@@ -43,7 +43,7 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
         == 200
     )
     replay = post(
-        agent, f"/api/v1/projects/{project['id']}/ptas/2027/activities", original
+        agent, f"/api/v1/projects/{project['id']}/ptas/2027/activities/", original
     )
     assert replay.status_code == 200, replay.text
     assert replay.json()["agent_ids"] == [other_id]

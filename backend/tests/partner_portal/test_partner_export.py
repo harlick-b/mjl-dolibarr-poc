@@ -232,7 +232,7 @@ def test_partner_export_current_placement_and_invisible_pta(planning, auth_env):
     activity = approve_in_project(planning, project, operation)
     draft = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation, name="PRIVATE DRAFT"), "request_key": str(uuid4())},
     ).json()
     with ExitStack() as stack:

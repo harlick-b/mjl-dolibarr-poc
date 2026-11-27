@@ -30,7 +30,7 @@ def test_csv_export_is_sanitized_formula_safe_and_transactionally_audited(planni
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(operation_type, name="=2+2"),
             "request_key": "c89cd000-7ae7-45a4-88c7-e39081d41ae8",

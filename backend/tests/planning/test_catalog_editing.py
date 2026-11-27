@@ -72,7 +72,7 @@ def test_planning_projections_are_complete_filtered_and_internal(planning):
     _, category, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(category), "request_key": str(uuid4())},
     )
     assert activity.status_code == 201, activity.text
@@ -116,7 +116,7 @@ def test_pta_page_summary_query_count_does_not_grow_with_rows(planning):
     for year in (2027, 2028, 2029):
         created = post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/{year}/activities",
+            f"/api/v1/projects/{project['id']}/ptas/{year}/activities/",
             {
                 **plan(
                     category,

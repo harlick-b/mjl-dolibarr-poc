@@ -3679,7 +3679,7 @@ test('a failed Category request does not block saving a new Activity Draft', asy
         status: 503,
       })
     if (
-      path === '/api/v1/projects/project-1/ptas/2027/activities' &&
+      path === '/api/v1/projects/project-1/ptas/2027/activities/' &&
       options.method === 'POST'
     )
       return new Response(
@@ -3721,7 +3721,7 @@ test('a failed Category request does not block saving a new Activity Draft', asy
       fetch.mock.calls.some(([url, options]) => {
         const path = new URL(String(url), 'http://localhost').pathname
         return (
-          path === '/api/v1/projects/project-1/ptas/2027/activities' &&
+          path === '/api/v1/projects/project-1/ptas/2027/activities/' &&
           options?.method === 'POST'
         )
       }),

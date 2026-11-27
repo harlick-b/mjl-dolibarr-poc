@@ -40,7 +40,7 @@ def activity(planning):
     _partner, operation_type, project = references(planning)
     response = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     )
     assert response.status_code == 201, response.text

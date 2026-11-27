@@ -26,7 +26,7 @@ def test_activity_audit_rejects_mismatched_task_category_pair(
     _partner, category, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(category), "request_key": "5f52fd13-7079-49d0-b2f4-ed90203f8112"},
     )
     assert created.status_code == 201, created.text
@@ -178,7 +178,7 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(operation_type),
             "request_key": str(uuid4()),
@@ -284,7 +284,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
     agent = planning["agent"]
     created = post(
         agent,
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(category), "request_key": str(uuid4())},
     ).json()
     identifier = created["id"]

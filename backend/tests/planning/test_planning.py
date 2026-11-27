@@ -273,7 +273,7 @@ def test_draft_preserves_manual_activity_total_and_a_task_without_category(plann
     _partner, _operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Brouillon manuel",
@@ -309,7 +309,7 @@ def test_category_migration_refuses_to_discard_an_incomplete_draft(
     _partner, _operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Brouillon sans catégorie",
@@ -360,7 +360,7 @@ def test_category_migration_round_trip_preserves_categorized_task(planning, auth
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Brouillon du prédécesseur",
@@ -457,7 +457,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     )
     assert created.status_code == 201, created.text
@@ -582,7 +582,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     first = post(
@@ -733,7 +733,7 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
     agent2_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
     brief = post(
         planning["supervisor"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             "request_key": str(uuid4()),
             "name": "Contribution immuable",
@@ -853,7 +853,7 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
         _partner, operation_type, project = references(planning)
         activity = post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ).json()
         activity = assign_agents(
@@ -969,7 +969,7 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
     agent2_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     assigned = put(
@@ -1051,7 +1051,7 @@ def test_v08_database_constraints_reject_invalid_decision_chains(planning):
         assert validator_id
     second_activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type, name="Seconde activité"), "request_key": str(uuid4())},
     ).json()
     second_revision = post(
@@ -1128,7 +1128,7 @@ def test_v10_v11_concurrent_supervisor_decisions_have_one_winner(planning, auth_
         _partner, operation_type, project = references(planning)
         created = post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ).json()
         submitted = post(
@@ -1172,7 +1172,7 @@ def test_v10_v11_concurrent_supervisor_decisions_have_one_winner(planning, auth_
 
         validator_activity = post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {
                 **plan(operation_type, name="Décision finale concurrente"),
                 "request_key": str(uuid4()),
@@ -1236,7 +1236,7 @@ def test_v08_v20_runtime_role_cannot_mutate_evidence_or_administer_schema(planni
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     revision = post(
@@ -1288,7 +1288,7 @@ def test_v04_snapshot_overflow_rolls_back_without_truncating_lineage(
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     actual_builder = activity_review.build_revision_snapshot
@@ -1330,7 +1330,7 @@ def test_v12_edit_and_submission_races_serialize_in_both_orders(planning):
     def draft(name):
         return post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {
                 **plan(operation_type, name=name),
                 "request_key": str(uuid4()),
@@ -1398,7 +1398,7 @@ def test_v12_correction_and_final_approval_serialize_in_both_orders(planning):
     def prevalidated(name):
         activity = post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type, name=name), "request_key": str(uuid4())},
         ).json()
         revision = post(
@@ -1541,7 +1541,7 @@ def test_v14_every_workflow_stage_rolls_back_all_failure_classes(
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     revision = None
@@ -1697,7 +1697,7 @@ def test_v13_v15_reviewer_deactivation_preserves_decision_and_never_blocks(
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     submitted = post(
@@ -1734,7 +1734,7 @@ def test_v06_v07_late_revert_and_unadvised_total_corrections(planning):
     _partner, operation_type, project = references(planning)
     late = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2026/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2026/activities/",
         {
             **plan(
                 operation_type,
@@ -1834,7 +1834,7 @@ def test_v10_duplicate_submission_and_decision_add_no_evidence(planning):
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     first = post(
@@ -1900,7 +1900,7 @@ def test_v15_submission_waits_when_last_supervisor_is_deactivated(planning):
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     submitted = post(
@@ -1935,7 +1935,7 @@ def test_v13_review_and_reviewer_lifecycle_serialize_in_both_orders(planning, au
         def submitted_activity(name):
             created = post(
                 planning["agent"],
-                f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+                f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
                 {
                     **plan(operation_type, name=name),
                     "request_key": str(uuid4()),
@@ -2009,7 +2009,7 @@ def create_activity(planning):
     body = {**plan(operation_type), "request_key": str(uuid4())}
     response = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         body,
     )
     assert response.status_code == 201, response.text
@@ -2082,20 +2082,20 @@ def test_p01_p04_p06_complete_activity_replay_and_exact_attribution(planning):
     assert len(activity["tasks"]) == 2
     replay = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         body,
     )
     assert replay.status_code == 200
     assert replay.json()["id"] == activity["id"]
     altered = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**body, "name": "Payload différent"},
     )
     assert altered.status_code == 409
     second = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type, name="Seconde activité"), "request_key": str(uuid4())},
     )
     assert second.status_code == 201
@@ -2121,7 +2121,7 @@ def test_p09_p10_invalid_planning_rolls_back(planning, change):
     _, operation_type, project = references(planning)
     response = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), **change, "request_key": str(uuid4())},
     )
     assert response.status_code == 422
@@ -2193,7 +2193,7 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
         assert (
             post(
                 planning[actor],
-                f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+                f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
                 {**plan(operation_type), "request_key": str(uuid4())},
             ).status_code
             == 403
@@ -2296,7 +2296,7 @@ def test_p08_p14_closure_and_stale_versions(planning):
     )
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     assert (
@@ -2386,7 +2386,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/projects/{identifier}/",
         "/api/v1/projects/{identifier}/ptas/",
         "/api/v1/projects/{identifier}/ptas/{year}/",
-        "/api/v1/projects/{identifier}/ptas/{year}/activities",
+        "/api/v1/projects/{identifier}/ptas/{year}/activities/",
         "/api/v1/ptas/{identifier}/activities/",
         "/api/v1/activities/{identifier}",
         "/api/v1/activities/{identifier}/",
@@ -2461,7 +2461,7 @@ def test_p05_p07_concurrent_creates_keep_unique_parents(planning):
         gate.wait()
         return post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {
                 **plan(operation_type, name=f"Activité {number}"),
                 "request_key": str(uuid4()),
@@ -2578,7 +2578,7 @@ def test_p16_transaction_failure_rolls_back_each_mutation(
     elif mutation == "activity":
         response = post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         )
     elif mutation == "replace":
@@ -2979,7 +2979,7 @@ def test_v20_used_pta2a_database_refuses_destructive_downgrade(planning, auth_en
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     submitted = post(
@@ -3127,7 +3127,7 @@ def test_p03_database_ancestry_and_client_context_fail_closed(planning):
     ).json()
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{first_project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{first_project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     )
     assert created.status_code == 201
@@ -3150,7 +3150,7 @@ def test_p06_p09_duplicate_operation_ids_and_normalized_replay(planning):
     _, operation_type, project, activity, body = create_activity(planning)
     replay = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **body,
             "name": f"  {body['name']}  ",
@@ -3233,12 +3233,12 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         planning["auth"],
         lambda: post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type, name="Première"), "request_key": str(uuid4())},
         ),
         lambda: post(
             planning["agent2"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type, name="Seconde"), "request_key": str(uuid4())},
         ),
     )
@@ -3287,7 +3287,7 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         ),
         lambda: post(
             planning["agent"],
-            f"/api/v1/projects/{close_first['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{close_first['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ),
     )
@@ -3297,7 +3297,7 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         planning["auth"],
         lambda: post(
             planning["agent"],
-            f"/api/v1/projects/{create_first['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{create_first['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ),
         lambda: put(
@@ -3373,7 +3373,7 @@ def test_p20_cursor_boundaries_counts_and_create_statuses(planning):
     back = planning["agent"].get(last["previous"]).json()
     assert back["data"][0]["id"] == second["data"][0]["id"]
     document = planning["agent"].get("/openapi.json").json()
-    create = document["paths"]["/api/v1/projects/{identifier}/ptas/{year}/activities"][
+    create = document["paths"]["/api/v1/projects/{identifier}/ptas/{year}/activities/"][
         "post"
     ]["responses"]
     assert "201" in create and "200" in create
@@ -3384,7 +3384,7 @@ def test_p06_p10_direct_pta_duplicate_and_maximum_xof(planning):
     maximum = "9223372036854775807"
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(
                 operation_type,
@@ -3625,7 +3625,7 @@ def responsibility_cases(planning):
         ),
         (
             "POST",
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ),
         (
@@ -3814,7 +3814,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["agent"],
             "POST",
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ),
         (
@@ -3904,7 +3904,7 @@ def test_p03_parent_bound_cursors_and_forged_paths_do_not_cross_trees(planning):
         assert (
             post(
                 planning["agent"],
-                f"/api/v1/projects/{first['id']}/ptas/{year}/activities",
+                f"/api/v1/projects/{first['id']}/ptas/{year}/activities/",
                 {
                     **plan(
                         operation_type,
@@ -3920,7 +3920,7 @@ def test_p03_parent_bound_cursors_and_forged_paths_do_not_cross_trees(planning):
     assert (
         post(
             planning["agent"],
-            f"/api/v1/projects/{second['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{second['id']}/ptas/2027/activities/",
             {**plan(operation_type), "request_key": str(uuid4())},
         ).status_code
         == 201
@@ -3945,7 +3945,7 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
     activities = [
         post(
             planning["agent"],
-            f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+            f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
             {
                 **plan(operation_type, name=f"Arbre révision {index}"),
                 "request_key": str(uuid4()),
@@ -4139,7 +4139,7 @@ def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env
         def submitted(name):
             activity = post(
                 planning["agent"],
-                f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+                f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
                 {**plan(operation_type, name=name), "request_key": str(uuid4())},
             ).json()
             revision = post(
@@ -4224,7 +4224,7 @@ def test_v16_password_reset_and_review_are_serial_in_both_orders(planning, auth_
         def submitted(name):
             activity = post(
                 planning["agent"],
-                f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+                f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
                 {**plan(operation_type, name=name), "request_key": str(uuid4())},
             ).json()
             revision = post(
@@ -4284,7 +4284,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
     _partner, operation_type, project = references(planning)
     activity = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {**plan(operation_type), "request_key": str(uuid4())},
     ).json()
     activity = assign_agents(planning, activity, planning["agent"], planning["agent2"])

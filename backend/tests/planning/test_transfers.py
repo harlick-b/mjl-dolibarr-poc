@@ -307,7 +307,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     _partner, operation_type, project = references(planning)
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         {
             **plan(
                 operation_type,
@@ -504,7 +504,7 @@ def test_original_create_replay_returns_same_activity_after_transfer(planning):
     body = {**plan(operation_type), "request_key": request_key}
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         body,
     ).json()
     submitted = post(
@@ -522,7 +522,7 @@ def test_original_create_replay_returns_same_activity_after_transfer(planning):
     moved = approve_transfer(planning, moved_once, second_transfer)
     replay = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/2027/activities",
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
         body,
     )
     assert replay.status_code == 200, replay.text
@@ -1118,7 +1118,7 @@ def test_transfer_and_ordinary_creation_share_explicit_target_pta(
     def create():
         return post(
             planning["agent2"],
-            f"/api/v1/projects/{approved['project_id']}/ptas/2028/activities",
+            f"/api/v1/projects/{approved['project_id']}/ptas/2028/activities/",
             {
                 **plan(
                     operation_type,
@@ -1326,7 +1326,7 @@ def test_transfer_approval_rolls_back_target_and_state_on_audit_failure(
     if target_has_activity:
         created = post(
             planning["agent2"],
-            f"/api/v1/projects/{approved['project_id']}/ptas/2028/activities",
+            f"/api/v1/projects/{approved['project_id']}/ptas/2028/activities/",
             {
                 **plan(
                     operation_type,

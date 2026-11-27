@@ -73,7 +73,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
     end = today + timedelta(days=30)
     created_response = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities",
+        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/",
         {
             "name": "Hiérarchie modifiable",
             "description": "",
@@ -196,7 +196,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
         assert pta.status_code == 201, pta.text
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities",
+        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/",
         {
             "name": "Formation pondérée",
             "description": "Une tâche financière et deux sous-tâches.",
@@ -748,7 +748,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     maximum = 9_223_372_036_854_775_807
     created = post(
         planning["agent"],
-        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities",
+        f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/",
         {
             "name": "Dépenses consolidées bornées",
             "description": "Refuser un total hors capacité XOF.",
