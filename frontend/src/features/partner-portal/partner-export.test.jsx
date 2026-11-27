@@ -37,7 +37,7 @@ function fixture(download) {
     'fetch',
     vi.fn(async (url, options) => {
       const path = String(url)
-      if (denied && path.includes('/projects?'))
+      if (denied && path.includes('/projects/?'))
         return new Response('{}', { status: 403 })
       if (path.endsWith('/exports')) return requests(path, options)
       let body
@@ -53,8 +53,8 @@ function fixture(download) {
           },
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }
-      else if (path.endsWith('/profile')) body = { name: 'Partenaire' }
-      else if (path.includes('/projects?'))
+      else if (path.endsWith('/profile/')) body = { name: 'Partenaire' }
+      else if (path.includes('/projects/?'))
         body = list([{ id: 'project', name: 'Projet', state: 'active' }])
       else if (path.includes('/ptas?'))
         body = list(

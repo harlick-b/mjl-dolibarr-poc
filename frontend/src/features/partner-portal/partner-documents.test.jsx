@@ -126,9 +126,9 @@ function portalFixture(binary) {
         },
         expires_at: new Date(Date.now() + 60000).toISOString(),
       })
-    if (path.endsWith('/profile'))
+    if (path.endsWith('/profile/'))
       return reply({ id: 'partner', name: 'Partenaire test' })
-    if (path.includes('/projects?'))
+    if (path.includes('/projects/?'))
       return reply(
         list([
           { id: 'project', reference: 'PROJ', name: 'Projet', state: 'active' },

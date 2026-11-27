@@ -1,8 +1,8 @@
 # Engineering standards adoption plan
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
-Notifications, History, Profile and Partner-profile Step 6 slices are complete.
-The remaining resources stay in Steps 6–7.
+Notifications, History, Profile, Partner-profile and Partner-projects Step 6
+slices are complete. The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -987,6 +987,67 @@ called and are recorded rather than misrepresented as a full-suite pass. Final
 independent correction review reran the 13 frontend checks, the OpenAPI contract,
 Ruff, ESLint, Prettier and diff validation, then cleared both findings with no
 remaining blocking or medium issue.
+
+### Partner projects resource contract
+
+This slice covers only the Partner portal's Project collection. It does not move
+the dependent PTA, Activity, document, download or export resources, and it does
+not change the completed portal presentation.
+
+`GET /api/v1/partner-portal/projects/` now has dedicated
+`webapi/partner_projects.py`, `query/partner_projects.py` and
+`serializers/partner_projects.py` owners. The query reuses the verified
+Partner-principal guard and the established cursor-list helper, binding the cursor
+to the Partner identity and returning only that Partner's current and past Project
+ID, reference, name and lifecycle state in newest-created order. Internal roles
+remain denied. The frontend uses `ApiUrls.partnerPortalProjects`,
+`RestClient.list` and `usePartnerProjects`; copied Project selections follow the
+canonical pagination links while retaining the existing Partner cache scope and
+denial cleanup. A collection denial cancels sibling reads and clears every cached
+Partner Project page plus dependent portal projections rather than retaining an
+older private cursor page. Page layout, labels, loading and dependent resource
+behavior are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_projects/test_contract.py
+# Red: canonical collection absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/partner_projects'
+# 2 passed, 1 existing Starlette/httpx deprecation warning
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-profile-review-clean -f compose.rebuild.yaml run --rm backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio'
+# 1 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/usePartnerProjects.test.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx --run
+# Initial paired run: 12 passed and 13 failed because adjacent fixtures still mocked the old profile URL or an incomplete list envelope
+# Final run after aligning fixtures and the selected-Project denial correction with the canonical contracts: 26 passed
+cd frontend && npm run test:unit -- src/features/partner-portal/partner-portal.test.jsx --run -t 'a denied portal read'
+# Red: retained older Project/PTA cursor data remained cached; green after full Partner-scope cancellation/redaction: 1 passed, 11 skipped by the focused name filter
+cd frontend && npm run test:unit -- src/features/partner-portal/partner-portal.test.jsx --run -t 'a denied copied Project'
+# Red: a late sibling PTA query restored private cache data after copied-Project denial; green after cancel-before-redact: 1 passed, 12 skipped by the focused name filter
+cd backend && .venv/bin/ruff check app/partner_portal/routes.py app/query/partner_projects.py app/serializers/partner_projects.py app/webapi/partner_projects.py app/webapi/__init__.py tests/webapi/partner_projects tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/ruff format --check app/partner_portal/routes.py app/query/partner_projects.py app/serializers/partner_projects.py app/webapi/partner_projects.py app/webapi/__init__.py tests/webapi/partner_projects tests/partner_portal/test_partner_portal.py
+cd backend && .venv/bin/mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePartnerProjects.js src/hooks/usePartnerProjects.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePartnerProjects.js src/hooks/usePartnerProjects.test.jsx src/features/partner-portal/PartnerPortalView.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx e2e/partner-portal/partner-portal.spec.js e2e/auth/empty-states.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static/type/format checks and build passed; build retains the existing large-chunk warning
+cd frontend && MJL_PLAYWRIGHT_PORT=4196 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# First run previewed the pre-slice dist artifact and failed on its old project URL; after the recorded build, 1 passed
+cd frontend && MJL_PLAYWRIGHT_PORT=4197 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# After the denial correction/build, the journey reached Fiche and caught Chromium's incidental UUID PDF-viewer download instead of the button download
+cd frontend && MJL_PLAYWRIGHT_PORT=4198 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# 1 passed after the wait selected the expected Fiche filename event
+```
+
+Independent review found one medium gap: copied-Project selection denial nulled
+sibling Partner caches without first cancelling their in-flight reads. The
+corrected path awaits sibling cancellation, then nulls the complete Partner cache;
+a deferred response regression proves late private PTA data cannot return. The
+same reviewer independently reran the 26 frontend checks, OpenAPI contract, Ruff,
+strict mypy and diff validation, then cleared the correction with no remaining
+blocking or medium finding. Its nonblocking duplicated-branch observation was
+also folded into one cleanup condition; both denial regressions and static checks
+passed afterward, and the reviewer cleared that final refactor.
 
 ### Profile resource contract
 

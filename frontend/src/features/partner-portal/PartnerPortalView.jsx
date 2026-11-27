@@ -24,6 +24,7 @@ import { Pagination } from '@/shared/ui/Pagination'
 import { cursorFrom, findPaginatedItem } from '@/shared/lib/pagination'
 import { deliverBlobDownload } from '@/shared/lib/download'
 import { usePartnerProfile } from '@/hooks/usePartnerProfile'
+import { usePartnerProjects } from '@/hooks/usePartnerProjects'
 
 const emptyList = { data: [] }
 
@@ -89,6 +90,7 @@ function portalSelectionQuery({
   path,
   id,
   firstPage,
+  readPage,
   onDenied,
   enabled,
 }) {
@@ -97,7 +99,14 @@ function portalSelectionQuery({
     queryKey,
     queryFn: async ({ signal }) => {
       try {
-        return await findPaginatedItem({ api, path, id, signal, firstPage })
+        return await findPaginatedItem({
+          api,
+          path,
+          id,
+          signal,
+          firstPage,
+          readPage,
+        })
       } catch (error) {
         if ([401, 403, 404].includes(error?.status))
           await onDenied(error.status, queryKey)
@@ -137,17 +146,18 @@ export function PartnerPortalView({ screen = 'projects' }) {
         await client.cancelQueries({ queryKey: ['partner-portal', user?.id] })
         client.setQueryData(queryKey, null)
         client.setQueriesData({ queryKey: ['partner-portal', user?.id] }, null)
-      } else if (String(queryKey[2]).startsWith('selected-')) {
-        client.setQueriesData(
-          {
-            queryKey: ['partner-portal', user?.id],
-            predicate: (query) =>
-              !query.queryKey.every(
-                (part, index) => part === queryKey[index],
-              ) || query.queryKey.length !== queryKey.length,
-          },
-          null,
-        )
+      } else if (
+        queryKey[2] === 'projects' ||
+        String(queryKey[2]).startsWith('selected-')
+      ) {
+        const currentQuery = client
+          .getQueryCache()
+          .find({ queryKey, exact: true })
+        await client.cancelQueries({
+          queryKey: ['partner-portal', user?.id],
+          predicate: (query) => query !== currentQuery,
+        })
+        client.setQueriesData({ queryKey: ['partner-portal', user?.id] }, null)
       } else {
         client.setQueryData(queryKey, null)
         if (queryKey[2] === 'detail') {
@@ -169,27 +179,26 @@ export function PartnerPortalView({ screen = 'projects' }) {
     enabled: permitted,
     onDenied: deny,
   })
-  const projects = useQuery(
-    portalQuery(
-      api,
-      [user?.id, 'projects', cursors.projectCursor],
-      `projects?${new URLSearchParams({
-        limit: '60',
-        ...(cursors.projectCursor ? { cursor: cursors.projectCursor } : {}),
-      })}`,
-      deny,
-      permitted,
-    ),
-  )
-  const projectRows = projects.data?.data || emptyList.data
+  const projects = usePartnerProjects({
+    userId: user?.id,
+    cursor: cursors.projectCursor,
+    enabled: permitted,
+    onDenied: deny,
+  })
+  const projectRows = projects.data || emptyList.data
   const projectOnPage = projectRows.find((item) => item.id === search.project)
   const selectedProjectQuery = useQuery(
     portalSelectionQuery({
       api,
       key: [user?.id, 'selected-project', search.project],
-      path: '/partner-portal/projects',
+      path: '/partner-portal/projects/',
       id: search.project,
       firstPage: cursors.projectCursor ? undefined : projects.data,
+      readPage: ({ cursor, limit, signal }) =>
+        api.list(ApiUrls.partnerPortalProjects, {
+          limit,
+          ...(cursor ? { cursor } : {}),
+        })({ signal }),
       onDenied: deny,
       enabled: Boolean(
         permitted && search.project && projects.data && !projectOnPage,
@@ -473,7 +482,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
             <PortalPagination
               page={projects.data}
               label={strings.projectLabel}
-              path="/partner-portal/projects"
+              path="/partner-portal/projects/"
               change={(projectCursor) =>
                 changeSearch({
                   projectCursor,
@@ -639,7 +648,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
             <PortalPagination
               page={projects.data}
               label={strings.projectsPagination}
-              path="/partner-portal/projects"
+              path="/partner-portal/projects/"
               change={(projectCursor) =>
                 changeSearch({
                   projectCursor,

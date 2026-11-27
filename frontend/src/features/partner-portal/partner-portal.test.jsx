@@ -61,7 +61,7 @@ test('a Partner sees only the read-only portfolio projection', async () => {
         }
       else if (path.endsWith('/partner-portal/profile/'))
         body = { id: 'partner-1', name: 'Partenaire Démonstration' }
-      else if (path.includes('/partner-portal/projects?'))
+      else if (path.includes('/partner-portal/projects/?'))
         if (denyProjects)
           return Promise.resolve(new Response('{}', { status: 403 }))
         else
@@ -316,7 +316,7 @@ test('Partner detail distinguishes unfinished and validated-zero finance', async
         return Promise.resolve(
           new Response(JSON.stringify({ id: 'p1', name: 'Partenaire' })),
         )
-      if (path.includes('/partner-portal/projects?'))
+      if (path.includes('/partner-portal/projects/?'))
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -570,7 +570,7 @@ test('a denied portal read removes that view without invalidating the session', 
         return Promise.resolve(
           new Response(JSON.stringify({ id: 'p1', name: 'Donnée privée' })),
         )
-      if (path.includes('/partner-portal/projects?')) {
+      if (path.includes('/partner-portal/projects/?')) {
         projects += 1
         return Promise.resolve(
           projects === 1
@@ -594,13 +594,32 @@ test('a denied portal read removes that view without invalidating the session', 
   )
   const view = render(<App router={router} />)
   expect(await screen.findByText('Bonjour, Donnée privée')).toBeVisible()
+  const client = router.options.context.queryClient
+  client.setQueryData(
+    ['partner-portal', 'partner-user', 'projects', 'older'],
+    Object.assign([{ id: 'private-project', name: 'Projet privé conservé' }], {
+      object: 'list',
+      count: 1,
+      next: null,
+      previous: null,
+    }),
+  )
+  client.setQueryData(
+    ['partner-portal', 'partner-user', 'ptas', 'private-project', ''],
+    { data: [{ id: 'private-pta' }] },
+  )
   view.unmount()
-  await router.options.context.queryClient.invalidateQueries({
+  await client.invalidateQueries({
     queryKey: ['partner-portal'],
   })
   render(<App router={router} />)
   expect(await screen.findByRole('alert')).toHaveTextContent('indisponible')
   expect(screen.queryByText('Bonjour, Donnée privée')).toBeNull()
+  expect(
+    client
+      .getQueriesData({ queryKey: ['partner-portal', 'partner-user'] })
+      .every(([, data]) => data === null),
+  ).toBe(true)
 })
 
 test('a denied profile refetch removes its identity and dependent projections', async () => {
@@ -632,7 +651,7 @@ test('a denied profile refetch removes its identity and dependent projections', 
             ? new Response('{}', { status: 403 })
             : new Response(JSON.stringify({ id: 'p1', name: 'Donnée privée' })),
         )
-      if (deferProjects && path.includes('/partner-portal/projects?'))
+      if (deferProjects && path.includes('/partner-portal/projects/?'))
         return new Promise((resolve) => {
           releaseProjects = () =>
             resolve(
@@ -755,7 +774,7 @@ test('portal pagination follows server cursors without changing the URL', async 
       return Promise.resolve(
         new Response(JSON.stringify({ id: 'p1', name: 'Partenaire' })),
       )
-    if (path.includes('/partner-portal/projects?')) {
+    if (path.includes('/partner-portal/projects/?')) {
       const second = path.includes('cursor=second')
       return Promise.resolve(
         new Response(
@@ -772,9 +791,9 @@ test('portal pagination follows server cursors without changing the URL', async 
             ],
             next: second
               ? null
-              : '/api/v1/partner-portal/projects?limit=60&cursor=second',
+              : '/api/v1/partner-portal/projects/?limit=60&cursor=second',
             previous: second
-              ? '/api/v1/partner-portal/projects?limit=60'
+              ? '/api/v1/partner-portal/projects/?limit=60'
               : null,
           }),
         ),
@@ -854,18 +873,18 @@ test.each([403, 503])(
           )
         const request = new URL(path, window.location.origin)
         if (
-          request.pathname.endsWith('/partner-portal/projects') &&
+          request.pathname.endsWith('/partner-portal/projects/') &&
           request.searchParams.get('cursor') === 'next'
         ) {
           failedResolverRequested = true
           return new Response('{}', { status })
         }
-        if (path.includes('/partner-portal/projects?'))
+        if (path.includes('/partner-portal/projects/?'))
           return new Response(
             JSON.stringify(
               list(
                 [{ id: 'project-1', name: 'Projet Un' }],
-                '/api/v1/partner-portal/projects?limit=60&cursor=next',
+                '/api/v1/partner-portal/projects/?limit=60&cursor=next',
               ),
             ),
           )
@@ -930,7 +949,7 @@ test('a copied Partner selection keeps loading until its first page resolves', a
         return new Response(
           JSON.stringify({ id: 'partner', name: 'Partenaire' }),
         )
-      if (path.includes('/partner-portal/projects?')) {
+      if (path.includes('/partner-portal/projects/?')) {
         markProjectsRequested()
         return projects
       }
@@ -956,6 +975,8 @@ test('a copied Partner selection keeps loading until its first page resolves', a
     resolveProjects(
       new Response(
         JSON.stringify({
+          object: 'list',
+          count: 1,
           data: [{ id: 'project-copied', name: 'Projet copié' }],
           next: null,
           previous: null,
@@ -964,6 +985,92 @@ test('a copied Partner selection keeps loading until its first page resolves', a
     )
   })
   expect(await screen.findByText('Projet copié')).toBeVisible()
+})
+
+test('a denied copied Project cancels late sibling portfolio reads', async () => {
+  let projectReads = 0
+  let releaseLateRead
+  let denySelectedProject
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url) => {
+      const path = String(url)
+      if (path.includes('/auth/session'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              state: 'verified',
+              csrf: 'fixture',
+              user: {
+                id: 'partner-user',
+                email: 'partner@example.test',
+                role: 'PARTENAIRE',
+              },
+              expires_at: new Date(Date.now() + 60_000).toISOString(),
+            }),
+          ),
+        )
+      if (path.endsWith('/partner-portal/profile/'))
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: 'partner', name: 'Partenaire' })),
+        )
+      if (path.includes('/partner-portal/projects/?')) {
+        projectReads += 1
+        if (projectReads > 1)
+          return new Promise((resolve) => {
+            denySelectedProject = () =>
+              resolve(new Response('{}', { status: 404 }))
+          })
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              object: 'list',
+              count: 1,
+              data: [{ id: 'visible-project', name: 'Projet visible' }],
+              next: '/api/v1/partner-portal/projects/?limit=60&cursor=next',
+              previous: null,
+            }),
+          ),
+        )
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }))
+    }),
+  )
+  const router = makeRouter(
+    createMemoryHistory({
+      initialEntries: ['/partner?project=missing-project'],
+    }),
+  )
+  const client = router.options.context.queryClient
+  render(<App router={router} />)
+  await waitFor(() => expect(denySelectedProject).toBeTypeOf('function'))
+  const lateRead = client
+    .fetchQuery({
+      queryKey: [
+        'partner-portal',
+        'partner-user',
+        'ptas',
+        'visible-project',
+        '',
+      ],
+      queryFn: () =>
+        new Promise((resolve) => {
+          releaseLateRead = () =>
+            resolve({ data: [{ id: 'late-private-pta' }] })
+        }),
+    })
+    .catch(() => null)
+
+  denySelectedProject()
+  expect(await screen.findByRole('alert')).toHaveTextContent('indisponible')
+  expect(projectReads).toBe(2)
+  releaseLateRead()
+  await lateRead
+  expect(
+    client
+      .getQueriesData({ queryKey: ['partner-portal', 'partner-user'] })
+      .every(([, data]) => data === null),
+  ).toBe(true)
 })
 
 test('a copied Partner URL cannot display an Activity from another PTA', async () => {
@@ -991,7 +1098,7 @@ test('a copied Partner URL cannot display an Activity from another PTA', async (
       )
     if (path.endsWith('/partner-portal/profile/'))
       return new Response(JSON.stringify({ id: 'partner', name: 'Partenaire' }))
-    if (path.includes('/partner-portal/projects?'))
+    if (path.includes('/partner-portal/projects/?'))
       return new Response(
         JSON.stringify(
           page([

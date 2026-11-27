@@ -6,6 +6,7 @@ from app.webapi.audit_filter_options import router as audit_filter_options_route
 from app.webapi.audit_history import router as audit_history_router
 from app.webapi.notifications import router as notifications_router
 from app.webapi.partner_profile import router as partner_profile_router
+from app.webapi.partner_projects import router as partner_projects_router
 from app.webapi.partners import router as partners_router
 from app.webapi.profile import router as profile_router
 from app.webapi.projects import router as projects_router
@@ -20,6 +21,7 @@ router.include_router(audit_history_router)
 router.include_router(notifications_router)
 router.include_router(partners_router)
 router.include_router(partner_profile_router)
+router.include_router(partner_projects_router)
 router.include_router(profile_router)
 router.include_router(ptas_router)
 router.include_router(projects_router)

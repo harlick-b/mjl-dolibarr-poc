@@ -47,7 +47,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
       return route.fulfill({
         json: { id: 'partner-1', name: 'Partenaire Démo' },
       })
-    if (path === '/api/v1/partner-portal/projects' && method === 'GET')
+    if (path === '/api/v1/partner-portal/projects/' && method === 'GET')
       return route.fulfill({
         json: list([
           {
@@ -235,7 +235,10 @@ test('Partner reads public portfolio facts and protected downloads without inter
   await expect(
     ficheDialog.getByTitle('Fiche de suivi de l’activité — Aperçu'),
   ).toBeVisible()
-  const download = page.waitForEvent('download')
+  const download = page.waitForEvent(
+    'download',
+    (item) => item.suggestedFilename() === 'fiche-partenaire-ACT-001.pdf',
+  )
   await ficheDialog.getByRole('button', { name: 'Télécharger' }).click()
   expect((await download).suggestedFilename()).toBe(
     'fiche-partenaire-ACT-001.pdf',

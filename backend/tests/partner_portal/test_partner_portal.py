@@ -187,13 +187,13 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             ("SecureSession",),
         }
         assert (
-            partner.get("/api/v1/partner-portal/projects?limit=101").status_code == 422
+            partner.get("/api/v1/partner-portal/projects/?limit=101").status_code == 422
         )
         assert (
-            partner.get("/api/v1/partner-portal/projects?cursor=invalid").status_code
+            partner.get("/api/v1/partner-portal/projects/?cursor=invalid").status_code
             == 422
         )
-        projects = partner.get("/api/v1/partner-portal/projects?limit=1")
+        projects = partner.get("/api/v1/partner-portal/projects/?limit=1")
         assert projects.status_code == 200, projects.text
         assert projects.json()["count"] == 1
         assert [row["id"] for row in projects.json()["data"]] == [project["id"]]
@@ -302,7 +302,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         activity_cursor = first_page["next"].split("cursor=", 1)[1]
         assert (
             partner.get(
-                f"/api/v1/partner-portal/projects?limit=1&cursor={activity_cursor}"
+                f"/api/v1/partner-portal/projects/?limit=1&cursor={activity_cursor}"
             ).status_code
             == 422
         )

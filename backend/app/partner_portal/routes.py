@@ -87,13 +87,6 @@ class Output(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ProjectItem(Output):
-    id: str
-    reference: str
-    name: str
-    state: Literal["active", "closed"]
-
-
 class MetricPhysical(Output):
     closed_activities: int
     approved_activities: int
@@ -518,45 +511,6 @@ def scoped_page(
         )
         previous_link = f"{base}?{urlencode(params)}"
     return rows, total, next_link, previous_link
-
-
-@router.get("/projects", response_model=ListOutput[ProjectItem])
-def projects(
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        _actor, partner = partner_principal(db, auth, evidence(request, auth)[0])
-        rows, total, next_link, previous_link = scoped_page(
-            db,
-            auth,
-            model=Project,
-            resource="projects",
-            parent=partner.id,
-            conditions=(
-                Project.context_id == CONTEXT,
-                Project.partner_id == partner.id,
-            ),
-            limit=args[0],
-            token=args[1],
-        )
-        return {
-            "object": "list",
-            "count": total,
-            "data": [
-                {
-                    "id": row.id,
-                    "reference": row.reference,
-                    "name": row.name,
-                    "state": row.state,
-                }
-                for row in rows
-            ],
-            "next": next_link,
-            "previous": previous_link,
-        }
 
 
 @router.get("/projects/{project_id}/ptas", response_model=ListOutput[PTAItem])

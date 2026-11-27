@@ -1,10 +1,34 @@
 # Project status
 
-Updated 2026-11-26. MJL is under development; implemented does not mean accepted
+Updated 2026-11-27. MJL is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## Partner projects standards slice — 2026-11-27
+
+The Partner portal Project collection now reads the canonical
+`GET /api/v1/partner-portal/projects/` resource through a dedicated API router,
+scoped query and serializer. The portal uses `ApiUrls`, `RestClient.list` and a
+Query hook for the collection and for copied-link selection across cursor pages.
+
+Business behavior and design are unchanged. Only a verified Partner account may
+read Projects permanently belonging to its active Partner in the current MJL
+context. Current and past Projects remain visible newest first with only their
+public ID, reference, name and state; internal roles and foreign Partner Projects
+remain excluded. A collection denial cancels sibling reads and clears retained
+Project cursor pages and dependent portal projections while preserving the valid
+session. PTA, Activity, document, download and export resources keep their
+existing owners and contracts.
+
+Two focused PostgreSQL-backed checks passed the canonical contract, exact scoped
+projection, internal-role denial and invalid pagination cases. The adjacent full
+Partner portfolio workflow passed. Twenty-six frontend hook/page/document/export
+checks and the controlled Partner browser journey passed, together with Ruff,
+strict mypy, ESLint, Prettier and the production build. The build retains the
+existing large-chunk warning. Exact commands and independent review results are
+recorded in the adoption plan.
 
 ## Partner profile standards slice — 2026-11-27
 
