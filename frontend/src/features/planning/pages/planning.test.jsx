@@ -464,7 +464,7 @@ test('a Supervisor starts with the full Activity list and two review shortcuts',
       fetch.mock.calls.some(([url]) => {
         const request = new URL(String(url), 'http://localhost')
         return (
-          request.pathname.endsWith('/ptas/pta-1/activities') &&
+          request.pathname.endsWith('/ptas/pta-1/activities/') &&
           !request.searchParams.has('state') &&
           !request.searchParams.has('review')
         )
@@ -3648,7 +3648,7 @@ test('new activity loads its context and operation choices without fetching acti
   const activityRequests = () =>
     fetch.mock.calls
       .map(([url]) => new URL(url, 'http://localhost'))
-      .filter((url) => url.pathname === '/api/v1/ptas/pta-1/activities')
+      .filter((url) => url.pathname === '/api/v1/ptas/pta-1/activities/')
   expect(activityRequests().some((url) => !url.searchParams.has('agent'))).toBe(
     true,
   )

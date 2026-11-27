@@ -89,7 +89,7 @@ def test_planning_projections_are_complete_filtered_and_internal(planning):
         "approved_allocation": "0",
     }
     assert row["project_name"] == project["name"]
-    path = f"/api/v1/ptas/{item['pta_id']}/activities"
+    path = f"/api/v1/ptas/{item['pta_id']}/activities/"
     result = planning["agent"].get(path)
     assert result.status_code == 200, result.text
     detail = result.json()["data"][0]

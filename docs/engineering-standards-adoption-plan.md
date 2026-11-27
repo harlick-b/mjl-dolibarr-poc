@@ -3,8 +3,9 @@
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
-Partner-Activity-documents, Partner-PTA-export and Assignment-Agents Step 6
-slices are complete. The remaining resources stay in Steps 6–7.
+Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
+PTA-Activity-collection Step 6 slices are complete. The remaining resources stay
+in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -653,6 +654,61 @@ source uses the new contract but its isolated database/mail journey was not run.
 Independent standards and specification reviewers found stale browser contracts,
 test ownership, local-error and guide inconsistencies. After correction, the same
 reviewers cleared the candidate with no remaining finding.
+
+### PTA Activity collection resource contract
+
+This slice covers the internal Activity collection beneath one annual PTA and its
+active Planning-page consumer. It does not move Activity detail, creation or edit,
+submissions, revisions, amendments, transfers, withdrawals, assignments,
+documents, exports or execution workflows, and it does not change the Activity
+page design.
+
+`GET /api/v1/ptas/{identifier}/activities/` now has dedicated
+`webapi/pta_activities.py`, `query/pta_activities.py` and
+`serializers/pta_activities.py` owners. The query preserves current Activity
+visibility, private initial Draft concealment, normalized search, state and
+review filters, active-Agent filtering, date overlap, no-self-review rules,
+newest-created ordering, exact authorized counts and filter-bound cursors.
+
+The Planning page uses `ApiUrls.ptaActivities`, `RestClient.list` and
+`usePTAActivities`. The hook preserves the existing Planning Query scope, access
+error handling and page-local cursor. It also owns the complete calendar read,
+which keeps the same filters across pages and rejects cross-origin, wrong-resource,
+repeated or inconsistent pagination. The table, calendar, filters, labels and
+other visual structure are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run pytest tests/webapi/pta_activities/test_contract.py -q
+# Red: canonical resource absent; green: 1 passed
+docker compose --env-file /tmp/mjl-partner-profile-review.env -p mjl-pta-activities-review -f compose.rebuild.yaml run --rm --build backend sh -lc 'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q tests/webapi/pta_activities tests/planning/test_activity_briefs.py::test_initial_drafts_are_visible_only_to_creator_and_assigned_agents tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface'
+# 6 passed, 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- --run src/hooks/usePTAActivities.test.jsx src/hooks/usePTAActivities.calendar.test.js
+# 3 passed
+cd frontend && npm run test:unit -- --run src/features/planning/pages/planning.test.jsx -t 'annual plan stays|whole-PTA planning counts|Supervisor starts|Agent filter from the URL'
+# 4 passed, 75 skipped by the focused name filter
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run ruff check app/query/pta_activities.py app/serializers/pta_activities.py app/webapi/pta_activities.py app/webapi/__init__.py app/planning/routes.py tests/webapi/pta_activities tests/planning/test_planning.py tests/planning/test_activity_briefs.py tests/planning/test_amendments.py tests/planning/test_catalog_editing.py tests/planning/test_transfers.py tests/planning/test_withdrawals.py tests/reports/test_annual_export.py
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run ruff format --check app/query/pta_activities.py app/serializers/pta_activities.py app/webapi/pta_activities.py app/webapi/__init__.py app/planning/routes.py tests/webapi/pta_activities tests/planning/test_planning.py tests/planning/test_activity_briefs.py tests/planning/test_amendments.py tests/planning/test_catalog_editing.py tests/planning/test_transfers.py tests/planning/test_withdrawals.py tests/reports/test_annual_export.py
+cd backend && UV_CACHE_DIR=/tmp/mjl-uv-cache uv run mypy AppMain app
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePTAActivities.js src/hooks/usePTAActivities.test.jsx src/hooks/usePTAActivities.calendar.test.js src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/auth/page-loading.spec.js e2e/planning/planning-design.spec.js e2e/planning/planning.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePTAActivities.js src/hooks/usePTAActivities.test.jsx src/hooks/usePTAActivities.calendar.test.js src/features/planning/pages/PlanningView.jsx src/features/planning/pages/planning.test.jsx e2e/auth/page-loading.spec.js e2e/planning/planning-design.spec.js e2e/planning/planning.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+cd frontend && npm run build
+# Static checks, typing and build passed; build retains the existing large-chunk warning
+```
+
+An initial seven-case PostgreSQL selection passed the resource, private-Draft and
+OpenAPI checks but the broader role-matrix case exhausted its shared-IP security
+limit during later assignment assertions. The six-case focused rerun above passed;
+the unrelated rate-limited assertion is not reported as a pass.
+
+Independent review found no implementation or specification defect. It identified
+one low evidence-list omission; adding the modified transfer test to both recorded
+Ruff commands corrected it. The reviewer independently reproduced every focused
+check above, including the six-case PostgreSQL run and build, and also passed two
+Planning access-denial cases that verify retained calendar results are cleared.
+The full 79-test Planning file and browser journey were not rerun. Re-review of the
+documentation correction cleared the prior low finding with no remaining finding.
 
 ### PTA Activity Agent options resource contract
 

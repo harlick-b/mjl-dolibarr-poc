@@ -3,10 +3,10 @@ from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import func, or_, select, tuple_
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.dto import ErrorResponse
@@ -27,7 +27,6 @@ from app.planning.core.models import (
     Project,
     Subtask,
 )
-from app.planning.core.presentation import activity_rows
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -38,8 +37,6 @@ from app.planning.core.service import (
     get_activity,
     get_activity_for_command,
     locked_mutation,
-    locked_read,
-    page_rows,
     principal,
     reference,
     require_agent_assignment,
@@ -47,7 +44,6 @@ from app.planning.core.service import (
     snapshot_projection,
     structural_content,
     validate_draft,
-    visible_activity_condition,
 )
 from app.planning.core.task_hierarchy import percentage
 from app.planning.notifications.assignment_notifications import (
@@ -391,21 +387,6 @@ class TransferOutput(Input):
     source_pta: TransferSourceOutput
     target_year: int
     current_revision_id: str
-
-
-class ActivityListItem(Input):
-    planned_start: str | None
-    planned_end: str | None
-    state: str
-    operation_count: int
-    agents: list[str]
-    revision_number: int | None
-    id: str
-    reference: str
-    name: str
-    allocation: str | None
-    approved_revision_id: str | None
-    review_action: Literal["prevalidate", "approve"] | None
 
 
 class ActivityOutput(Input):
@@ -888,193 +869,6 @@ def create_activity(
                 deliver_assignment_notification, auth, notification_id
             )
         return created(request, f"/api/v1/activities/{item.id}", result)
-
-
-@router.get(
-    "/ptas/{identifier}/activities", response_model=ListOutput[ActivityListItem]
-)
-def activities(
-    identifier: str,
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-    q: Annotated[str, Query(max_length=200)] = "",
-    state: Literal[
-        "",
-        "draft",
-        "amendment_draft",
-        "submitted",
-        "prevalidated",
-        "returned_supervisor",
-        "returned_validator",
-        "approved",
-        "withdrawn",
-        "closed",
-        "returned",
-    ] = "",
-    review: Literal["", "mine"] = "",
-    agent: UUID | None = None,
-    period_from: Annotated[date | None, Query(alias="from")] = None,
-    period_to: Annotated[date | None, Query(alias="to")] = None,
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(db, auth, evidence(request, auth)[0])
-        pta = db.get(AnnualPTA, identifier)
-        if not pta or pta.context_id != CONTEXT:
-            raise AuthError(404, "pta_not_found")
-        limit, token = args
-        q = q.strip()
-        if period_from and period_to and period_from > period_to:
-            raise AuthError(422, "period_invalid")
-        filters = {
-            key: value
-            for key, value in {
-                "q": q,
-                "state": state,
-                "review": review,
-                "agent": str(agent) if agent else "",
-                "from": period_from.isoformat() if period_from else "",
-                "to": period_to.isoformat() if period_to else "",
-            }.items()
-            if value
-        }
-        scope = fingerprint({"pta": pta.id, **filters})
-        cursor = Cursor(auth, "pta-activities", scope, limit)
-        marker, direction = cursor.decode(token)
-        base = [Activity.pta_id == pta.id, visible_activity_condition(actor.id)]
-        if q:
-            pattern = (
-                "%"
-                + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                + "%"
-            )
-            base.append(
-                or_(Activity.name.ilike(pattern), Activity.reference.ilike(pattern))
-            )
-        if state == "returned":
-            base.append(
-                Activity.state.in_(("returned_supervisor", "returned_validator"))
-            )
-        elif state:
-            base.append(Activity.state == state)
-        if review == "mine":
-            if actor.role == "AGENT_VERIFICATEUR":
-                base.extend(
-                    [
-                        Activity.state == "submitted",
-                        ~select(ActivityContributor.id)
-                        .where(
-                            ActivityContributor.activity_id == Activity.id,
-                            ActivityContributor.user_id == actor.id,
-                            ActivityContributor.kind == "content",
-                        )
-                        .exists(),
-                    ]
-                )
-            elif actor.role == "VALIDATEUR_DEFINITIF":
-                base.extend(
-                    [
-                        Activity.state == "prevalidated",
-                        ~select(ActivityContributor.id)
-                        .where(
-                            ActivityContributor.activity_id == Activity.id,
-                            ActivityContributor.user_id == actor.id,
-                            ActivityContributor.kind == "content",
-                        )
-                        .exists(),
-                        ~select(ActivityRevisionDecision.id)
-                        .where(
-                            ActivityRevisionDecision.revision_id
-                            == Activity.current_revision_id,
-                            ActivityRevisionDecision.stage == "supervisor",
-                            ActivityRevisionDecision.outcome == "prevalidated",
-                            ActivityRevisionDecision.actor_id == actor.id,
-                        )
-                        .exists(),
-                    ]
-                )
-            else:
-                raise AuthError(403, "role_forbidden")
-        if agent:
-            base.append(
-                select(ActivityAssignment.id)
-                .where(
-                    ActivityAssignment.activity_id == Activity.id,
-                    ActivityAssignment.agent_id == str(agent),
-                    ActivityAssignment.ended_at.is_(None),
-                )
-                .exists()
-            )
-        if period_from:
-            base.append(Activity.planned_start.is_not(None))
-            base.append(
-                func.coalesce(Activity.planned_end, Activity.planned_start)
-                >= period_from
-            )
-        if period_to:
-            base.append(Activity.planned_start <= period_to)
-        conditions = list(base)
-        if marker:
-            try:
-                marker_created_raw, marker_id_raw = marker.split("|", 1)
-                marker_created = datetime.fromisoformat(marker_created_raw)
-                marker_id = str(UUID(marker_id_raw))
-            except ValueError:
-                raise AuthError(422, "cursor_invalid") from None
-            conditions.append(
-                tuple_(Activity.created_at, Activity.id)
-                < tuple_(marker_created, marker_id)
-                if direction == "next"
-                else tuple_(Activity.created_at, Activity.id)
-                > tuple_(marker_created, marker_id)
-            )
-        order = (
-            (Activity.created_at.desc(), Activity.id.desc())
-            if direction == "next"
-            else (Activity.created_at.asc(), Activity.id.asc())
-        )
-        rows, total = page_rows(
-            db,
-            Activity,
-            tuple(base),
-            tuple(conditions),
-            order,
-            limit,
-        )
-        more = len(rows) > limit
-        rows = rows[:limit]
-        if direction == "previous":
-            rows.reverse()
-        if rows:
-            locked = {
-                row.id: row
-                for row in db.scalars(
-                    select(Activity)
-                    .where(Activity.id.in_([row.id for row in rows]))
-                    .order_by(Activity.id)
-                    .with_for_update(read=True)
-                )
-            }
-            rows = [locked[row.id] for row in rows]
-
-        def link(row: Activity, move: str) -> str:
-            value = cursor.encode(f"{row.created_at.isoformat()}|{row.id}", move)
-            query = urlencode({**filters, "limit": limit, "cursor": value})
-            return f"{auth.policy.origin}/api/v1/ptas/{pta.id}/activities?{query}"
-
-        return {
-            "object": "list",
-            "count": total,
-            "data": activity_rows(db, rows, actor_id=actor.id, actor_role=actor.role),
-            "next": link(rows[-1], "next")
-            if rows and ((direction == "next" and more) or direction == "previous")
-            else None,
-            "previous": link(rows[0], "previous")
-            if rows
-            and ((direction == "previous" and more) or (direction == "next" and marker))
-            else None,
-        }
 
 
 @router.get("/activities/{identifier}", response_model=ActivityDetailOutput)

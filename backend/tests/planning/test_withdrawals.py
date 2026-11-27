@@ -145,7 +145,7 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
     assert final_total.json()["summary"]["approved_allocation"] == "0"
     assert (
         planning["agent"]
-        .get(f"/api/v1/ptas/{approved['pta_id']}/activities")
+        .get(f"/api/v1/ptas/{approved['pta_id']}/activities/")
         .json()["count"]
         == 1
     )
@@ -1422,7 +1422,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
         )
     paths = {
         "context": f"/api/v1/projects/{project_id}/ptas/2027/",
-        "list": f"/api/v1/ptas/{approved['pta_id']}/activities",
+        "list": f"/api/v1/ptas/{approved['pta_id']}/activities/",
         "detail": f"/api/v1/activities/{approved['id']}",
         "history": f"/api/v1/activities/{approved['id']}/revisions",
     }

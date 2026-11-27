@@ -40,7 +40,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
     )
     assert end_only.status_code == 201, end_only.text
     filtered = planning["agent"].get(
-        f"/api/v1/ptas/{draft['pta_id']}/activities?from=2027-01-01"
+        f"/api/v1/ptas/{draft['pta_id']}/activities/?from=2027-01-01"
     )
     assert filtered.status_code == 200, filtered.text
     assert end_only.json()["id"] not in {row["id"] for row in filtered.json()["data"]}
@@ -82,7 +82,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
         {"request_key": str(uuid4()), "name": "Brouillon confidentiel"},
     ).json()
     detail_path = f"/api/v1/activities/{created['id']}"
-    list_path = f"/api/v1/ptas/{created['pta_id']}/activities"
+    list_path = f"/api/v1/ptas/{created['pta_id']}/activities/"
     context_path = f"/api/v1/projects/{project['id']}/ptas/2027/"
 
     assert planning["agent"].get(detail_path).status_code == 200
@@ -812,7 +812,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     assert created.status_code == 201, created.text
     item = created.json()
     assert planning["agent2"].get(f"/api/v1/activities/{item['id']}").status_code == 404
-    listed = planning["agent"].get(f"/api/v1/ptas/{item['pta_id']}/activities").json()
+    listed = planning["agent"].get(f"/api/v1/ptas/{item['pta_id']}/activities/").json()
     assert listed["count"] == 1 and listed["data"][0]["allocation"] is None
     assert listed["data"][0]["planned_end"] is None
     context = (

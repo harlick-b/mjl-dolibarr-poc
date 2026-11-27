@@ -1586,7 +1586,7 @@ def test_m12_http_reads_are_coherent_during_cancellation(planning, resource):
     changed = edit_amendment(planning, opened, operation_type, "Candidat visible")
     paths = {
         "detail": f"/api/v1/activities/{approved['id']}",
-        "list": f"/api/v1/ptas/{approved['pta_id']}/activities",
+        "list": f"/api/v1/ptas/{approved['pta_id']}/activities/",
         "history": f"/api/v1/activities/{approved['id']}/revisions",
         "amendment": (
             f"/api/v1/activities/{approved['id']}/amendments/"

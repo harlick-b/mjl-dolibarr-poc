@@ -3,6 +3,7 @@ import { ApiUrls } from '@/data/ApiUrls'
 import { useProjects } from '@/hooks/useProjects'
 import { useTaskCategories } from '@/hooks/useTaskCategories'
 import { useAssignmentAgents } from '@/hooks/useAssignmentAgents'
+import { usePTAActivities } from '@/hooks/usePTAActivities'
 import {
   activityHistoryPath,
   useActivityHistory,
@@ -11,7 +12,6 @@ import { PTAModal } from '../components/PTAModal'
 import { ActivityBriefModal } from '../components/ActivityBriefModal'
 import { StatusBadge } from '@/shared/ui/StatusBadge'
 import { strings as ptaStrings } from '@/locales/fr/PTAModal'
-import { readCalendar } from '../lib/calendar'
 import { PlanningActivities } from '../components/PlanningActivities'
 import { PlanningSummary } from '../components/PlanningSummary'
 import { ActivityTimeline } from '@/features/audit/ActivityTimeline'
@@ -385,12 +385,6 @@ function Workspace({ screen, session, onDenied }) {
   )
   const effectiveState = reviewMine ? reviewerState : search.state
   const effectiveAgent = search.agent
-  const activityFilters = {
-    ...search,
-    state: effectiveState,
-    review: reviewMine ? 'mine' : '',
-    agent: effectiveAgent,
-  }
   const displayedActivityFilters = {
     ...search,
     state: search.state || '',
@@ -410,37 +404,19 @@ function Workspace({ screen, session, onDenied }) {
     activityPageScope,
     '',
   )
-  const list = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      [
-        'activities',
-        context.data?.pta?.id,
-        calendarView ? 'calendar' : activityCursor,
-        search.q,
-        effectiveState,
-        reviewMine,
-        effectiveAgent,
-        search.from,
-        search.to,
-      ],
-      `/ptas/${context.data?.pta?.id}/activities?${new URLSearchParams({
-        ...(activityCursor ? { cursor: activityCursor } : {}),
-        ...(search.q ? { q: search.q } : {}),
-        ...(effectiveState ? { state: effectiveState } : {}),
-        ...(reviewMine ? { review: 'mine' } : {}),
-        ...(effectiveAgent ? { agent: effectiveAgent } : {}),
-        ...(search.from ? { from: search.from } : {}),
-        ...(search.to ? { to: search.to } : {}),
-      })}`,
-      onDenied,
-      calendarView
-        ? (signal) =>
-            readCalendar(api, context.data.pta.id, activityFilters, signal)
-        : undefined,
-    ),
-    enabled: screen === 'pta' && Boolean(context.data?.pta?.id),
+  const list = usePTAActivities({
+    userId: user.id,
+    ptaId: context.data?.pta?.id,
+    cursor: activityCursor,
+    q: search.q,
+    state: effectiveState,
+    reviewMine,
+    agent: effectiveAgent,
+    from: search.from,
+    to: search.to,
+    calendar: calendarView,
+    enabled: screen === 'pta',
+    onDenied,
   })
   const taskCategories = useTaskCategories({
     userId: user.id,
@@ -592,7 +568,7 @@ function Workspace({ screen, session, onDenied }) {
           onProjectPage={(link) => setCursor('project', link, '/projects/')}
           onActivityPage={(link) =>
             setActivityCursor(
-              cursorFrom(link, `/ptas/${context.data?.pta?.id}/activities`),
+              cursorFrom(link, `/ptas/${context.data?.pta?.id}/activities/`),
             )
           }
           resetActivityPage={() => setActivityCursor('')}

@@ -117,7 +117,7 @@ test('PTA waits for its activities after context arrives instead of claiming it 
         pta: { id: 'pta' },
         allowed_actions: [],
       }
-    if (path === '/api/v1/ptas/pta/activities')
+    if (path === '/api/v1/ptas/pta/activities/')
       await new Promise((resolve) => {
         releaseActivities = resolve
       })

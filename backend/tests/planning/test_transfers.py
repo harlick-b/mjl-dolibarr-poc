@@ -957,7 +957,7 @@ def test_transfer_activation_and_public_annual_reads_are_coherent(
     ).json()
     paths = {
         "context": f"/api/v1/projects/{approved['project_id']}/ptas/2027/",
-        "list": f"/api/v1/ptas/{approved['pta_id']}/activities",
+        "list": f"/api/v1/ptas/{approved['pta_id']}/activities/",
     }
     reader = TestClient(planning["admin"].app, base_url="http://localhost")
     writer = TestClient(planning["admin"].app, base_url="http://localhost")

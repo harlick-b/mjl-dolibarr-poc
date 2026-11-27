@@ -153,7 +153,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
         allowed_actions: ['read', 'create_activity'],
         approved_plan: { activity_count: 0, allocation: '0' },
       }
-    else if (path === '/api/v1/ptas/pta-1/activities')
+    else if (path === '/api/v1/ptas/pta-1/activities/')
       json = {
         ...empty,
         count: 1,

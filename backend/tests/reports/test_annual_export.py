@@ -366,7 +366,7 @@ def test_current_pta_csv_is_complete_beyond_ui_page_and_refuses_over_bound(
         operation_type,
         "Deuxième activité synthétique",
     )
-    page = planning["agent"].get(f"/api/v1/ptas/{first['pta_id']}/activities?limit=1")
+    page = planning["agent"].get(f"/api/v1/ptas/{first['pta_id']}/activities/?limit=1")
     assert page.status_code == 200, page.text
     assert page.json()["count"] == 2
     assert len(page.json()["data"]) == 1

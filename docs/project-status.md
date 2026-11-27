@@ -6,6 +6,28 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## PTA Activity collection standards slice — 2026-11-27
+
+The internal annual-plan Activity list now uses the canonical
+`GET /api/v1/ptas/{pta_id}/activities/` resource through a dedicated API router,
+scoped query and serializers. The Planning page reads the collection through
+`ApiUrls`, the Axios-backed `RestClient` and a dedicated Query hook. The hook also
+owns the existing complete-calendar read and rejects inconsistent or untrusted
+pagination links.
+
+Business behavior and design are unchanged. Search, state, review, Agent and date
+filters retain their existing meaning; private initial Draft visibility,
+no-self-review rules, newest-first ordering, exact counts and cursor scope remain
+server-enforced. The table and calendar retain their current presentation and
+page-local cursor behavior.
+
+Six focused PostgreSQL-backed resource, private-Draft and OpenAPI checks, three
+hook/calendar checks, four Planning-page interactions, static checks, typing and
+the production build passed. One broader adjacent role-matrix run reached its
+existing shared-IP rate limit after the new list read passed; it is recorded as a
+verification gap rather than as evidence for this slice. Exact commands and the
+independent review result are in the adoption plan.
+
 ## PTA Activity Agent options standards slice — 2026-11-27
 
 The Agent choices used by the internal PTA Activity filter now read the canonical
