@@ -2,8 +2,9 @@
 
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
-Partner-Activities, Partner-Activity-detail and Partner-Activity-Fiche Step 6
-slices are complete. The remaining resources stay in Steps 6–7.
+Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
+Partner-Activity-documents Step 6 slices are complete. The remaining resources
+stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -1110,6 +1111,70 @@ Partner portal page file and cleared both gaps. The standards reviewer reran the
 16 hook/page checks, backend contract, Ruff, strict mypy, ESLint, Prettier and
 diff validation, then cleared all three medium findings and the corrected
 `ApiUrls` ownership wording. No blocking, medium or low review finding remains.
+
+### Partner Activity documents resource contract
+
+This slice covers only the Partner portal's shared-document collection, preview
+and download. It does not change internal upload/share/withdrawal workflows, Fiche
+generation, PTA export or the Partner page design.
+
+The canonical collection, preview and download routes now all use trailing
+slashes beneath
+`/api/v1/partner-portal/activities/{activity_id}/documents/`. Dedicated
+`query/partner_activity_documents.py`,
+`controllers/partner_activity_documents.py`,
+`serializers/partner_activity_documents.py` and
+`webapi/partner_activity_documents.py` owners preserve verified Partner scope,
+concealed private/foreign/withdrawn resources, newest-first cursor pagination,
+preview media restrictions, byte immutability and atomic preview/download audit.
+Responses retain their content disposition, no-store, nosniff, sandbox and
+same-origin policies.
+
+The frontend uses `ApiUrls`, `RestClient.list` and `usePartnerDocuments` for the
+collection and centralized protected preview/download URLs for the bytes. The
+existing abort scope still discards late bytes after navigation, offline changes,
+list refreshes, sharing withdrawal or fresh authorization denial. Labels, layout
+and interactions are unchanged. PTA export remains in the legacy Partner router.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/partner_activity_documents/test_contract.py
+# Red: canonical collection absent; green: 1 passed
+cd frontend && npm run test:unit -- src/hooks/usePartnerDocuments.test.jsx
+# Red: hook absent; green within the focused integration run below
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-documents-review run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/webapi/partner_activity_documents/test_contract.py tests/partner_portal/test_partner_documents.py::test_sharing_lifecycle_and_partner_scope tests/partner_portal/test_partner_documents.py::test_visibility_pagination_and_public_contract tests/partner_portal/test_partner_documents.py::test_shared_files_disappear_when_activity_withdrawn tests/partner_portal/test_partner_documents.py::test_sharing_rollback_serialization_and_immutable_bytes'
+# 5 passed, 1 existing Starlette/httpx deprecation warning
+docker compose -f compose.rebuild.yaml --env-file /tmp/mjl-partner-profile-review.env -p mjl-partner-documents-review run --rm --build backend sh -c 'export TEST_DATABASE_URL="$DATABASE_URL"; pytest -q tests/webapi/partner_activity_documents/test_contract.py tests/partner_portal/test_partner_documents.py::test_sharing_lifecycle_and_partner_scope tests/partner_portal/test_partner_documents.py::test_partner_preview_audit_failure_returns_no_bytes tests/partner_portal/test_partner_documents.py::test_visibility_pagination_and_public_contract tests/partner_portal/test_partner_documents.py::test_shared_files_disappear_when_activity_withdrawn tests/partner_portal/test_partner_documents.py::test_sharing_rollback_serialization_and_immutable_bytes'
+# Corrected final candidate: 6 passed, including route-reaching preview audit failure; 1 existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/hooks/usePartnerDocuments.test.jsx src/features/partner-portal/partner-portal.test.jsx src/features/partner-portal/partner-documents.test.jsx src/features/partner-portal/partner-export.test.jsx
+# Corrected final candidate: 32 passed, including identical-list refresh cancellation and scoped 404 denial
+cd backend && .venv/bin/mypy AppMain app
+# 127 source files passed
+cd frontend && npm run build
+# Passed; retains the existing large-chunk warning
+cd frontend && MJL_PLAYWRIGHT_PORT=4203 npm run test:e2e -- e2e/partner-portal/partner-portal.spec.js
+# First sandboxed server start failed; initial and corrected authorized local runs each passed 1 controlled journey
+cd backend && .venv/bin/ruff check app/controllers/partner_activity_documents.py app/query/partner_activity_documents.py app/serializers/partner_activity_documents.py app/webapi/partner_activity_documents.py app/webapi/__init__.py app/partner_portal/routes.py tests/webapi/partner_activity_documents tests/partner_portal/test_partner_documents.py
+cd backend && .venv/bin/ruff format --check app/controllers/partner_activity_documents.py app/query/partner_activity_documents.py app/serializers/partner_activity_documents.py app/webapi/partner_activity_documents.py app/webapi/__init__.py app/partner_portal/routes.py tests/webapi/partner_activity_documents tests/partner_portal/test_partner_documents.py
+cd frontend && npx eslint src/data/ApiUrls.js src/hooks/usePartnerDocuments.js src/hooks/usePartnerDocuments.test.jsx src/features/partner-portal/PartnerDocuments.jsx src/features/partner-portal/partner-documents.test.jsx e2e/partner-portal/partner-portal.spec.js
+cd frontend && npx prettier --check src/data/ApiUrls.js src/hooks/usePartnerDocuments.js src/hooks/usePartnerDocuments.test.jsx src/features/partner-portal/PartnerDocuments.jsx src/features/partner-portal/partner-documents.test.jsx e2e/partner-portal/partner-portal.spec.js ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+git diff --check
+# Final static, type, format and diff checks passed
+```
+
+Independent review found that a structurally identical successful list refresh
+could retain its Query data reference and fail to cancel pending bytes, collection
+404 did not report its scoped cache key, touched item actions still lacked canonical
+trailing slashes, and Partner audit-failure delivery lacked direct evidence. The
+correction resets delivery scope synchronously whenever the list request settles,
+passes the exact denial key for 401/403/404, canonicalizes and tests both item
+actions, and proves an audit insertion failure returns JSON 503 without bytes or a
+delivery audit. Both independent reviewers inspected the correction, reran the
+focused OpenAPI and hook/document checks plus relevant static checks, and reported
+no remaining blocking, medium or low finding. They inspected but did not recreate
+the broader PostgreSQL, complete frontend, browser, build or mypy evidence. Review
+is not user acceptance or production readiness.
 
 ### Partner Activity Fiche resource contract
 

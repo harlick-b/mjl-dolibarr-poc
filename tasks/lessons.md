@@ -126,7 +126,9 @@ implementation boundaries; [README](../README.md) owns setup.
 - Protected media uses the authenticated REST client, not an unguarded element URL.
   Abort obsolete requests, reject late results and revoke object URLs on close or
   access loss. A successful refreshed list that removes a file also revokes its
-  pending bytes and preview.
+  pending bytes and preview. Reset its delivery scope on every list-request
+  settlement before Query accepts the result; structural sharing may preserve the
+  same data reference for an identical refresh.
 - Preserve failure conditions in recovery tests. Retry failed logout after
   cross-tab CSRF rotation on the same mounted page; reloading first can hide the
   stale-state defect. Test reload persistence separately.

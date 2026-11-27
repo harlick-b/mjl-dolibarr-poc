@@ -153,7 +153,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
         },
       })
     if (
-      path === '/api/v1/partner-portal/activities/activity-1/documents' &&
+      path === '/api/v1/partner-portal/activities/activity-1/documents/' &&
       method === 'GET'
     )
       return route.fulfill({
@@ -168,9 +168,9 @@ test('Partner reads public portfolio facts and protected downloads without inter
       })
     if (
       (path ===
-        '/api/v1/partner-portal/activities/activity-1/documents/file-1/preview' ||
+        '/api/v1/partner-portal/activities/activity-1/documents/file-1/preview/' ||
         path ===
-          '/api/v1/partner-portal/activities/activity-1/documents/file-1/download') &&
+          '/api/v1/partner-portal/activities/activity-1/documents/file-1/download/') &&
       method === 'GET'
     )
       return route.fulfill({

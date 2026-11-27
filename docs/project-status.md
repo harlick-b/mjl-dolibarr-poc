@@ -6,6 +6,28 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Partner Activity documents standards slice — 2026-11-27
+
+The Partner portal shared-document collection now reads the canonical
+`GET /api/v1/partner-portal/activities/{activity_id}/documents/` resource through
+a dedicated scoped query, serializer and API router. Dedicated controller reads
+retain the protected preview and download item routes. The portal uses centralized
+API URLs, `RestClient.list` and a Query hook.
+
+Business behavior and design are unchanged. Only the verified Partner that owns
+an approved, non-withdrawn Activity may see files explicitly shared by a
+Validator. Private, foreign, unshared and withdrawn files remain concealed.
+Preview remains limited to JPEG/PNG, every byte read remains audited, and response
+headers retain the existing download and browser-isolation protections. Pending
+bytes are still discarded when scope or authorization changes.
+
+Six focused PostgreSQL-backed resource and document lifecycle checks passed,
+including scope, pagination, withdrawal, audit/security headers, audit failure and
+the concurrent unshare/read case. Thirty-two frontend Partner hook/page/document/export checks and
+the controlled desktop/mobile Partner journey passed. Exact commands and final
+independent review results are recorded in the adoption plan. PTA export is the
+last resource remaining in the legacy Partner router.
+
 ## Partner Activity Fiche standards slice — 2026-11-27
 
 The Partner portal Activity Fiche PDF now runs through a dedicated transaction

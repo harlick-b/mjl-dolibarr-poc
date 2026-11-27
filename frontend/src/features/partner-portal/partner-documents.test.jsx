@@ -112,7 +112,7 @@ function portalFixture(binary) {
   const reply = (body) => Promise.resolve(new Response(JSON.stringify(body)))
   return vi.fn((url, options) => {
     const path = String(url)
-    if (path.endsWith('/preview') || path.endsWith('/download'))
+    if (path.endsWith('/preview/') || path.endsWith('/download/'))
       return binary(path, options)
     if (path.includes('/auth/session'))
       return reply({
@@ -169,7 +169,7 @@ function portalFixture(binary) {
         decisions: [],
         finance: null,
       })
-    if (path.includes('/documents?'))
+    if (path.includes('/documents/?'))
       return reply(
         list([
           { id: 'file', name: 'photo.png', media_type: 'image/png', size: 12 },
@@ -322,7 +322,7 @@ test('a list refresh that removes sharing discards pending download bytes', asyn
   vi.stubGlobal(
     'fetch',
     vi.fn((url, options) => {
-      if (!shared && String(url).includes('/documents?'))
+      if (!shared && String(url).includes('/documents/?'))
         return Promise.resolve(new Response(JSON.stringify(list([]))))
       return fixture(url, options)
     }),
@@ -348,6 +348,43 @@ test('a list refresh that removes sharing discards pending download bytes', asyn
   expect(urls.createObjectURL).not.toHaveBeenCalled()
 })
 
+test('an identical list refresh still discards pending download bytes', async () => {
+  const urls = preparePreview()
+  let resolveDownload
+  let listReads = 0
+  const fixture = portalFixture(
+    () =>
+      new Promise((resolve) => {
+        resolveDownload = resolve
+      }),
+  )
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url, options) => {
+      if (String(url).includes('/documents/?')) listReads += 1
+      return fixture(url, options)
+    }),
+  )
+  const router = makeRouter(
+    createMemoryHistory({ initialEntries: ['/partner?activity=activity'] }),
+  )
+  render(<App router={router} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Télécharger' }))
+  await waitFor(() => expect(resolveDownload).toBeTypeOf('function'))
+  await act(async () =>
+    router.options.context.queryClient.invalidateQueries({
+      queryKey: ['partner-portal', 'reader', 'documents'],
+    }),
+  )
+  expect(listReads).toBe(2)
+  await act(async () =>
+    resolveDownload(
+      new Response('late', { headers: { 'Content-Type': 'image/png' } }),
+    ),
+  )
+  expect(urls.createObjectURL).not.toHaveBeenCalled()
+})
+
 test('fresh authorization denial discards pending shared-file bytes', async () => {
   const urls = preparePreview()
   let resolveDownload
@@ -361,7 +398,7 @@ test('fresh authorization denial discards pending shared-file bytes', async () =
   vi.stubGlobal(
     'fetch',
     vi.fn((url, options) => {
-      if (denied && String(url).includes('/documents?'))
+      if (denied && String(url).includes('/documents/?'))
         return Promise.resolve(new Response('{}', { status: 403 }))
       return fixture(url, options)
     }),
@@ -381,6 +418,15 @@ test('fresh authorization denial discards pending shared-file bytes', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Ce document est indisponible ou son partage a été arrêté.',
   )
+  expect(
+    router.options.context.queryClient.getQueryData([
+      'partner-portal',
+      'reader',
+      'documents',
+      'activity',
+      '',
+    ]),
+  ).toBeNull()
   await act(async () =>
     resolveDownload(
       new Response('late', { headers: { 'Content-Type': 'image/png' } }),
@@ -395,7 +441,7 @@ test('shared-document pagination stays local and rejects foreign links', async (
     'fetch',
     vi.fn((url, options) => {
       const path = String(url)
-      if (path.includes('/documents?')) {
+      if (path.includes('/documents/?')) {
         const second = path.includes('cursor=second')
         return Promise.resolve(
           new Response(
@@ -410,8 +456,8 @@ test('shared-document pagination stays local and rejects foreign links', async (
               ]),
               count: 2,
               next: second
-                ? 'https://foreign.example/api/v1/partner-portal/activities/activity/documents?cursor=bad'
-                : `${window.location.origin}/api/v1/partner-portal/activities/activity/documents?limit=60&cursor=second`,
+                ? 'https://foreign.example/api/v1/partner-portal/activities/activity/documents/?cursor=bad'
+                : `${window.location.origin}/api/v1/partner-portal/activities/activity/documents/?limit=60&cursor=second`,
             }),
           ),
         )

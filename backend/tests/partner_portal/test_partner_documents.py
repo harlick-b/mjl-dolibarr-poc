@@ -16,6 +16,11 @@ def share(client, activity_id, document_id, shared=True, version=0):
 
 
 def test_sharing_lifecycle_and_partner_scope(planning, auth_env):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.auth.models import Audit
+
     partner, operation, project = references(planning)
     activity = approve_in_project(planning, project, operation)
     document = upload(planning["agent"], activity["id"]).json()
@@ -46,6 +51,23 @@ def test_sharing_lifecycle_and_partner_scope(planning, auth_env):
             assert response.status_code == 200, response.text
             assert response.content == png()
             assert response.headers["cache-control"] == "no-store"
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert response.headers["content-security-policy"] == (
+                "default-src 'none'; sandbox"
+            )
+            assert response.headers["cross-origin-resource-policy"] == "same-origin"
+            assert response.headers["content-disposition"].startswith(
+                "attachment;" if action == "download" else "inline;"
+            )
+        with Session(planning["auth"].engine) as db:
+            assert set(
+                db.scalars(
+                    select(Audit.action).where(
+                        Audit.target == document["id"],
+                        Audit.action.in_(("document.download", "document.preview")),
+                    )
+                )
+            ) == {"document.download", "document.preview"}
         assert (
             share(
                 planning["validator"], activity["id"], document["id"], False
@@ -81,6 +103,54 @@ def test_sharing_lifecycle_and_partner_scope(planning, auth_env):
         assert portal.get(path).json()["data"] == []
         assert portal.get(f"{path}/{document['id']}/preview").status_code == 404
         assert portal.get(f"{path}/{replacement['id']}/download").status_code == 404
+
+
+def test_partner_preview_audit_failure_returns_no_bytes(planning, auth_env):
+    from sqlalchemy import event, select
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    from app.auth.models import Audit
+
+    partner, operation, project = references(planning)
+    activity = approve_in_project(planning, project, operation)
+    document = upload(planning["agent"], activity["id"]).json()
+    assert (
+        share(planning["validator"], activity["id"], document["id"]).status_code == 200
+    )
+    with ExitStack() as stack:
+        portal, _, _ = invite_partner(
+            planning,
+            auth_env,
+            stack,
+            partner["id"],
+            "preview-audit-failure@example.test",
+        )
+
+        def reject(_connection, _cursor, statement, parameters, _context, _many):
+            if "INSERT INTO auth_audit" in statement and "document.preview" in str(
+                parameters
+            ):
+                raise OperationalError(statement, parameters, Exception("synthetic"))
+
+        event.listen(planning["auth"].engine, "before_cursor_execute", reject)
+        try:
+            failed = portal.get(
+                f"/api/v1/partner-portal/activities/{activity['id']}/documents/"
+                f"{document['id']}/preview/"
+            )
+        finally:
+            event.remove(planning["auth"].engine, "before_cursor_execute", reject)
+        assert failed.status_code == 503
+        assert failed.headers["content-type"].startswith("application/json")
+        assert failed.content != png()
+        with Session(planning["auth"].engine) as db:
+            assert not db.scalar(
+                select(Audit.id).where(
+                    Audit.action == "document.preview",
+                    Audit.target == document["id"],
+                )
+            )
 
 
 def test_visibility_pagination_and_public_contract(planning, auth_env):
@@ -156,7 +226,8 @@ def test_visibility_pagination_and_public_contract(planning, auth_env):
         schema = portal.get("/openapi.json").json()
         for suffix in ("download", "preview"):
             route = schema["paths"][
-                f"/api/v1/partner-portal/activities/{{activity_id}}/documents/{{document_id}}/{suffix}"
+                f"/api/v1/partner-portal/activities/{{activity_id}}/documents/"
+                f"{{document_id}}/{suffix}/"
             ]["get"]
             assert "application/json" not in route["responses"]["200"]["content"]
             assert route["security"]
