@@ -6,6 +6,25 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity additional-funding standards slice — 2026-11-30
+
+Agents now submit and cancel additional-funding requests through canonical
+trailing-slash resources; Supervisors and final Validators use the same resource
+family for distinct review stages. Collection, detail, submission, decisions and
+cancellation have dedicated serializer, transaction-controller, query and route
+owners. The Execution page builds these paths through `ApiUrls`.
+
+Business behavior and visible design are unchanged. The server still calculates
+the exact positive XOF increment from the approved revision, retains every
+outstanding obligation, enforces the financial freeze and reviewer exclusions,
+and records decisions, audit and durable notifications atomically. Every creation
+response points to the canonical request detail; collection projection batches
+decision and actor reads, and routes alone schedule post-commit delivery.
+
+Focused PostgreSQL funding and rollback checks, the canonical contract, all 56
+Execution-page checks, static typing and the production build passed. Exact
+commands and the independent review result are recorded in the adoption plan.
+
 ## Activity disbursement standards slice — 2026-11-30
 
 Agents now submit and cancel disbursement requests through canonical

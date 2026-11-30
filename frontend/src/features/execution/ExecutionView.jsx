@@ -404,7 +404,7 @@ function ExecutionWorkspace({
       session.user.id,
       ['funding', params.activityId, cursors.funding],
       cursorPath(
-        `/activities/${params.activityId}/funding-requests`,
+        ApiUrls.activityFundingRequests(params.activityId),
         cursors.funding,
       ),
       onDenied,
@@ -786,7 +786,9 @@ function ExecutionWorkspace({
           moveCursor(
             'funding',
             link,
-            `/activities/${params.activityId}/funding-requests`,
+            cursorResourcePath(
+              ApiUrls.activityFundingRequests(params.activityId),
+            ),
           )
         }
         onFinancePage={(link) =>
@@ -3098,10 +3100,13 @@ function FundingSection({
           <Button
             disabled={pending || !currentSnapshot}
             onClick={async () => {
-              const submitted = await mutate('/funding-requests', {
-                expected_version: result.activity_version,
-                expected_approved_revision_id: result.approved_revision_id,
-              })
+              const submitted = await mutate(
+                ApiUrls.activityFundingRequests(detail.id),
+                {
+                  expected_version: result.activity_version,
+                  expected_approved_revision_id: result.approved_revision_id,
+                },
+              )
               if (submitted !== false) onCancel()
             }}
           >
@@ -3147,7 +3152,9 @@ function FundingRequest({
   )
   const send = async (action) => {
     const result = await mutate(
-      `/funding-requests/${row.id}/${action === 'cancel' ? 'cancellation' : 'decisions'}`,
+      action === 'cancel'
+        ? ApiUrls.activityFundingCancellation(row.activity_id, row.id)
+        : ApiUrls.activityFundingDecisions(row.activity_id, row.id),
       {
         expected_version: editVersion,
         ...(action === 'cancel'

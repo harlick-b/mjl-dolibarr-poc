@@ -119,7 +119,7 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
         "expected_approved_revision_id": current["approved_revision_id"],
     }
     for suffix, extra in [
-        ("/funding-requests", {}),
+        ("/funding-requests/", {}),
         ("/disbursement-requests/", {}),
         ("/zero-spending-declarations", {"reason": "No expense"}),
     ]:

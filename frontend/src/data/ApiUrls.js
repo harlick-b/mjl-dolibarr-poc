@@ -40,6 +40,14 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/${encodeURIComponent(requestId)}/decisions/`,
   activityDisbursementCancellation: (activityId, requestId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/${encodeURIComponent(requestId)}/cancellation/`,
+  activityFundingRequests: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/funding-requests/`,
+  activityFundingRequest: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/funding-requests/${encodeURIComponent(requestId)}/`,
+  activityFundingDecisions: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/funding-requests/${encodeURIComponent(requestId)}/decisions/`,
+  activityFundingCancellation: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/funding-requests/${encodeURIComponent(requestId)}/cancellation/`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>

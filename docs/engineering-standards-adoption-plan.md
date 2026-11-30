@@ -11,6 +11,68 @@ Activity-execution-history and Activity-disbursement Step 6 slices, plus the
 PTA-execution collection and its Agent options, are complete. The remaining
 resources stay in Steps 6–7.
 
+### Activity additional-funding contract — 2026-11-30
+
+This slice moves the complete existing additional-funding resource to dedicated
+serializer, transaction-controller, query and route owners. Collection, detail,
+submission, two-stage decisions and cancellation now use canonical trailing-slash
+resources. Every `201` response identifies the request detail in `Location`, and
+the OpenAPI contract publishes that header. The Execution page builds collection
+and mutation paths through `ApiUrls` and retains the existing Axios/Query flow.
+
+The move preserves the server-calculated positive funding increment, outstanding
+obligations, financial freeze checks, exact XOF, assignment and role isolation,
+reviewer exclusions, distinct review stages, immutable decisions, atomic audit
+and durable notifications. Routes schedule notification delivery after the
+controller transaction. Collection projection batches page decisions and actor
+names. No state, visible wording, interaction or business rule changed.
+
+Focused disposable-PostgreSQL verification passed the forecast-increase journey,
+available-reviewer notifications, return and cancellation recovery, role/CSRF and
+cursor contract, submission rollback and approval rollback in focused runs of
+1 and 10 checks. The final contract and runtime `Location` rerun passed 5 checks.
+The complete Execution UI file passed 56 checks and the production build
+passed. Ruff, formatting, mypy and `git diff --check` passed on the final candidate.
+The funding amendment fixture initially omitted the already-approved Task weights,
+dates and hierarchy and therefore failed before reaching funding; it now preserves
+those required values and exercises the intended workflow.
+
+Final implementer evidence used disposable PostgreSQL 17 from
+`/tmp/mjl-pta-execution-recheck.yml`, Compose project
+`mjl-funding-standards`, and
+`postgresql+psycopg://mjl:***@127.0.0.1:55439/mjl_test_base` as the source
+database from which the fixture created and removed an isolated database per case:
+
+```text
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_funding.py::test_forecast_increase_requires_separate_exact_funding
+# 1 passed, with the existing Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_funding.py::test_funding_notifications_follow_the_available_reviewer tests/execution/test_funding.py::test_return_cancel_retains_pause_and_requires_fresh_decisions tests/execution/test_funding.py::test_authorization_stale_replay_and_openapi tests/execution/test_funding.py::test_funding_failure_rolls_back_request_version_and_audit tests/execution/test_funding.py::test_funding_approval_rollback_keeps_pause_and_prevalidation
+# 10 passed, with the existing Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/webapi/activity_funding/test_contract.py tests/execution/test_funding.py::test_forecast_increase_requires_separate_exact_funding tests/execution/test_funding.py::test_funding_notifications_follow_the_available_reviewer tests/execution/test_funding.py::test_return_cancel_retains_pause_and_requires_fresh_decisions
+# 5 passed, with the existing Starlette deprecation warning
+cd backend && .venv/bin/ruff check app tests/webapi/activity_funding/test_contract.py tests/execution/test_funding.py tests/planning/test_assignment_access.py
+cd backend && .venv/bin/ruff format --check app tests/webapi/activity_funding/test_contract.py tests/execution/test_funding.py tests/planning/test_assignment_access.py
+cd backend && .venv/bin/mypy app
+# passed; 163 source files
+cd frontend && npm run test:unit -- --run src/features/execution/execution.test.jsx
+# 56 passed
+cd frontend && npm run build
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx
+cd frontend && npx eslint src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx
+git diff --check
+# passed
+```
+
+Independent review found no implementation, business-rule, authorization,
+transaction, pagination, frontend-contract or security defect. The reviewer
+independently reran the OpenAPI contract (1 passed), the complete Execution UI
+file (56 passed), Ruff, formatting, mypy, ESLint, `git diff --check` and the
+production build. The filesystem sandbox did not provide that reviewer with
+`TEST_DATABASE_URL` or Docker access, so the reviewer inspected but did not
+recreate the disposable-PostgreSQL results above. The documentation evidence was
+the only blocking finding; the same reviewer cleared its correction, with no
+blocking finding or verification gap remaining.
+
 ### Activity disbursement contract — 2026-11-30
 
 This slice covers the existing disbursement collection, optional attachment,

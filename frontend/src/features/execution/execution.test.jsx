@@ -539,7 +539,7 @@ test('activity tabs keep one header and preserve the execution sidebar context',
         return new Response(JSON.stringify(execution))
       if (path.endsWith('/activities/activity-1/'))
         return new Response(JSON.stringify(activity))
-      if (path.endsWith('/funding-requests'))
+      if (path.endsWith('/funding-requests/'))
         return new Response('{}', { status: 503 })
       if (path.endsWith('/disbursement-requests/finance-returned/'))
         return new Response(JSON.stringify(historicalRequest))
@@ -1626,7 +1626,7 @@ test.each([
               expires_at: new Date(Date.now() + 60000).toISOString(),
             }),
           )
-        if (path.endsWith('/funding-requests'))
+        if (path.endsWith('/funding-requests/'))
           return new Response(JSON.stringify(funding))
         if (path.endsWith('/activities/activity-1/execution/'))
           return new Response(JSON.stringify(current))
@@ -1691,7 +1691,7 @@ test('a funding row opens only that current request without another read', async
         allowed_actions: ['read'],
       },
     ],
-    next: '/api/v1/activities/activity-1/funding-requests?cursor=older-funding',
+    next: '/api/v1/activities/activity-1/funding-requests/?cursor=older-funding',
     previous: null,
     pending: [],
     allowed_actions: [],
@@ -1778,8 +1778,8 @@ test('a funding row opens only that current request without another read', async
   ).toBeNull()
   expect(fundingReads).toHaveLength(2)
   expect(fundingReads).toEqual([
-    expect.stringMatching(/\/funding-requests$/),
-    expect.stringMatching(/\/funding-requests\?cursor=older-funding$/),
+    expect.stringMatching(/\/funding-requests\/$/),
+    expect.stringMatching(/\/funding-requests\/\?cursor=older-funding$/),
   ])
 })
 
@@ -5236,7 +5236,7 @@ test('a funding review can cancel and keeps a rejected return reason for retry',
           }),
         )
       if (
-        path.endsWith(`/funding-requests/${request.id}/decisions`) &&
+        path.endsWith(`/funding-requests/${request.id}/decisions/`) &&
         options.method === 'POST'
       ) {
         writes.push(JSON.parse(options.body))
@@ -5254,7 +5254,7 @@ test('a funding review can cancel and keeps a rejected return reason for retry',
           status: 201,
         })
       }
-      if (path.endsWith('/funding-requests'))
+      if (path.endsWith('/funding-requests/'))
         return new Response(JSON.stringify(funding))
       if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(current))
@@ -5346,7 +5346,7 @@ test('a reasoned execution correction refreshes funding without a redundant paus
         }
         return new Response(JSON.stringify(current))
       }
-      if (path.endsWith('/funding-requests')) {
+      if (path.endsWith('/funding-requests/')) {
         fundingReads++
         return new Response(
           JSON.stringify({
@@ -5469,7 +5469,7 @@ test.each([503, 403, 404])(
           return new Response(
             JSON.stringify(detail({ started: true, completed: true })),
           )
-        if (path.endsWith('/funding-requests'))
+        if (path.endsWith('/funding-requests/'))
           return failFunding
             ? new Response('{}', { status })
             : new Response(JSON.stringify(funding))

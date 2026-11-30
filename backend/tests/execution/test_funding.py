@@ -17,7 +17,20 @@ def detail(clients, activity):
 def increase(clients, activity, increment=20000):
     opened = open_amendment(clients, detail(clients, activity))
     operations = [
-        {k: row[k] for k in ("id", "name", "type_id", "allocation")}
+        {
+            key: row[key]
+            for key in (
+                "id",
+                "name",
+                "description",
+                "type_id",
+                "allocation",
+                "weight",
+                "planned_start",
+                "planned_end",
+                "subtasks",
+            )
+        }
         for row in opened["tasks"]
     ]
     operations[0]["allocation"] = str(int(operations[0]["allocation"]) + increment)
@@ -57,7 +70,7 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
     activity = approved_execution_activity(planning)
     activity = increase(planning, activity)
     response = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/funding-requests"
+        f"/api/v1/activities/{activity['id']}/funding-requests/"
     )
     assert response.status_code == 200, response.text
     execution = (
@@ -66,7 +79,7 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
     assert execution["pause_reason"] == "funding_required"
     submitted = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/funding-requests",
+        f"/api/v1/activities/{activity['id']}/funding-requests/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -74,16 +87,22 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
     )
     assert submitted.status_code == 201, submitted.text
     request = submitted.json()
+    assert submitted.headers["location"].endswith(
+        f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
+    )
     assert set(request["snapshot"]) == {"old_allocation", "new_allocation"}
     assert request["amount"] == "20000"
     for role, decision in [("supervisor", "prevalidate"), ("validator", "approve")]:
         approved = post(
             planning[role],
-            f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/decisions",
+            f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/decisions/",
             {"expected_version": request["activity_version"], "decision": decision},
         )
         assert approved.status_code == 201, approved.text
         request = approved.json()
+        assert approved.headers["location"].endswith(
+            f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
+        )
     assert request["state"] == "approved"
     execution = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
@@ -92,7 +111,7 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
 
 
 def path(activity):
-    return f"/api/v1/activities/{activity['id']}/funding-requests"
+    return f"/api/v1/activities/{activity['id']}/funding-requests/"
 
 
 def submit(clients, activity):
@@ -106,19 +125,28 @@ def submit(clients, activity):
         },
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    request = response.json()
+    assert response.headers["location"].endswith(
+        f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
+    )
+    return request
 
 
 def decide(clients, activity, request, role, decision, **extra):
-    return post(
+    response = post(
         clients[role],
-        f"{path(activity)}/{request['id']}/decisions",
+        f"{path(activity)}{request['id']}/decisions/",
         {
             "expected_version": request["activity_version"],
             "decision": decision,
             **extra,
         },
     )
+    if response.status_code == 201:
+        assert response.headers["location"].endswith(
+            f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
+        )
+    return response
 
 
 def authorize(clients, activity):
@@ -215,13 +243,17 @@ def test_return_cancel_retains_pause_and_requires_fresh_decisions(planning, rele
     else:
         response = post(
             planning["agent"],
-            f"{path(activity)}/{request['id']}/cancellation",
+            f"{path(activity)}{request['id']}/cancellation/",
             {
                 "expected_version": request["activity_version"],
                 "reason": "Nouvelle demande nécessaire.",
             },
         )
     assert response.status_code == 201, response.text
+    if release == "cancel":
+        assert response.headers["location"].endswith(
+            f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
+        )
     assert execution(planning, activity)["pause_reason"] == "funding_required"
     notice = next(
         row
@@ -351,7 +383,7 @@ def test_authorization_stale_replay_and_openapi(planning):
             planning["agent"].get(path(activity) + f"?limit={limit}").status_code == 422
         )
     schema = planning["agent"].get("/openapi.json").json()
-    route = schema["paths"]["/api/v1/activities/{identifier}/funding-requests"]["post"]
+    route = schema["paths"]["/api/v1/activities/{identifier}/funding-requests/"]["post"]
     assert route["security"]
     assert "201" in route["responses"]
 
@@ -505,7 +537,7 @@ def test_partner_and_changed_contributor_role_cannot_review(planning, auth_env):
         login_existing(reviewer, auth_env.mailbox, "agent@example.test")
         denied = post(
             reviewer,
-            f"{path(activity)}/{request['id']}/decisions",
+            f"{path(activity)}{request['id']}/decisions/",
             {
                 "expected_version": request["activity_version"],
                 "decision": "prevalidate",
@@ -528,7 +560,7 @@ def test_sql_rejects_fabricated_approval_and_changed_basis(planning):
                 row = db.get(FundingRequest, request["id"])
                 setattr(row, field, value)
     assert (
-        planning["agent"].get(f"{path(activity)}/{request['id']}").json()["state"]
+        planning["agent"].get(f"{path(activity)}{request['id']}/").json()["state"]
         == "submitted"
     )
 
