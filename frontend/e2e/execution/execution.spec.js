@@ -123,7 +123,7 @@ test('PTA-7A Agent submits the zero-spending path without payment controls', asy
       return route.fulfill({ json: detail })
     if (
       path.endsWith('/execution/history/') ||
-      path.endsWith('/disbursement-requests') ||
+      path.endsWith('/disbursement-requests/') ||
       path.endsWith('/virement-requests')
     )
       return route.fulfill({ json: empty })
@@ -265,7 +265,7 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
       return route.fulfill({ json: detail() })
     if (
       path.endsWith('/execution/history/') ||
-      path.endsWith('/disbursement-requests') ||
+      path.endsWith('/disbursement-requests/') ||
       path.endsWith('/virement-requests')
     )
       return route.fulfill({ json: empty })
@@ -412,7 +412,7 @@ test('PTA-3A start, spending, completion and correction browser journey', async 
           previous: null,
         },
       })
-    if (path.endsWith('/disbursement-requests'))
+    if (path.endsWith('/disbursement-requests/'))
       return route.fulfill({
         json: {
           object: 'list',
@@ -545,7 +545,7 @@ test('reviewer sees pause, resume and paginated history without mutation control
         },
       })
     }
-    if (url.pathname.endsWith('/disbursement-requests'))
+    if (url.pathname.endsWith('/disbursement-requests/'))
       return route.fulfill({
         json: {
           object: 'list',
@@ -1174,7 +1174,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       })
     }
     if (
-      path.endsWith('/disbursement-requests') &&
+      path.endsWith('/disbursement-requests/') &&
       incoming.method() === 'POST'
     ) {
       if (request?.state === 'returned')
@@ -1230,7 +1230,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       return route.fulfill({ status: 201, json: financial() })
     }
     if (
-      path.endsWith('/disbursement-requests') &&
+      path.endsWith('/disbursement-requests/') &&
       new URL(incoming.url()).searchParams.get('cursor') === 'older'
     )
       return route.fulfill({
@@ -1240,17 +1240,17 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
           data: returnedDisbursement ? [returnedDisbursement] : [],
           next: null,
           previous:
-            'http://127.0.0.1:4173/api/v1/activities/activity-1/disbursement-requests?cursor=newer',
+            'http://127.0.0.1:4173/api/v1/activities/activity-1/disbursement-requests/?cursor=newer',
         },
       })
-    if (path.endsWith('/disbursement-requests'))
+    if (path.endsWith('/disbursement-requests/'))
       return route.fulfill({
         json: {
           object: 'list',
           count: request ? 2 : 0,
           data: request ? [financial()] : [],
           next: request
-            ? 'http://127.0.0.1:4173/api/v1/activities/activity-1/disbursement-requests?cursor=older'
+            ? 'http://127.0.0.1:4173/api/v1/activities/activity-1/disbursement-requests/?cursor=older'
             : null,
           previous: null,
         },

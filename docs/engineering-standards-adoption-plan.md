@@ -7,8 +7,70 @@ Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress, Activity-closure and
-Activity-execution-history Step 6 slices, plus the PTA-execution collection and
-its Agent options, are complete. The remaining resources stay in Steps 6–7.
+Activity-execution-history and Activity-disbursement Step 6 slices, plus the
+PTA-execution collection and its Agent options, are complete. The remaining
+resources stay in Steps 6–7.
+
+### Activity disbursement contract — 2026-11-30
+
+This slice covers the existing disbursement collection, optional attachment,
+detail, attachment download, two-stage decisions and cancellation. It excludes
+funding, virement, reversement, zero-spending declarations, internal files,
+reports and visible design changes.
+
+The six disbursement resources now use canonical trailing-slash paths owned by
+`webapi/activity_disbursements.py`, `query/activity_disbursements.py`,
+`serializers/activity_disbursements.py` and the transaction-owning controller.
+The legacy finance module retains only the shared domain projection and helpers
+still used by adjacent finance resources. The Execution page builds every
+disbursement read and write through `ApiUrls`; its shared financial forms accept
+the canonical decision, cancellation and attachment destinations while untouched
+virement behavior retains its current contract.
+
+The move preserves exact XOF values, approved-revision and Activity-version
+checks, assignment and role isolation, reviewer exclusions, distinct two-stage
+approval, return and cancellation rules, attachment limits, locking, atomic
+audit and notification behavior. No database or response-field change was made.
+Both request-creation variants return `201` with the canonical absolute detail
+resource in `Location`.
+
+Focused evidence on the pre-review candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_disbursements/test_contract.py
+# 1 passed
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_disbursement.py::test_agent_submits_and_distinct_reviewers_authorize_disbursement tests/execution/test_disbursement.py::test_agent_enters_bounded_disbursement_details_and_optional_attachment tests/execution/test_disbursement.py::test_routes_are_scoped_and_openapi_success_contracts_are_typed
+# 3 passed, 1 Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_disbursement.py::test_return_requires_reason_and_approved_request_is_final tests/execution/test_disbursement.py::test_mutation_routes_enforce_roles_and_csrf
+# 2 passed across the corrected focused runs, 1 Starlette deprecation warning per run
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_disbursement.py::test_cancellation_or_return_releases_execution_for_fresh_request
+# 3 passed, 1 Starlette deprecation warning
+cd frontend && npm run test:unit -- --run src/features/execution/execution.test.jsx
+# 56 passed
+cd backend && .venv/bin/ruff check app tests/webapi/activity_disbursements/test_contract.py tests/execution/test_disbursement.py tests/execution/test_funding.py tests/execution/test_weighted_tasks.py tests/planning/test_activity_briefs.py tests/planning/test_assignment_access.py tests/planning/test_planning.py
+cd backend && .venv/bin/ruff format --check app tests/webapi/activity_disbursements/test_contract.py tests/execution/test_disbursement.py tests/execution/test_funding.py tests/execution/test_weighted_tasks.py tests/planning/test_activity_briefs.py tests/planning/test_assignment_access.py tests/planning/test_planning.py
+cd backend && .venv/bin/mypy app
+# passed; 159 source files
+cd frontend && npx prettier --check <touched frontend files> && npx eslint <touched frontend files>
+cd frontend && npm run build
+# passed; existing large-chunk warning
+```
+
+The first release-workflow run exposed an older fixture that omitted mandatory
+progress and then reused the pre-correction spending total. The role-isolation
+fixture also omitted the required request amount, so input validation occurred
+before authorization. Those inputs now represent valid requests and the complete
+release variants and authorization check pass. These fixture corrections do not
+change product behavior.
+
+Independent review found one blocking contract omission: the moved JSON and
+attachment creation routes returned `201` without the required `Location`
+header. Both now use the shared create-response helper, and the two focused
+PostgreSQL workflows assert their canonical trailing-slash detail locations (2
+passed with the existing Starlette deprecation warning). The contract, Ruff,
+formatting, mypy and diff checks also passed after the correction. The same
+reviewer cleared the corrected candidate with no remaining concrete finding or
+verification gap.
 
 ### Activity execution history contract — 2026-11-30
 

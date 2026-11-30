@@ -297,7 +297,7 @@ for (const kind of ['disbursement', 'virement']) {
         return route.fulfill({ json: empty })
       if (
         kind === 'virement' &&
-        path === '/api/v1/activities/activity-1/disbursement-requests' &&
+        path === '/api/v1/activities/activity-1/disbursement-requests/' &&
         method === 'GET'
       )
         return route.fulfill({

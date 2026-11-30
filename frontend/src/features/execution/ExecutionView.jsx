@@ -54,6 +54,10 @@ function cursorPath(path, cursor) {
   return cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path
 }
 
+function cursorResourcePath(apiUrl) {
+  return apiUrl.startsWith('/api/v1') ? apiUrl.slice('/api/v1'.length) : apiUrl
+}
+
 function activeCorrection(request) {
   if (request?.state !== 'returned') return null
   const decision = [...(request.decisions || [])]
@@ -68,7 +72,13 @@ function activeCorrection(request) {
     : null
 }
 
-function submitFinancialRequest(mutate, path, body, file) {
+function submitFinancialRequest(
+  mutate,
+  path,
+  body,
+  file,
+  attachmentPath = `${path}/with-attachment`,
+) {
   if (!file) return mutate(path, body)
   const metadata = new TextEncoder().encode(
     JSON.stringify({
@@ -93,7 +103,7 @@ function submitFinancialRequest(mutate, path, body, file) {
         }
       : {}),
   }
-  return mutate(`${path}/with-attachment`, undefined, {
+  return mutate(attachmentPath, undefined, {
     rawBody: new Blob([metadata, file], { type: file.type }),
     headers,
   })
@@ -117,6 +127,7 @@ function FinancialDecisionForm({
   version,
   pending,
   path,
+  decisionPath,
   mutate,
   onCancel,
 }) {
@@ -144,11 +155,14 @@ function FinancialDecisionForm({
           setError(strings.financialReturnReasonRequired)
           return false
         }
-        const result = await mutate(`${path}/${request.id}/decisions`, {
-          expected_version: draftVersion.current ?? version,
-          decision,
-          ...(reason ? { reason } : {}),
-        })
+        const result = await mutate(
+          decisionPath || `${path}/${request.id}/decisions`,
+          {
+            expected_version: draftVersion.current ?? version,
+            decision,
+            ...(reason ? { reason } : {}),
+          },
+        )
         if (result !== false) onCancel()
         return result
       }}
@@ -408,7 +422,7 @@ function ExecutionWorkspace({
         financeSection ? cursors.finance : undefined,
       ],
       cursorPath(
-        `/activities/${params.activityId}/disbursement-requests`,
+        ApiUrls.activityDisbursements(params.activityId),
         financeSection ? cursors.finance : undefined,
       ),
       onDenied,
@@ -640,8 +654,8 @@ function ExecutionWorkspace({
       ])
       setError('')
       const submittedDisbursement = [
-        '/disbursement-requests',
-        '/disbursement-requests/with-attachment',
+        ApiUrls.activityDisbursements(params.activityId),
+        ApiUrls.activityDisbursementWithAttachment(params.activityId),
       ].includes(variables.path)
       const submittedVirement = [
         '/virement-requests',
@@ -779,7 +793,9 @@ function ExecutionWorkspace({
           moveCursor(
             'finance',
             link,
-            `/activities/${params.activityId}/disbursement-requests`,
+            cursorResourcePath(
+              ApiUrls.activityDisbursements(params.activityId),
+            ),
           )
         }
         onVirementPage={(link) =>
@@ -2372,14 +2388,22 @@ function DisbursementSection({
             request={current}
             version={version}
             pending={pending}
-            path="/disbursement-requests"
+            path={ApiUrls.activityDisbursements(detail.id)}
+            decisionPath={ApiUrls.activityDisbursementDecisions(
+              detail.id,
+              current.id,
+            )}
             mutate={mutate}
             onCancel={onCancel}
           />
           <FinancialCancellationForm
             request={current}
             version={version}
-            path="/disbursement-requests"
+            path={ApiUrls.activityDisbursements(detail.id)}
+            cancellationPath={ApiUrls.activityDisbursementCancellation(
+              detail.id,
+              current.id,
+            )}
             pending={pending}
             mutate={mutate}
             onSuccess={onCancel}
@@ -2404,13 +2428,14 @@ function DisbursementSection({
             onSubmit={async (values, file) => {
               const result = await submitFinancialRequest(
                 mutate,
-                '/disbursement-requests',
+                ApiUrls.activityDisbursements(detail.id),
                 {
                   expected_version: detail.version,
                   expected_approved_revision_id: detail.approved_revision_id,
                   ...values,
                 },
                 file,
+                ApiUrls.activityDisbursementWithAttachment(detail.id),
               )
               if (result !== false) onCancel()
               return result

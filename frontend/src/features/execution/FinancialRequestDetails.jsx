@@ -208,6 +208,7 @@ export function FinancialCancellationForm({
   request,
   version,
   path,
+  cancellationPath,
   pending,
   mutate,
   onSuccess,
@@ -225,10 +226,13 @@ export function FinancialCancellationForm({
         event.preventDefault()
         const data = new FormData(event.currentTarget)
         const reason = String(data.get('reason') || '')
-        const result = await mutate(`${path}/${request.id}/cancellation`, {
-          expected_version: draftVersion.current ?? version,
-          reason,
-        })
+        const result = await mutate(
+          cancellationPath || `${path}/${request.id}/cancellation`,
+          {
+            expected_version: draftVersion.current ?? version,
+            reason,
+          },
+        )
         if (result !== false) onSuccess?.()
         return result
       }}

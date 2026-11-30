@@ -446,7 +446,7 @@ def test_funding_approval_serializes_against_other_work(planning, other):
             )
         return post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/disbursement-requests",
+            f"/api/v1/activities/{activity['id']}/disbursement-requests/",
             body,
         )
 

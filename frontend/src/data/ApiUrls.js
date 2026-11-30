@@ -28,6 +28,18 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/execution/`,
   activityClosure: (activityId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/closure/`,
+  activityDisbursements: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/`,
+  activityDisbursementWithAttachment: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/with-attachment/`,
+  activityDisbursement: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/${encodeURIComponent(requestId)}/`,
+  activityDisbursementAttachment: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/${encodeURIComponent(requestId)}/attachment/`,
+  activityDisbursementDecisions: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/${encodeURIComponent(requestId)}/decisions/`,
+  activityDisbursementCancellation: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/disbursement-requests/${encodeURIComponent(requestId)}/cancellation/`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>

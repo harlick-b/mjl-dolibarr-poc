@@ -60,7 +60,7 @@ def finish_activity(
 
 
 def collection(activity):
-    return f"/api/v1/activities/{activity['id']}/disbursement-requests"
+    return f"/api/v1/activities/{activity['id']}/disbursement-requests/"
 
 
 def test_disbursement_requires_an_agent_entered_amount(planning):
@@ -93,6 +93,9 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
     assert submitted.status_code == 201, submitted.text
     request = submitted.json()
     assert "snapshot" not in request
+    assert submitted.headers["location"].endswith(
+        f"/activities/{activity['id']}/disbursement-requests/{request['id']}/"
+    )
     assert request["amount"] == "300000"
     assert request["state"] == "submitted"
     assert request["submitter_name"] == "Test User"
@@ -111,14 +114,14 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
 
     denied = post(
         planning["admin"],
-        f"{collection(activity)}/{request['id']}/decisions",
+        f"{collection(activity)}{request['id']}/decisions/",
         {"expected_version": request["activity_version"], "decision": "prevalidate"},
     )
     assert denied.status_code == 403
 
     prevalidated = post(
         planning["supervisor"],
-        f"{collection(activity)}/{request['id']}/decisions",
+        f"{collection(activity)}{request['id']}/decisions/",
         {
             "expected_version": request["activity_version"],
             "decision": "prevalidate",
@@ -135,7 +138,7 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
     ]
     approved = post(
         planning["validator"],
-        f"{collection(activity)}/{request['id']}/decisions",
+        f"{collection(activity)}{request['id']}/decisions/",
         {
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "approve",
@@ -219,7 +222,7 @@ def test_agent_enters_bounded_disbursement_details_and_optional_attachment(plann
         ensure_ascii=False,
     ).encode()
     submitted = planning["agent"].post(
-        collection(activity) + "/with-attachment",
+        collection(activity) + "with-attachment/",
         headers={
             **headers(planning["agent"]),
             "Content-Type": "image/png",
@@ -232,6 +235,9 @@ def test_agent_enters_bounded_disbursement_details_and_optional_attachment(plann
     )
     assert submitted.status_code == 201, submitted.text
     request = submitted.json()
+    assert submitted.headers["location"].endswith(
+        f"/activities/{activity['id']}/disbursement-requests/{request['id']}/"
+    )
     assert request["amount"] == "250000"
     assert request["observation"] == "Décaissement partiel demandé."
     assert request["attachment"] == {
@@ -240,7 +246,7 @@ def test_agent_enters_bounded_disbursement_details_and_optional_attachment(plann
         "size": len(content),
     }
     downloaded = planning["supervisor"].get(
-        f"{collection(activity)}/{request['id']}/attachment"
+        f"{collection(activity)}{request['id']}/attachment/"
     )
     assert downloaded.status_code == 200
     assert downloaded.content == content
@@ -267,6 +273,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
             "expected_version": submitted["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
+            "progress": "100.00",
             "execution_completed": True,
             "execution_observation": "Travaux terminés.",
             "correction_reason": "Erreur de saisie.",
@@ -278,15 +285,15 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
     if release == "validator":
         prevalidated = post(
             planning["supervisor"],
-            f"{collection(activity)}/{submitted['id']}/decisions",
+            f"{collection(activity)}{submitted['id']}/decisions/",
             {"expected_version": version, "decision": "prevalidate"},
         )
         assert prevalidated.status_code == 201
         version = prevalidated.json()["activity_version"]
     cancelled = post(
         planning["agent2" if release == "cancel" else release],
-        f"{collection(activity)}/{submitted['id']}/"
-        + ("cancellation" if release == "cancel" else "decisions"),
+        f"{collection(activity)}{submitted['id']}/"
+        + ("cancellation/" if release == "cancel" else "decisions/"),
         {
             "expected_version": version,
             "reason": "Montant à corriger.",
@@ -300,7 +307,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
     assert released["mutation_unavailable_reason"] is None
     assert released["tasks"][0]["allowed_actions"] == ["record"]
     if release != "cancel":
-        old = planning["agent"].get(f"{collection(activity)}/{submitted['id']}").json()
+        old = planning["agent"].get(f"{collection(activity)}{submitted['id']}/").json()
         assert old["state"] == "returned"
         assert old["allowed_actions"] == ["read"]
         assert old["decisions"][-1]["reason"] == "Montant à corriger."
@@ -312,6 +319,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
             "expected_version": cancelled.json()["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
+            "progress": "100.00",
             "execution_completed": True,
             "execution_observation": "Travaux terminés.",
             "correction_reason": "Erreur de saisie.",
@@ -324,14 +332,14 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
         {
             "expected_version": corrected.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
-            "amount": str(activity.get("spending_total") or 1),
+            "amount": str(corrected.json().get("spending_total") or 1),
         },
     )
     assert fresh.status_code == 201, fresh.text
     assert fresh.json()["id"] != submitted["id"]
     stale = post(
         planning["agent"],
-        f"{collection(activity)}/{submitted['id']}/cancellation",
+        f"{collection(activity)}{submitted['id']}/cancellation/",
         {
             "expected_version": fresh.json()["activity_version"],
             "reason": "Commande retardée visant l’ancienne demande.",
@@ -340,7 +348,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
     assert stale.status_code == 409
     assert (
         planning["validator"]
-        .get(f"{collection(activity)}/{fresh.json()['id']}")
+        .get(f"{collection(activity)}{fresh.json()['id']}/")
         .json()["state"]
         == "submitted"
     )
@@ -475,7 +483,7 @@ def test_return_requires_reason_and_approved_request_is_final(planning):
             "amount": str(activity.get("spending_total") or 1),
         },
     ).json()
-    path = f"{collection(activity)}/{submitted['id']}/decisions"
+    path = f"{collection(activity)}{submitted['id']}/decisions/"
     missing_reason = post(
         planning["supervisor"],
         path,
@@ -501,7 +509,7 @@ def test_return_requires_reason_and_approved_request_is_final(planning):
     )
     cancelled = post(
         planning["agent"],
-        f"{collection(activity)}/{submitted['id']}/cancellation",
+        f"{collection(activity)}{submitted['id']}/cancellation/",
         {
             "expected_version": returned.json()["activity_version"],
             "reason": "Correction avant une nouvelle soumission.",
@@ -517,7 +525,7 @@ def test_return_requires_reason_and_approved_request_is_final(planning):
             "amount": str(activity.get("spending_total") or 1),
         },
     ).json()
-    path = f"{collection(activity)}/{fresh['id']}/decisions"
+    path = f"{collection(activity)}{fresh['id']}/decisions/"
     prevalidated = post(
         planning["supervisor"],
         path,
@@ -544,7 +552,7 @@ def test_return_requires_reason_and_approved_request_is_final(planning):
     )
     cancellation = post(
         planning["agent"],
-        f"{collection(activity)}/{fresh['id']}/cancellation",
+        f"{collection(activity)}{fresh['id']}/cancellation/",
         {
             "expected_version": approved["activity_version"],
             "reason": "Une autorisation finale ne peut plus être annulée.",
@@ -695,11 +703,11 @@ def test_audit_failure_rolls_back_each_mutation_and_activity_version(
             "amount": str(activity.get("spending_total") or 1),
         },
     ).json()
-    detail_path = f"{collection(activity)}/{submitted['id']}"
+    detail_path = f"{collection(activity)}{submitted['id']}/"
     with pytest.raises(RuntimeError, match="synthetic audit failure"):
         post(
             planning["supervisor"],
-            f"{detail_path}/decisions",
+            f"{detail_path}/decisions/",
             {
                 "expected_version": submitted["activity_version"],
                 "decision": "prevalidate",
@@ -714,7 +722,7 @@ def test_audit_failure_rolls_back_each_mutation_and_activity_version(
     with pytest.raises(RuntimeError, match="synthetic audit failure"):
         post(
             planning["agent"],
-            f"{detail_path}/cancellation",
+            f"{detail_path}/cancellation/",
             {
                 "expected_version": submitted["activity_version"],
                 "reason": "Échec d’audit synthétique.",
@@ -800,7 +808,7 @@ def test_constraint_or_commit_failure_rolls_back_financial_transaction(
         if mutation == "submit"
         else post(
             planning["supervisor"],
-            f"{collection(activity)}/{request['id']}/decisions",
+            f"{collection(activity)}{request['id']}/decisions/",
             {
                 "expected_version": request["activity_version"],
                 "decision": "prevalidate",
@@ -980,7 +988,7 @@ def test_execution_author_cannot_review_after_role_change(planning, auth_env):
         login_existing(reviewer, auth_env.mailbox, "agent2@example.test")
         denied = post(
             reviewer,
-            f"{collection(activity)}/{submitted['id']}/decisions",
+            f"{collection(activity)}{submitted['id']}/decisions/",
             {
                 "expected_version": submitted["activity_version"],
                 "decision": "prevalidate",
@@ -1000,7 +1008,7 @@ def test_approval_and_cancellation_race_has_one_final_outcome(planning):
             "amount": str(activity.get("spending_total") or 1),
         },
     ).json()
-    decision_path = f"{collection(activity)}/{submitted['id']}/decisions"
+    decision_path = f"{collection(activity)}{submitted['id']}/decisions/"
     prevalidated = post(
         planning["supervisor"],
         decision_path,
@@ -1021,7 +1029,7 @@ def test_approval_and_cancellation_race_has_one_final_outcome(planning):
         ),
         lambda: post(
             planning["agent2"],
-            f"{collection(activity)}/{submitted['id']}/cancellation",
+            f"{collection(activity)}{submitted['id']}/cancellation/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "reason": "Concurrence synthétique.",
@@ -1110,7 +1118,7 @@ def test_reviewer_deactivation_wins_before_financial_decision(planning):
         ),
         lambda: post(
             planning["supervisor"],
-            f"{collection(activity)}/{submitted['id']}/decisions",
+            f"{collection(activity)}{submitted['id']}/decisions/",
             {
                 "expected_version": submitted["activity_version"],
                 "decision": "prevalidate",
@@ -1119,7 +1127,7 @@ def test_reviewer_deactivation_wins_before_financial_decision(planning):
     )
     assert (deactivated.status_code, denied.status_code) == (200, 401)
     unchanged = (
-        planning["validator"].get(f"{collection(activity)}/{submitted['id']}").json()
+        planning["validator"].get(f"{collection(activity)}{submitted['id']}/").json()
     )
     assert unchanged["state"] == "submitted"
     assert unchanged["decisions"] == []
@@ -1328,7 +1336,7 @@ def test_routes_are_scoped_and_openapi_success_contracts_are_typed(planning):
         },
     ).json()
     other = approved_execution_activity(planning)
-    forged = planning["validator"].get(f"{collection(other)}/{submitted['id']}")
+    forged = planning["validator"].get(f"{collection(other)}{submitted['id']}/")
     assert forged.status_code == 404
     for query in ("limit=0", "limit=101", "cursor=malformed"):
         assert (
@@ -1337,12 +1345,12 @@ def test_routes_are_scoped_and_openapi_success_contracts_are_typed(planning):
         )
     schema = planning["agent"].get("/openapi.json").json()
     paths = schema["paths"]
-    base = "/api/v1/activities/{identifier}/disbursement-requests"
+    base = "/api/v1/activities/{identifier}/disbursement-requests/"
     responsibilities = {
         base: {"get", "post"},
-        base + "/{request_id}": {"get"},
-        base + "/{request_id}/decisions": {"post"},
-        base + "/{request_id}/cancellation": {"post"},
+        base + "{request_id}/": {"get"},
+        base + "{request_id}/decisions/": {"post"},
+        base + "{request_id}/cancellation/": {"post"},
     }
     for path, methods in responsibilities.items():
         assert methods <= set(paths[path])
@@ -1358,6 +1366,7 @@ def test_mutation_routes_enforce_roles_and_csrf(planning):
     submit_body = {
         "expected_version": activity["version"],
         "expected_approved_revision_id": activity["approved_revision_id"],
+        "amount": str(activity.get("spending_total") or 1),
     }
     assert (
         post(planning["supervisor"], collection(activity), submit_body).status_code
@@ -1370,7 +1379,7 @@ def test_mutation_routes_enforce_roles_and_csrf(planning):
     )
     assert missing_csrf.status_code == 403
     submitted = post(planning["agent"], collection(activity), submit_body).json()
-    decision_path = f"{collection(activity)}/{submitted['id']}/decisions"
+    decision_path = f"{collection(activity)}{submitted['id']}/decisions/"
     decision_body = {
         "expected_version": submitted["activity_version"],
         "decision": "prevalidate",
@@ -1382,7 +1391,7 @@ def test_mutation_routes_enforce_roles_and_csrf(planning):
         json=decision_body,
     )
     assert invalid_csrf.status_code == 403
-    cancellation_path = f"{collection(activity)}/{submitted['id']}/cancellation"
+    cancellation_path = f"{collection(activity)}{submitted['id']}/cancellation/"
     cancel_body = {
         "expected_version": submitted["activity_version"],
         "reason": "Annulation synthétique.",

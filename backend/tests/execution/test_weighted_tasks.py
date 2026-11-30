@@ -411,7 +411,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert financial.json()["spending_total"] == "1900000"
     disbursement = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/disbursement-requests",
+        f"/api/v1/activities/{activity['id']}/disbursement-requests/",
         {
             "expected_version": financial.json()["version"],
             "expected_approved_revision_id": financial.json()["approved_revision_id"],
@@ -428,7 +428,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     released = post(
         planning["agent2"],
         f"/api/v1/activities/{activity['id']}/disbursement-requests/"
-        f"{disbursement.json()['id']}/cancellation",
+        f"{disbursement.json()['id']}/cancellation/",
         {
             "expected_version": disbursement.json()["activity_version"],
             "reason": "Poursuivre le test de modification.",

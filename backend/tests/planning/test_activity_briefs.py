@@ -373,7 +373,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
         detail = recorded.json()
     finance = post(
         planning["agent"],
-        url + "/disbursement-requests",
+        url + "/disbursement-requests/",
         {
             "expected_version": detail["version"],
             "expected_approved_revision_id": detail["approved_revision_id"],
@@ -385,7 +385,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     if creator == "validator":
         prevalidated = post(
             planning["supervisor"],
-            url + f"/disbursement-requests/{request['id']}/decisions",
+            url + f"/disbursement-requests/{request['id']}/decisions/",
             {
                 "decision": "prevalidate",
                 "expected_version": request["activity_version"],
@@ -395,7 +395,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
         request = prevalidated.json()
     reviewed_finance = post(
         planning[creator],
-        url + f"/disbursement-requests/{request['id']}/decisions",
+        url + f"/disbursement-requests/{request['id']}/decisions/",
         {
             "decision": "prevalidate" if creator == "supervisor" else "approve",
             "expected_version": request["activity_version"],
@@ -408,7 +408,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
     if creator == "supervisor":
         approved_finance = post(
             planning["validator"],
-            url + f"/disbursement-requests/{reviewed_finance.json()['id']}/decisions",
+            url + f"/disbursement-requests/{reviewed_finance.json()['id']}/decisions/",
             {
                 "decision": "approve",
                 "expected_version": reviewed_finance.json()["activity_version"],

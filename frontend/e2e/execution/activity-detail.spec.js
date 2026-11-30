@@ -179,7 +179,7 @@ test('Activity realization and finance follow the approved detail composition', 
       return executionFails
         ? route.fulfill({ status: 503, json: {} })
         : route.fulfill({ json: execution })
-    if (path === '/api/v1/activities/activity-1/disbursement-requests')
+    if (path === '/api/v1/activities/activity-1/disbursement-requests/')
       return route.fulfill({ json: financeRequests })
     if (path.startsWith('/api/v1/activities/activity-1/disbursement-requests/'))
       return route.fulfill({

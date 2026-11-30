@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity disbursement standards slice — 2026-11-30
+
+Agents now submit and cancel disbursement requests through canonical
+trailing-slash resources; Supervisors and final Validators use the same canonical
+resource family for distinct review stages. Collection and detail reads, optional
+attachment upload/download, decisions and cancellation have dedicated router,
+query, serializer and transaction-controller owners. The Execution page builds
+these destinations through `ApiUrls`. Both creation variants return the created
+request's canonical detail URL in the `Location` header.
+
+Business behavior and visible design are unchanged. Exact XOF, current approved
+revision and version checks, assignment and role isolation, reviewer exclusions,
+two-stage approval, immutable decision evidence, attachment limits, locking,
+atomic audit and notifications retain their existing rules. Funding, virement,
+reversement, zero-spending declarations, files and reports remain in their current
+owners for later slices.
+
+The canonical contract, submission and distinct approval, bounded attachment,
+scoped reads, return/finality, cancellation and role/CSRF checks passed on
+disposable PostgreSQL. All 56 affected Execution-page checks, static checks,
+typing and the production build passed. Exact commands and the independent review
+result are recorded in the adoption plan.
+
 ## Activity execution-history standards slice — 2026-11-30
 
 The existing execution audit feed now uses the canonical
