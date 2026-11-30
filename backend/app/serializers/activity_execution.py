@@ -1,6 +1,45 @@
 from typing import Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ExecutionMutation(Input):
+    action: Literal["record"]
+    expected_version: int = Field(gt=0, strict=True)
+    expected_approved_revision_id: str = Field(max_length=36)
+    actual_spent: str | None = Field(
+        default=None, max_length=19, pattern=r"^(0|[1-9][0-9]*)$"
+    )
+    execution_completed: bool | None = None
+    progress: str | None = Field(default=None, max_length=6)
+    execution_observation: str | None = Field(default=None, max_length=4000)
+    correction_reason: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("expected_approved_revision_id")
+    @classmethod
+    def revision_uuid(cls, value: str) -> str:
+        return str(UUID(value))
+
+    @field_validator("execution_observation", mode="before")
+    @classmethod
+    def normalized_observation(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("correction_reason", mode="before")
+    @classmethod
+    def normalized_reason(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def action_shape(self) -> "ExecutionMutation":
+        if self.execution_completed is None or self.execution_observation is None:
+            raise ValueError("Record requires its complete shape")
+        return self
 
 
 class Output(BaseModel):

@@ -1,7 +1,7 @@
 from AppMain.asgi import create_app
 
 
-def test_activity_execution_detail_openapi_uses_the_canonical_resource() -> None:
+def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     app = create_app("postgresql+psycopg://test:test@localhost/mjl_test_contract")
     paths = app.openapi()["paths"]
     resource = "/api/v1/activities/{identifier}/execution/"
@@ -13,3 +13,22 @@ def test_activity_execution_detail_openapi_uses_the_canonical_resource() -> None
         operation["responses"]
     )
     assert resource.removesuffix("/") not in paths
+
+    task = "/api/v1/activities/{identifier}/tasks/{task_id}/execution/"
+    subtask = (
+        "/api/v1/activities/{identifier}/tasks/{task_id}/subtasks/"
+        "{subtask_id}/execution/"
+    )
+    for mutation in (task, subtask):
+        assert set(paths[mutation]) == {"patch"}
+        operation = paths[mutation]["patch"]
+        assert operation.get("security")
+        assert {"401", "403", "404", "409", "422", "429", "503"} <= set(
+            operation["responses"]
+        )
+        assert {
+            parameter["name"]
+            for parameter in operation["parameters"]
+            if parameter["in"] == "header"
+        } == {"Origin", "X-CSRF-Token"}
+        assert mutation.removesuffix("/") not in paths

@@ -528,7 +528,13 @@ function ExecutionWorkspace({
       const requestController = new AbortController()
       controller.current = requestController
       const result = await api.request(
-        `/api/v1/activities/${params.activityId}/tasks/${taskId}${subtaskId ? `/subtasks/${subtaskId}` : ''}/execution`,
+        subtaskId
+          ? ApiUrls.activitySubtaskExecution(
+              params.activityId,
+              taskId,
+              subtaskId,
+            )
+          : ApiUrls.activityTaskExecution(params.activityId, taskId),
         {
           method: 'PATCH',
           body,

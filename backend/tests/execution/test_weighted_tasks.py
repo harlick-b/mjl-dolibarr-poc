@@ -14,7 +14,7 @@ from app.planning.core.models import (
     Operation,
 )
 from app.planning.core.service import fingerprint
-from app.planning.finance.funding import excluded_reviewers as funding_reviewers
+from app.planning.finance.reviewer_eligibility import financial_review_exclusions
 from tests.execution.test_execution import approved_execution_activity
 from tests.planning.test_amendments import open_amendment
 from tests.planning.test_planning import (  # noqa: F401
@@ -287,13 +287,13 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     )
     assert approved.status_code == 201, approved.text
     detail = (
-        planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution/").json()
     )
     task, direct_task = detail["tasks"]
     first, second = task["subtasks"]
     recorded = patch(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{first['id']}/execution",
+        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{first['id']}/execution/",
         {
             "action": "record",
             "expected_version": detail["version"],
@@ -310,7 +310,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert partial["tasks"][0]["actual_spent"] is None
     zero_progress = patch(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/tasks/{direct_task['id']}/execution",
+        f"/api/v1/activities/{activity['id']}/tasks/{direct_task['id']}/execution/",
         {
             "action": "record",
             "expected_version": partial["version"],
@@ -325,7 +325,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert zero_progress.json()["tasks"][1]["progress"] == "0.00"
     physical_only = patch(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/tasks/{direct_task['id']}/execution",
+        f"/api/v1/activities/{activity['id']}/tasks/{direct_task['id']}/execution/",
         {
             "action": "record",
             "expected_version": zero_progress.json()["version"],
@@ -345,7 +345,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert physical["tasks"][1]["actual_spent"] is None
     second_started = patch(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{second['id']}/execution",
+        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{second['id']}/execution/",
         {
             "action": "record",
             "expected_version": physical["version"],
@@ -358,7 +358,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert second_started.status_code == 200, second_started.text
     finished = patch(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{second['id']}/execution",
+        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{second['id']}/execution/",
         {
             "action": "record",
             "expected_version": second_started.json()["version"],
@@ -391,7 +391,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             return original_scalars(statement)
 
         monkeypatch.setattr(db, "scalars", without_current_contributors)
-        assert agent_ids[0] in funding_reviewers(db, item, agent_ids[1])
+        assert agent_ids[0] in financial_review_exclusions(db, item.id, agent_ids[1])
     engine.dispose()
     financial = patch(
         planning["agent"],

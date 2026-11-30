@@ -6,6 +6,27 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity execution-progress standards slice — 2026-11-30
+
+Assigned Agents now record and correct Task or Subtask execution through two
+canonical trailing-slash PATCH resources owned by the Activity execution router,
+strict serializers and transaction-owning controller. The Execution page builds
+both URLs through `ApiUrls` and keeps the existing Axios-backed request, Query
+replacement and adjacent refresh behavior.
+
+Business behavior and design are unchanged. Assignment and role isolation,
+current-version and approved-revision checks, exact XOF, weighted progress,
+Subtask rollups, funding pauses, correction reasons, Activity versioning and
+atomic audit retain their current rules. Closure, execution history/listing,
+finance, files and reports remain later standards slices.
+
+The canonical contract, weighted Task/Subtask workflow, Subtask overflow
+rollback and legacy weighted correction passed on disposable PostgreSQL. All 56
+Execution-page checks, static checks, typing and the production build also
+passed. Two older Task fixtures omit required weighted progress and stop with
+`422 task_weights_incomplete`; they are recorded in the adoption plan as
+adjacent fixture gaps. Exact evidence and independent review are recorded there.
+
 ## Activity execution-detail standards slice — 2026-11-30
 
 The internal Activity execution view now reads the canonical

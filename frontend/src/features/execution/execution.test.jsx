@@ -2652,7 +2652,7 @@ test('Agent records an Operation and its start in one submission', async () => {
   await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/activities/activity-1/tasks/22222222-2222-4222-8222-222222222222/execution',
+      '/api/v1/activities/activity-1/tasks/22222222-2222-4222-8222-222222222222/execution/',
       expect.objectContaining({
         method: 'PATCH',
         body: JSON.stringify({

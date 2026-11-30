@@ -6,8 +6,8 @@ Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
-Activity-execution-detail Step 6 slices are complete. The remaining resources
-stay in Steps 6–7.
+Activity-execution-detail and Activity-execution-progress Step 6 slices are
+complete. The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -975,6 +975,80 @@ Activity revision-decision callers with the canonical trailing slash and that
 the two recorded PostgreSQL failures contradict the assigned-Agent rule before
 reaching this endpoint. Docker access was unavailable to the reviewer, so the
 implementer's five-pass/two-gap PostgreSQL result remains separate evidence.
+
+### Activity execution-progress resource contract
+
+This slice covers only the existing Task and Subtask execution-progress writes
+used by the Activity Execution page. It does not change the execution-detail
+read, execution list/history, closure, finance, documents, reports or the
+approved Activity-page design.
+
+The existing writes now use canonical trailing-slash resources:
+
+- `PATCH /api/v1/activities/{identifier}/tasks/{task_id}/execution/`
+- `PATCH /api/v1/activities/{identifier}/tasks/{task_id}/subtasks/{subtask_id}/execution/`
+
+`webapi/activity_execution.py` owns request evidence and response construction;
+`serializers/activity_execution.py` owns the strict shared mutation input and
+execution-detail output; `controllers/activity_execution.py` owns both complete
+transactions. The moved controller retains Agent-only authorization, assignment
+scope, lock ordering, current Activity/revision checks, financial freeze and
+pause rules, exact-XOF overflow protection, weighted progress and Subtask
+rollups, correction reasons, Activity versioning and atomic business audit. The
+shared projector remains temporarily in `planning/operations/execution.py`
+because detail, progress, closure and legacy finance resources still return or
+consume the same facts.
+
+The Execution page now builds both write URLs through `ApiUrls` and sends the
+same PATCH bodies through the Axios-backed `RestClient`. Query replacement,
+adjacent invalidation, uncertain access handling, localized messages, modal state
+and visual composition are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_execution_detail/test_contract.py
+# Red: canonical PATCH resources absent; green: 1 passed
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx -t "Agent records an Operation and its start in one submission"
+# Red: old unslashed caller; green: 1 passed, 55 skipped
+cd backend && .venv/bin/pytest -q tests/webapi/activity_execution_detail/test_contract.py tests/execution/test_execution.py::test_first_operation_submission_records_start_and_result_with_history tests/execution/test_execution.py::test_execution_is_role_date_revision_and_workflow_guarded tests/execution/test_weighted_tasks.py::test_weighted_subtasks_roll_up_progress_and_spending_once
+# 2 passed, 2 failed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/pytest -q tests/execution/test_weighted_tasks.py::test_subtask_spending_overflow_is_rejected_without_changing_execution tests/execution/test_weighted_tasks.py::test_legacy_completion_survives_weighted_amendment_spending_correction
+# 2 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/pytest -q tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface
+# 1 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx
+# 56 passed
+cd backend && .venv/bin/ruff check <affected backend source and tests>
+cd backend && .venv/bin/ruff format --check <affected backend source and tests>
+cd backend && .venv/bin/mypy AppMain app
+# Static checks passed; 155 source files passed typing
+cd frontend && npx eslint <affected frontend files>
+cd frontend && npx prettier --check <affected frontend files>
+cd frontend && npm run build
+# Static checks passed; build passed with the existing large-chunk warning
+```
+
+The weighted workflow establishes canonical Task and Subtask writes, progress
+and spending rollup, immutable audit evidence and reviewer exclusion. The two
+legacy Task scenarios omit the now-required progress value from weighted Tasks,
+so they fail with `422 task_weights_incomplete` before reaching their older
+start/date assertions; they are recorded as adjacent fixture gaps rather than
+passes. The weighted test file also had a stale import of the reviewer-exclusion
+helper; its test-only import and current Activity-ID argument were corrected so
+the meaningful workflow could collect.
+
+Independent review found no Standards or Specification code finding and
+confirmed that both controller bodies are structurally identical to the legacy
+handlers apart from request evidence now being extracted by the API route. The
+reviewer independently passed the OpenAPI contract, representative frontend
+mutation, Ruff and format checks, mypy across 155 source files, ESLint,
+Prettier and `git diff --check`. Docker was unavailable to the reviewer, so the
+implementer's PostgreSQL results remain separate evidence. The reviewer's full
+Execution-page rerun had 55 passes and one timing failure in the unchanged
+`zero reversement displays settlement without a declaration form` scenario;
+that exact scenario passed immediately when rerun alone. This interrupted rerun
+is not presented as a full pass.
 
 ### Activity execution-detail resource contract
 
