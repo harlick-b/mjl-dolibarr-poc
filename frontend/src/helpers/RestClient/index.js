@@ -291,6 +291,15 @@ export class RestClient {
     })
   }
 
+  replace(resource, data, options = {}) {
+    return this.request(`${resource.replace(/\/$/, '')}/`, {
+      ...options,
+      method: 'PUT',
+      body: data,
+      returnResponse: true,
+    })
+  }
+
   update(resource, data, id = 'current', options = {}) {
     return this.request(
       `${resource.replace(/\/$/, '')}/${encodeURIComponent(id)}/`,

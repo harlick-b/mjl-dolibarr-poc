@@ -1,10 +1,33 @@
 # Project status
 
-Updated 2026-11-27. MJL is under development; implemented does not mean accepted
+Updated 2026-11-30. MJL is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## Activity planning lifecycle standards slice — 2026-11-30
+
+Activity revision reads, assignment replacement, amendments, withdrawals and
+transfers now use ten canonical trailing-slash resources under a dedicated API
+router. Scoped reads, validated inputs and transaction-owning mutations have
+their prescribed query, serializer and controller owners. The old combined
+Planning router is removed.
+
+The Planning page now sends every affected write through `ApiUrls` and the
+Axios-backed `RestClient`, including collection `PUT` for assignment replacement.
+Business behavior and design are unchanged: assignment enforcement, role and
+resource isolation, two-stage review, immutable approval evidence, exact XOF,
+atomic audit and notification behavior retain their current rules.
+
+The canonical contract and focused PostgreSQL assignment, submission/review,
+revision cursor/detail isolation and amendment open/detail/cancellation scenarios
+passed, alongside earlier withdrawal and transfer lifecycle scenarios. Twenty-six
+focused frontend checks, backend static checks and typing, frontend lint/format
+and the production build passed. One broader amendment fixture is rejected by the
+current Task-weight rule before reaching cancellation; three broader Planning
+tests still expect obsolete Partner-card markup. Exact evidence and independent
+review are recorded in the adoption plan.
 
 ## Activity review-decision standards slice — 2026-11-27
 

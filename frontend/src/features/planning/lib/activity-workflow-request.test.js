@@ -47,7 +47,8 @@ describe('activity workflow requests', () => {
         reason: 'Adapter',
       }),
     ).toEqual({
-      path: '/activities/activity-1/amendments',
+      path: '/activities/activity-1/amendments/',
+      resource: '/api/v1/activities/activity-1/amendments/',
       method: 'POST',
       body: {
         expected_version: 7,
@@ -62,7 +63,9 @@ describe('activity workflow requests', () => {
         reason: 'Annuler',
       }),
     ).toMatchObject({
-      path: '/activities/activity-1/amendments/amendment-1/cancellation',
+      path: '/activities/activity-1/amendments/amendment-1/cancellation/',
+      resource:
+        '/api/v1/activities/activity-1/amendments/amendment-1/cancellation/',
       body: { expected_approved_revision_id: 'approved-1' },
     })
   })
@@ -75,7 +78,8 @@ describe('activity workflow requests', () => {
         reason: 'Retirer',
       }),
     ).toEqual({
-      path: '/activities/activity-1/withdrawals',
+      path: '/activities/activity-1/withdrawals/',
+      resource: '/api/v1/activities/activity-1/withdrawals/',
       method: 'POST',
       body: {
         expected_version: 7,
@@ -88,12 +92,18 @@ describe('activity workflow requests', () => {
         action: 'cancel_withdrawal',
         item,
         reason: 'Conserver',
-      }).body,
+      }),
     ).toEqual({
-      expected_version: 7,
-      expected_approved_revision_id: 'approved-1',
-      expected_revision_id: 'revision-2',
-      reason: 'Conserver',
+      path: '/activities/activity-1/withdrawals/withdrawal-1/cancellation/',
+      resource:
+        '/api/v1/activities/activity-1/withdrawals/withdrawal-1/cancellation/',
+      method: 'POST',
+      body: {
+        expected_version: 7,
+        expected_approved_revision_id: 'approved-1',
+        expected_revision_id: 'revision-2',
+        reason: 'Conserver',
+      },
     })
   })
 
@@ -106,28 +116,39 @@ describe('activity workflow requests', () => {
         plannedStart: '2028-01-01',
         plannedEnd: '2028-02-01',
         transferTasks: [{ id: 'task-1' }],
-      }).body,
+      }),
     ).toEqual({
-      expected_version: 7,
-      expected_approved_revision_id: 'approved-1',
-      expected_revision_id: 'revision-2',
-      transfer_id: 'transfer-1',
-      reason: 'Reporter',
-      planned_start: '2028-01-01',
-      planned_end: '2028-02-01',
-      tasks: [{ id: 'task-1' }],
+      path: '/activities/activity-1/transfers/',
+      resource: '/api/v1/activities/activity-1/transfers/',
+      method: 'POST',
+      body: {
+        expected_version: 7,
+        expected_approved_revision_id: 'approved-1',
+        expected_revision_id: 'revision-2',
+        transfer_id: 'transfer-1',
+        reason: 'Reporter',
+        planned_start: '2028-01-01',
+        planned_end: '2028-02-01',
+        tasks: [{ id: 'task-1' }],
+      },
     })
     expect(
       buildActivityWorkflowRequest({
         action: 'cancel_transfer',
         item,
         reason: 'Conserver',
-      }).body,
+      }),
     ).toEqual({
-      expected_version: 7,
-      expected_approved_revision_id: 'approved-1',
-      expected_revision_id: 'revision-2',
-      reason: 'Conserver',
+      path: '/activities/activity-1/transfers/transfer-1/cancellation/',
+      resource:
+        '/api/v1/activities/activity-1/transfers/transfer-1/cancellation/',
+      method: 'POST',
+      body: {
+        expected_version: 7,
+        expected_approved_revision_id: 'approved-1',
+        expected_revision_id: 'revision-2',
+        reason: 'Conserver',
+      },
     })
   })
 })

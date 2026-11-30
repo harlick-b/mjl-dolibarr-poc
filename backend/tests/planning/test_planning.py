@@ -126,7 +126,7 @@ def assign_agents(planning, activity, *clients):
     ]
     response = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": activity["version"], "agent_ids": ids},
     )
     assert response.status_code == 200, response.text
@@ -470,6 +470,11 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
     )
     assert submitted.status_code == 201, submitted.text
     revision = submitted.json()
+    revision_location = (
+        f"http://localhost/api/v1/activities/{activity['id']}/revisions/"
+        f"{revision['id']}/"
+    )
+    assert submitted.headers["location"] == revision_location
     assert revision["revision_number"] == 1
     assert revision["snapshot"]["allocation"] == "300000"
     assert revision["fingerprint"] == revision["snapshot"]["content_fingerprint"]
@@ -497,6 +502,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
         {"expected_version": assigned["version"], "decision": "prevalidate"},
     )
     assert prevalidated.status_code == 201, prevalidated.text
+    assert prevalidated.headers["location"] == revision_location
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     supervisor = next(row for row in users if row["email"] == "supervisor@example.test")
     changed = planning["admin"].patch(
@@ -537,6 +543,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
         },
     )
     assert approved.status_code == 201, approved.text
+    assert approved.headers["location"] == revision_location
 
     detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/")
     assert detail.status_code == 200
@@ -544,7 +551,7 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
     assert detail.json()["approved_allocation"] == "300000"
     history = (
         planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}")
+        .get(f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/")
         .json()
     )
     assert history["snapshot"] == revision["snapshot"]
@@ -669,13 +676,13 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
     assert approved_detail["approved_allocation"] == "300000"
 
     first_evidence_response = planning["agent"].get(
-        f"/api/v1/activities/{created['id']}/revisions/{first['id']}"
+        f"/api/v1/activities/{created['id']}/revisions/{first['id']}/"
     )
     second_evidence_response = planning["agent"].get(
-        f"/api/v1/activities/{created['id']}/revisions/{second.json()['id']}"
+        f"/api/v1/activities/{created['id']}/revisions/{second.json()['id']}/"
     )
     third_evidence_response = planning["agent"].get(
-        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}"
+        f"/api/v1/activities/{created['id']}/revisions/{third_revision['id']}/"
     )
     for response in (
         first_evidence_response,
@@ -974,7 +981,7 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
     ).json()
     assigned = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": activity["version"], "agent_ids": [agent2_id]},
     ).json()
     revision = post(
@@ -985,7 +992,7 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
     frozen = revision["snapshot"]
     cleared = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {
             "expected_version": revision["activity_version"],
             "agent_ids": activity["agent_ids"],
@@ -1036,7 +1043,7 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
         == 200
     )
     history = planning["supervisor"].get(
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}"
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/"
     )
     assert history.status_code == 200, history.text
     assert history.json()["snapshot"] == frozen
@@ -2238,20 +2245,20 @@ def test_p02_p12_p13_role_matrix_and_coordination_assignment(planning):
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     assigned = put(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": activity["version"], "agent_ids": [agent_id]},
     )
     assert assigned.status_code == 404, assigned.text
     validator_assigned = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": activity["version"], "agent_ids": [agent_id]},
     )
     assert validator_assigned.status_code == 404
     assert (
         put(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {
                 "expected_version": activity["version"],
                 "agent_ids": [agent_id],
@@ -2327,7 +2334,7 @@ def test_p17_assignment_blocks_lifecycle_but_ended_history_does_not(planning):
     agent_id = agent_session["user"]["id"]
     assigned = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": 1, "agent_ids": [agent_id]},
     ).json()
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
@@ -2340,7 +2347,7 @@ def test_p17_assignment_blocks_lifecycle_but_ended_history_does_not(planning):
     assert denied.status_code == 409
     cleared = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {
             "expected_version": assigned["version"],
             "agent_ids": [
@@ -2389,17 +2396,17 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/projects/{identifier}/ptas/{year}/activities/",
         "/api/v1/ptas/{identifier}/activities/",
         "/api/v1/activities/{identifier}/",
-        "/api/v1/activities/{identifier}/amendments",
-        "/api/v1/activities/{identifier}/amendments/{amendment_id}",
-        "/api/v1/activities/{identifier}/amendments/{amendment_id}/cancellation",
-        "/api/v1/activities/{identifier}/withdrawals",
-        "/api/v1/activities/{identifier}/withdrawals/{withdrawal_id}/cancellation",
-        "/api/v1/activities/{identifier}/transfers",
-        "/api/v1/activities/{identifier}/transfers/{transfer_id}/cancellation",
-        "/api/v1/activities/{identifier}/assignments",
+        "/api/v1/activities/{identifier}/amendments/",
+        "/api/v1/activities/{identifier}/amendments/{amendment_id}/",
+        "/api/v1/activities/{identifier}/amendments/{amendment_id}/cancellation/",
+        "/api/v1/activities/{identifier}/withdrawals/",
+        "/api/v1/activities/{identifier}/withdrawals/{withdrawal_id}/cancellation/",
+        "/api/v1/activities/{identifier}/transfers/",
+        "/api/v1/activities/{identifier}/transfers/{transfer_id}/cancellation/",
+        "/api/v1/activities/{identifier}/assignments/",
         "/api/v1/activities/{identifier}/submissions/",
-        "/api/v1/activities/{identifier}/revisions",
-        "/api/v1/activities/{identifier}/revisions/{revision_id}",
+        "/api/v1/activities/{identifier}/revisions/",
+        "/api/v1/activities/{identifier}/revisions/{revision_id}/",
         "/api/v1/activities/{identifier}/revisions/{revision_id}/decisions/",
         "/api/v1/ptas/{identifier}/execution",
         "/api/v1/ptas/{identifier}/metrics/",
@@ -2596,7 +2603,7 @@ def test_p16_transaction_failure_rolls_back_each_mutation(
         agent_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
         response = put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id]},
         )
     assert response.status_code == 503
@@ -3197,7 +3204,7 @@ def test_p17_assignment_lifecycle_race_serializes(planning):
         planning["auth"],
         lambda: put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id]},
         ),
         lambda: planning["admin"].patch(
@@ -3216,7 +3223,7 @@ def test_p17_assignment_lifecycle_race_serializes(planning):
         ),
         lambda: put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {
                 "expected_version": assigned.json()["version"],
                 "agent_ids": [agent_id, agent2_id],
@@ -3318,7 +3325,7 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         ),
         lambda: put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id]},
         ),
     )
@@ -3327,7 +3334,7 @@ def test_p05_p07_p08_p14_deterministic_mutation_orders(planning):
         planning["auth"],
         lambda: put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {
                 "expected_version": 2,
                 "agent_ids": [
@@ -3429,7 +3436,7 @@ def test_p13_assignment_rejects_duplicate_inactive_and_wrong_role(planning):
     assert (
         put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id, agent_id]},
         ).status_code
         == 422
@@ -3437,7 +3444,7 @@ def test_p13_assignment_rejects_duplicate_inactive_and_wrong_role(planning):
     assert (
         put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [validator_id]},
         ).status_code
         == 409
@@ -3449,7 +3456,7 @@ def test_p13_assignment_rejects_duplicate_inactive_and_wrong_role(planning):
     assert (
         put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id]},
         ).status_code
         == 409
@@ -3605,8 +3612,8 @@ def responsibility_cases(planning):
         f"/api/v1/projects/{project['id']}/ptas/2027/",
         f"/api/v1/ptas/{pta_id}/activities/",
         f"/api/v1/activities/{activity['id']}",
-        f"/api/v1/activities/{activity['id']}/revisions",
-        f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}",
+        f"/api/v1/activities/{activity['id']}/revisions/",
+        f"/api/v1/activities/{activity['id']}/revisions/{uuid4()}/",
         "/api/v1/assignment-agents/",
     ]
     mutations = [
@@ -3634,7 +3641,7 @@ def responsibility_cases(planning):
         ),
         (
             "PUT",
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id]},
         ),
         (
@@ -3649,7 +3656,7 @@ def responsibility_cases(planning):
         ),
         (
             "POST",
-            f"/api/v1/activities/{activity['id']}/withdrawals",
+            f"/api/v1/activities/{activity['id']}/withdrawals/",
             {
                 "expected_version": 1,
                 "expected_approved_revision_id": str(uuid4()),
@@ -3658,7 +3665,7 @@ def responsibility_cases(planning):
         ),
         (
             "POST",
-            f"/api/v1/activities/{activity['id']}/withdrawals/{uuid4()}/cancellation",
+            f"/api/v1/activities/{activity['id']}/withdrawals/{uuid4()}/cancellation/",
             {
                 "expected_version": 1,
                 "expected_approved_revision_id": str(uuid4()),
@@ -3825,7 +3832,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["validator"],
             "PUT",
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": 1, "agent_ids": [agent_id]},
         ),
         (
@@ -3843,7 +3850,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["agent"],
             "POST",
-            f"/api/v1/activities/{activity['id']}/withdrawals",
+            f"/api/v1/activities/{activity['id']}/withdrawals/",
             {
                 "expected_version": 1,
                 "expected_approved_revision_id": str(uuid4()),
@@ -3853,7 +3860,7 @@ def test_p02_every_mutation_rejects_missing_or_invalid_request_evidence(planning
         (
             planning["agent"],
             "POST",
-            f"/api/v1/activities/{activity['id']}/withdrawals/{uuid4()}/cancellation",
+            f"/api/v1/activities/{activity['id']}/withdrawals/{uuid4()}/cancellation/",
             {
                 "expected_version": 1,
                 "expected_approved_revision_id": str(uuid4()),
@@ -3983,14 +3990,14 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
     )
     page = (
         planning["agent"]
-        .get(f"/api/v1/activities/{activities[0]['id']}/revisions?limit=1")
+        .get(f"/api/v1/activities/{activities[0]['id']}/revisions/?limit=1")
         .json()
     )
     token = page["next"].split("cursor=", 1)[1]
     assert (
         planning["agent"]
         .get(
-            f"/api/v1/activities/{activities[1]['id']}/revisions?limit=1&cursor={token}"
+            f"/api/v1/activities/{activities[1]['id']}/revisions/?limit=1&cursor={token}"
         )
         .status_code
         == 422
@@ -3998,7 +4005,7 @@ def test_v17_revision_cursor_and_detail_cannot_cross_activity_trees(planning):
     assert (
         planning["agent"]
         .get(
-            f"/api/v1/activities/{activities[1]['id']}/revisions/{first_revision['id']}"
+            f"/api/v1/activities/{activities[1]['id']}/revisions/{first_revision['id']}/"
         )
         .status_code
         == 404
@@ -4012,7 +4019,7 @@ def test_p18_assigned_account_recovery_uses_schema_guard_not_eligibility(plannin
     email = session["user"]["email"]
     assigned = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": 1, "agent_ids": [agent_id]},
     )
     assert assigned.status_code == 200
@@ -4350,7 +4357,7 @@ def test_v12_activity_reads_remain_coherent_while_workflow_mutates(planning, mut
             attempted.set()
 
     read_path = (
-        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}"
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/"
         if mutation == "decision"
         else f"/api/v1/activities/{activity['id']}"
     )

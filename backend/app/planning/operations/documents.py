@@ -23,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auth.dto import ErrorResponse
 from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError, AuthService
+from app.core.api_contracts import MUTATION_HEADERS
 from app.core.pagination import list_args
 from app.planning.core.models import (
     Activity,
@@ -42,7 +43,6 @@ from app.planning.core.service import (
     require_activity_visible,
     require_agent_assignment,
 )
-from app.planning.routes import MUTATION_HEADERS
 
 router = APIRouter(
     prefix="/api/v1",

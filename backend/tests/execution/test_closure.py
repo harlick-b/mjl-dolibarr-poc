@@ -67,7 +67,7 @@ def settled_activity(clients, *, reversement=True):
     agent_id = clients["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     assigned = put(
         clients["supervisor"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": version, "agent_ids": [agent_id]},
     )
     assert assigned.status_code == 200, assigned.text
@@ -670,7 +670,7 @@ def test_closed_activity_rejects_execution_and_settlement_changes(planning):
     assert confirmation.status_code == 403
     amendment = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/amendments",
+        f"/api/v1/activities/{activity['id']}/amendments/",
         {
             "expected_version": version + 1,
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -681,7 +681,7 @@ def test_closed_activity_rejects_execution_and_settlement_changes(planning):
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     assignment = put(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": version + 1, "agent_ids": [agent_id]},
     )
     assert assignment.status_code == 409
@@ -878,7 +878,7 @@ def test_closure_serializes_before_adjacent_mutations(planning, competing):
         def mutate():
             return post(
                 planning["agent"],
-                f"/api/v1/activities/{activity['id']}/amendments",
+                f"/api/v1/activities/{activity['id']}/amendments/",
                 {
                     "expected_version": version,
                     "expected_approved_revision_id": activity["approved_revision_id"],
@@ -891,7 +891,7 @@ def test_closure_serializes_before_adjacent_mutations(planning, competing):
         def mutate():
             return put(
                 planning["supervisor"],
-                f"/api/v1/activities/{activity['id']}/assignments",
+                f"/api/v1/activities/{activity['id']}/assignments/",
                 {"expected_version": version, "agent_ids": [agent_id]},
             )
 

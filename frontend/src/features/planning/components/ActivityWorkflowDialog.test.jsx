@@ -82,7 +82,9 @@ test('submits an amendment cancellation and closes after success', async () => {
 
   await waitFor(() =>
     expect(onSubmit).toHaveBeenCalledWith({
-      path: '/activities/activity-1/amendments/amendment-1/cancellation',
+      path: '/activities/activity-1/amendments/amendment-1/cancellation/',
+      resource:
+        '/api/v1/activities/activity-1/amendments/amendment-1/cancellation/',
       method: 'POST',
       body: {
         expected_version: 4,
@@ -163,7 +165,7 @@ test('submits withdrawal cancellation with the frozen revision', async () => {
 
   expect(onSubmit).toHaveBeenCalledWith(
     expect.objectContaining({
-      path: '/activities/activity-1/withdrawals/withdrawal-1/cancellation',
+      path: '/activities/activity-1/withdrawals/withdrawal-1/cancellation/',
       body: expect.objectContaining({ expected_revision_id: 'revision-1' }),
     }),
   )
@@ -206,7 +208,7 @@ test('keeps transfer confirmation disabled until dates are valid', async () => {
 
   expect(onSubmit).toHaveBeenCalledWith(
     expect.objectContaining({
-      path: '/activities/activity-1/transfers',
+      path: '/activities/activity-1/transfers/',
       body: expect.objectContaining({
         planned_start: '2028-02-01',
         planned_end: '2028-08-31',

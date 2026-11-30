@@ -949,7 +949,7 @@ function renderActivityWorkflowPage(action) {
         }),
       )
     if (
-      path.endsWith('/activities/workflow-activity/amendments') &&
+      path.endsWith('/activities/workflow-activity/amendments/') &&
       options.method === 'POST'
     ) {
       activity = {
@@ -964,7 +964,7 @@ function renderActivityWorkflowPage(action) {
       return new Response(JSON.stringify(activity), { status: 201 })
     }
     if (
-      path.endsWith('/activities/workflow-activity/withdrawals') &&
+      path.endsWith('/activities/workflow-activity/withdrawals/') &&
       options.method === 'POST'
     ) {
       activity = {
@@ -982,7 +982,7 @@ function renderActivityWorkflowPage(action) {
       )
     }
     if (
-      path.endsWith('/activities/workflow-activity/transfers') &&
+      path.endsWith('/activities/workflow-activity/transfers/') &&
       options.method === 'POST'
     ) {
       activity = {
@@ -3245,7 +3245,7 @@ test.each(['success', 'failure'])(
         if (committed) return activityRefetch
         return Promise.resolve(new Response(JSON.stringify(draft)))
       }
-      if (path.endsWith(`/revisions/${revision.id}`))
+      if (path.endsWith(`/revisions/${revision.id}/`))
         return Promise.resolve(new Response(JSON.stringify(revision)))
       if (path.includes('/activities/activity-uncertain/revisions'))
         return Promise.resolve(

@@ -380,7 +380,7 @@ def test_fiche_renders_withdrawal_submission_reason(planning):
     withdrawal_reason = "Le programme annuel ne permet plus cette activité."
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],

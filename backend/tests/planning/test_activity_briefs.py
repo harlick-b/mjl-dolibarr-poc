@@ -95,7 +95,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
         assert created["id"] not in {row["id"] for row in listing.json()["data"]}
     assert planning["supervisor"].get(detail_path + "/history").status_code == 404
     assert planning["supervisor"].get(detail_path + "/documents").status_code == 404
-    assert planning["supervisor"].get(detail_path + "/revisions").status_code == 404
+    assert planning["supervisor"].get(detail_path + "/revisions/").status_code == 404
     assert planning["supervisor"].get(detail_path + "/execution").status_code == 404
     assert (
         planning["supervisor"].get(detail_path + "/execution/history").status_code
@@ -105,7 +105,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
     agent2_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
     rejected_assignment = put(
         planning["validator"],
-        detail_path + "/assignments",
+        detail_path + "/assignments/",
         {"expected_version": created["version"], "agent_ids": [agent2_id]},
     )
     assert rejected_assignment.status_code == 404
@@ -174,7 +174,7 @@ def test_removed_agent_notification_does_not_reveal_current_private_draft(
 
     reassigned = put(
         planning["supervisor"],
-        f"/api/v1/activities/{created['id']}/assignments",
+        f"/api/v1/activities/{created['id']}/assignments/",
         {"expected_version": created["version"], "agent_ids": [agent2_id]},
     ).json()
     changed = patch(
@@ -950,7 +950,7 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     change_role("AGENT_SAISIE")
     assigned = put(
         planning["validator"],
-        url + "/assignments",
+        url + "/assignments/",
         {"expected_version": created["version"], "agent_ids": [agent_id, reviewer_id]},
     )
     assert assigned.status_code == 200, assigned.text
@@ -962,7 +962,7 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     assert edited.status_code == 200, edited.text
     reassigned = put(
         planning["validator"],
-        url + "/assignments",
+        url + "/assignments/",
         {"expected_version": edited.json()["version"], "agent_ids": [agent_id]},
     )
     assert reassigned.status_code == 200, reassigned.text

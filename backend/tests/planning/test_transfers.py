@@ -58,7 +58,7 @@ def request_transfer(clients, approved, *, start="2028-02-01", end="2028-08-31")
         assert created.status_code == 201, created.text
     response = post(
         clients["agent2"],
-        f"/api/v1/activities/{approved['id']}/transfers",
+        f"/api/v1/activities/{approved['id']}/transfers/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -194,7 +194,7 @@ def test_agent_cancels_pending_transfer_preserving_explicit_target_pta(planning)
 
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/transfers/{transfer_id}/cancellation",
+        f"/api/v1/activities/{approved['id']}/transfers/{transfer_id}/cancellation/",
         {
             "expected_version": revision["activity_version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -226,14 +226,14 @@ def test_transfer_authorization_versions_and_dates_fail_closed(planning):
         "planned_end": "2028-02-01",
         "tasks": shifted_transfer_tasks(approved, "2028-01-01"),
     }
-    path = f"/api/v1/activities/{approved['id']}/transfers"
+    path = f"/api/v1/activities/{approved['id']}/transfers/"
     assert post(planning["admin"], path, body).status_code == 403
     assert post(planning["supervisor"], path, body).status_code == 403
     assert post(planning["validator"], path, body).status_code == 403
     assert (
         post(
             planning["agent"],
-            f"/api/v1/activities/{uuid4()}/transfers",
+            f"/api/v1/activities/{uuid4()}/transfers/",
             body,
         ).status_code
         == 404
@@ -271,7 +271,7 @@ def test_returned_transfer_requires_changed_correction_and_fresh_review(planning
     ).json()
     unchanged = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/transfers",
+        f"/api/v1/activities/{approved['id']}/transfers/",
         {
             "expected_version": returned["activity_version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -286,7 +286,7 @@ def test_returned_transfer_requires_changed_correction_and_fresh_review(planning
     assert unchanged.status_code == 409
     corrected = post(
         planning["agent2"],
-        f"/api/v1/activities/{approved['id']}/transfers",
+        f"/api/v1/activities/{approved['id']}/transfers/",
         {
             "expected_version": returned["activity_version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -346,7 +346,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
 
     opened = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -397,7 +397,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     cancelled = post(
         planning["agent"],
         f"/api/v1/activities/{amended['id']}/transfers/"
-        f"{pending['snapshot']['transfer']['id']}/cancellation",
+        f"{pending['snapshot']['transfer']['id']}/cancellation/",
         {
             "expected_version": pending["activity_version"],
             "expected_approved_revision_id": amended["approved_revision_id"],
@@ -443,7 +443,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
 
     later_open_response = post(
         planning["agent"],
-        f"/api/v1/activities/{moved['id']}/amendments",
+        f"/api/v1/activities/{moved['id']}/amendments/",
         {
             "expected_version": moved["version"],
             "expected_approved_revision_id": moved["approved_revision_id"],
@@ -484,7 +484,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     assert total(target_path) == "140"
     withdrawal = post(
         planning["agent"],
-        f"/api/v1/activities/{moved['id']}/withdrawals",
+        f"/api/v1/activities/{moved['id']}/withdrawals/",
         {
             "expected_version": later_approved["version"],
             "expected_approved_revision_id": later_approved["approved_revision_id"],
@@ -664,7 +664,7 @@ def test_database_rejects_placement_change_without_transfer(planning):
 
 def test_concurrent_transfer_requests_serialize_to_one_current_request(planning):
     approved, _operation_type = approved_activity(planning)
-    path = f"/api/v1/activities/{approved['id']}/transfers"
+    path = f"/api/v1/activities/{approved['id']}/transfers/"
 
     def send(client, year):
         return post(
@@ -698,7 +698,7 @@ def test_transfer_request_and_assignment_change_serialize(planning, first):
     def transfer():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/transfers",
+            f"/api/v1/activities/{approved['id']}/transfers/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -712,7 +712,7 @@ def test_transfer_request_and_assignment_change_serialize(planning, first):
     def assign():
         return put(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/assignments",
+            f"/api/v1/activities/{approved['id']}/assignments/",
             {"expected_version": approved["version"], "agent_ids": [agent_id]},
         )
 
@@ -732,7 +732,7 @@ def test_transfer_request_and_project_close_serialize(planning, first):
     def transfer():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/transfers",
+            f"/api/v1/activities/{approved['id']}/transfers/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -779,7 +779,7 @@ def test_transfer_request_preserves_assignment_lifecycle_guard(planning, first, 
     def transfer():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/transfers",
+            f"/api/v1/activities/{approved['id']}/transfers/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -822,7 +822,7 @@ def test_transfer_request_and_password_recovery_serialize(planning, auth_env, fi
     def transfer():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/transfers",
+            f"/api/v1/activities/{approved['id']}/transfers/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -878,7 +878,7 @@ def test_transfer_approval_and_cancellation_have_one_serial_winner(
         return post(
             planning["agent"],
             f"/api/v1/activities/{approved['id']}/transfers/"
-            f"{revision['snapshot']['transfer']['id']}/cancellation",
+            f"{revision['snapshot']['transfer']['id']}/cancellation/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1070,7 +1070,7 @@ def test_two_forward_transfers_need_new_requests_and_preserve_both_histories(pla
     stale = post(
         planning["agent"],
         f"/api/v1/activities/{approved['id']}/transfers/"
-        f"{first['snapshot']['transfer']['id']}/cancellation",
+        f"{first['snapshot']['transfer']['id']}/cancellation/",
         {
             "expected_version": moved_twice["version"],
             "expected_approved_revision_id": moved_twice["approved_revision_id"],
@@ -1161,7 +1161,7 @@ def test_transfer_request_rolls_back_when_audit_fails(planning, monkeypatch):
     monkeypatch.setattr(planning["auth"], "business_audit", fail)
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/transfers",
+        f"/api/v1/activities/{approved['id']}/transfers/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1251,7 +1251,7 @@ def test_every_transfer_responsibility_rolls_back(
     if responsibility == "request":
         response = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/transfers",
+            f"/api/v1/activities/{approved['id']}/transfers/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1264,7 +1264,7 @@ def test_every_transfer_responsibility_rolls_back(
     elif responsibility == "correction":
         response = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/transfers",
+            f"/api/v1/activities/{approved['id']}/transfers/",
             {
                 "expected_version": current_version,
                 "expected_revision_id": revision["id"],
@@ -1280,7 +1280,7 @@ def test_every_transfer_responsibility_rolls_back(
         response = post(
             planning["agent"],
             f"/api/v1/activities/{approved['id']}/transfers/"
-            f"{revision['snapshot']['transfer']['id']}/cancellation",
+            f"{revision['snapshot']['transfer']['id']}/cancellation/",
             {
                 "expected_version": current_version,
                 "expected_revision_id": revision["id"],
@@ -1376,9 +1376,9 @@ def test_transfer_approval_rolls_back_target_and_state_on_audit_failure(
 def test_transfer_openapi_contract_is_two_strict_post_routes(planning):
     document = planning["agent"].get("/openapi.json").json()
     paths = document["paths"]
-    request_path = "/api/v1/activities/{identifier}/transfers"
+    request_path = "/api/v1/activities/{identifier}/transfers/"
     cancellation_path = (
-        "/api/v1/activities/{identifier}/transfers/{transfer_id}/cancellation"
+        "/api/v1/activities/{identifier}/transfers/{transfer_id}/cancellation/"
     )
     assert set(paths[request_path]) == {"post"}
     assert set(paths[cancellation_path]) == {"post"}

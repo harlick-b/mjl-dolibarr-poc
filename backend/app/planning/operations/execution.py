@@ -16,6 +16,7 @@ from app.auth.dto import ErrorResponse
 from app.auth.models import Audit, User
 from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError
+from app.core.api_contracts import MUTATION_HEADERS
 from app.core.pagination import list_args
 from app.planning.core.models import (
     Activity,
@@ -50,7 +51,6 @@ from app.planning.core.task_hierarchy import (
     manual_task_progress,
     percentage,
 )
-from app.planning.routes import MUTATION_HEADERS
 
 router = APIRouter(
     prefix="/api/v1",

@@ -62,7 +62,7 @@ def approved_activity(clients):
 def open_amendment(clients, activity, reason="Modification synthétique"):
     response = post(
         clients["agent"],
-        f"/api/v1/activities/{activity['id']}/amendments",
+        f"/api/v1/activities/{activity['id']}/amendments/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -97,7 +97,7 @@ def cancel_amendment(clients, activity, reason="Annulation synthétique"):
     response = post(
         clients["agent2"],
         f"/api/v1/activities/{activity['id']}/amendments/"
-        f"{activity['amendment']['id']}/cancellation",
+        f"{activity['amendment']['id']}/cancellation/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -171,8 +171,8 @@ def persisted_activity(engine, activity_id):
 def test_m02_opening_preserves_effective_approval_and_blocks_second_candidate(planning):
     approved, _operation_type = approved_activity(planning)
     opened = post(
-        planning["agent2"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        planning["agent"],
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -188,7 +188,7 @@ def test_m02_opening_preserves_effective_approval_and_blocks_second_candidate(pl
     assert candidate["amendment"]["reason"] == "Adapter le calendrier et le budget."
     duplicate = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": candidate["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -202,7 +202,7 @@ def test_m03_m04_m05_amendment_edits_are_isolated_and_submit_frozen_base(plannin
     approved, operation_type = approved_activity(planning)
     opened = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -484,7 +484,7 @@ def test_m13_cancellation_restores_approved_content_and_preserves_evidence(plann
     approved, operation_type = approved_activity(planning)
     opened = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -494,7 +494,7 @@ def test_m13_cancellation_restores_approved_content_and_preserves_evidence(plann
     opened = assign_agents(planning, opened, planning["agent"], planning["agent2"])
     changed = patch(
         planning["agent2"],
-        f"/api/v1/activities/{approved['id']}",
+        f"/api/v1/activities/{approved['id']}/",
         plan(
             operation_type,
             description="Brouillon annulé",
@@ -523,7 +523,7 @@ def test_m13_cancellation_restores_approved_content_and_preserves_evidence(plann
         )
     cancelled = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}/cancellation",
+        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}/cancellation/",
         {
             "expected_version": changed["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -539,7 +539,7 @@ def test_m13_cancellation_restores_approved_content_and_preserves_evidence(plann
     assert restored["description"] == approved["description"]
     assert restored["allocation"] == approved["allocation"]
     history = planning["agent"].get(
-        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}"
+        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}/"
     )
     assert history.status_code == 200, history.text
     assert history.json()["cancellation"]["reason"] == "Retour au programme approuvé."
@@ -573,7 +573,7 @@ def test_m13_cancellation_restores_approved_content_and_preserves_evidence(plann
         )
         db.commit()
     frozen = planning["agent"].get(
-        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}"
+        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}/"
     )
     assert frozen.status_code == 200
     assert frozen.json()["candidate"]["tasks"][0]["type_label"] == frozen_label
@@ -583,7 +583,7 @@ def test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically(plannin
     approved, operation_type = approved_activity(planning)
     opened = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -631,7 +631,7 @@ def test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically(plannin
     assert detail["amendment"] is None
     assert detail["execution_paused"] is False
     completed = planning["agent"].get(
-        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}"
+        f"/api/v1/activities/{approved['id']}/amendments/{opened['amendment']['id']}/"
     )
     assert completed.status_code == 200, completed.text
     assert completed.json()["status"] == "approved"
@@ -640,7 +640,7 @@ def test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically(plannin
 
 def test_m01_authorization_validation_and_stale_cancellation_fail_closed(planning):
     approved, _operation_type = approved_activity(planning)
-    path = f"/api/v1/activities/{approved['id']}/amendments"
+    path = f"/api/v1/activities/{approved['id']}/amendments/"
     body = {
         "expected_version": approved["version"],
         "expected_approved_revision_id": approved["approved_revision_id"],
@@ -659,20 +659,24 @@ def test_m01_authorization_validation_and_stale_cancellation_fail_closed(plannin
         == 409
     )
     opened = post(planning["agent"], path, body).json()
-    cancel_path = f"{path}/{opened['amendment']['id']}/cancellation"
+    cancel_path = f"{path}{opened['amendment']['id']}/cancellation/"
     cancellation = {
         "expected_version": opened["version"],
         "expected_approved_revision_id": opened["approved_revision_id"],
         "reason": "Annulation autorisée.",
     }
     assert post(planning["supervisor"], cancel_path, cancellation).status_code == 403
-    restored = post(planning["agent2"], cancel_path, cancellation)
+    restored = post(planning["agent"], cancel_path, cancellation)
     assert restored.status_code == 200
+    detail = planning["agent"].get(f"{path}{opened['amendment']['id']}/")
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "cancelled"
+    assert detail.json()["cancellation"]["reason"] == cancellation["reason"]
     assert post(planning["agent"], cancel_path, cancellation).status_code == 409
     assert (
         post(
             planning["agent"],
-            f"{path}/{uuid4()}/cancellation",
+            f"{path}{uuid4()}/cancellation/",
             {**cancellation, "expected_version": restored.json()["version"]},
         ).status_code
         == 409
@@ -762,7 +766,7 @@ def test_m07_m13_cancellation_from_every_open_state_preserves_history(planning):
         assert activity["state"] == "approved"
         assert activity["approved_revision_id"] == approved["approved_revision_id"]
         detail = planning["agent"].get(
-            f"/api/v1/activities/{activity['id']}/amendments/{amendment_ids[-1]}"
+            f"/api/v1/activities/{activity['id']}/amendments/{amendment_ids[-1]}/"
         )
         assert detail.status_code == 200
         assert detail.json()["candidate"]["description"] == f"Candidat du cycle {index}"
@@ -770,7 +774,7 @@ def test_m07_m13_cancellation_from_every_open_state_preserves_history(planning):
     assert len(revision_numbers) == len(set(revision_numbers))
     history = (
         planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}/revisions?limit=100")
+        .get(f"/api/v1/activities/{activity['id']}/revisions/?limit=100")
         .json()
     )
     assert history["count"] == 1 + len(revision_numbers) + 2 * len(phases)
@@ -780,7 +784,7 @@ def test_m07_m13_cancellation_from_every_open_state_preserves_history(planning):
         "amendment_cancel",
     }
     seen = []
-    page_url = f"/api/v1/activities/{activity['id']}/revisions?limit=1"
+    page_url = f"/api/v1/activities/{activity['id']}/revisions/?limit=1"
     while page_url:
         page = planning["agent"].get(page_url)
         assert page.status_code == 200, page.text
@@ -821,7 +825,7 @@ def test_m09_m10_cancel_and_approval_race_has_one_serial_winner(planning):
         lambda: post(
             planning["agent2"],
             f"/api/v1/activities/{approved['id']}/amendments/"
-            f"{opened['amendment']['id']}/cancellation",
+            f"{opened['amendment']['id']}/cancellation/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -856,7 +860,7 @@ def test_m09_m10_cancel_and_approval_race_has_one_serial_winner(planning):
         lambda: post(
             planning["agent2"],
             f"/api/v1/activities/{approved['id']}/amendments/"
-            f"{opened['amendment']['id']}/cancellation",
+            f"{opened['amendment']['id']}/cancellation/",
             {
                 "expected_version": prevalidated["activity_version"],
                 "expected_approved_revision_id": current["approved_revision_id"],
@@ -941,7 +945,7 @@ def test_m10_cancellation_serializes_against_every_candidate_mutation(
         lambda: post(
             planning["agent2"],
             f"/api/v1/activities/{approved['id']}/amendments/"
-            f"{opened['amendment']['id']}/cancellation",
+            f"{opened['amendment']['id']}/cancellation/",
             {
                 "expected_version": current["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1047,7 +1051,7 @@ def test_m14_open_and_cancel_audit_failures_roll_back(planning, monkeypatch):
     before_open = persisted_activity(auth.engine, approved["id"])
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1069,7 +1073,7 @@ def test_m14_open_and_cancel_audit_failures_roll_back(planning, monkeypatch):
     response = post(
         planning["agent"],
         f"/api/v1/activities/{approved['id']}/amendments/"
-        f"{opened['amendment']['id']}/cancellation",
+        f"{opened['amendment']['id']}/cancellation/",
         {
             "expected_version": changed["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1106,7 +1110,7 @@ def test_m14_open_and_cancel_constraint_failures_roll_back(
     response = (
         post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/amendments",
+            f"/api/v1/activities/{approved['id']}/amendments/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1117,7 +1121,7 @@ def test_m14_open_and_cancel_constraint_failures_roll_back(
         else post(
             planning["agent2"],
             f"/api/v1/activities/{approved['id']}/amendments/"
-            f"{current['amendment']['id']}/cancellation",
+            f"{current['amendment']['id']}/cancellation/",
             {
                 "expected_version": current["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1156,7 +1160,7 @@ def test_m14_open_and_cancel_outer_commit_failures_roll_back(
     response = (
         post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/amendments",
+            f"/api/v1/activities/{approved['id']}/amendments/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1167,7 +1171,7 @@ def test_m14_open_and_cancel_outer_commit_failures_roll_back(
         else post(
             planning["agent2"],
             f"/api/v1/activities/{approved['id']}/amendments/"
-            f"{current['amendment']['id']}/cancellation",
+            f"{current['amendment']['id']}/cancellation/",
             {
                 "expected_version": current["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1322,13 +1326,15 @@ def test_m15_database_constraints_and_history_scope_fail_closed(planning):
     other, _ = approved_activity(planning)
     assert (
         planning["agent"]
-        .get(f"/api/v1/activities/{other['id']}/amendments/{opened['amendment']['id']}")
+        .get(
+            f"/api/v1/activities/{other['id']}/amendments/{opened['amendment']['id']}/"
+        )
         .status_code
         == 404
     )
     first = (
         planning["agent"]
-        .get(f"/api/v1/activities/{approved['id']}/revisions?limit=1")
+        .get(f"/api/v1/activities/{approved['id']}/revisions/?limit=1")
         .json()
     )
     assert first["next"]
@@ -1593,7 +1599,7 @@ def test_m12_http_reads_are_coherent_during_cancellation(planning, resource):
     paths = {
         "detail": f"/api/v1/activities/{approved['id']}/",
         "list": f"/api/v1/ptas/{approved['pta_id']}/activities/",
-        "history": f"/api/v1/activities/{approved['id']}/revisions",
+        "history": f"/api/v1/activities/{approved['id']}/revisions/",
         "amendment": (
             f"/api/v1/activities/{approved['id']}/amendments/"
             f"{opened['amendment']['id']}"
@@ -1638,7 +1644,7 @@ def test_m12_http_reads_are_coherent_during_cancellation(planning, resource):
                 post,
                 writer,
                 f"/api/v1/activities/{approved['id']}/amendments/"
-                f"{opened['amendment']['id']}/cancellation",
+                f"{opened['amendment']['id']}/cancellation/",
                 {
                     "expected_version": changed["version"],
                     "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1723,7 +1729,7 @@ def test_m12_http_reads_are_coherent_during_cancellation(planning, resource):
     assert restored["candidate"] is None
     assert restored["tasks"] == approved["tasks"]
     history = (
-        planning["agent"].get(f"/api/v1/activities/{approved['id']}/revisions").json()
+        planning["agent"].get(f"/api/v1/activities/{approved['id']}/revisions/").json()
     )
     assert [row["kind"] for row in history["data"]].count("amendment_cancel") == 1
     archived = planning["agent"].get(paths["amendment"])

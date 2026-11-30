@@ -187,7 +187,7 @@ def submit_activity(
         payload["activity_version"] = item.version
         result = ActivityReviewResult(
             payload=payload,
-            location=f"/api/v1/activities/{item.id}/revisions/{revision.id}",
+            location=f"/api/v1/activities/{item.id}/revisions/{revision.id}/",
             notification_ids=tuple(notification_ids),
         )
     return result
@@ -491,7 +491,7 @@ def decide_activity(
         )
         result = ActivityReviewResult(
             payload=decision_payload(decision, item.version),
-            location=f"/api/v1/activities/{item.id}/revisions/{revision.id}",
+            location=f"/api/v1/activities/{item.id}/revisions/{revision.id}/",
             notification_ids=tuple(notification_ids),
             deliver_notifications=outcome != "approved",
         )

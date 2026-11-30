@@ -22,16 +22,23 @@ export function buildActivityWorkflowRequest({
         resource: ApiUrls.activitySubmissions(item.id),
       }
     case 'open_amendment':
-      return lifecycleRequest(`/activities/${item.id}/amendments`, item, reason)
+      return lifecycleRequest(
+        `/activities/${item.id}/amendments/`,
+        ApiUrls.activityAmendments(item.id),
+        item,
+        reason,
+      )
     case 'cancel_amendment':
       return lifecycleRequest(
-        `/activities/${item.id}/amendments/${item.amendment.id}/cancellation`,
+        `/activities/${item.id}/amendments/${item.amendment.id}/cancellation/`,
+        ApiUrls.activityAmendmentCancellation(item.id, item.amendment.id),
         item,
         reason,
       )
     case 'request_withdrawal':
       return lifecycleRequest(
-        `/activities/${item.id}/withdrawals`,
+        `/activities/${item.id}/withdrawals/`,
+        ApiUrls.activityWithdrawals(item.id),
         item,
         reason,
         {
@@ -45,14 +52,16 @@ export function buildActivityWorkflowRequest({
       )
     case 'cancel_withdrawal':
       return lifecycleRequest(
-        `/activities/${item.id}/withdrawals/${item.withdrawal.id}/cancellation`,
+        `/activities/${item.id}/withdrawals/${item.withdrawal.id}/cancellation/`,
+        ApiUrls.activityWithdrawalCancellation(item.id, item.withdrawal.id),
         item,
         reason,
         { expected_revision_id: item.current_revision_id },
       )
     case 'request_transfer':
       return lifecycleRequest(
-        `/activities/${item.id}/transfers`,
+        `/activities/${item.id}/transfers/`,
+        ApiUrls.activityTransfers(item.id),
         item,
         reason,
         {
@@ -69,7 +78,8 @@ export function buildActivityWorkflowRequest({
       )
     case 'cancel_transfer':
       return lifecycleRequest(
-        `/activities/${item.id}/transfers/${item.transfer.id}/cancellation`,
+        `/activities/${item.id}/transfers/${item.transfer.id}/cancellation/`,
+        ApiUrls.activityTransferCancellation(item.id, item.transfer.id),
         item,
         reason,
         { expected_revision_id: item.current_revision_id },
@@ -98,9 +108,10 @@ export function buildActivityWorkflowRequest({
   }
 }
 
-function lifecycleRequest(path, item, reason, additionalBody = {}) {
+function lifecycleRequest(path, resource, item, reason, additionalBody = {}) {
   return {
     path,
+    resource,
     method: 'POST',
     body: {
       expected_version: item.version,

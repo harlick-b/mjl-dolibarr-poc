@@ -135,13 +135,13 @@ test('an assigned Agent submits an Activity for Supervisor review', async ({
   expect(reviewerDetail.body.current_revision_number).toBe(1)
   const revisions = await api(
     supervisor,
-    `/activities/${activity.body.id}/revisions`,
+    `/activities/${activity.body.id}/revisions/`,
   )
   expect(revisions.status).toBe(200)
   expect(revisions.body.data).toHaveLength(1)
   const revision = await api(
     supervisor,
-    `/activities/${activity.body.id}/revisions/${revisions.body.data[0].id}`,
+    `/activities/${activity.body.id}/revisions/${revisions.body.data[0].id}/`,
   )
   expect(revision.status).toBe(200)
   expect(revision.body.snapshot.name).toBe('Activité soumission connectée')

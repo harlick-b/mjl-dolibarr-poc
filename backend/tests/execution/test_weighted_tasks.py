@@ -261,7 +261,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     ]
     assigned = put(
         planning["validator"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {
             "expected_version": revision["activity_version"],
             "agent_ids": agent_ids,
@@ -439,7 +439,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     opened_response = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/amendments",
+        f"/api/v1/activities/{activity['id']}/amendments/",
         {
             "expected_version": current["version"],
             "expected_approved_revision_id": current["approved_revision_id"],
@@ -572,7 +572,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert recalculated.json()["works_completed"] is False
     assert recalculated.json()["spending_total"] is None
     approved_amendment_detail = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/amendments/{opened['amendment']['id']}"
+        f"/api/v1/activities/{activity['id']}/amendments/{opened['amendment']['id']}/"
     )
     assert approved_amendment_detail.status_code == 200, approved_amendment_detail.text
     assert (
@@ -596,7 +596,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     )
     second_open_response = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/amendments",
+        f"/api/v1/activities/{activity['id']}/amendments/",
         {
             "expected_version": approved_detail["version"],
             "expected_approved_revision_id": approved_detail["approved_revision_id"],
@@ -643,7 +643,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     cancellation = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/amendments/"
-        f"{second_open['amendment']['id']}/cancellation",
+        f"{second_open['amendment']['id']}/cancellation/",
         {
             "expected_version": changed_again["version"],
             "expected_approved_revision_id": changed_again["approved_revision_id"],

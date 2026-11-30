@@ -72,7 +72,7 @@ def test_metrics_keep_approved_baseline_pending_and_exclude_approved_withdrawal(
     cancelled = post(
         planning["agent"],
         f"/api/v1/activities/{approved['id']}/amendments/"
-        f"{detail['amendment']['id']}/cancellation",
+        f"{detail['amendment']['id']}/cancellation/",
         {
             "expected_version": detail["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],

@@ -200,7 +200,7 @@ def test_transfer_requires_reviewer_created_destination(planning):
     from tests.planning.test_transfers import approve_transfer
 
     activity, _ = approved_activity(planning)
-    path = f"/api/v1/activities/{activity['id']}/transfers"
+    path = f"/api/v1/activities/{activity['id']}/transfers/"
     body = {
         "expected_version": activity["version"],
         "expected_approved_revision_id": activity["approved_revision_id"],
@@ -235,7 +235,7 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
     ).json()
     revision = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/transfers",
+        f"/api/v1/activities/{activity['id']}/transfers/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],

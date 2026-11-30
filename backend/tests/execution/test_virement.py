@@ -974,7 +974,7 @@ def test_submission_serializes_with_concurrent_activity_version_change(planning)
         ),
         lambda: put(
             planning["validator"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {
                 "expected_version": source["activity_version"],
                 "agent_ids": [agent2_id],

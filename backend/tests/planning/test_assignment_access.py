@@ -23,14 +23,14 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     assert (
         put(
             planning["supervisor"],
-            path + "/assignments",
+            path + "/assignments/",
             {"expected_version": activity["version"], "agent_ids": []},
         ).status_code
         == 422
     )
     reassigned = put(
         planning["supervisor"],
-        path + "/assignments",
+        path + "/assignments/",
         {"expected_version": activity["version"], "agent_ids": [other_id]},
     )
     assert reassigned.status_code == 200, reassigned.text
@@ -50,7 +50,7 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     assert agent.get(path + "/").json()["allowed_actions"] == ["read"]
     stale = put(
         planning["validator"],
-        path + "/assignments",
+        path + "/assignments/",
         {"expected_version": activity["version"], "agent_ids": [first_id, other_id]},
     )
     assert stale.status_code == 409
@@ -58,7 +58,7 @@ def test_assignment_controls_work_but_preserves_viewing(planning):
     latest = other.get(path + "/").json()
     shared = put(
         planning["validator"],
-        path + "/assignments",
+        path + "/assignments/",
         {"expected_version": latest["version"], "agent_ids": [first_id, other_id]},
     )
     assert shared.status_code == 200, shared.text
@@ -93,7 +93,7 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
         planning["auth"],
         lambda: put(
             planning["validator"],
-            path + "/assignments",
+            path + "/assignments/",
             {"expected_version": activity["version"], "agent_ids": [other_id]},
         ),
         lambda: patch(agent, execution_path(activity, activity["tasks"][0]), start),
@@ -137,19 +137,19 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
             "/virement-requests",
             {**version, "expected_disbursement_request_id": identifier},
         ),
-        ("/amendments", amendment),
-        (f"/amendments/{identifier}/cancellation", amendment),
-        ("/withdrawals", amendment),
+        ("/amendments/", amendment),
+        (f"/amendments/{identifier}/cancellation/", amendment),
+        ("/withdrawals/", amendment),
         (
-            f"/withdrawals/{identifier}/cancellation",
+            f"/withdrawals/{identifier}/cancellation/",
             {**amendment, "expected_revision_id": identifier},
         ),
         (
-            "/transfers",
+            "/transfers/",
             {**amendment, "planned_start": "2028-01-01", "planned_end": "2028-02-01"},
         ),
         (
-            f"/transfers/{identifier}/cancellation",
+            f"/transfers/{identifier}/cancellation/",
             {**amendment, "expected_revision_id": identifier},
         ),
     ]
@@ -158,7 +158,7 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
         "disbursement-requests",
         "virement-requests",
     ]:
-        commands.append((f"/{collection}/{identifier}/cancellation", reason))
+        commands.append((f"/{collection}/{identifier}/cancellation/", reason))
     for resource, date_field in [
         ("confirmation", "transfer_date"),
         ("reversement", "return_date"),

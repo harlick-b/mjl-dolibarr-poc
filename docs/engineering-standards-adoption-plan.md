@@ -4,8 +4,9 @@ Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
-PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit and
-Activity-submission Step 6 slices are complete. The
+PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
+Activity-submission, Activity-review-decision and Activity-planning-lifecycle
+Step 6 slices are complete. The
 remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
@@ -974,6 +975,71 @@ Activity revision-decision callers with the canonical trailing slash and that
 the two recorded PostgreSQL failures contradict the assigned-Agent rule before
 reaching this endpoint. Docker access was unavailable to the reviewer, so the
 implementer's five-pass/two-gap PostgreSQL result remains separate evidence.
+
+### Activity planning lifecycle resource contract
+
+This consolidated slice covers the existing Activity revision list/detail,
+assignment replacement, amendment open/detail/cancellation, withdrawal
+request/cancellation and transfer request/cancellation resources. It changes
+their ownership and canonical URLs only; role rules, assignment enforcement,
+two-stage review, immutable evidence, exact XOF, atomic audit, notifications and
+the approved Planning-page design are unchanged.
+
+The ten resources now use canonical trailing-slash paths under the dedicated
+`webapi/activity_planning.py` router. Mutation inputs live in
+`serializers/activity_planning.py`; scoped revision and amendment reads live in
+`query/activity_planning.py`; the existing transactions moved intact to
+`controllers/activity_planning.py`. The former combined `planning/routes.py`
+owner is removed. Shared mutation-header and created-response helpers moved to
+`core/api_contracts.py`, so the remaining legacy execution, finance and report
+routers no longer depend on the removed planning router.
+
+The Planning workflow builder and assignment editor now use `ApiUrls` resources
+through the Axios-backed `RestClient`. `RestClient.replace(...)` owns canonical
+collection `PUT`, preventing assignment replacement from being sent as `POST`.
+Existing temporary dialog state, Query invalidation, reconciliation, localized
+messages and visual composition are preserved.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_planning_lifecycle/test_contract.py
+# Red before registration; green: 1 passed
+cd backend && set -a && source ../.env && set +a && export TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:55432/mjl_test_activity_planning" && .venv/bin/pytest -q tests/planning/test_planning.py::test_v04_v05_assigned_submission_and_exact_revision_approval
+# 1 passed: assignment replacement, submission/review and exact canonical Location
+cd backend && set -a && source ../.env && set +a && export TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:55432/mjl_test_activity_planning" && .venv/bin/pytest -q tests/planning/test_planning.py::test_v17_revision_cursor_and_detail_cannot_cross_activity_trees tests/planning/test_amendments.py::test_m01_authorization_validation_and_stale_cancellation_fail_closed tests/webapi/activity_planning_lifecycle/test_contract.py
+# 3 passed: revision cursor/detail isolation, amendment open/detail/cancel and OpenAPI contract
+cd backend && set -a && source ../.env && set +a && export TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:55432/mjl_test_activity_planning" && .venv/bin/pytest -q tests/planning/test_withdrawals.py::test_w03_agent_can_cancel_pending_withdrawal_with_reason tests/planning/test_transfers.py::test_agent_cancels_pending_transfer_preserving_explicit_target_pta
+# 2 passed: canonical withdrawal and transfer request/cancellation wrappers
+cd frontend && npm run test:unit -- src/features/planning/components/ActivityWorkflowDialog.test.jsx src/features/planning/lib/activity-workflow-request.test.js src/helpers/RestClient/rest-client.test.js
+# 26 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx
+# 72 passed, 4 skipped, 3 existing Partner-card markup failures
+cd backend && .venv/bin/ruff check <affected backend source and tests>
+cd backend && .venv/bin/mypy AppMain app
+# Passed; 151 source files
+cd frontend && npx eslint <affected frontend files>
+cd frontend && npx prettier --check <affected frontend files>
+cd frontend && npm run build
+# Static checks passed; build passed with the existing large-chunk warning
+```
+
+PostgreSQL passes also cover two-stage withdrawal approval and transfer approval.
+One broader
+amendment fixture adds a Task without adjusting existing Task weights, so current
+validation rejects it with `422 task_weights_exceeded` before cancellation. The
+focused successful cancellation above establishes the route itself. The broader
+Planning unit run's three failures look for an obsolete Partner-card wrapper and
+are unchanged from the Activity creation slice. Neither gap is counted as a pass.
+
+Independent review first found that the moved query/controller functions still
+owned HTTP dependencies, delivery scheduling and response construction. Thin
+route handlers now own those concerns; queries receive scoped read evidence and
+controllers return plain committed results plus notification identifiers. Review
+also found two noncanonical revision `Location` headers and three stale callers;
+all now use the canonical trailing slash. Final re-review cleared the ownership,
+caller and focused-evidence findings with no remaining blocking issue; the
+reviewer inspected but did not recreate the disposable-PostgreSQL runs.
 
 ### Activity detail resource contract
 

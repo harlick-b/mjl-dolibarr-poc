@@ -35,7 +35,6 @@ from app.planning.operations.documents import router as documents_router
 from app.planning.operations.execution import router as execution_router
 from app.planning.operations.fiche import router as fiche_router
 from app.planning.reports.annual_export import router as annual_export_router
-from app.planning.routes import router as planning_router
 from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
@@ -69,7 +68,6 @@ def create_app(
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(access_router)
-    app.include_router(planning_router)
     app.include_router(webapi_router)
     app.include_router(execution_router)
     app.include_router(fiche_router)

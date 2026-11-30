@@ -429,7 +429,7 @@ def test_funding_approval_serializes_against_other_work(planning, other):
         if other == "amendment":
             return post(
                 planning["agent"],
-                f"/api/v1/activities/{activity['id']}/amendments",
+                f"/api/v1/activities/{activity['id']}/amendments/",
                 {**body, "reason": "Proposition concurrente."},
             )
         if other == "execution":

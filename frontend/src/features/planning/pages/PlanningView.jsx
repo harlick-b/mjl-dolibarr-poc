@@ -132,16 +132,16 @@ function planningSuccessMessage({ path, method = 'POST', body }) {
   if (/^\/activities\/[^/]+\/$/.test(path) && method === 'PATCH')
     return strings.activityDraftUpdated
   if (/\/submissions\/$/.test(path)) return strings.activitySubmitted
-  if (/\/assignments$/.test(path)) return strings.activityAssignmentsUpdated
-  if (/\/amendments\/[^/]+\/cancellation$/.test(path))
+  if (/\/assignments\/?$/.test(path)) return strings.activityAssignmentsUpdated
+  if (/\/amendments\/[^/]+\/cancellation\/?$/.test(path))
     return strings.amendmentCancelled
-  if (/\/amendments$/.test(path)) return strings.amendmentOpened
-  if (/\/withdrawals\/[^/]+\/cancellation$/.test(path))
+  if (/\/amendments\/?$/.test(path)) return strings.amendmentOpened
+  if (/\/withdrawals\/[^/]+\/cancellation\/?$/.test(path))
     return strings.withdrawalCancelled
-  if (/\/withdrawals$/.test(path)) return strings.withdrawalRequested
-  if (/\/transfers\/[^/]+\/cancellation$/.test(path))
+  if (/\/withdrawals\/?$/.test(path)) return strings.withdrawalRequested
+  if (/\/transfers\/[^/]+\/cancellation\/?$/.test(path))
     return strings.transferCancelled
-  if (/\/transfers$/.test(path)) return strings.transferRequested
+  if (/\/transfers\/?$/.test(path)) return strings.transferRequested
   if (/\/decisions\/?$/.test(path)) {
     if (body?.decision === 'prevalidate') return strings.activityPrevalidated
     if (body?.decision === 'approve') return strings.activityApproved
@@ -205,10 +205,15 @@ function Workspace({ screen, session, onDenied }) {
                   csrf: session.csrf,
                   signal: controller.signal,
                 })
-              : api.create(resource, body, {
-                  csrf: session.csrf,
-                  signal: controller.signal,
-                }))
+              : method === 'PUT'
+                ? api.replace(resource, body, {
+                    csrf: session.csrf,
+                    signal: controller.signal,
+                  })
+                : api.create(resource, body, {
+                    csrf: session.csrf,
+                    signal: controller.signal,
+                  }))
           ).data
         : await api.request(`/api/v1${path}`, {
             body,
@@ -2569,7 +2574,8 @@ function ActivityDetail({
         onSave={(ids, version) =>
           mutation.mutateAsync(
             {
-              path: `/activities/${item.id}/assignments`,
+              path: `/activities/${item.id}/assignments/`,
+              resource: ApiUrls.activityAssignments(item.id),
               method: 'PUT',
               body: { expected_version: version, agent_ids: ids },
             },

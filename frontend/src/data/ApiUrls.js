@@ -4,6 +4,26 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/submissions/`,
   activityRevisionDecisions: (activityId, revisionId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/revisions/${encodeURIComponent(revisionId)}/decisions/`,
+  activityRevisions: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/revisions/`,
+  activityRevision: (activityId, revisionId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/revisions/${encodeURIComponent(revisionId)}/`,
+  activityAssignments: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/assignments/`,
+  activityAmendments: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/amendments/`,
+  activityAmendment: (activityId, amendmentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/amendments/${encodeURIComponent(amendmentId)}/`,
+  activityAmendmentCancellation: (activityId, amendmentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/amendments/${encodeURIComponent(amendmentId)}/cancellation/`,
+  activityWithdrawals: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/withdrawals/`,
+  activityWithdrawalCancellation: (activityId, withdrawalId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/withdrawals/${encodeURIComponent(withdrawalId)}/cancellation/`,
+  activityTransfers: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/transfers/`,
+  activityTransferCancellation: (activityId, transferId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/transfers/${encodeURIComponent(transferId)}/cancellation/`,
   activityCreation: (projectId, year) =>
     `/api/v1/projects/${encodeURIComponent(projectId)}/ptas/${encodeURIComponent(year)}/activities/`,
   assignmentAgents: '/api/v1/assignment-agents/',

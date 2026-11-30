@@ -42,8 +42,8 @@ def test_w01_agent_requests_withdrawal_without_changing_approved_content(plannin
     enable_withdrawals(planning)
 
     response = post(
-        planning["agent2"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        planning["agent"],
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -74,8 +74,8 @@ def test_w01_agent_requests_withdrawal_without_changing_approved_content(plannin
 def request_withdrawal(clients, approved):
     enable_withdrawals(clients)
     response = post(
-        clients["agent2"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        clients["agent"],
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -93,7 +93,7 @@ def test_w02_fresh_two_stage_approval_withdraws_activity(planning):
             text("SELECT id FROM auth_user WHERE email='agent@example.test'")
         )
     assigned = planning["supervisor"].put(
-        f"/api/v1/activities/{approved['id']}/assignments",
+        f"/api/v1/activities/{approved['id']}/assignments/",
         headers=headers(planning["supervisor"]),
         json={"expected_version": approved["version"], "agent_ids": [agent_id]},
     )
@@ -181,7 +181,7 @@ def test_w05_annual_history_tracks_amendment_then_withdrawal(planning):
         )
     opened = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -293,7 +293,7 @@ def test_w03_agent_can_cancel_pending_withdrawal_with_reason(planning):
     request_id = revision["snapshot"]["withdrawal"]["id"]
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals/{request_id}/cancellation",
+        f"/api/v1/activities/{approved['id']}/withdrawals/{request_id}/cancellation/",
         {
             "expected_version": revision["activity_version"],
             "expected_revision_id": revision["id"],
@@ -316,7 +316,7 @@ def test_w03_cancellation_restores_approval_from_every_pending_phase(planning, p
     )
     approved = put(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/assignments",
+        f"/api/v1/activities/{approved['id']}/assignments/",
         {
             "expected_version": approved["version"],
             "agent_ids": [assigned_agent_id],
@@ -356,7 +356,7 @@ def test_w03_cancellation_restores_approval_from_every_pending_phase(planning, p
     withdrawal_id = revision["snapshot"]["withdrawal"]["id"]
     cancelled = post(
         planning["agent2"],
-        f"/api/v1/activities/{approved['id']}/withdrawals/{withdrawal_id}/cancellation",
+        f"/api/v1/activities/{approved['id']}/withdrawals/{withdrawal_id}/cancellation/",
         {
             "expected_version": version,
             "expected_revision_id": revision["id"],
@@ -396,7 +396,7 @@ def test_w03_cancellation_restores_approval_from_every_pending_phase(planning, p
         assert assignment.ended_at is None
         assert assigned_agent_id in contributor_ids
         history = planning["agent"].get(
-            f"/api/v1/activities/{approved['id']}/revisions"
+            f"/api/v1/activities/{approved['id']}/revisions/"
         )
         assert history.status_code == 200, history.text
         entries = history.json()["data"]
@@ -417,7 +417,7 @@ def test_w04_guard_fails_closed_without_exact_fixture(planning):
     )
     response = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -433,7 +433,7 @@ def test_w01_w06_ineligible_activity_states_fail_closed(planning):
     _partner, operation_type, _project, draft, _ = create_activity(planning)
     draft_response = post(
         planning["agent"],
-        f"/api/v1/activities/{draft['id']}/withdrawals",
+        f"/api/v1/activities/{draft['id']}/withdrawals/",
         {
             "expected_version": draft["version"],
             "expected_approved_revision_id": str(uuid4()),
@@ -448,7 +448,7 @@ def test_w01_w06_ineligible_activity_states_fail_closed(planning):
     ).json()
     initial_review = post(
         planning["agent"],
-        f"/api/v1/activities/{draft['id']}/withdrawals",
+        f"/api/v1/activities/{draft['id']}/withdrawals/",
         {
             "expected_version": submitted["activity_version"],
             "expected_approved_revision_id": str(uuid4()),
@@ -460,7 +460,7 @@ def test_w01_w06_ineligible_activity_states_fail_closed(planning):
     approved, _ = approved_activity(planning)
     opened = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/amendments",
+        f"/api/v1/activities/{approved['id']}/amendments/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -469,7 +469,7 @@ def test_w01_w06_ineligible_activity_states_fail_closed(planning):
     ).json()
     open_amendment = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": opened["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -493,7 +493,7 @@ def test_w01_w06_ineligible_activity_states_fail_closed(planning):
         )
     closed = post(
         planning["agent2"],
-        f"/api/v1/activities/{other['id']}/withdrawals",
+        f"/api/v1/activities/{other['id']}/withdrawals/",
         {
             "expected_version": other["version"],
             "expected_approved_revision_id": other["approved_revision_id"],
@@ -511,7 +511,7 @@ def test_c02_guard_is_rechecked_for_decision_cancellation_and_correction(plannin
     )
     cancellation_path = (
         f"/api/v1/activities/{approved['id']}/withdrawals/"
-        f"{revision['snapshot']['withdrawal']['id']}/cancellation"
+        f"{revision['snapshot']['withdrawal']['id']}/cancellation/"
     )
     planning["auth"].policy = planning["auth"].policy.model_copy(
         update={"planning_lifecycle_fixture": None}
@@ -555,7 +555,7 @@ def test_c02_guard_is_rechecked_for_decision_cancellation_and_correction(plannin
     )
     correction = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": returned["activity_version"],
             "expected_revision_id": revision["id"],
@@ -726,7 +726,7 @@ def test_c04_every_withdrawal_responsibility_rolls_back(
     if responsibility == "request":
         response = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -737,7 +737,7 @@ def test_c04_every_withdrawal_responsibility_rolls_back(
         assert revision
         response = post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": current_version,
                 "expected_revision_id": revision["id"],
@@ -751,7 +751,7 @@ def test_c04_every_withdrawal_responsibility_rolls_back(
         response = post(
             planning["agent"],
             f"/api/v1/activities/{approved['id']}/withdrawals/"
-            f"{revision['snapshot']['withdrawal']['id']}/cancellation",
+            f"{revision['snapshot']['withdrawal']['id']}/cancellation/",
             {
                 "expected_version": current_version,
                 "expected_revision_id": revision["id"],
@@ -798,7 +798,7 @@ def test_c01_only_agents_can_request_or_cancel_withdrawal(planning):
         "expected_approved_revision_id": approved["approved_revision_id"],
         "reason": "Retrait autorisé aux seuls Agents.",
     }
-    path = f"/api/v1/activities/{approved['id']}/withdrawals"
+    path = f"/api/v1/activities/{approved['id']}/withdrawals/"
     for client in (planning["admin"], planning["supervisor"], planning["validator"]):
         assert post(client, path, body).status_code == 403
     revision = post(planning["agent"], path, body).json()
@@ -809,7 +809,7 @@ def test_c01_only_agents_can_request_or_cancel_withdrawal(planning):
         "expected_approved_revision_id": approved["approved_revision_id"],
         "reason": "Annulation strictement validée.",
     }
-    cancel_path = f"{path}/{withdrawal_id}/cancellation"
+    cancel_path = f"{path}{withdrawal_id}/cancellation/"
     assert post(planning["validator"], cancel_path, cancellation).status_code == 403
     assert (
         post(
@@ -824,9 +824,9 @@ def test_c01_only_agents_can_request_or_cancel_withdrawal(planning):
 def test_c07_openapi_has_exact_withdrawal_contract(planning):
     document = planning["agent"].get("/openapi.json").json()
     paths = document["paths"]
-    request_path = "/api/v1/activities/{identifier}/withdrawals"
+    request_path = "/api/v1/activities/{identifier}/withdrawals/"
     cancellation_path = (
-        "/api/v1/activities/{identifier}/withdrawals/{withdrawal_id}/cancellation"
+        "/api/v1/activities/{identifier}/withdrawals/{withdrawal_id}/cancellation/"
     )
     assert set(paths[request_path]) == {"post"}
     assert set(paths[cancellation_path]) == {"post"}
@@ -856,13 +856,13 @@ def test_c01_c07_inactive_cross_resource_and_malformed_requests_deny(planning):
     approved, _operation_type = approved_activity(planning)
     other, _other_type = approved_activity(planning)
     enable_withdrawals(planning)
-    path = f"/api/v1/activities/{approved['id']}/withdrawals"
+    path = f"/api/v1/activities/{approved['id']}/withdrawals/"
     missing_activity = str(uuid4())
     missing_withdrawal = str(uuid4())
     assert (
         post(
             planning["agent"],
-            f"/api/v1/activities/{missing_activity}/withdrawals",
+            f"/api/v1/activities/{missing_activity}/withdrawals/",
             {
                 "expected_version": 1,
                 "expected_approved_revision_id": str(uuid4()),
@@ -875,7 +875,7 @@ def test_c01_c07_inactive_cross_resource_and_malformed_requests_deny(planning):
         post(
             planning["agent"],
             f"/api/v1/activities/{missing_activity}/withdrawals/"
-            f"{missing_withdrawal}/cancellation",
+            f"{missing_withdrawal}/cancellation/",
             {
                 "expected_version": 1,
                 "expected_revision_id": str(uuid4()),
@@ -906,7 +906,7 @@ def test_c01_c07_inactive_cross_resource_and_malformed_requests_deny(planning):
     }
     crossed = post(
         planning["agent"],
-        f"/api/v1/activities/{other['id']}/withdrawals/{withdrawal_id}/cancellation",
+        f"/api/v1/activities/{other['id']}/withdrawals/{withdrawal_id}/cancellation/",
         cancellation,
     )
     assert crossed.status_code == 409
@@ -925,7 +925,7 @@ def test_c01_c07_inactive_cross_resource_and_malformed_requests_deny(planning):
             {"id": agent_id},
         )
     inactive = planning["agent"].post(
-        f"/api/v1/activities/{approved['id']}/withdrawals/{withdrawal_id}/cancellation",
+        f"/api/v1/activities/{approved['id']}/withdrawals/{withdrawal_id}/cancellation/",
         headers=active_headers,
         json=cancellation,
     )
@@ -955,7 +955,7 @@ def test_w05_return_requires_reason_and_correction_gets_fresh_chain(planning):
     detail = planning["agent"].get(f"/api/v1/activities/{approved['id']}/").json()
     corrected = post(
         planning["agent2"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": detail["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -982,7 +982,7 @@ def test_w06_stale_replay_and_post_effect_cancellation_are_rejected(planning):
     revision = request_withdrawal(planning, approved)
     replay = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1002,7 +1002,7 @@ def test_w06_stale_replay_and_post_effect_cancellation_are_rejected(planning):
     ).json()
     terminal_request = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": final["activity_version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1013,7 +1013,7 @@ def test_w06_stale_replay_and_post_effect_cancellation_are_rejected(planning):
     withdrawal_id = revision["snapshot"]["withdrawal"]["id"]
     cancellation = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals/{withdrawal_id}/cancellation",
+        f"/api/v1/activities/{approved['id']}/withdrawals/{withdrawal_id}/cancellation/",
         {
             "expected_version": final["activity_version"],
             "expected_revision_id": revision["id"],
@@ -1030,7 +1030,7 @@ def test_c05_maximum_unicode_reason_and_canonical_group(planning):
     reason = "💶" * 4000
     requested = post(
         planning["agent"],
-        f"/api/v1/activities/{approved['id']}/withdrawals",
+        f"/api/v1/activities/{approved['id']}/withdrawals/",
         {
             "expected_version": approved["version"],
             "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1063,8 +1063,8 @@ def test_c03_cancel_and_final_approval_have_one_serial_winner(planning, approval
     approval_path = (
         f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/"
     )
-    withdrawal_path = f"/api/v1/activities/{approved['id']}/withdrawals"
-    cancellation_path = f"{withdrawal_path}/{withdrawal_id}/cancellation"
+    withdrawal_path = f"/api/v1/activities/{approved['id']}/withdrawals/"
+    cancellation_path = f"{withdrawal_path}{withdrawal_id}/cancellation/"
 
     def approve():
         return post(
@@ -1107,7 +1107,7 @@ def test_c03_withdrawal_and_amendment_open_serialize(planning, first):
     def withdraw():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1118,7 +1118,7 @@ def test_c03_withdrawal_and_amendment_open_serialize(planning, first):
     def amend():
         return post(
             planning["agent2"],
-            f"/api/v1/activities/{approved['id']}/amendments",
+            f"/api/v1/activities/{approved['id']}/amendments/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1144,7 +1144,7 @@ def test_c03_withdrawal_and_assignment_change_serialize(planning, first):
     def withdraw():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1155,7 +1155,7 @@ def test_c03_withdrawal_and_assignment_change_serialize(planning, first):
     def assign():
         return put(
             planning["validator"],
-            f"/api/v1/activities/{approved['id']}/assignments",
+            f"/api/v1/activities/{approved['id']}/assignments/",
             {
                 "expected_version": approved["version"],
                 "agent_ids": [agent_id],
@@ -1188,7 +1188,7 @@ def test_c03_withdrawal_correction_and_content_edit_serialize(planning, first):
     def correct():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": returned["activity_version"],
                 "expected_revision_id": revision["id"],
@@ -1236,7 +1236,7 @@ def test_c03_withdrawal_request_and_agent_lifecycle_serialize(planning, first, a
     def withdraw():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1279,7 +1279,7 @@ def test_c03_withdrawal_request_and_password_recovery_serialize(
     def withdraw():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{approved['id']}/withdrawals",
+            f"/api/v1/activities/{approved['id']}/withdrawals/",
             {
                 "expected_version": approved["version"],
                 "expected_approved_revision_id": approved["approved_revision_id"],
@@ -1318,7 +1318,7 @@ def test_c03_final_assignment_ending_and_role_change_serialize(
     assignee = planning["agent2"].get("/api/v1/auth/session").json()["user"]
     assigned = put(
         planning["validator"],
-        f"/api/v1/activities/{approved['id']}/assignments",
+        f"/api/v1/activities/{approved['id']}/assignments/",
         {"expected_version": approved["version"], "agent_ids": [assignee["id"]]},
     ).json()
     revision = request_withdrawal(planning, assigned)
@@ -1424,7 +1424,7 @@ def test_c03_w05_withdrawal_finalization_and_http_reads_are_coherent(
         "context": f"/api/v1/projects/{project_id}/ptas/2027/",
         "list": f"/api/v1/ptas/{approved['pta_id']}/activities/",
         "detail": f"/api/v1/activities/{approved['id']}/",
-        "history": f"/api/v1/activities/{approved['id']}/revisions",
+        "history": f"/api/v1/activities/{approved['id']}/revisions/",
     }
     reader = TestClient(planning["admin"].app, base_url="http://localhost")
     writer = TestClient(planning["admin"].app, base_url="http://localhost")

@@ -454,7 +454,7 @@ def test_duplicate_submission_is_serialized_and_planning_is_frozen(planning):
     winner = first.json() if first.status_code == 201 else second.json()
     amendment = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/amendments",
+        f"/api/v1/activities/{activity['id']}/amendments/",
         {
             "expected_version": winner["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -1061,7 +1061,7 @@ def test_submission_serializes_with_execution_correction_and_amendment(planning)
         planning["auth"],
         lambda: post(
             planning["agent"],
-            f"/api/v1/activities/{amendment_activity['id']}/amendments",
+            f"/api/v1/activities/{amendment_activity['id']}/amendments/",
             {
                 "expected_version": amendment_activity["version"],
                 "expected_approved_revision_id": amendment_activity[

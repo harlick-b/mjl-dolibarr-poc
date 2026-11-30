@@ -52,7 +52,7 @@ def assign(planning, activity, *actors):
     ]
     response = put(
         planning["supervisor"],
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         {"expected_version": activity["version"], "agent_ids": ids},
     )
     assert response.status_code == 200, response.text
@@ -568,7 +568,7 @@ def test_assignment_change_serializes_before_dispatch(planning):
         planning["auth"],
         lambda: put(
             planning["supervisor"],
-            f"/api/v1/activities/{activity['id']}/assignments",
+            f"/api/v1/activities/{activity['id']}/assignments/",
             {"expected_version": assigned["version"], "agent_ids": [other_id]},
         ),
         lambda: dispatch_due_reminders(planning["auth"], date(2028, 2, 8)),

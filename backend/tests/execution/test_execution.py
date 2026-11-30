@@ -88,7 +88,7 @@ def approved_execution_activity(
     revision = revision.json()
     assigned = put(
         clients["validator"],
-        f"/api/v1/activities/{created['id']}/assignments",
+        f"/api/v1/activities/{created['id']}/assignments/",
         {
             "expected_version": revision["activity_version"],
             "agent_ids": agent_ids,
@@ -168,7 +168,7 @@ def test_first_operation_submission_records_start_and_result_with_history(planni
     assert (
         post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/withdrawals",
+            f"/api/v1/activities/{activity['id']}/withdrawals/",
             {
                 "expected_version": corrected.json()["version"],
                 "expected_approved_revision_id": activity["approved_revision_id"],
@@ -340,7 +340,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert listing.json()["data"][0]["project_name"] == "Projet test"
     agent = planning["agent"].get("/api/v1/auth/session").json()["user"]
     assigned = planning["supervisor"].put(
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         headers=headers(planning["supervisor"]),
         json={"expected_version": activity["version"], "agent_ids": [agent["id"]]},
     )
@@ -439,7 +439,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
         {"id": agent["id"], "label": agent["full_name"] or agent["email"]}
     ]
     removed = planning["supervisor"].put(
-        f"/api/v1/activities/{activity['id']}/assignments",
+        f"/api/v1/activities/{activity['id']}/assignments/",
         headers=headers(planning["supervisor"]),
         json={"expected_version": assigned.json()["version"], "agent_ids": []},
     )
@@ -537,7 +537,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
     withdrawn = approved_execution_activity(planning, assigned_agents=("agent",))
     request = post(
         planning["agent"],
-        f"/api/v1/activities/{withdrawn['id']}/withdrawals",
+        f"/api/v1/activities/{withdrawn['id']}/withdrawals/",
         {
             "expected_version": withdrawn["version"],
             "expected_approved_revision_id": withdrawn["approved_revision_id"],
@@ -678,7 +678,7 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
     ).json()
     withdrawal = post(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/withdrawals",
+        f"/api/v1/activities/{activity['id']}/withdrawals/",
         {
             "expected_version": started["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -688,7 +688,7 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
     assert withdrawal.status_code == 409
     transfer = post(
         planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/transfers",
+        f"/api/v1/activities/{activity['id']}/transfers/",
         {
             "expected_version": started["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -998,7 +998,7 @@ def test_first_submission_and_amendment_race_serializes_without_lost_state(plann
         ),
         lambda: post(
             planning["agent2"],
-            f"/api/v1/activities/{activity['id']}/amendments",
+            f"/api/v1/activities/{activity['id']}/amendments/",
             amendment_body,
         ),
     )
@@ -1016,7 +1016,7 @@ def test_first_submission_and_amendment_race_serializes_without_lost_state(plann
         planning["auth"],
         lambda: post(
             planning["agent2"],
-            f"/api/v1/activities/{activity2['id']}/amendments",
+            f"/api/v1/activities/{activity2['id']}/amendments/",
             {
                 **amendment_body,
                 "expected_version": activity2["version"],
@@ -1205,7 +1205,7 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
     activity = cancel_amendment(planning, amended, "Conserver le plan approuvé.")
     withdrawal = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/withdrawals",
+        f"/api/v1/activities/{activity['id']}/withdrawals/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -1215,7 +1215,7 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
     activity = post(
         planning["agent2"],
         f"/api/v1/activities/{activity['id']}/withdrawals/"
-        f"{withdrawal['snapshot']['withdrawal']['id']}/cancellation",
+        f"{withdrawal['snapshot']['withdrawal']['id']}/cancellation/",
         {
             "expected_version": withdrawal["activity_version"],
             "expected_revision_id": withdrawal["id"],
@@ -1226,7 +1226,7 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
     target_year = int(activity["placement_year"]) + 1
     transfer = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/transfers",
+        f"/api/v1/activities/{activity['id']}/transfers/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -1238,7 +1238,7 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
     activity = post(
         planning["agent2"],
         f"/api/v1/activities/{activity['id']}/transfers/"
-        f"{transfer['snapshot']['transfer']['id']}/cancellation",
+        f"{transfer['snapshot']['transfer']['id']}/cancellation/",
         {
             "expected_version": transfer["activity_version"],
             "expected_revision_id": transfer["id"],
@@ -1387,7 +1387,7 @@ def test_reasoned_withdrawal_cancellation_preserves_late_execution_evidence(plan
     activity = approved_execution_activity(planning)
     requested = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/withdrawals",
+        f"/api/v1/activities/{activity['id']}/withdrawals/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -1407,7 +1407,7 @@ def test_reasoned_withdrawal_cancellation_preserves_late_execution_evidence(plan
     cancelled = post(
         planning["agent2"],
         f"/api/v1/activities/{activity['id']}/withdrawals/"
-        f"{withdrawal['id']}/cancellation",
+        f"{withdrawal['id']}/cancellation/",
         {
             "expected_version": requested["activity_version"],
             "expected_revision_id": requested["id"],

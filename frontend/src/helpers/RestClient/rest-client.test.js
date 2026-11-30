@@ -166,6 +166,31 @@ test('patch sends an encoded canonical resource mutation and returns its respons
   )
 })
 
+test('replace sends a canonical collection PUT and returns its response', async () => {
+  const client = new RestClient()
+  client.request = vi.fn(() =>
+    Promise.resolve({ data: { id: 'activity-1', version: 3 }, status: 200 }),
+  )
+  const body = { expected_version: 2, agent_ids: ['agent-1'] }
+
+  const response = await client.replace(
+    '/api/v1/activities/activity-1/assignments',
+    body,
+    { csrf: 'csrf-current' },
+  )
+
+  expect(response.data).toEqual({ id: 'activity-1', version: 3 })
+  expect(client.request).toHaveBeenCalledWith(
+    '/api/v1/activities/activity-1/assignments/',
+    {
+      csrf: 'csrf-current',
+      method: 'PUT',
+      body,
+      returnResponse: true,
+    },
+  )
+})
+
 test('sends protected file bodies without forcing a JSON content type', async () => {
   const file = new File(['evidence'], 'evidence.pdf', {
     type: 'application/pdf',
