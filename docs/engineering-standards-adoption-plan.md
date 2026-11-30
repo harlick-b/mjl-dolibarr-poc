@@ -39,6 +39,8 @@ cd backend && .venv/bin/pytest -q tests/webapi/pta_execution/test_contract.py
 # 1 passed
 cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_execution.py::test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers tests/execution/test_execution.py::test_execution_filters_use_approved_name_and_do_not_change_authorization tests/execution/test_closure.py::test_ready_filter_reuses_verified_closure_basis
 # 3 passed
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_execution.py::test_execution_filter_ignores_new_unapproved_tasks
+# 1 passed after the post-commit correction
 cd frontend && npm run test:unit -- --run src/features/dashboard/dashboard.test.jsx
 # 4 passed
 cd frontend && npm run test:unit -- --run src/features/execution/execution.test.jsx
@@ -48,10 +50,11 @@ cd backend && .venv/bin/mypy app
 # passed; 155 source files
 ```
 
-An additional legacy filter scenario failed before reaching the collection read:
-its execution setup now lacks mandatory Task weights and received the expected
-`task_weights_incomplete` rejection. It is not counted as collection evidence and
-this structural slice does not weaken that business rule.
+The post-commit audit found that one older filter scenario still built the Agent
+options URL with a doubled slash, and its outdated execution input stopped before
+that assertion on the mandatory Task-weight rule. The follow-up supplies the
+approved Task weight and progress, targets the canonical Agent-options resource,
+and passes the complete scenario on disposable PostgreSQL.
 
 Independent review found no implementation, standards or behavior defect. The
 reviewer confirmed the moved authorization, filtering, cursor ordering,
@@ -60,7 +63,8 @@ independently passed the OpenAPI contract, Ruff, mypy, `git diff --check` and
 three focused frontend checks. It inspected, but did not recreate, the disposable
 PostgreSQL evidence. Its one low documentation finding required this review
 outcome to be recorded here before project status could reference it; this
-paragraph is the correction returned to the same reviewer.
+paragraph was the correction returned to the same reviewer. The same reviewer
+also cleared the post-commit test correction before the next resource slice.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 

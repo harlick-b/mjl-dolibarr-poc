@@ -36,6 +36,7 @@ def approved_execution_activity(
     planned_start=None,
     planned_end=None,
     allocations=None,
+    weights=None,
     assigned_agents=("agent", "agent2"),
 ):
     _partner, operation_type, project = references(clients)
@@ -60,6 +61,11 @@ def approved_execution_activity(
                         "type_id": operation_type["id"],
                         "name": f"Opération {position}",
                         "allocation": str(amount),
+                        **(
+                            {"weight": weights[position - 1]}
+                            if weights is not None
+                            else {}
+                        ),
                     }
                     for position, amount in enumerate(allocations, 1)
                 ],
@@ -1530,7 +1536,9 @@ def test_execution_filters_use_approved_name_and_do_not_change_authorization(pla
 
 
 def test_execution_filter_ignores_new_unapproved_tasks(planning):
-    activity = approved_execution_activity(planning, allocations=[100000])
+    activity = approved_execution_activity(
+        planning, allocations=[100000], weights=["100"]
+    )
     operation = activity["tasks"][0]
     agent = planning["agent"]
     recorded = patch(
@@ -1542,6 +1550,7 @@ def test_execution_filter_ignores_new_unapproved_tasks(planning):
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "100000",
             "execution_completed": True,
+            "progress": "100",
             "execution_observation": "Terminée.",
         },
     )
@@ -1577,8 +1586,9 @@ def test_execution_filter_ignores_new_unapproved_tasks(planning):
     assert physical.json()["count"] == 1
     assert agent.get(path, params={"state": "ongoing"}).json()["count"] == 0
     assert agent.get(path, params={"q": "Nom non approuvé"}).json()["count"] == 0
-    options = agent.get(path + "/agents")
+    agents_path = path + "agents/"
+    options = agent.get(agents_path)
     assert options.status_code == 200, options.text
-    assert planning["admin"].get(path + "/agents").status_code == 403
-    assert agent.get(path + "/agents?limit=0").status_code == 422
-    assert agent.get(path + "/agents?cursor=invalid").status_code == 422
+    assert planning["admin"].get(agents_path).status_code == 403
+    assert agent.get(agents_path, params={"limit": 0}).status_code == 422
+    assert agent.get(agents_path, params={"cursor": "invalid"}).status_code == 422

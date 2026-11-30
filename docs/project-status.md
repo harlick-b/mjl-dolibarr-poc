@@ -22,10 +22,10 @@ their current owners for later slices.
 The OpenAPI contract, three focused PostgreSQL behaviors, four dashboard tests,
 Ruff and mypy passed. The complete 56-test Execution frontend run had the same
 single reversement timing failure recorded in the preceding closure slice; that
-scenario passed alone. A separate older backend scenario stops during setup on
-the current mandatory Task-weight rule before it exercises this collection.
-Exact commands and the independent review result are recorded in the adoption
-plan.
+scenario passed alone. A post-commit audit corrected one older filter scenario's
+weighted execution input and doubled-slash Agent-options URL; the complete
+scenario now passes on disposable PostgreSQL. Exact commands and the independent
+review result are recorded in the adoption plan.
 
 ## Activity closure standards slice — 2026-11-30
 
