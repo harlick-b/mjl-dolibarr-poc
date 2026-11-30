@@ -6,12 +6,17 @@ from fastapi.security import APIKeyCookie
 from app.auth.dto import ErrorResponse
 from app.auth.routes import Auth, evidence
 from app.controllers.activity_execution import (
+    close_activity_execution,
     record_subtask_execution,
     record_task_execution,
 )
 from app.core.api_contracts import MUTATION_HEADERS
 from app.query.activity_execution import retrieve_activity_execution
-from app.serializers.activity_execution import ExecutionDetailOutput, ExecutionMutation
+from app.serializers.activity_execution import (
+    ClosureInput,
+    ExecutionDetailOutput,
+    ExecutionMutation,
+)
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}",
@@ -36,6 +41,20 @@ router = APIRouter(
 @router.get("/execution/", response_model=ExecutionDetailOutput)
 def retrieve(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
     return retrieve_activity_execution(auth, evidence(request, auth)[0], identifier)
+
+
+@router.post(
+    "/closure/",
+    response_model=ExecutionDetailOutput,
+    openapi_extra=MUTATION_HEADERS,
+)
+def close(
+    identifier: str,
+    body: ClosureInput,
+    request: Request,
+    auth: Auth,
+) -> dict[str, Any]:
+    return close_activity_execution(auth, evidence(request, auth), identifier, body)
 
 
 @router.patch(

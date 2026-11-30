@@ -8,6 +8,10 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ClosureInput(Input):
+    expected_version: int = Field(gt=0, strict=True)
+
+
 class ExecutionMutation(Input):
     action: Literal["record"]
     expected_version: int = Field(gt=0, strict=True)

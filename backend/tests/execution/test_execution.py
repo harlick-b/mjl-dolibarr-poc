@@ -1145,7 +1145,7 @@ def test_execution_openapi_exposes_closure_responsibility(planning):
     assert set(paths[history]) == {"get"}
     mutation = "/api/v1/activities/{identifier}/tasks/{task_id}/execution/"
     assert set(paths[mutation]) == {"patch"}
-    closure = "/api/v1/activities/{identifier}/closure"
+    closure = "/api/v1/activities/{identifier}/closure/"
     assert set(paths[closure]) == {"post"}
     headers_present = {
         parameter["name"]

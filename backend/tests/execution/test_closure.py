@@ -43,7 +43,7 @@ from tests.planning.test_planning import (
 
 
 def close_path(activity):
-    return f"/api/v1/activities/{activity['id']}/closure"
+    return f"/api/v1/activities/{activity['id']}/closure/"
 
 
 def settled_activity(clients, *, reversement=True):
@@ -551,7 +551,7 @@ def test_closure_rejects_csrf_origin_and_guessed_resource(planning):
     assert (
         post(
             planning["agent"],
-            "/api/v1/activities/00000000-0000-4000-8000-000000000000/closure",
+            "/api/v1/activities/00000000-0000-4000-8000-000000000000/closure/",
             body,
         ).status_code
         == 404

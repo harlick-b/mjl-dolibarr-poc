@@ -262,7 +262,7 @@ def test_returned_disbursement_can_be_corrected_to_zero_and_closed(planning):
     approved = decide(planning, zero_path, prevalidated, "approve", "validator")
     closed = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/closure",
+        f"/api/v1/activities/{activity['id']}/closure/",
         {
             "expected_version": approved["activity_version"],
         },
@@ -328,7 +328,7 @@ def test_replacements_drive_settlement_and_closure_with_both_returns_in_history(
     assert detail["closure_blockers"] == []
     closed = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/closure",
+        f"/api/v1/activities/{activity['id']}/closure/",
         {
             "expected_version": confirmation.json()["activity_version"],
         },

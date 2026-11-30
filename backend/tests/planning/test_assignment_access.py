@@ -132,7 +132,7 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
     reason = {**version, "reason": "Responsibility reassigned"}
     amendment = {**basis, "reason": "Plan correction"}
     commands = [
-        ("/closure", version),
+        ("/closure/", version),
         (
             "/virement-requests",
             {**version, "expected_disbursement_request_id": identifier},

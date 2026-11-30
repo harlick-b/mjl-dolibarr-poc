@@ -98,7 +98,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
     assert "close" in detail["allowed_actions"]
     closed = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/closure",
+        f"/api/v1/activities/{activity['id']}/closure/",
         {"expected_version": approved.json()["activity_version"]},
     )
     assert closed.status_code == 200, closed.text
@@ -658,7 +658,7 @@ def test_final_decision_and_closure_serialize(planning, first):
     def close():
         return post(
             planning["agent"],
-            f"/api/v1/activities/{activity['id']}/closure",
+            f"/api/v1/activities/{activity['id']}/closure/",
             {"expected_version": prevalidated["activity_version"]},
         )
 
@@ -673,7 +673,7 @@ def test_final_decision_and_closure_serialize(planning, first):
     assert closure.status_code == 409
     fresh_close = post(
         planning["agent"],
-        f"/api/v1/activities/{activity['id']}/closure",
+        f"/api/v1/activities/{activity['id']}/closure/",
         {"expected_version": approval.json()["activity_version"]},
     )
     assert fresh_close.status_code == 200, fresh_close.text

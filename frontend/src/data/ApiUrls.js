@@ -26,6 +26,8 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/transfers/${encodeURIComponent(transferId)}/cancellation/`,
   activityExecution: (activityId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/execution/`,
+  activityClosure: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/closure/`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>

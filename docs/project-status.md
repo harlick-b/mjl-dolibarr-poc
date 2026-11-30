@@ -6,6 +6,29 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity closure standards slice — 2026-11-30
+
+Assigned Agents now close an eligible Activity through the canonical
+`POST /api/v1/activities/{activity_id}/closure/` resource. The Activity
+execution router, strict input serializer and transaction-owning controller own
+the request, while the Execution page builds its URL through `ApiUrls` and keeps
+the existing Axios-backed mutation and refresh behavior.
+
+Business behavior and design are unchanged. The server still locks and rechecks
+every settlement blocker, rejects stale or unauthorized closure, records the
+terminal state and ends active assignments in the same transaction as the audit.
+Execution lists/history, finance, files and reports remain later standards
+slices.
+
+The canonical contract, atomic closure, role/version/CSRF isolation, rollback,
+duplicate-request serialization and shared OpenAPI inventory passed. The focused
+closure UI workflow and static checks also passed. The full Execution-page run
+had one unchanged reversement timing failure among 55 passes; that scenario
+passed immediately alone and is recorded as an incomplete broad run in the
+adoption plan. The closure browser mock uses the canonical path, but its older
+Activity-shell/offline fixture still fails before the closure action. Exact
+evidence and independent review are recorded there.
+
 ## Activity execution-progress standards slice — 2026-11-30
 
 Assigned Agents now record and correct Task or Subtask execution through two

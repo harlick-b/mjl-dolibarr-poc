@@ -32,3 +32,17 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
             if parameter["in"] == "header"
         } == {"Origin", "X-CSRF-Token"}
         assert mutation.removesuffix("/") not in paths
+
+    closure = "/api/v1/activities/{identifier}/closure/"
+    assert set(paths[closure]) == {"post"}
+    operation = paths[closure]["post"]
+    assert operation.get("security")
+    assert {"401", "403", "404", "409", "422", "429", "503"} <= set(
+        operation["responses"]
+    )
+    assert {
+        parameter["name"]
+        for parameter in operation["parameters"]
+        if parameter["in"] == "header"
+    } == {"Origin", "X-CSRF-Token"}
+    assert closure.removesuffix("/") not in paths

@@ -609,7 +609,9 @@ function ExecutionWorkspace({
       const requestController = new AbortController()
       controller.current = requestController
       const result = await api.request(
-        `/api/v1/activities/${params.activityId}${path}`,
+        path.startsWith('/api/v1/')
+          ? path
+          : `/api/v1/activities/${params.activityId}${path}`,
         {
           method: 'POST',
           body,
@@ -644,7 +646,7 @@ function ExecutionWorkspace({
         '/virement-requests/with-attachment',
       ].includes(variables.path)
       toast.success(
-        variables.path === '/closure'
+        variables.path === ApiUrls.activityClosure(params.activityId)
           ? strings.activityClosed
           : submittedDisbursement
             ? strings.disbursementSent
@@ -2273,7 +2275,9 @@ function ClosureSection({ detail, pending, mutate, onCancel }) {
               className="grid gap-5 [&_>_label]:w-full"
               onSubmit={(event) => {
                 event.preventDefault()
-                return mutate('/closure', { expected_version: detail.version })
+                return mutate(ApiUrls.activityClosure(detail.id), {
+                  expected_version: detail.version,
+                })
               }}
             >
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">

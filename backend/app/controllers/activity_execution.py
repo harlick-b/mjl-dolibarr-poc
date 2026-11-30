@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.service import AuthError, AuthService
-from app.planning.core.models import Operation, Project, Subtask
+from app.planning.core.models import ActivityAssignment, Operation, Project, Subtask
 from app.planning.core.service import (
     CONTEXT,
     get_activity_for_command,
@@ -16,14 +16,71 @@ from app.planning.core.service import (
 from app.planning.core.task_hierarchy import manual_task_progress, percentage
 from app.planning.operations.execution import (
     approved_operations,
+    closure_blockers,
     execution_detail,
     execution_facts,
     pause_reason,
 )
-from app.serializers.activity_execution import ExecutionMutation
+from app.serializers.activity_execution import ClosureInput, ExecutionMutation
 
 PORTO_NOVO = ZoneInfo("Africa/Porto-Novo")
 MAX_XOF = 9_223_372_036_854_775_807
+
+
+def close_activity_execution(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    body: ClosureInput,
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        locked_mutation(db)
+        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
+        item = get_activity_for_command(db, identifier, actor)
+        if item.version != body.expected_version:
+            raise AuthError(409, "activity_stale")
+        blockers = closure_blockers(db, item, lock=True)
+        if blockers:
+            raise AuthError(409, blockers[0])
+        now = auth.now(db)
+        assignments = list(
+            db.scalars(
+                select(ActivityAssignment)
+                .where(
+                    ActivityAssignment.activity_id == item.id,
+                    ActivityAssignment.ended_at.is_(None),
+                )
+                .order_by(ActivityAssignment.id)
+                .with_for_update()
+            )
+        )
+        before_version = item.version
+        item.state = "closed"
+        item.closed_by_id = actor.id
+        item.closed_at = now
+        item.version += 1
+        item.updated_at = now
+        for assignment in assignments:
+            assignment.ended_at = now
+            assignment.ended_by_id = actor.id
+        db.flush()
+        auth.business_audit(
+            db,
+            "activity.closed",
+            actor.id,
+            item.id,
+            {
+                "context_id": CONTEXT,
+                "activity_id": item.id,
+                "approved_revision_id": item.approved_revision_id,
+                "before_version": before_version,
+                "version": item.version,
+                "closed_by_id": actor.id,
+                "closed_at": now.isoformat(),
+                "ended_assignment_ids": [row.id for row in assignments],
+            },
+        )
+        return execution_detail(db, item, actor.role, actor.id)
 
 
 def record_task_execution(

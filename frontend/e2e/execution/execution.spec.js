@@ -255,7 +255,7 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path.endsWith('/closure') && request.method() === 'POST') {
+    if (path.endsWith('/closure/') && request.method() === 'POST') {
       closureMutations += 1
       expect(request.postDataJSON()).toEqual({ expected_version: 12 })
       closed = true

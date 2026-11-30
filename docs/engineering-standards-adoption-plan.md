@@ -6,8 +6,8 @@ Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
-Activity-execution-detail and Activity-execution-progress Step 6 slices are
-complete. The remaining resources stay in Steps 6–7.
+Activity-execution-detail, Activity-execution-progress and Activity-closure Step
+6 slices are complete. The remaining resources stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -975,6 +975,75 @@ Activity revision-decision callers with the canonical trailing slash and that
 the two recorded PostgreSQL failures contradict the assigned-Agent rule before
 reaching this endpoint. Docker access was unavailable to the reviewer, so the
 implementer's five-pass/two-gap PostgreSQL result remains separate evidence.
+
+### Activity closure resource contract
+
+This slice covers only the existing Agent action that closes an eligible
+Activity. It does not change closure eligibility, settlement workflows,
+execution lists/history, finance, files, reports or the approved Activity-page
+design.
+
+The write now uses the canonical
+`POST /api/v1/activities/{identifier}/closure/` resource.
+`webapi/activity_execution.py` owns request evidence and response construction;
+`serializers/activity_execution.py` owns the strict expected-version input; and
+`controllers/activity_execution.py` owns the complete transaction. The moved
+controller retains Agent-only assignment authorization, stale-version rejection,
+locked closure-blocker verification, assignment termination, Activity versioning
+and atomic business audit. The shared closure-blocker projection remains in
+`planning/operations/execution.py` while execution collection and finance
+resources still consume it.
+
+The Execution page builds the closure URL through `ApiUrls` and sends the same
+POST body through the Axios-backed `RestClient`. The shared finance mutation
+seam temporarily accepts both migrated absolute `ApiUrls` resources and the
+remaining relative finance paths; this is bounded migration compatibility for
+the later finance slices. Modal state, confirmation wording, cache invalidation,
+localized feedback and visual composition are unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_execution_detail/test_contract.py
+# Red: canonical closure resource absent; green: 1 passed
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx -t "Agent confirms eligible Activity closure and sees terminal evidence"
+# Green after caller migration: 1 passed, 55 skipped
+cd backend && .venv/bin/pytest -q tests/execution/test_closure.py::test_agent_closes_complete_activity_atomically tests/execution/test_closure.py::test_closure_is_agent_only_and_requires_exact_version tests/execution/test_closure.py::test_closure_rejects_csrf_origin_and_guessed_resource tests/execution/test_closure.py::test_closure_failure_rolls_back_state_and_assignments tests/execution/test_closure.py::test_duplicate_closure_serializes_to_one_winner
+# 7 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/pytest -q tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface tests/execution/test_execution.py::test_execution_openapi_exposes_closure_responsibility
+# 2 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx
+# 55 passed, 1 unchanged reversement timing failure
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx -t "Agent records the exact reversement and preserves reasoned corrections"
+# The failed scenario passed alone: 1 passed, 55 skipped
+cd frontend && MJL_PLAYWRIGHT_PORT=4199 npx playwright test e2e/execution/execution.spec.js -g "PTA-3F eligible Agent closes and keeps terminal evidence"
+# The server started, but the existing journey failed before closure while its outdated Activity-shell/offline fixture entered recovery; no closure POST was attempted
+cd backend && .venv/bin/ruff check <affected backend source and tests>
+cd backend && .venv/bin/ruff format --check <affected backend source and tests>
+cd backend && .venv/bin/mypy AppMain app
+# Static checks passed; 155 source files passed typing
+cd frontend && npx eslint <affected frontend files>
+cd frontend && npx prettier --check <affected frontend files>
+```
+
+The database workflows establish successful terminal state, assignment ending,
+role/resource/CSRF isolation, exact-version handling, rollback across audit,
+constraint and commit failures, and one winner under duplicate closure. The
+full frontend run is recorded as incomplete because its isolated timing failure
+passed only on the focused rerun. The PTA-3F browser mock now recognizes the
+canonical closure path, but its older Activity-shell/offline setup fails before
+the closure action and remains an adjacent browser-fixture gap.
+
+Independent review found no remaining Standards or Specification finding. It
+confirmed the closure transaction is a mechanical move preserving authorization,
+locked eligibility, assignment ending, versioning, audit and rollback behavior,
+and independently passed the contract, focused UI workflow, Ruff/format, mypy
+across 155 source files, ESLint, Prettier and `git diff --check`. The reviewer
+found and rechecked one corrected browser mock that still matched the old
+unslashed closure path. Docker was unavailable to the reviewer, so the
+implementer's PostgreSQL evidence remains separate. The incomplete broad UI run
+and pre-action PTA-3F fixture gap remain explicit limitations, not claimed
+passes.
 
 ### Activity execution-progress resource contract
 

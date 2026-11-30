@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Date, func, or_, select, text, tuple_
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
@@ -15,7 +15,6 @@ from app.auth.dto import ErrorResponse
 from app.auth.models import Audit, User
 from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError
-from app.core.api_contracts import MUTATION_HEADERS
 from app.core.pagination import list_args
 from app.planning.core.models import (
     Activity,
@@ -38,9 +37,7 @@ from app.planning.core.service import (
     Cursor,
     fingerprint,
     get_activity,
-    get_activity_for_command,
     is_assigned_agent,
-    locked_mutation,
     page_rows,
     principal,
 )
@@ -50,10 +47,7 @@ from app.planning.core.task_hierarchy import (
     manual_task_progress,
     percentage,
 )
-from app.serializers.activity_execution import (
-    ClosureOutput,
-    ExecutionDetailOutput,
-)
+from app.serializers.activity_execution import ClosureOutput
 
 router = APIRouter(
     prefix="/api/v1",
@@ -77,10 +71,6 @@ router = APIRouter(
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class ClosureInput(Input):
-    expected_version: int = Field(gt=0, strict=True)
 
 
 class ExecutionListItem(Input):
@@ -779,66 +769,6 @@ def execution_detail(
         },
         "allowed_actions": actions,
     }
-
-
-@router.post(
-    "/activities/{identifier}/closure",
-    response_model=ExecutionDetailOutput,
-    openapi_extra=MUTATION_HEADERS,
-)
-def close_activity(
-    identifier: str, body: ClosureInput, request: Request, auth: Auth
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db, auth, *evidence(request, auth), roles={"AGENT_SAISIE"}, mutation=True
-        )
-        item = get_activity_for_command(db, identifier, actor)
-        if item.version != body.expected_version:
-            raise AuthError(409, "activity_stale")
-        blockers = closure_blockers(db, item, lock=True)
-        if blockers:
-            raise AuthError(409, blockers[0])
-        now = auth.now(db)
-        assignments = list(
-            db.scalars(
-                select(ActivityAssignment)
-                .where(
-                    ActivityAssignment.activity_id == item.id,
-                    ActivityAssignment.ended_at.is_(None),
-                )
-                .order_by(ActivityAssignment.id)
-                .with_for_update()
-            )
-        )
-        before_version = item.version
-        item.state = "closed"
-        item.closed_by_id = actor.id
-        item.closed_at = now
-        item.version += 1
-        item.updated_at = now
-        for assignment in assignments:
-            assignment.ended_at = now
-            assignment.ended_by_id = actor.id
-        db.flush()
-        auth.business_audit(
-            db,
-            "activity.closed",
-            actor.id,
-            item.id,
-            {
-                "context_id": CONTEXT,
-                "activity_id": item.id,
-                "approved_revision_id": item.approved_revision_id,
-                "before_version": before_version,
-                "version": item.version,
-                "closed_by_id": actor.id,
-                "closed_at": now.isoformat(),
-                "ended_assignment_ids": [row.id for row in assignments],
-            },
-        )
-        return execution_detail(db, item, actor.role, actor.id)
 
 
 def assert_never_started(db: Session, item: Activity) -> None:

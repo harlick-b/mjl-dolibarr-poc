@@ -1494,7 +1494,7 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
           }),
         ),
       )
-    if (path.endsWith('/closure') && options.method === 'POST') {
+    if (path.endsWith('/closure/') && options.method === 'POST') {
       current = {
         ...current,
         state: 'closed',
@@ -1557,7 +1557,7 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
   )
   expect(within(completedClosureStep).queryByRole('button')).toBeNull()
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/closure',
+    '/api/v1/activities/activity-1/closure/',
     expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ expected_version: 11 }),
