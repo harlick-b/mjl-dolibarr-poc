@@ -24,7 +24,6 @@ from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
 from app.planning.finance.reversement import router as reversement_router
-from app.planning.finance.virement import router as virement_router
 from app.planning.finance.virement_confirmation import (
     router as virement_confirmation_router,
 )
@@ -67,7 +66,6 @@ def create_app(
     app.include_router(access_router)
     app.include_router(webapi_router)
     app.include_router(fiche_router)
-    app.include_router(virement_router)
     app.include_router(virement_confirmation_router)
     app.include_router(reversement_router)
     app.include_router(documents_router)

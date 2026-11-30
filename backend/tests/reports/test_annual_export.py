@@ -211,7 +211,7 @@ def test_current_pta_csv_uses_latest_external_confirmation(planning):
     activity, request, version = settled_activity(planning, reversement=False)
     corrected = post(
         planning["agent2"],
-        f"{virement_collection(activity)}/{request['id']}/confirmation/corrections",
+        f"{virement_collection(activity)}{request['id']}/confirmation/corrections",
         {
             "expected_version": version,
             "transfer_date": "2026-10-29",

@@ -7,9 +7,76 @@ Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress, Activity-closure and
-Activity-execution-history and Activity-disbursement Step 6 slices, plus the
-PTA-execution collection and its Agent options, are complete. The remaining
-resources stay in Steps 6–7.
+Activity-execution-history, Activity-disbursement and Activity-virement Step 6
+slices, plus the PTA-execution collection and its Agent options, are complete.
+The remaining resources stay in Steps 6–7.
+
+### Activity virement authorization contract — 2026-11-30
+
+This slice moves virement request listing, detail, submission with or without an
+attachment, two-stage decisions and cancellation to dedicated serializer,
+transaction-controller, actor-scoped query and route owners. These resources now
+use canonical trailing-slash paths, and every `201` identifies the canonical
+request detail in `Location`. The Execution page builds all affected reads and
+writes through `ApiUrls`. External-virement confirmation and reversement remain
+in their existing owners for their separate slices.
+
+The move preserves the approved-disbursement basis, partial authorization limit,
+exact XOF, assignment and role isolation, inherited contributor exclusions,
+distinct reviewers, immutable decisions, locking, atomic audit and durable
+notifications. Notification delivery remains after the controller transaction.
+Page projection batches source requests, decisions, actor names and confirmations
+and calculates shared settlement state once. No business rule, wording or visual
+composition changed.
+
+Final implementer evidence used disposable PostgreSQL 17 from
+`/tmp/mjl-pta-execution-recheck.yml`, Compose project
+`mjl-virement-standards`, and
+`postgresql+psycopg://mjl:***@127.0.0.1:55439/mjl_test_base`; the fixture created
+and removed an isolated database per case:
+
+```text
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/webapi/activity_virements/test_contract.py tests/execution/test_virement.py::test_agent_submits_locked_amount_and_fresh_reviewers_authorize_virement tests/execution/test_virement.py::test_agent_enters_virement_no_greater_than_approved_disbursement tests/execution/test_virement.py::test_return_and_direct_fresh_request_keep_disbursement_frozen tests/execution/test_virement.py::test_routes_enforce_roles_csrf_scope_and_cursor_contract tests/execution/test_virement.py::test_reason_rules_validator_return_and_approved_request_is_final
+# 7 passed; existing Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_virement.py::test_audit_failure_rolls_back_submission_and_activity_version tests/execution/test_virement.py::test_audit_failure_rolls_back_decision_and_cancellation tests/execution/test_virement.py::test_constraint_or_commit_failure_rolls_back_virement_transaction
+# 8 passed; existing Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_virement.py::test_agent_declares_exact_external_transfer_and_corrects_with_history tests/execution/test_reversement.py::test_agent_declares_exact_reversement_and_corrects_history
+# 2 passed; existing Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/webapi/activity_virements/test_contract.py tests/execution/test_virement.py::test_agent_submits_locked_amount_and_fresh_reviewers_authorize_virement tests/execution/test_virement.py::test_agent_enters_virement_no_greater_than_approved_disbursement tests/execution/test_virement.py::test_return_and_direct_fresh_request_keep_disbursement_frozen tests/execution/test_virement.py::test_routes_enforce_roles_csrf_scope_and_cursor_contract tests/execution/test_virement.py::test_reason_rules_validator_return_and_approved_request_is_final tests/execution/test_virement.py::test_execution_advances_external_confirmation_across_partial_virements tests/execution/test_reversement.py::test_agent_declares_exact_reversement_and_corrects_history
+# 9 passed after the review correction; existing Starlette deprecation warning
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_reversement.py::test_zero_reversement_is_settled_without_declaration tests/execution/test_virement.py::test_execution_advances_external_confirmation_across_partial_virements tests/execution/test_reversement.py::test_agent_declares_exact_reversement_and_corrects_history
+# 3 passed after adding the empty-collection guard; existing Starlette deprecation warning
+cd backend && .venv/bin/ruff check AppMain app tests/webapi/activity_virements/test_contract.py tests/execution/test_virement.py tests/execution/test_reversement.py tests/execution/test_closure.py tests/reports/test_annual_export.py tests/planning/test_assignment_access.py
+cd backend && .venv/bin/ruff format --check AppMain app tests/webapi/activity_virements/test_contract.py tests/execution/test_virement.py tests/execution/test_reversement.py tests/execution/test_closure.py tests/reports/test_annual_export.py tests/planning/test_assignment_access.py
+cd backend && .venv/bin/mypy app
+# passed; formatter checked 177 files and mypy checked 167 source files
+cd frontend && npm run test:unit -- --run src/features/execution/execution.test.jsx
+# 56 passed
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx
+cd frontend && npx eslint src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx
+cd frontend && npm run build
+# passed; existing large-chunk warning
+```
+
+The contract test first failed because only unslashed legacy resources existed.
+The first full Execution rerun exposed stale test mocks for those retired paths;
+after correcting them, 54 checks passed and two focused checks passed, followed
+by the final 56-check pass above. The first PostgreSQL selection stopped in stale
+disbursement fixture URLs before virement; after aligning those callers, the
+workflows and rollback checks above passed. Independent review found that the
+reversement-readiness projection still loaded the latest confirmation once per
+approved virement. The correction loads all latest confirmations with one ordered
+query and returns before binding an empty identifier collection. The focused
+authorization, zero-virement, confirmation and reversement reruns above passed.
+The same reviewer cleared the correction with no blocking, medium or low finding.
+They independently reran the canonical contract (1 passed), Ruff, formatting
+(177 files), mypy (167 source files) and `git diff --check`; their earlier review
+run also passed all 56 Execution checks, Prettier, ESLint and the production build.
+The reviewer could inspect but could not recreate the disposable-PostgreSQL run
+because their environment did not expose `TEST_DATABASE_URL` or Docker access.
+The same reviewer rechecked the final empty-collection guard and confirmed that
+the clearance remains valid after independently rerunning Ruff, formatting,
+mypy and `git diff --check`.
 
 ### Activity additional-funding contract — 2026-11-30
 

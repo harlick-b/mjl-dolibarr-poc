@@ -12,6 +12,7 @@ from app.webapi.activity_review_decision import (
     router as activity_review_decision_router,
 )
 from app.webapi.activity_submission import router as activity_submission_router
+from app.webapi.activity_virements import router as activity_virements_router
 from app.webapi.assignment_agents import router as assignment_agents_router
 from app.webapi.audit_export import router as audit_export_router
 from app.webapi.audit_filter_options import router as audit_filter_options_router
@@ -42,6 +43,7 @@ router.include_router(activity_disbursements_router)
 router.include_router(activity_edit_router)
 router.include_router(activity_execution_router)
 router.include_router(activity_funding_router)
+router.include_router(activity_virements_router)
 router.include_router(activity_history_router)
 router.include_router(activity_planning_router)
 router.include_router(activity_review_decision_router)

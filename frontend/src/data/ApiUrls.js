@@ -48,6 +48,18 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/funding-requests/${encodeURIComponent(requestId)}/decisions/`,
   activityFundingCancellation: (activityId, requestId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/funding-requests/${encodeURIComponent(requestId)}/cancellation/`,
+  activityVirements: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/`,
+  activityVirementWithAttachment: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/with-attachment/`,
+  activityVirement: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/`,
+  activityVirementAttachment: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/attachment/`,
+  activityVirementDecisions: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/decisions/`,
+  activityVirementCancellation: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/cancellation/`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>

@@ -134,7 +134,7 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
     commands = [
         ("/closure/", version),
         (
-            "/virement-requests",
+            "/virement-requests/",
             {**version, "expected_disbursement_request_id": identifier},
         ),
         ("/amendments/", amendment),

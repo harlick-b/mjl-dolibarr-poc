@@ -6,6 +6,26 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity virement authorization standards slice — 2026-11-30
+
+Agents now submit and cancel virement authorization requests through canonical
+trailing-slash resources; Supervisors and final Validators use the same resource
+family for distinct review stages. Collection, detail, optional attachment,
+submission, decisions and cancellation have dedicated serializer,
+transaction-controller, query and route owners. The Execution page builds these
+paths through `ApiUrls`, and every creation response points to the canonical
+request detail.
+
+Business behavior and visible design are unchanged. The server still binds each
+request to an approved disbursement, enforces its remaining exact XOF amount,
+preserves reviewer exclusions and records decisions, audit and durable
+notifications atomically. Collection projection batches related reads. External
+confirmation and reversement remain separate later ownership slices.
+
+Focused PostgreSQL workflow and rollback checks, the canonical contract, all 56
+Execution-page checks, typing, linting and the production build passed. Exact
+commands and the independent review result are recorded in the adoption plan.
+
 ## Activity additional-funding standards slice — 2026-11-30
 
 Agents now submit and cancel additional-funding requests through canonical

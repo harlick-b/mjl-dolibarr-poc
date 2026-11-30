@@ -1,0 +1,124 @@
+from datetime import datetime
+from typing import Any
+from urllib.parse import urlencode
+from uuid import UUID
+
+from sqlalchemy import func, select, tuple_
+from sqlalchemy.orm import Session
+
+from app.auth.service import AuthError, AuthService
+from app.planning.core.models import VirementRequest
+from app.planning.core.service import Cursor, get_activity, is_assigned_agent, principal
+from app.planning.finance.request_attachments import (
+    AttachmentDownload,
+    attachment_download,
+)
+from app.planning.finance.virement import exact_request, output, outputs
+
+
+def retrieve_activity_virement(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    request_id: str,
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(db, auth, session_id)
+        item = get_activity(db, identifier, actor=actor, shared=True)
+        result = output(
+            db, exact_request(db, item.id, request_id), actor.role, actor.id
+        )
+        result["activity_version"] = item.version
+        return result
+
+
+def retrieve_activity_virement_attachment(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    request_id: str,
+) -> AttachmentDownload:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(db, auth, session_id)
+        item = get_activity(db, identifier, actor=actor, shared=True)
+        return attachment_download(exact_request(db, item.id, request_id))
+
+
+def list_activity_virements(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    limit: int,
+    token: str | None,
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(db, auth, session_id)
+        item = get_activity(db, identifier, actor=actor, shared=True)
+        cursor = Cursor(auth, "virement-requests", item.id, limit)
+        marker, direction = cursor.decode(token)
+        conditions = [VirementRequest.activity_id == item.id]
+        if marker:
+            try:
+                marker_time_raw, marker_id_raw = marker.split("|", 1)
+                marker_time = datetime.fromisoformat(marker_time_raw)
+                marker_id = str(UUID(marker_id_raw))
+            except (ValueError, TypeError):
+                raise AuthError(422, "cursor_invalid") from None
+            conditions.append(
+                tuple_(VirementRequest.submitted_at, VirementRequest.id)
+                < tuple_(marker_time, marker_id)
+                if direction == "next"
+                else tuple_(VirementRequest.submitted_at, VirementRequest.id)
+                > tuple_(marker_time, marker_id)
+            )
+        order = (
+            (VirementRequest.submitted_at.desc(), VirementRequest.id.desc())
+            if direction == "next"
+            else (VirementRequest.submitted_at.asc(), VirementRequest.id.asc())
+        )
+        rows = list(
+            db.scalars(
+                select(VirementRequest)
+                .where(*conditions)
+                .order_by(*order)
+                .limit(limit + 1)
+            )
+        )
+        total = (
+            db.scalar(
+                select(func.count())
+                .select_from(VirementRequest)
+                .where(VirementRequest.activity_id == item.id)
+            )
+            or 0
+        )
+        more = len(rows) > limit
+        rows = rows[:limit]
+        if direction == "previous":
+            rows.reverse()
+
+        def link(row: VirementRequest, move: str) -> str:
+            marker_value = f"{row.submitted_at.isoformat()}|{row.id}"
+            query = urlencode(
+                {"limit": limit, "cursor": cursor.encode(marker_value, move)}
+            )
+            base = (
+                f"{auth.policy.origin}/api/v1/activities/{item.id}/virement-requests/"
+            )
+            return f"{base}?{query}"
+
+        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
+            db, item.id, actor.id
+        )
+        return {
+            "object": "list",
+            "count": total,
+            "data": outputs(db, rows, actor.role, actor.id, assigned=assigned),
+            "next": link(rows[-1], "next")
+            if rows and ((direction == "next" and more) or direction == "previous")
+            else None,
+            "previous": link(rows[0], "previous")
+            if rows
+            and ((direction == "previous" and more) or (direction == "next" and marker))
+            else None,
+        }

@@ -312,7 +312,7 @@ def partial_settled_activity(planning, *, allocations=None):
         assert submitted.status_code == 201, submitted.text
         prevalidated = post(
             planning["supervisor"],
-            f"{virement_collection(activity)}/{submitted.json()['id']}/decisions",
+            f"{virement_collection(activity)}{submitted.json()['id']}/decisions/",
             {
                 "expected_version": submitted.json()["activity_version"],
                 "decision": "prevalidate",
@@ -320,7 +320,7 @@ def partial_settled_activity(planning, *, allocations=None):
         )
         approved = post(
             planning["validator"],
-            f"{virement_collection(activity)}/{submitted.json()['id']}/decisions",
+            f"{virement_collection(activity)}{submitted.json()['id']}/decisions/",
             {
                 "expected_version": prevalidated.json()["activity_version"],
                 "decision": "approve",
@@ -329,7 +329,7 @@ def partial_settled_activity(planning, *, allocations=None):
         assert approved.status_code == 201, approved.text
         confirmed = post(
             planning["agent"],
-            f"{virement_collection(activity)}/{submitted.json()['id']}/confirmation",
+            f"{virement_collection(activity)}{submitted.json()['id']}/confirmation",
             {
                 "expected_version": approved.json()["activity_version"],
                 "transfer_date": transfer_date,
@@ -406,7 +406,7 @@ def test_partial_virements_share_one_activity_reversement(planning):
     owner_id, other_id = request_ids[0], request_ids[-1]
     declared = post(
         planning["agent"],
-        f"{virement_collection(activity)}/{owner_id}/reversement",
+        f"{virement_collection(activity)}{owner_id}/reversement",
         {
             "expected_version": version,
             "return_date": "2026-10-29",
@@ -415,7 +415,7 @@ def test_partial_virements_share_one_activity_reversement(planning):
     )
     assert declared.status_code == 201, declared.text
 
-    other = planning["agent"].get(f"{virement_collection(activity)}/{other_id}")
+    other = planning["agent"].get(f"{virement_collection(activity)}{other_id}/")
     assert other.status_code == 200, other.text
     projected = other.json()
     assert projected["reversement"]["current_declaration"]["request_id"] == owner_id
@@ -424,7 +424,7 @@ def test_partial_virements_share_one_activity_reversement(planning):
 
     frozen = post(
         planning["agent"],
-        f"{virement_collection(activity)}/{other_id}/confirmation/corrections",
+        f"{virement_collection(activity)}{other_id}/confirmation/corrections",
         {
             "expected_version": declared.json()["activity_version"],
             "transfer_date": "2026-10-30",

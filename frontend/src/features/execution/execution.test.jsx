@@ -1518,7 +1518,7 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return Promise.resolve(new Response(JSON.stringify(emptyList)))
     return Promise.resolve(new Response('{}', { status: 404 }))
@@ -1889,7 +1889,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return Promise.resolve(new Response(JSON.stringify(emptyList)))
     return Promise.resolve(new Response('{}', { status: 404 }))
@@ -2084,7 +2084,7 @@ test.each([
       if (
         path.endsWith('/execution/history/') ||
         path.endsWith('/disbursement-requests/') ||
-        path.endsWith('/virement-requests')
+        path.endsWith('/virement-requests/')
       )
         return Promise.resolve(new Response(JSON.stringify(emptyList)))
       return Promise.resolve(new Response('{}', { status: 404 }))
@@ -2253,7 +2253,7 @@ test('historical zero-spending page points to the active declaration', async () 
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return Promise.resolve(new Response(JSON.stringify(emptyList)))
     return Promise.resolve(new Response('{}', { status: 404 }))
@@ -2353,7 +2353,7 @@ test.each(['AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'])(
       if (
         path.endsWith('/execution/history/') ||
         path.endsWith('/disbursement-requests/') ||
-        path.endsWith('/virement-requests')
+        path.endsWith('/virement-requests/')
       )
         return Promise.resolve(new Response(JSON.stringify(emptyList)))
       return Promise.resolve(new Response('{}', { status: 404 }))
@@ -2603,7 +2603,7 @@ test('Agent records an Operation and its start in one submission', async () => {
           }),
         ),
       )
-    if (path.endsWith('/virement-requests'))
+    if (path.endsWith('/virement-requests/'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -2679,7 +2679,7 @@ test.each(['disbursement', 'virement', 'zero-spending'])(
   async (flow) => {
     const kind = flow === 'zero-spending' ? 'disbursement' : flow
     const requestRoot =
-      kind === 'disbursement' ? '/disbursement-requests/' : `/${kind}-requests`
+      kind === 'disbursement' ? '/disbursement-requests/' : `/${kind}-requests/`
     const user = userEvent.setup()
     const current = detail({ started: true, completed: true })
     if (flow === 'zero-spending') current.spending_total = '0'
@@ -2784,18 +2784,8 @@ test.each(['disbursement', 'virement', 'zero-spending'])(
           body = fresh
         } else if (path.endsWith(requestRoot))
           body = { ...body, count: requests.length, data: requests }
-        else if (
-          path.endsWith(
-            `${requestRoot}${kind === 'disbursement' ? 'returned-1/' : '/returned-1'}`,
-          )
-        )
-          body = returned
-        else if (
-          path.endsWith(
-            `${requestRoot}${kind === 'disbursement' ? 'fresh-1/' : '/fresh-1'}`,
-          )
-        )
-          body = requests[0]
+        else if (path.endsWith(`${requestRoot}returned-1/`)) body = returned
+        else if (path.endsWith(`${requestRoot}fresh-1/`)) body = requests[0]
         return new Response(JSON.stringify(body))
       }),
     )
@@ -2979,7 +2969,7 @@ test('Agent submits finalized spending for disbursement authorization', async ()
           }),
         ),
       )
-    if (path.endsWith('/virement-requests'))
+    if (path.endsWith('/virement-requests/'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -3466,7 +3456,7 @@ test('virement review uses the shared decision composition and submits its obser
           }),
         )
       if (
-        path.endsWith(`/virement-requests/${requestId}/decisions`) &&
+        path.endsWith(`/virement-requests/${requestId}/decisions/`) &&
         options.method === 'POST'
       ) {
         decisionBody = JSON.parse(options.body)
@@ -3478,9 +3468,9 @@ test('virement review uses the shared decision composition and submits its obser
         }
         return new Response(JSON.stringify(request))
       }
-      if (path.endsWith(`/virement-requests/${requestId}`))
+      if (path.endsWith(`/virement-requests/${requestId}/`))
         return new Response(JSON.stringify(request))
-      if (path.endsWith('/virement-requests'))
+      if (path.endsWith('/virement-requests/'))
         return new Response(
           JSON.stringify({ ...empty, count: 1, data: [request] }),
         )
@@ -3526,14 +3516,14 @@ test('virement review uses the shared decision composition and submits its obser
 
 test.each([
   ['décaissement', '/disbursement-requests/', 'Faire la demande'],
-  ['virement', '/virement-requests', 'Faire la demande'],
+  ['virement', '/virement-requests/', 'Faire la demande'],
 ])(
   'offline invalidation aborts and clears a pending %s mutation',
   async (_label, mutationPath, buttonName) => {
     const user = userEvent.setup()
     let mutationSignal
     const execution = detail({ started: true, completed: true })
-    if (mutationPath === '/virement-requests')
+    if (mutationPath === '/virement-requests/')
       execution.virement_context = {
         disbursement_request_id: '33333333-3333-4333-8333-333333333333',
         amount: '100000',
@@ -3620,7 +3610,7 @@ test.each([
             }),
           ),
         )
-      if (path.endsWith('/virement-requests'))
+      if (path.endsWith('/virement-requests/'))
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -3701,7 +3691,7 @@ test('virement review displays the total of previously authorized virements', as
         )
       if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(execution))
-      if (path.endsWith('/virement-requests'))
+      if (path.endsWith('/virement-requests/'))
         return new Response(
           JSON.stringify({ ...empty, count: 1, data: [request] }),
         )
@@ -3818,7 +3808,7 @@ test('Agent sees the next partial-virement form while the approved one remains c
           }),
         ),
       )
-    if (path.endsWith('/virement-requests') && options.method === 'POST') {
+    if (path.endsWith('/virement-requests/') && options.method === 'POST') {
       virement = {
         id: requestId,
         activity_id: 'activity-1',
@@ -3859,11 +3849,11 @@ test('Agent sees the next partial-virement form while the approved one remains c
           }),
         ),
       )
-    if (path.endsWith(`/virement-requests/${approvedRequestId}`))
+    if (path.endsWith(`/virement-requests/${approvedRequestId}/`))
       return Promise.resolve(new Response(JSON.stringify(approvedVirement)))
-    if (path.endsWith(`/virement-requests/${requestId}`))
+    if (path.endsWith(`/virement-requests/${requestId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
-    if (path.endsWith('/virement-requests'))
+    if (path.endsWith('/virement-requests/'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -4061,14 +4051,14 @@ test('Agent declares the fixed approved virement amount without retyping it', as
           }),
         ),
       )
-    if (path.endsWith(`/virement-requests/${requestId}`))
+    if (path.endsWith(`/virement-requests/${requestId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return Promise.resolve(new Response(JSON.stringify(empty)))
     return Promise.resolve(new Response('{}', { status: 404 }))
@@ -4446,14 +4436,14 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
       )
     if (path.endsWith(`/virement-requests/${requestId}/confirmation/history`))
       return Promise.resolve(new Response(JSON.stringify(empty)))
-    if (path.endsWith(`/virement-requests/${requestId}`))
+    if (path.endsWith(`/virement-requests/${requestId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return Promise.resolve(new Response(JSON.stringify(empty)))
     return Promise.resolve(new Response('{}', { status: 404 }))
@@ -4749,7 +4739,7 @@ test('a related virement uses the Activity reversement owner for history and cor
           }),
         ),
       )
-    if (path.endsWith(`/virement-requests/${selectedId}`))
+    if (path.endsWith(`/virement-requests/${selectedId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
     if (path.endsWith(`/virement-requests/${ownerId}/reversement/history`))
       return Promise.resolve(new Response(JSON.stringify(empty)))
@@ -4906,7 +4896,7 @@ test('zero reversement displays settlement without a declaration form', async ()
           }),
         ),
       )
-    if (path.endsWith(`/virement-requests/${requestId}`))
+    if (path.endsWith(`/virement-requests/${requestId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
@@ -4987,7 +4977,7 @@ test('an uncertain virement submission stays blocked until reconciliation succee
           }),
         ),
       )
-    if (path.endsWith('/virement-requests') && options.method === 'POST')
+    if (path.endsWith('/virement-requests/') && options.method === 'POST')
       return Promise.reject(new TypeError('Synthetic uncertain response'))
     if (path.endsWith('/activities/activity-1/execution/')) {
       executionCalls += 1
@@ -5001,7 +4991,7 @@ test('an uncertain virement submission stays blocked until reconciliation succee
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return Promise.resolve(list.clone())
     return Promise.resolve(new Response('{}', { status: 404 }))
@@ -5030,18 +5020,18 @@ test('an uncertain virement submission stays blocked until reconciliation succee
 test('realization cursors reject foreign and malformed links', () => {
   expect(
     cursorFrom(
-      'http://localhost:3000/api/v1/activities/activity-1/virement-requests?cursor=next',
-      '/activities/activity-1/virement-requests',
+      'http://localhost:3000/api/v1/activities/activity-1/virement-requests/?cursor=next',
+      '/activities/activity-1/virement-requests/',
     ),
   ).toBe('next')
   expect(
     cursorFrom(
-      'https://example.test/api/v1/activities/activity-1/virement-requests?cursor=forged',
-      '/activities/activity-1/virement-requests',
+      'https://example.test/api/v1/activities/activity-1/virement-requests/?cursor=forged',
+      '/activities/activity-1/virement-requests/',
     ),
   ).toBe('')
   expect(
-    cursorFrom('not a valid URL', '/activities/activity-1/virement-requests'),
+    cursorFrom('not a valid URL', '/activities/activity-1/virement-requests/'),
   ).toBe('')
 })
 

@@ -32,7 +32,7 @@ def confirmed_virement(
     activity, source, request = approved_virement(
         clients, amounts=amounts, allocations=allocations
     )
-    confirmation_path = f"{virement_collection(activity)}/{request['id']}/confirmation"
+    confirmation_path = f"{virement_collection(activity)}{request['id']}/confirmation"
     confirmation = post(
         clients["agent"],
         confirmation_path,
@@ -47,7 +47,7 @@ def confirmed_virement(
 
 
 def reversement_path(activity, request):
-    return f"{virement_collection(activity)}/{request['id']}/reversement"
+    return f"{virement_collection(activity)}{request['id']}/reversement"
 
 
 def test_agent_declares_exact_reversement_and_corrects_history(planning):
@@ -55,7 +55,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
         planning
     )
     detail = planning["supervisor"].get(
-        f"{virement_collection(activity)}/{request['id']}"
+        f"{virement_collection(activity)}{request['id']}/"
     )
     assert detail.status_code == 200, detail.text
     assert detail.json()["reversement"] == {
@@ -107,7 +107,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
     assert history.json()["data"][1]["note"] == "REVERSEMENT-001"
 
     current = (
-        planning["agent"].get(f"{virement_collection(activity)}/{request['id']}").json()
+        planning["agent"].get(f"{virement_collection(activity)}{request['id']}/").json()
     )
     assert current["reversement"]["status"] == "declared"
     assert current["reversement"]["declared_amount"] == "100000"
@@ -196,7 +196,7 @@ def test_zero_reversement_is_settled_without_declaration(planning):
         allocations=(100_000, 200_000),
     )
     detail = (
-        planning["agent"].get(f"{virement_collection(activity)}/{request['id']}").json()
+        planning["agent"].get(f"{virement_collection(activity)}{request['id']}/").json()
     )
     assert detail["reversement"] == {
         "required_amount": "0",
@@ -277,14 +277,14 @@ def test_reversement_enforces_roles_origin_scope_and_active_session(planning):
     assert (
         post(
             planning["agent"],
-            f"{virement_collection(activity)}/not-a-request/reversement",
+            f"{virement_collection(activity)}not-a-request/reversement",
             body,
         ).status_code
         == 404
     )
     foreign = post(
         planning["agent"],
-        f"{virement_collection(other_activity)}/{request['id']}/reversement",
+        f"{virement_collection(other_activity)}{request['id']}/reversement",
         {**body, "expected_version": other_activity["version"]},
     )
     assert foreign.status_code == 404

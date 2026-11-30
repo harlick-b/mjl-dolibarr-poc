@@ -456,7 +456,7 @@ function ExecutionWorkspace({
       session.user.id,
       ['virements', params.activityId, cursors.virement],
       cursorPath(
-        `/activities/${params.activityId}/virement-requests`,
+        ApiUrls.activityVirements(params.activityId),
         cursors.virement,
       ),
       onDenied,
@@ -469,7 +469,7 @@ function ExecutionWorkspace({
       api,
       session.user.id,
       ['virement-detail', params.activityId, virementRequestId],
-      `/activities/${params.activityId}/virement-requests/${virementRequestId}`,
+      ApiUrls.activityVirement(params.activityId, virementRequestId),
       onDenied,
     ),
     enabled:
@@ -658,8 +658,8 @@ function ExecutionWorkspace({
         ApiUrls.activityDisbursementWithAttachment(params.activityId),
       ].includes(variables.path)
       const submittedVirement = [
-        '/virement-requests',
-        '/virement-requests/with-attachment',
+        ApiUrls.activityVirements(params.activityId),
+        ApiUrls.activityVirementWithAttachment(params.activityId),
       ].includes(variables.path)
       toast.success(
         variables.path === ApiUrls.activityClosure(params.activityId)
@@ -804,7 +804,7 @@ function ExecutionWorkspace({
           moveCursor(
             'virement',
             link,
-            `/activities/${params.activityId}/virement-requests`,
+            cursorResourcePath(ApiUrls.activityVirements(params.activityId)),
           )
         }
         zeroSpending={zeroSpending.data}
@@ -3006,14 +3006,22 @@ function VirementSection({
             request={current}
             version={version}
             pending={pending}
-            path="/virement-requests"
+            path={ApiUrls.activityVirements(detail.id)}
+            decisionPath={ApiUrls.activityVirementDecisions(
+              detail.id,
+              current.id,
+            )}
             mutate={mutate}
             onCancel={onCancel}
           />
           <FinancialCancellationForm
             request={current}
             version={version}
-            path="/virement-requests"
+            path={ApiUrls.activityVirements(detail.id)}
+            cancellationPath={ApiUrls.activityVirementCancellation(
+              detail.id,
+              current.id,
+            )}
             pending={pending}
             mutate={mutate}
             onSuccess={onCancel}
@@ -3030,7 +3038,7 @@ function VirementSection({
             onSubmit={async (values, file) => {
               const result = await submitFinancialRequest(
                 mutate,
-                '/virement-requests',
+                ApiUrls.activityVirements(detail.id),
                 {
                   expected_version: detail.version,
                   expected_disbursement_request_id:
@@ -3038,6 +3046,7 @@ function VirementSection({
                   ...values,
                 },
                 file,
+                ApiUrls.activityVirementWithAttachment(detail.id),
               )
               if (result !== false) onCancel()
               return result
