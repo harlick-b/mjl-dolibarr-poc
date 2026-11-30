@@ -5,13 +5,15 @@ from uuid import UUID
 
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
-from starlette.responses import Response
 
 from app.auth.service import AuthError, AuthService
 from app.planning.core.models import DisbursementRequest
 from app.planning.core.service import Cursor, get_activity, is_assigned_agent, principal
-from app.planning.finance.disbursement import exact_request, output
-from app.planning.finance.request_attachments import attachment_response
+from app.planning.finance.disbursement import exact_request, output, outputs
+from app.planning.finance.request_attachments import (
+    AttachmentDownload,
+    attachment_download,
+)
 
 
 def retrieve_activity_disbursement(
@@ -35,11 +37,11 @@ def retrieve_activity_disbursement_attachment(
     session_id: str | None,
     identifier: str,
     request_id: str,
-) -> Response:
+) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=True)
-        return attachment_response(exact_request(db, item.id, request_id))
+        return attachment_download(exact_request(db, item.id, request_id))
 
 
 def list_activity_disbursements(
@@ -112,9 +114,7 @@ def list_activity_disbursements(
         return {
             "object": "list",
             "count": total,
-            "data": [
-                output(db, row, actor.role, actor.id, assigned=assigned) for row in rows
-            ],
+            "data": outputs(db, rows, actor.role, actor.id, assigned=assigned),
             "next": link(rows[-1], "next")
             if rows and ((direction == "next" and more) or direction == "previous")
             else None,

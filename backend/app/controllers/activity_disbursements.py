@@ -1,6 +1,6 @@
+from dataclasses import dataclass
 from typing import Any
 
-from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.auth.service import AuthError, AuthService
@@ -33,7 +33,6 @@ from app.planning.finance.request_attachments import (
 )
 from app.planning.finance.reviewer_eligibility import financial_review_exclusions
 from app.planning.notifications.financial_notifications import (
-    deliver_financial_notification,
     mark_review_handled,
     record_agent_notifications,
     record_review_notifications,
@@ -46,14 +45,19 @@ from app.serializers.activity_disbursements import (
 )
 
 
+@dataclass(frozen=True)
+class ActivityDisbursementResult:
+    payload: dict[str, Any]
+    notification_ids: tuple[str, ...] = ()
+
+
 def submit_activity_disbursement(
     auth: AuthService,
     credentials: tuple[str | None, str | None],
     identifier: str,
     body: DisbursementSubmit,
-    background_tasks: BackgroundTasks,
     attachment: RequestAttachment | None = None,
-) -> dict[str, Any]:
+) -> ActivityDisbursementResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
@@ -103,13 +107,9 @@ def submit_activity_disbursement(
         notification_ids = record_review_notifications(
             db, auth, item, created, "disbursement", "supervisor"
         )
-        for notification_id in notification_ids:
-            background_tasks.add_task(
-                deliver_financial_notification, auth, notification_id
-            )
         result = output(db, created, actor.role, actor.id)
         result["activity_version"] = item.version
-        return result
+        return ActivityDisbursementResult(result, tuple(notification_ids))
 
 
 def decide_activity_disbursement(
@@ -118,8 +118,7 @@ def decide_activity_disbursement(
     identifier: str,
     request_id: str,
     body: DisbursementDecision,
-    background_tasks: BackgroundTasks,
-) -> dict[str, Any]:
+) -> ActivityDisbursementResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -210,14 +209,12 @@ def decide_activity_disbursement(
         item.updated_at = now
         db.flush()
         audit(auth, db, f"disbursement.{outcome}", actor.id, financial, before)
-        if outcome != "approved":
-            for notification_id in notification_ids:
-                background_tasks.add_task(
-                    deliver_financial_notification, auth, notification_id
-                )
         result = output(db, financial, actor.role, actor.id)
         result["activity_version"] = item.version
-        return result
+        return ActivityDisbursementResult(
+            result,
+            tuple(notification_ids) if outcome != "approved" else (),
+        )
 
 
 def cancel_activity_disbursement(
@@ -226,7 +223,7 @@ def cancel_activity_disbursement(
     identifier: str,
     request_id: str,
     body: DisbursementCancellation,
-) -> dict[str, Any]:
+) -> ActivityDisbursementResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
@@ -255,4 +252,4 @@ def cancel_activity_disbursement(
         audit(auth, db, "disbursement.cancel", actor.id, financial, before)
         result = output(db, financial, actor.role, actor.id)
         result["activity_version"] = item.version
-        return result
+        return ActivityDisbursementResult(result)

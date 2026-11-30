@@ -72,6 +72,22 @@ formatting, mypy and diff checks also passed after the correction. The same
 reviewer cleared the corrected candidate with no remaining concrete finding or
 verification gap.
 
+The post-commit standards audit found three remaining ownership/contract gaps.
+Decision and cancellation actions now include the canonical request detail in
+`Location` with their preserved `201` responses. Collection projection batches
+all page decisions and actor names, so the SQL count is identical for one and
+two returned rows rather than adding two reads per row. Controllers now return
+payloads plus post-commit notification identifiers without importing FastAPI;
+the route schedules delivery, and attachment queries return authorized data for
+the route to render as an HTTP download. The focused PostgreSQL correction run
+passed all five submission, decision, cancellation, release and query-scaling
+checks, with the existing Starlette deprecation warning; Ruff, formatting and
+mypy across 159 source files also passed. The adjacent atomic-audit scenario
+initially used doubled-slash decision and cancellation URLs and therefore never
+reached its intended failure injection; its canonical URLs now exercise and pass
+all three rollback cases. The same independent standards reviewer rechecked the
+correction and cleared every finding with no remaining verification gap.
+
 ### Activity execution history contract — 2026-11-30
 
 This slice covers the existing internal read of execution audit history. It

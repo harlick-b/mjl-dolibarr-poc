@@ -15,6 +15,9 @@ attachment upload/download, decisions and cancellation have dedicated router,
 query, serializer and transaction-controller owners. The Execution page builds
 these destinations through `ApiUrls`. Both creation variants return the created
 request's canonical detail URL in the `Location` header.
+Decision and cancellation responses also identify that canonical detail. Page
+projection batches decision and actor reads, while routes alone own HTTP download
+responses and post-commit notification scheduling.
 
 Business behavior and visible design are unchanged. Exact XOF, current approved
 revision and version checks, assignment and role isolation, reviewer exclusions,

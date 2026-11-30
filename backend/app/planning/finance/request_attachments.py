@@ -45,6 +45,14 @@ class RequestUpload:
     observation: str | None
 
 
+@dataclass
+class AttachmentDownload:
+    attachment_name: str | None
+    attachment_media_type: str | None
+    attachment_size: int | None
+    attachment_content: bytes | None
+
+
 class HasAttachment(Protocol):
     attachment_name: str | None
     attachment_media_type: str | None
@@ -135,4 +143,18 @@ def attachment_response(request: HasAttachment) -> Response:
         content=content,
         media_type=media_type,
         headers={"Content-Disposition": disposition, "Cache-Control": "no-store"},
+    )
+
+
+def attachment_download(request: HasAttachment) -> AttachmentDownload:
+    name = request.attachment_name
+    content = request.attachment_content
+    media_type = request.attachment_media_type
+    if not name or content is None or not media_type:
+        raise AuthError(404, "financial_attachment_not_found")
+    return AttachmentDownload(
+        attachment_name=name,
+        attachment_media_type=media_type,
+        attachment_size=len(content),
+        attachment_content=content,
     )

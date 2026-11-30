@@ -8,6 +8,7 @@ from starlette.responses import Response
 from app.auth.dto import ErrorResponse
 from app.auth.routes import Auth, evidence
 from app.controllers.activity_disbursements import (
+    ActivityDisbursementResult,
     cancel_activity_disbursement,
     decide_activity_disbursement,
     submit_activity_disbursement,
@@ -16,7 +17,11 @@ from app.core.api_contracts import MUTATION_HEADERS, created
 from app.core.pagination import list_args
 from app.planning.finance.request_attachments import (
     REQUEST_ATTACHMENT_OPENAPI,
+    attachment_response,
     read_request_attachment,
+)
+from app.planning.notifications.financial_notifications import (
+    deliver_financial_notification,
 )
 from app.query.activity_disbursements import (
     list_activity_disbursements,
@@ -45,6 +50,22 @@ router = APIRouter(
 )
 
 
+def mutation_response(
+    request: Request,
+    auth: Auth,
+    background_tasks: BackgroundTasks,
+    result: ActivityDisbursementResult,
+) -> Response:
+    for notification_id in result.notification_ids:
+        background_tasks.add_task(deliver_financial_notification, auth, notification_id)
+    payload = result.payload
+    return created(
+        request,
+        f"/api/v1/activities/{payload['activity_id']}/disbursement-requests/{payload['id']}/",
+        payload,
+    )
+
+
 @router.get("/", response_model=DisbursementList)
 def listing(
     identifier: str,
@@ -71,13 +92,9 @@ def submit(
     auth: Auth,
 ) -> Response:
     result = submit_activity_disbursement(
-        auth, evidence(request, auth), identifier, body, background_tasks
+        auth, evidence(request, auth), identifier, body
     )
-    return created(
-        request,
-        f"/api/v1/activities/{result['activity_id']}/disbursement-requests/{result['id']}/",
-        result,
-    )
+    return mutation_response(request, auth, background_tasks, result)
 
 
 @router.post(
@@ -115,14 +132,9 @@ async def submit_with_attachment(
         evidence(request, auth),
         identifier,
         body,
-        background_tasks,
         upload.attachment,
     )
-    return created(
-        request,
-        f"/api/v1/activities/{result['activity_id']}/disbursement-requests/{result['id']}/",
-        result,
-    )
+    return mutation_response(request, auth, background_tasks, result)
 
 
 @router.get("/{request_id}/", response_model=DisbursementMutationRead)
@@ -138,8 +150,10 @@ def detail(
 def download_attachment(
     identifier: str, request_id: str, request: Request, auth: Auth
 ) -> Response:
-    return retrieve_activity_disbursement_attachment(
-        auth, evidence(request, auth)[0], identifier, request_id
+    return attachment_response(
+        retrieve_activity_disbursement_attachment(
+            auth, evidence(request, auth)[0], identifier, request_id
+        )
     )
 
 
@@ -156,15 +170,15 @@ def decide(
     request: Request,
     background_tasks: BackgroundTasks,
     auth: Auth,
-) -> dict[str, Any]:
-    return decide_activity_disbursement(
+) -> Response:
+    result = decide_activity_disbursement(
         auth,
         evidence(request, auth),
         identifier,
         request_id,
         body,
-        background_tasks,
     )
+    return mutation_response(request, auth, background_tasks, result)
 
 
 @router.post(
@@ -178,8 +192,10 @@ def cancel(
     request_id: str,
     body: DisbursementCancellation,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth: Auth,
-) -> dict[str, Any]:
-    return cancel_activity_disbursement(
+) -> Response:
+    result = cancel_activity_disbursement(
         auth, evidence(request, auth), identifier, request_id, body
     )
+    return mutation_response(request, auth, background_tasks, result)

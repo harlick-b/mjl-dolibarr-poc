@@ -494,18 +494,15 @@ def allowed_actions(
     return result
 
 
-def output(
-    db: Session,
+def _output(
     request: DisbursementRequest,
     role: str,
     actor_id: str,
+    rows: list[DisbursementDecision],
+    actors: dict[str, str],
     *,
     assigned: bool | None = None,
 ) -> dict[str, Any]:
-    rows = decisions(db, request.id)
-    actors = actor_display_names(
-        db, [request.submitter_id, *(row.actor_id for row in rows)]
-    )
     return {
         "id": request.id,
         "activity_id": request.activity_id,
@@ -544,15 +541,69 @@ def output(
         ],
         "allowed_actions": (
             ["read"]
-            if role == "AGENT_SAISIE"
-            and not (
-                is_assigned_agent(db, request.activity_id, actor_id)
-                if assigned is None
-                else assigned
-            )
+            if role == "AGENT_SAISIE" and assigned is False
             else allowed_actions(role, actor_id, request, rows)
         ),
     }
+
+
+def outputs(
+    db: Session,
+    requests: list[DisbursementRequest],
+    role: str,
+    actor_id: str,
+    *,
+    assigned: bool,
+) -> list[dict[str, Any]]:
+    if not requests:
+        return []
+    request_ids = [request.id for request in requests]
+    decision_rows = list(
+        db.scalars(
+            select(DisbursementDecision)
+            .where(DisbursementDecision.request_id.in_(request_ids))
+            .order_by(DisbursementDecision.decided_at, DisbursementDecision.id)
+        )
+    )
+    rows_by_request: dict[str, list[DisbursementDecision]] = {
+        request_id: [] for request_id in request_ids
+    }
+    for row in decision_rows:
+        rows_by_request[row.request_id].append(row)
+    actors = actor_display_names(
+        db,
+        [
+            *(request.submitter_id for request in requests),
+            *(row.actor_id for row in decision_rows),
+        ],
+    )
+    return [
+        _output(
+            request,
+            role,
+            actor_id,
+            rows_by_request[request.id],
+            actors,
+            assigned=assigned,
+        )
+        for request in requests
+    ]
+
+
+def output(
+    db: Session,
+    request: DisbursementRequest,
+    role: str,
+    actor_id: str,
+    *,
+    assigned: bool | None = None,
+) -> dict[str, Any]:
+    is_assigned = (
+        is_assigned_agent(db, request.activity_id, actor_id)
+        if role == "AGENT_SAISIE" and assigned is None
+        else bool(assigned)
+    )
+    return outputs(db, [request], role, actor_id, assigned=is_assigned)[0]
 
 
 def audit(

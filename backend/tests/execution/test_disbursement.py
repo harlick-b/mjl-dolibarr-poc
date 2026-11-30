@@ -7,7 +7,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, event, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
@@ -129,6 +129,9 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
         },
     )
     assert prevalidated.status_code == 201, prevalidated.text
+    assert prevalidated.headers["location"].endswith(
+        f"/activities/{activity['id']}/disbursement-requests/{request['id']}/"
+    )
     validator_view = planning["validator"].get(collection(activity))
     assert validator_view.status_code == 200, validator_view.text
     assert validator_view.json()["data"][0]["allowed_actions"] == [
@@ -146,6 +149,9 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
         },
     )
     assert approved.status_code == 201, approved.text
+    assert approved.headers["location"].endswith(
+        f"/activities/{activity['id']}/disbursement-requests/{request['id']}/"
+    )
     assert approved.json()["state"] == "approved"
     assert [row["outcome"] for row in approved.json()["decisions"]] == [
         "prevalidated",
@@ -301,6 +307,9 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
         },
     )
     assert cancelled.status_code == 201, cancelled.text
+    assert cancelled.headers["location"].endswith(
+        f"/activities/{activity['id']}/disbursement-requests/{submitted['id']}/"
+    )
     released = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )
@@ -707,7 +716,7 @@ def test_audit_failure_rolls_back_each_mutation_and_activity_version(
     with pytest.raises(RuntimeError, match="synthetic audit failure"):
         post(
             planning["supervisor"],
-            f"{detail_path}/decisions/",
+            f"{detail_path}decisions/",
             {
                 "expected_version": submitted["activity_version"],
                 "decision": "prevalidate",
@@ -722,7 +731,7 @@ def test_audit_failure_rolls_back_each_mutation_and_activity_version(
     with pytest.raises(RuntimeError, match="synthetic audit failure"):
         post(
             planning["agent"],
-            f"{detail_path}/cancellation/",
+            f"{detail_path}cancellation/",
             {
                 "expected_version": submitted["activity_version"],
                 "reason": "Échec d’audit synthétique.",
@@ -1359,6 +1368,59 @@ def test_routes_are_scoped_and_openapi_success_contracts_are_typed(planning):
                 "200" if method == "get" else "201"
             ]
             assert success["content"]["application/json"]["schema"]
+
+
+def test_disbursement_collection_query_count_does_not_grow_per_row(planning):
+    activity = finish_activity(planning)
+    first = post(
+        planning["agent"],
+        collection(activity),
+        {
+            "expected_version": activity["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "amount": activity["spending_total"],
+        },
+    ).json()
+    cancelled = post(
+        planning["agent2"],
+        f"{collection(activity)}{first['id']}/cancellation/",
+        {
+            "expected_version": first["activity_version"],
+            "reason": "Comparer la pagination sans requêtes par ligne.",
+        },
+    ).json()
+    second = post(
+        planning["agent"],
+        collection(activity),
+        {
+            "expected_version": cancelled["activity_version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "amount": activity["spending_total"],
+        },
+    ).json()
+
+    def query_count(limit):
+        statements = []
+
+        def record(_connection, _cursor, statement, *_args):
+            statements.append(statement)
+
+        engine = planning["auth"].engine
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            response = planning["agent"].get(
+                collection(activity), params={"limit": limit}
+            )
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+        assert response.status_code == 200, response.text
+        return len(statements), response.json()
+
+    one_count, one = query_count(1)
+    two_count, two = query_count(2)
+    assert [row["id"] for row in one["data"]] == [second["id"]]
+    assert {row["id"] for row in two["data"]} == {first["id"], second["id"]}
+    assert two_count == one_count
 
 
 def test_mutation_routes_enforce_roles_and_csrf(planning):
