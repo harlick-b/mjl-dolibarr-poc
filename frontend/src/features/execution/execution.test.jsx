@@ -1516,7 +1516,7 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -1887,7 +1887,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -2082,7 +2082,7 @@ test.each([
       if (path.endsWith('/activities/activity-1/execution/'))
         return Promise.resolve(new Response(JSON.stringify(current)))
       if (
-        path.endsWith('/execution/history') ||
+        path.endsWith('/execution/history/') ||
         path.endsWith('/disbursement-requests') ||
         path.endsWith('/virement-requests')
       )
@@ -2251,7 +2251,7 @@ test('historical zero-spending page points to the active declaration', async () 
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -2351,7 +2351,7 @@ test.each(['AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'])(
       if (path.endsWith('/activities/activity-1/execution/'))
         return Promise.resolve(new Response(JSON.stringify(current)))
       if (
-        path.endsWith('/execution/history') ||
+        path.endsWith('/execution/history/') ||
         path.endsWith('/disbursement-requests') ||
         path.endsWith('/virement-requests')
       )
@@ -2579,7 +2579,7 @@ test('Agent records an Operation and its start in one submission', async () => {
           }),
         ),
       )
-    if (path.endsWith('/execution/history'))
+    if (path.endsWith('/execution/history/'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -2903,7 +2903,7 @@ test('Agent submits finalized spending for disbursement authorization', async ()
           }),
         ),
       )
-    if (path.endsWith('/execution/history'))
+    if (path.endsWith('/execution/history/'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -3576,7 +3576,7 @@ test.each([
             }),
           ),
         )
-      if (path.endsWith('/execution/history'))
+      if (path.endsWith('/execution/history/'))
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -3782,7 +3782,7 @@ test('Agent sees the next partial-virement form while the approved one remains c
           }),
         ),
       )
-    if (path.endsWith('/execution/history'))
+    if (path.endsWith('/execution/history/'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -4054,7 +4054,7 @@ test('Agent declares the fixed approved virement amount without retyping it', as
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -4439,7 +4439,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -4987,7 +4987,7 @@ test('an uncertain virement submission stays blocked until reconciliation succee
       })
     }
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )

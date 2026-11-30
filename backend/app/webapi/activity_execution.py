@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
@@ -11,10 +11,15 @@ from app.controllers.activity_execution import (
     record_task_execution,
 )
 from app.core.api_contracts import MUTATION_HEADERS
-from app.query.activity_execution import retrieve_activity_execution
+from app.core.pagination import list_args
+from app.query.activity_execution import (
+    list_activity_execution_history,
+    retrieve_activity_execution,
+)
 from app.serializers.activity_execution import (
     ClosureInput,
     ExecutionDetailOutput,
+    ExecutionHistoryList,
     ExecutionMutation,
 )
 
@@ -41,6 +46,18 @@ router = APIRouter(
 @router.get("/execution/", response_model=ExecutionDetailOutput)
 def retrieve(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
     return retrieve_activity_execution(auth, evidence(request, auth)[0], identifier)
+
+
+@router.get("/execution/history/", response_model=ExecutionHistoryList)
+def history(
+    identifier: str,
+    request: Request,
+    auth: Auth,
+    args: Annotated[tuple[int, str | None], Depends(list_args)],
+) -> dict[str, object]:
+    return list_activity_execution_history(
+        auth, evidence(request, auth)[0], identifier, *args
+    )
 
 
 @router.post(

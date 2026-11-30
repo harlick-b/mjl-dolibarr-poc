@@ -1,5 +1,6 @@
 # ruff: noqa: F401, F811, E501
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -128,6 +129,7 @@ def test_first_operation_submission_records_start_and_result_with_history(planni
             "action": "record",
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
+            "progress": "100",
             "actual_spent": "100000",
             "execution_completed": True,
             "execution_observation": "Opération terminée.",
@@ -146,6 +148,7 @@ def test_first_operation_submission_records_start_and_result_with_history(planni
             "action": "record",
             "expected_version": recorded.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
+            "progress": "50",
             "actual_spent": None,
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
@@ -160,6 +163,7 @@ def test_first_operation_submission_records_start_and_result_with_history(planni
             "action": "record",
             "expected_version": recorded.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
+            "progress": "50",
             "actual_spent": None,
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
@@ -185,16 +189,35 @@ def test_first_operation_submission_records_start_and_result_with_history(planni
     )
 
     history = planning["supervisor"].get(
-        f"/api/v1/activities/{activity['id']}/execution/history"
+        f"/api/v1/activities/{activity['id']}/execution/history/",
+        params={"limit": 1},
     )
     assert history.status_code == 200, history.text
-    assert [row["action"] for row in history.json()["data"]] == [
-        "operation.execution_recorded",
-        "operation.execution_corrected",
+    first_page = history.json()
+    assert first_page["count"] == 2
+    assert [row["action"] for row in first_page["data"]] == [
+        "operation.execution_recorded"
     ]
-    assert history.json()["data"][-1]["correction_reason"] == (
+    assert first_page["previous"] is None
+    assert urlsplit(first_page["next"]).path.endswith("/execution/history/")
+
+    second_response = planning["supervisor"].get(first_page["next"])
+    assert second_response.status_code == 200, second_response.text
+    second_page = second_response.json()
+    assert [row["action"] for row in second_page["data"]] == [
+        "operation.execution_corrected"
+    ]
+    assert second_page["next"] is None
+    assert urlsplit(second_page["previous"]).path.endswith("/execution/history/")
+    assert second_page["data"][0]["correction_reason"] == (
         "Le montant et la fin ont été saisis trop tôt."
     )
+
+    previous_response = planning["supervisor"].get(second_page["previous"])
+    assert previous_response.status_code == 200, previous_response.text
+    assert [row["action"] for row in previous_response.json()["data"]] == [
+        "operation.execution_recorded"
+    ]
     with Session(planning["auth"].engine) as db:
         audits = list(
             db.scalars(
@@ -872,7 +895,7 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
     )
     history = (
         planning["validator"]
-        .get(f"/api/v1/activities/{activity['id']}/execution/history")
+        .get(f"/api/v1/activities/{activity['id']}/execution/history/")
         .json()["data"]
     )
     recorded_event = next(
@@ -1147,7 +1170,7 @@ def test_execution_openapi_exposes_closure_responsibility(planning):
     paths = planning["agent"].app.openapi()["paths"]
     assert set(paths["/api/v1/ptas/{identifier}/execution/"]) == {"get"}
     assert set(paths["/api/v1/activities/{identifier}/execution/"]) == {"get"}
-    history = "/api/v1/activities/{identifier}/execution/history"
+    history = "/api/v1/activities/{identifier}/execution/history/"
     assert set(paths[history]) == {"get"}
     mutation = "/api/v1/activities/{identifier}/tasks/{task_id}/execution/"
     assert set(paths[mutation]) == {"patch"}

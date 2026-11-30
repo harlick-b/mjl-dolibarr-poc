@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -54,6 +54,28 @@ class ClosureOutput(Output):
     closed_by_id: str
     closed_by_name: str
     closed_at: str
+
+
+class ExecutionHistoryRead(Output):
+    id: str
+    action: str
+    actor_id: str
+    occurred_at: str
+    task_id: str
+    subtask_id: str | None
+    approved_revision_id: str
+    approved_allocation: str
+    before: dict[str, Any]
+    after: dict[str, Any]
+    correction_reason: str | None
+
+
+class ExecutionHistoryList(Output):
+    object: Literal["list"]
+    count: int
+    data: list[ExecutionHistoryRead]
+    next: str | None
+    previous: str | None
 
 
 class ExecutionSubtaskOutput(Output):

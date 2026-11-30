@@ -122,7 +122,7 @@ test('PTA-7A Agent submits the zero-spending path without payment controls', asy
     if (path.endsWith('/activities/activity-zero/execution'))
       return route.fulfill({ json: detail })
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -264,7 +264,7 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
     if (path.endsWith('/activities/activity-close/execution'))
       return route.fulfill({ json: detail() })
     if (
-      path.endsWith('/execution/history') ||
+      path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests') ||
       path.endsWith('/virement-requests')
     )
@@ -387,7 +387,7 @@ test('PTA-3A start, spending, completion and correction browser journey', async 
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path.endsWith('/execution/history'))
+    if (path.endsWith('/execution/history/'))
       return route.fulfill({
         json: {
           object: 'list',
@@ -514,7 +514,7 @@ test('reviewer sees pause, resume and paginated history without mutation control
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (url.pathname.endsWith('/execution/history')) {
+    if (url.pathname.endsWith('/execution/history/')) {
       const second = Boolean(url.searchParams.get('cursor'))
       return route.fulfill({
         json: {
@@ -538,9 +538,9 @@ test('reviewer sees pause, resume and paginated history without mutation control
           ],
           next: second
             ? null
-            : 'http://127.0.0.1:4173/api/v1/activities/activity-1/execution/history?cursor=older',
+            : 'http://127.0.0.1:4173/api/v1/activities/activity-1/execution/history/?cursor=older',
           previous: second
-            ? 'http://127.0.0.1:4173/api/v1/activities/activity-1/execution/history'
+            ? 'http://127.0.0.1:4173/api/v1/activities/activity-1/execution/history/'
             : null,
         },
       })
@@ -938,7 +938,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path.endsWith('/execution/history'))
+    if (path.endsWith('/execution/history/'))
       return route.fulfill({
         json: {
           object: 'list',

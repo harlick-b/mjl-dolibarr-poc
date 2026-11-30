@@ -6,6 +6,24 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity execution-history standards slice — 2026-11-30
+
+The existing execution audit feed now uses the canonical
+`GET /api/v1/activities/{activity_id}/execution/history/` resource with the
+Activity-execution router, scoped query and serializers as its owners. Existing
+authorized users receive the same chronological Task/Subtask execution records,
+correction reasons, before/after facts and cursor paging.
+
+Business behavior and visible design are unchanged. The current product UI does
+not call this dedicated feed, so this slice changes only backend ownership,
+canonical cursor links and direct test/browser fixtures. General Activity
+history, finance, files and reports remain in their current owners.
+
+The canonical contract and three focused PostgreSQL behaviors passed, including
+private-draft isolation and the absence of an audit row after a rejected write.
+Ruff, formatting, mypy and focused frontend fixture checks passed. Exact evidence
+and the independent review result are recorded in the adoption plan.
+
 ## PTA execution collection standards slice — 2026-11-30
 
 The internal Execution list and its Agent filter choices now use canonical

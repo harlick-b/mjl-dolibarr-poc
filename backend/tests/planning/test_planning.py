@@ -2414,7 +2414,7 @@ def test_p20_v18_openapi_cursors_and_bounded_review_surface(planning):
         "/api/v1/activities/{identifier}/execution/",
         "/api/v1/activities/{identifier}/fiche.pdf",
         "/api/v1/activities/{identifier}/closure/",
-        "/api/v1/activities/{identifier}/execution/history",
+        "/api/v1/activities/{identifier}/execution/history/",
         "/api/v1/activities/{identifier}/tasks/{task_id}/execution/",
         "/api/v1/activities/{identifier}/disbursement-requests",
         "/api/v1/activities/{identifier}/disbursement-requests/{request_id}",

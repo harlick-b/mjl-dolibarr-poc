@@ -580,7 +580,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     )
 
     history = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/execution/history"
+        f"/api/v1/activities/{activity['id']}/execution/history/"
     )
     assert history.status_code == 200, history.text
     child_history = [
@@ -836,7 +836,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     before = first_recorded.json()
     history_before = (
         planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}/execution/history")
+        .get(f"/api/v1/activities/{activity['id']}/execution/history/")
         .json()["count"]
     )
     overflow = patch(
@@ -861,7 +861,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
     assert unchanged["tasks"][0]["subtasks"][1]["actual_spent"] is None
     assert (
         planning["agent"]
-        .get(f"/api/v1/activities/{activity['id']}/execution/history")
+        .get(f"/api/v1/activities/{activity['id']}/execution/history/")
         .json()["count"]
         == history_before
     )

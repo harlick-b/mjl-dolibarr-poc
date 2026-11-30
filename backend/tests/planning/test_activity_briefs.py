@@ -98,7 +98,7 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
     assert planning["supervisor"].get(detail_path + "/revisions/").status_code == 404
     assert planning["supervisor"].get(detail_path + "/execution").status_code == 404
     assert (
-        planning["supervisor"].get(detail_path + "/execution/history").status_code
+        planning["supervisor"].get(detail_path + "/execution/history/").status_code
         == 404
     )
     assert planning["supervisor"].get(detail_path + "/fiche.pdf").status_code == 404

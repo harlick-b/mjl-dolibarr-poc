@@ -14,6 +14,19 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     )
     assert resource.removesuffix("/") not in paths
 
+    history = "/api/v1/activities/{identifier}/execution/history/"
+    assert set(paths[history]) == {"get"}
+    operation = paths[history]["get"]
+    assert operation.get("security")
+    assert {"401", "403", "404", "409", "422", "429", "503"} <= set(
+        operation["responses"]
+    )
+    assert {item["name"] for item in operation["parameters"]} >= {
+        "cursor",
+        "limit",
+    }
+    assert history.removesuffix("/") not in paths
+
     task = "/api/v1/activities/{identifier}/tasks/{task_id}/execution/"
     subtask = (
         "/api/v1/activities/{identifier}/tasks/{task_id}/subtasks/"

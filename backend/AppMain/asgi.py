@@ -32,7 +32,6 @@ from app.planning.finance.virement_confirmation import (
 )
 from app.planning.finance.zero_spending import router as zero_spending_router
 from app.planning.operations.documents import router as documents_router
-from app.planning.operations.execution import router as execution_router
 from app.planning.operations.fiche import router as fiche_router
 from app.planning.reports.annual_export import router as annual_export_router
 from app.webapi import router as webapi_router
@@ -69,7 +68,6 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(access_router)
     app.include_router(webapi_router)
-    app.include_router(execution_router)
     app.include_router(fiche_router)
     app.include_router(disbursement_router)
     app.include_router(funding_router)

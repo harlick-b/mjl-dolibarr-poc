@@ -1,9 +1,12 @@
-from typing import Any
+from typing import Any, cast
+from urllib.parse import urlencode
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthService
-from app.planning.core.service import get_activity, principal
+from app.auth.models import Audit
+from app.auth.service import AuthError, AuthService
+from app.planning.core.service import Cursor, get_activity, principal
 from app.planning.operations.execution import execution_detail
 
 
@@ -14,3 +17,89 @@ def retrieve_activity_execution(
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=True)
         return execution_detail(db, item, actor.role, actor.id)
+
+
+def list_activity_execution_history(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    limit: int,
+    token: str | None,
+) -> dict[str, object]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(db, auth, session_id)
+        get_activity(db, identifier, actor=actor, shared=True)
+        cursor = Cursor(auth, "execution-history", identifier, limit)
+        marker, direction = cursor.decode(token)
+        base = [
+            Audit.action.in_(
+                {
+                    "operation.execution_started",
+                    "operation.execution_recorded",
+                    "operation.execution_corrected",
+                    "subtask.execution_recorded",
+                    "subtask.execution_corrected",
+                }
+            ),
+            Audit.business["activity_id"].as_string() == identifier,
+        ]
+        conditions = list(base)
+        if marker:
+            try:
+                marker_id = int(marker)
+            except ValueError:
+                raise AuthError(422, "cursor_invalid") from None
+            conditions.append(
+                Audit.id > marker_id if direction == "next" else Audit.id < marker_id
+            )
+        order = Audit.id.asc() if direction == "next" else Audit.id.desc()
+        rows = list(
+            db.scalars(
+                select(Audit).where(*conditions).order_by(order).limit(limit + 1)
+            )
+        )
+        total = db.scalar(select(func.count()).select_from(Audit).where(*base)) or 0
+        more = len(rows) > limit
+        rows = rows[:limit]
+        if direction == "previous":
+            rows.reverse()
+
+        def link(row: Audit, move: str) -> str:
+            query = urlencode(
+                {"limit": limit, "cursor": cursor.encode(str(row.id), move)}
+            )
+            return (
+                f"{auth.policy.origin}/api/v1/activities/{identifier}/"
+                f"execution/history/?{query}"
+            )
+
+        data = []
+        for row in rows:
+            facts = cast(dict[str, Any], row.business)
+            data.append(
+                {
+                    "id": str(row.id),
+                    "action": row.action,
+                    "actor_id": row.actor,
+                    "occurred_at": row.occurred_at.isoformat(),
+                    "task_id": facts.get("task_id", facts.get("operation_id")),
+                    "subtask_id": facts.get("subtask_id"),
+                    "approved_revision_id": facts["approved_revision_id"],
+                    "approved_allocation": facts["approved_allocation"],
+                    "before": facts["before"],
+                    "after": facts["after"],
+                    "correction_reason": facts["correction_reason"],
+                }
+            )
+        return {
+            "object": "list",
+            "count": total,
+            "data": data,
+            "next": link(rows[-1], "next")
+            if rows and ((direction == "next" and more) or direction == "previous")
+            else None,
+            "previous": link(rows[0], "previous")
+            if rows
+            and ((direction == "previous" and more) or (direction == "next" and marker))
+            else None,
+        }

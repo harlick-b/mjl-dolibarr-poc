@@ -6,9 +6,58 @@ Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
-Activity-execution-detail, Activity-execution-progress and Activity-closure Step
-6 slices, plus the PTA-execution collection and its Agent options, are complete.
-The remaining resources stay in Steps 6–7.
+Activity-execution-detail, Activity-execution-progress, Activity-closure and
+Activity-execution-history Step 6 slices, plus the PTA-execution collection and
+its Agent options, are complete. The remaining resources stay in Steps 6–7.
+
+### Activity execution history contract — 2026-11-30
+
+This slice covers the existing internal read of execution audit history. It
+excludes the general Activity history UI, finance, files, reports and all changes
+to execution or Activity state.
+
+`GET /api/v1/activities/{identifier}/execution/history/` now belongs to the
+existing Activity-execution router, scoped query and output serializers. The
+move preserves shared-Activity authorization, the five existing Task/Subtask
+execution audit actions, chronological cursor behavior, opaque cursor scope,
+exact approved-allocation strings and the before/after correction evidence. The
+legacy operations module remains the shared execution projector used by later
+slices, but no longer owns a router. Cursor links and direct test/browser fixtures
+now use the canonical trailing-slash resource. No `ApiUrls` entry was added
+because current production UI code does not call this dedicated endpoint.
+
+Focused evidence on the pre-review candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_execution_detail/test_contract.py
+# 1 passed
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_execution.py::test_first_operation_submission_records_start_and_result_with_history tests/planning/test_activity_briefs.py::test_initial_drafts_are_visible_only_to_creator_and_assigned_agents tests/execution/test_weighted_tasks.py::test_subtask_spending_overflow_is_rejected_without_changing_execution
+# 3 passed, 1 Starlette deprecation warning
+cd backend && .venv/bin/ruff check app tests/webapi/activity_execution_detail/test_contract.py tests/execution/test_execution.py tests/execution/test_funding.py tests/execution/test_weighted_tasks.py tests/planning/test_activity_briefs.py tests/planning/test_planning.py
+cd backend && .venv/bin/ruff format --check app tests/webapi/activity_execution_detail/test_contract.py tests/execution/test_execution.py tests/execution/test_funding.py tests/execution/test_weighted_tasks.py tests/planning/test_activity_briefs.py tests/planning/test_planning.py
+cd backend && .venv/bin/mypy app
+# passed; 155 source files
+cd frontend && npx prettier --check e2e/execution/execution.spec.js src/features/execution/execution.test.jsx
+cd frontend && npx eslint e2e/execution/execution.spec.js src/features/execution/execution.test.jsx
+# passed
+```
+
+The first focused run exposed an older history scenario that omitted the current
+mandatory weighted-progress value and therefore stopped before reading history.
+The fixture now supplies progress for its initial record, rejected self-correction
+and accepted correction; the complete scenario passes. The two initial database
+attempts could not reach the isolated container from the filesystem sandbox and
+are infrastructure errors, not behavioral test runs; the final run used the same
+disposable PostgreSQL candidate with localhost access.
+
+Independent review found no implementation, authorization, response-shape or
+ownership defect. It identified one verification gap: the changed canonical
+pagination links were not exercised with the default 60-row page. The existing
+history workflow now requests one row, follows `next` and `previous`, and proves
+chronological order plus the trailing-slash path in both directions. Its focused
+PostgreSQL rerun passed (1 passed, with the existing Starlette deprecation
+warning), and the same reviewer cleared the correction. No blocking finding or
+verification gap remains.
 
 ### PTA execution collection contract — 2026-11-30
 

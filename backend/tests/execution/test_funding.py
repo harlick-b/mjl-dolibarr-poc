@@ -314,7 +314,7 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
     )
     history = (
         planning["agent"]
-        .get(f"/api/v1/activities/{current['id']}/execution/history")
+        .get(f"/api/v1/activities/{current['id']}/execution/history/")
         .json()["data"]
     )
     assert any(row["after"]["actual_spent"] == "210000" for row in history)

@@ -1,18 +1,11 @@
-from typing import Annotated, Any, Literal, cast
-from urllib.parse import urlencode
+from typing import Any, Literal, cast
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.security import APIKeyCookie
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.auth.dto import ErrorResponse
-from app.auth.models import Audit, User
-from app.auth.routes import Auth, evidence
+from app.auth.models import User
 from app.auth.service import AuthError
-from app.core.pagination import list_args
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -29,10 +22,7 @@ from app.planning.core.models import (
     ZeroSpendingDeclaration,
 )
 from app.planning.core.service import (
-    Cursor,
-    get_activity,
     is_assigned_agent,
-    principal,
 )
 from app.planning.core.task_hierarchy import (
     activity_progress,
@@ -40,51 +30,6 @@ from app.planning.core.task_hierarchy import (
     manual_task_progress,
     percentage,
 )
-
-router = APIRouter(
-    prefix="/api/v1",
-    tags=["PTA execution"],
-    dependencies=[
-        Depends(
-            APIKeyCookie(name="mjl_local", scheme_name="LocalSession", auto_error=False)
-        ),
-        Depends(
-            APIKeyCookie(
-                name="__Host-mjl", scheme_name="SecureSession", auto_error=False
-            )
-        ),
-    ],
-    responses={
-        status: {"model": ErrorResponse}
-        for status in (401, 403, 404, 409, 422, 429, 503)
-    },
-)
-
-
-class Input(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class ExecutionHistoryItem(Input):
-    id: str
-    action: str
-    actor_id: str
-    occurred_at: str
-    task_id: str
-    subtask_id: str | None
-    approved_revision_id: str
-    approved_allocation: str
-    before: dict[str, Any]
-    after: dict[str, Any]
-    correction_reason: str | None
-
-
-class ListOutput[Item](Input):
-    object: Literal["list"]
-    count: int
-    data: list[Item]
-    next: str | None
-    previous: str | None
 
 
 def execution_facts(operation: Operation | Subtask) -> dict[str, object]:
@@ -761,93 +706,3 @@ def assert_never_started(db: Session, item: Activity) -> None:
         for row in all_rows
     ):
         raise AuthError(409, "execution_already_started")
-
-
-@router.get(
-    "/activities/{identifier}/execution/history",
-    response_model=ListOutput[ExecutionHistoryItem],
-)
-def execution_history(
-    identifier: str,
-    request: Request,
-    auth: Auth,
-    args: Annotated[tuple[int, str | None], Depends(list_args)],
-) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        get_activity(db, identifier, actor=actor, shared=True)
-        limit, token = args
-        cursor = Cursor(auth, "execution-history", identifier, limit)
-        marker, direction = cursor.decode(token)
-        base = [
-            Audit.action.in_(
-                {
-                    "operation.execution_started",
-                    "operation.execution_recorded",
-                    "operation.execution_corrected",
-                    "subtask.execution_recorded",
-                    "subtask.execution_corrected",
-                }
-            ),
-            Audit.business["activity_id"].as_string() == identifier,
-        ]
-        conditions = list(base)
-        if marker:
-            try:
-                marker_id = int(marker)
-            except ValueError:
-                raise AuthError(422, "cursor_invalid") from None
-            conditions.append(
-                Audit.id > marker_id if direction == "next" else Audit.id < marker_id
-            )
-        order = Audit.id.asc() if direction == "next" else Audit.id.desc()
-        rows = list(
-            db.scalars(
-                select(Audit).where(*conditions).order_by(order).limit(limit + 1)
-            )
-        )
-        total = db.scalar(select(func.count()).select_from(Audit).where(*base)) or 0
-        more = len(rows) > limit
-        rows = rows[:limit]
-        if direction == "previous":
-            rows.reverse()
-
-        def link(row: Audit, move: str) -> str:
-            query = urlencode(
-                {"limit": limit, "cursor": cursor.encode(str(row.id), move)}
-            )
-            return (
-                f"{auth.policy.origin}/api/v1/activities/{identifier}/execution/history?"
-                f"{query}"
-            )
-
-        data = []
-        for row in rows:
-            facts = cast(dict[str, Any], row.business)
-            data.append(
-                {
-                    "id": str(row.id),
-                    "action": row.action,
-                    "actor_id": row.actor,
-                    "occurred_at": row.occurred_at.isoformat(),
-                    "task_id": facts.get("task_id", facts.get("operation_id")),
-                    "subtask_id": facts.get("subtask_id"),
-                    "approved_revision_id": facts["approved_revision_id"],
-                    "approved_allocation": facts["approved_allocation"],
-                    "before": facts["before"],
-                    "after": facts["after"],
-                    "correction_reason": facts["correction_reason"],
-                }
-            )
-        return {
-            "object": "list",
-            "count": total,
-            "data": data,
-            "next": link(rows[-1], "next")
-            if rows and ((direction == "next" and more) or direction == "previous")
-            else None,
-            "previous": link(rows[0], "previous")
-            if rows
-            and ((direction == "previous" and more) or (direction == "next" and marker))
-            else None,
-        }
