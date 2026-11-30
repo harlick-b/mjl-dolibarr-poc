@@ -7,9 +7,98 @@ Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress, Activity-closure and
-Activity-execution-history, Activity-disbursement and Activity-virement Step 6
-slices, plus the PTA-execution collection and its Agent options, are complete.
-The remaining resources stay in Steps 6–7.
+Activity-execution-history, Activity-disbursement, Activity-virement and
+Activity-settlement Step 6 slices, plus the PTA-execution collection and its
+Agent options, are complete. The remaining resources stay in Steps 6–7.
+
+## Authoritative remaining slice order — 2026-11-30
+
+Implement the remaining adoption work in the order below. Each row is one
+implementation slice and one local commit. Do not split a row into separate
+resource slices or start the following row until the current row has passed its
+focused checks and independent review. A newly discovered dependency may extend
+the current row only when it is required to preserve its existing behavior;
+record that scope change here before implementation.
+
+| Order | Slice | Included work | Excluded work / completion boundary | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Settlement completion | External-virement confirmation plus Activity-level reversement: current reads, declaration/correction writes, history, canonical routes, frontend callers and adjacent closure verification. | No closure redesign, banking execution, partial reversement or new exception workflow. Complete when both resources and all current consumers use their adopted owners and the existing closure rules still pass. | Complete |
+| 2 | Zero spending | Zero-spending submission, review decisions, return/correction behavior, history, applicable cancellation, canonical routes and frontend callers. | Funding is already complete. No change to spending, reviewer eligibility or closure rules. | **Next** |
+| 3 | Internal documents and reports | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers. | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule. | Pending |
+| 4 | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership. | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits. | Pending |
+| 5 | Providers and operational commands | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers. | No queue, automatic retry, webhook, provider change or production operation. | Pending |
+| 6 | Final ownership and verification | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review. | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness. | Pending |
+
+When a slice is committed, mark it **Complete**, record its evidence in its
+contract section, and change exactly one following row to **Next**; local Git
+history records the corresponding commit. This table is the source of truth for
+what implementation comes next; the historical batch descriptions below explain
+grouping but do not create additional slices.
+
+### Activity settlement completion contract — 2026-11-30
+
+This combined slice moves external-virement confirmation and Activity-level
+reversement declaration, correction and history to one settlement serializer,
+transaction controller, actor-scoped query and route family. All six resources
+use canonical trailing-slash paths. Each declaration or correction returns `201`
+with the canonical confirmation or reversement URL in `Location`; history cursor
+links use the same canonical resource. The Execution page and its controlled
+browser fixtures build these paths through `ApiUrls`.
+
+The finance modules retain only shared settlement projection helpers. The move
+preserves exact approved amounts, immutable revisions, assigned-Agent writes,
+effective-date checks, correction reasons, Activity-level single reversement,
+locking, atomic audit and the existing confirmation/reversement/closure ordering.
+It does not add banking execution, partial reversement, closure approval, visible
+design changes or a settlement exception.
+
+Implementer verification used disposable PostgreSQL 17 from
+`/tmp/mjl-pta-execution-recheck.yml`, Compose project
+`mjl-settlement-standards`, and an isolated database per case. The first focused
+selection passed 16 checks and exposed two stale test fixtures: one monkeypatch
+did not accept the helper's existing `lock` argument, and one partial-settlement
+helper still used retired disbursement paths. After correction, both targeted
+reruns passed. A nine-check caller selection passed five and exposed four more
+stale fixtures in annual-report assignment, financial-return paths and the
+OpenAPI inventory; their focused reruns passed. Final evidence is:
+
+```text
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/webapi/activity_settlements/test_contract.py tests/execution/test_virement.py::test_agent_declares_exact_external_transfer_and_corrects_with_history tests/execution/test_virement.py::test_execution_advances_external_confirmation_across_partial_virements tests/execution/test_virement.py::test_confirmation_fails_closed_for_role_date_amount_and_noop tests/execution/test_virement.py::test_confirmation_serializes_and_database_history_is_immutable tests/execution/test_virement.py::test_concurrent_confirmation_corrections_append_exactly_one_revision tests/execution/test_virement.py::test_constraint_or_commit_failure_rolls_back_confirmation tests/execution/test_reversement.py::test_agent_declares_exact_reversement_and_corrects_history tests/execution/test_reversement.py::test_reversement_history_has_absolute_bidirectional_cursor_links tests/execution/test_reversement.py::test_reversement_rechecks_locked_financial_and_latest_confirmation_basis tests/execution/test_reversement.py::test_reversement_failure_rolls_back_all_effects tests/execution/test_reversement.py::test_confirmation_correction_and_reversement_have_one_serial_winner tests/execution/test_closure.py::test_agent_closes_complete_activity_atomically tests/execution/test_closure.py::test_partial_virements_share_one_activity_reversement
+# 16 passed, 2 failed because stale test fixtures omitted the existing lock argument and used retired disbursement paths
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_reversement.py::test_reversement_rechecks_locked_financial_and_latest_confirmation_basis tests/execution/test_closure.py::test_partial_virements_share_one_activity_reversement
+# 1 passed, 1 failed because the reversement assertion still expected a pre-lock error code
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_reversement.py::test_reversement_rechecks_locked_financial_and_latest_confirmation_basis
+# 1 passed after correcting the stale assertion
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_reversement.py::test_reversement_openapi_has_only_three_responsibilities tests/execution/test_virement.py::test_routes_enforce_roles_csrf_scope_and_cursor_contract tests/partner_portal/test_partner_portal.py::test_partner_closed_finance_uses_latest_definitive_facts tests/reports/test_fiche.py::test_fiche_explains_external_declaration_corrections tests/reports/test_annual_export.py::test_current_pta_csv_exports_metrics_and_definitive_financial_facts tests/reports/test_annual_export.py::test_current_pta_csv_uses_latest_external_confirmation tests/audit/test_audit_history.py::test_settlement_date_only_corrections_are_visible tests/execution/test_financial_returns.py::test_replacements_drive_settlement_and_closure_with_both_returns_in_history tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface
+# 5 passed, 4 failed because report assignment and financial-return/OpenAPI fixtures still used retired callers
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/reports/test_annual_export.py::test_current_pta_csv_exports_metrics_and_definitive_financial_facts tests/reports/test_annual_export.py::test_current_pta_csv_uses_latest_external_confirmation tests/execution/test_financial_returns.py::test_replacements_drive_settlement_and_closure_with_both_returns_in_history tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface
+# 3 passed, 1 failed because one additional financial-return decision helper still used a retired path
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/execution/test_financial_returns.py::test_replacements_drive_settlement_and_closure_with_both_returns_in_history
+# 1 passed after correcting that helper
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL URL> .venv/bin/pytest -q tests/webapi/activity_settlements/test_contract.py tests/execution/test_virement.py::test_agent_declares_exact_external_transfer_and_corrects_with_history tests/execution/test_reversement.py::test_agent_declares_exact_reversement_and_corrects_history tests/execution/test_reversement.py::test_confirmation_correction_and_reversement_have_one_serial_winner tests/execution/test_closure.py::test_agent_closes_complete_activity_atomically tests/execution/test_closure.py::test_partial_virements_share_one_activity_reversement
+# 7 passed; existing Starlette deprecation warning
+cd frontend && npm run test:unit -- --run src/features/execution/execution.test.jsx
+# 56 passed
+cd backend && .venv/bin/ruff check AppMain app tests/webapi/activity_settlements/test_contract.py tests/execution/test_virement.py tests/execution/test_reversement.py tests/execution/test_closure.py tests/execution/test_financial_returns.py tests/partner_portal/test_partner_portal.py tests/planning/test_planning.py tests/reports/test_annual_export.py tests/reports/test_fiche.py tests/audit/test_audit_history.py
+cd backend && .venv/bin/ruff format --check AppMain app tests/webapi/activity_settlements/test_contract.py tests/execution/test_virement.py tests/execution/test_reversement.py tests/execution/test_closure.py tests/execution/test_financial_returns.py tests/partner_portal/test_partner_portal.py tests/planning/test_planning.py tests/reports/test_annual_export.py tests/reports/test_fiche.py tests/audit/test_audit_history.py
+cd backend && .venv/bin/mypy app
+# passed; formatter checked 185 files and mypy checked 171 source files
+cd frontend && npx prettier --check src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx e2e/execution/execution.spec.js
+cd frontend && npx eslint src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx e2e/execution/execution.spec.js
+cd frontend && npm run build
+# passed; existing large-chunk warning
+git diff --check
+# passed
+```
+
+Independent review found no implementation defect. Its initial blocking finding
+was that the plan summarized database checks without their exact commands; the
+evidence above resolves that gap, and the same reviewer cleared the candidate.
+The reviewer independently passed all 56 UI checks, Ruff/format across 185 files,
+mypy across 171 source files, Prettier, ESLint, the production build and
+`git diff --check`. The reviewer could not independently rerun PostgreSQL because
+the disposable database was unreachable from its sandbox; the implementer's
+exact disposable-PostgreSQL runs above remain the database evidence.
 
 ### Activity virement authorization contract — 2026-11-30
 

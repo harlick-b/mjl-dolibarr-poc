@@ -149,8 +149,8 @@ def approve_in_project(clients, project_id, operation_type, name):
 def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning):
     activity, request, version = settled_activity(planning)
     corrected = post(
-        planning["agent2"],
-        reversement_path(activity, request) + "/corrections",
+        planning["agent"],
+        reversement_path(activity, request) + "corrections/",
         {
             "expected_version": version,
             "return_date": "2026-10-29",
@@ -210,8 +210,8 @@ def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning
 def test_current_pta_csv_uses_latest_external_confirmation(planning):
     activity, request, version = settled_activity(planning, reversement=False)
     corrected = post(
-        planning["agent2"],
-        f"{virement_collection(activity)}{request['id']}/confirmation/corrections",
+        planning["agent"],
+        f"{virement_collection(activity)}{request['id']}/confirmation/corrections/",
         {
             "expected_version": version,
             "transfer_date": "2026-10-29",

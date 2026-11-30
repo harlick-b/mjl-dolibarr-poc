@@ -6,6 +6,26 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity settlement standards slice — 2026-11-30
+
+Assigned Agents now declare or correct external-virement confirmations and the
+single Activity-level reversement through canonical trailing-slash resources.
+Confirmation and reversement inputs, outputs and histories share dedicated
+settlement serializer, transaction-controller, scoped-query and route owners.
+Every declaration or correction identifies its canonical resource in `Location`,
+and the Execution page builds all affected paths through `ApiUrls`.
+
+Business behavior and visible design are unchanged. Exact approved XOF amounts,
+immutable revisions, assignment checks, dates, correction reasons, locking,
+atomic audit and the established confirmation → reversement → closure ordering
+remain in force. There is still no banking execution, partial reversement,
+additional closure approval or new exception workflow.
+
+Focused PostgreSQL settlement, concurrency, rollback, report, audit and closure
+checks passed after stale caller fixtures were aligned. All 56 Execution-page
+checks, typing, linting and the production build passed. Exact evidence and the
+cleared independent review result are recorded in the adoption plan.
+
 ## Activity virement authorization standards slice — 2026-11-30
 
 Agents now submit and cancel virement authorization requests through canonical

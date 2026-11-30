@@ -164,7 +164,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
     )
     assert transfer.status_code == 200, transfer.text
     assert [row["id"] for row in transfer.json()["data"]] == [activity["id"]]
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     declared = post(
         planning["agent"],
         path,
@@ -175,6 +175,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
         },
     )
     assert declared.status_code == 201, declared.text
+    assert declared.headers["location"] == f"http://localhost{path}"
     assert declared.json()["amount"] == "300000"
     assert declared.json()["revision"] == 1
     assert declared.json()["transfer_date"] == "2026-10-28"
@@ -182,7 +183,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
 
     corrected = post(
         planning["agent2"],
-        path + "/corrections",
+        path + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
             "transfer_date": "2026-10-27",
@@ -191,10 +192,11 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
         },
     )
     assert corrected.status_code == 201, corrected.text
+    assert corrected.headers["location"] == f"http://localhost{path}"
     assert corrected.json()["revision"] == 2
     assert corrected.json()["amount"] == "300000"
 
-    history = planning["supervisor"].get(path + "/history")
+    history = planning["supervisor"].get(path + "history/")
     assert history.status_code == 200, history.text
     assert history.json()["count"] == 2
     assert [row["revision"] for row in history.json()["data"]] == [2, 1]
@@ -249,7 +251,7 @@ def test_execution_advances_external_confirmation_across_partial_virements(plann
     second = approve_request("200000", first["activity_version"])
     confirmed = post(
         planning["agent"],
-        f"{virement_collection(activity)}{second['id']}/confirmation",
+        f"{virement_collection(activity)}{second['id']}/confirmation/",
         {
             "expected_version": second["activity_version"],
             "transfer_date": "2026-10-28",
@@ -318,7 +320,7 @@ def test_agent_enters_virement_no_greater_than_approved_disbursement(planning):
 
 def test_confirmation_fails_closed_for_role_date_amount_and_noop(planning):
     activity, _source, request = approved_virement(planning)
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     body = {
         "expected_version": request["activity_version"],
         "transfer_date": "2026-10-28",
@@ -343,15 +345,15 @@ def test_confirmation_fails_closed_for_role_date_amount_and_noop(planning):
         "expected_version": declared.json()["activity_version"],
         "reason": "Tentative sans changement.",
     }
-    unchanged = post(planning["agent2"], path + "/corrections", correction)
+    unchanged = post(planning["agent2"], path + "corrections/", correction)
     assert unchanged.status_code == 409
     assert unchanged.json()["code"] == "confirmation_unchanged"
-    assert post(planning["agent2"], path + "/corrections", body).status_code == 422
+    assert post(planning["agent2"], path + "corrections/", body).status_code == 422
 
 
 def test_confirmation_serializes_and_database_history_is_immutable(planning):
     activity, _source, request = approved_virement(planning)
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     body = {
         "expected_version": request["activity_version"],
         "transfer_date": "2026-10-28",
@@ -389,7 +391,7 @@ def test_confirmation_serializes_and_database_history_is_immutable(planning):
 
 def test_concurrent_confirmation_corrections_append_exactly_one_revision(planning):
     activity, _source, request = approved_virement(planning)
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     declared = post(
         planning["agent"],
         path,
@@ -403,7 +405,7 @@ def test_concurrent_confirmation_corrections_append_exactly_one_revision(plannin
         planning["auth"],
         lambda: post(
             planning["agent"],
-            path + "/corrections",
+            path + "corrections/",
             {
                 "expected_version": declared["activity_version"],
                 "transfer_date": "2026-10-27",
@@ -413,7 +415,7 @@ def test_concurrent_confirmation_corrections_append_exactly_one_revision(plannin
         ),
         lambda: post(
             planning["agent2"],
-            path + "/corrections",
+            path + "corrections/",
             {
                 "expected_version": declared["activity_version"],
                 "transfer_date": "2026-10-26",
@@ -423,14 +425,14 @@ def test_concurrent_confirmation_corrections_append_exactly_one_revision(plannin
         ),
     )
     assert sorted(response.status_code for response in responses) == [201, 409]
-    history = planning["validator"].get(path + "/history").json()
+    history = planning["validator"].get(path + "history/").json()
     assert history["count"] == 2
     assert [row["revision"] for row in history["data"]] == [2, 1]
 
 
 def test_agent_deactivation_wins_before_confirmation_correction(planning):
     activity, _source, request = approved_virement(planning)
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     declared = post(
         planning["agent"],
         path,
@@ -456,7 +458,7 @@ def test_agent_deactivation_wins_before_confirmation_correction(planning):
         ),
         lambda: post(
             planning["agent2"],
-            path + "/corrections",
+            path + "corrections/",
             {
                 "expected_version": declared["activity_version"],
                 "transfer_date": "2026-10-27",
@@ -466,7 +468,7 @@ def test_agent_deactivation_wins_before_confirmation_correction(planning):
         ),
     )
     assert (deactivated.status_code, denied.status_code) == (200, 401)
-    assert planning["validator"].get(path + "/history").json()["count"] == 1
+    assert planning["validator"].get(path + "history/").json()["count"] == 1
 
 
 def test_confirmation_rejects_unapproved_and_foreign_virement(planning):
@@ -478,7 +480,7 @@ def test_confirmation_rejects_unapproved_and_foreign_virement(planning):
     }
     rejected = post(
         planning["agent"],
-        f"{virement_collection(activity)}{unapproved['id']}/confirmation",
+        f"{virement_collection(activity)}{unapproved['id']}/confirmation/",
         body,
     )
     assert rejected.status_code == 409
@@ -487,7 +489,7 @@ def test_confirmation_rejects_unapproved_and_foreign_virement(planning):
     other_activity, _other_source, approved = approved_virement(planning)
     foreign = post(
         planning["agent"],
-        f"{virement_collection(activity)}{approved['id']}/confirmation",
+        f"{virement_collection(activity)}{approved['id']}/confirmation/",
         body,
     )
     assert foreign.status_code == 404
@@ -499,7 +501,7 @@ def test_confirmation_preserves_large_exact_xof_and_maximum_unicode(planning):
     activity, _source, request = approved_virement(
         planning, amounts=amounts, allocations=amounts
     )
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     maximum = "é" * 4000
     declared = post(
         planning["agent"],
@@ -514,7 +516,7 @@ def test_confirmation_preserves_large_exact_xof_and_maximum_unicode(planning):
     assert declared.json()["amount"] == "9000000000"
     corrected = post(
         planning["agent2"],
-        path + "/corrections",
+        path + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
             "transfer_date": "2026-10-27",
@@ -553,7 +555,7 @@ def test_confirmation_rechecks_the_locked_financial_basis(planning, monkeypatch)
     monkeypatch.setattr(virement_module, "verified_financial_basis", stale)
     response = post(
         planning["agent"],
-        f"{virement_collection(activity)}{request['id']}/confirmation",
+        f"{virement_collection(activity)}{request['id']}/confirmation/",
         {
             "expected_version": request["activity_version"],
             "transfer_date": "2026-10-28",
@@ -572,7 +574,7 @@ def test_constraint_or_commit_failure_rolls_back_confirmation(
     planning, monkeypatch, failure
 ):
     activity, _source, request = approved_virement(planning)
-    path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     with planning["auth"].engine.connect() as db:
         before = db.execute(
             text(
@@ -653,7 +655,7 @@ def test_confirmation_audit_failure_rolls_back_declaration(planning, monkeypatch
     with pytest.raises(RuntimeError, match="synthetic confirmation audit failure"):
         post(
             planning["agent"],
-            f"{virement_collection(activity)}{request['id']}/confirmation",
+            f"{virement_collection(activity)}{request['id']}/confirmation/",
             {
                 "expected_version": request["activity_version"],
                 "transfer_date": "2026-10-28",
@@ -672,7 +674,7 @@ def test_confirmation_evidence_refuses_destructive_downgrade(planning, auth_env)
     activity, _source, request = approved_virement(planning)
     declared = post(
         planning["agent"],
-        f"{virement_collection(activity)}{request['id']}/confirmation",
+        f"{virement_collection(activity)}{request['id']}/confirmation/",
         {
             "expected_version": request["activity_version"],
             "transfer_date": "2026-10-28",
@@ -933,12 +935,12 @@ def test_routes_enforce_roles_csrf_scope_and_cursor_contract(planning):
         base + "{request_id}/attachment/": {"get"},
         base + "{request_id}/decisions/": {"post"},
         base + "{request_id}/cancellation/": {"post"},
-        base + "{request_id}/confirmation": {"post"},
-        base + "{request_id}/confirmation/corrections": {"post"},
-        base + "{request_id}/confirmation/history": {"get"},
-        base + "{request_id}/reversement": {"post"},
-        base + "{request_id}/reversement/corrections": {"post"},
-        base + "{request_id}/reversement/history": {"get"},
+        base + "{request_id}/confirmation/": {"post"},
+        base + "{request_id}/confirmation/corrections/": {"post"},
+        base + "{request_id}/confirmation/history/": {"get"},
+        base + "{request_id}/reversement/": {"post"},
+        base + "{request_id}/reversement/corrections/": {"post"},
+        base + "{request_id}/reversement/history/": {"get"},
     }
     for route, methods in responsibilities.items():
         assert methods <= set(schema["paths"][route])

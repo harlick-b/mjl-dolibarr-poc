@@ -1006,7 +1006,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     }
     if (
       virement &&
-      path.endsWith(`/virement-requests/${virement.id}/confirmation`) &&
+      path.endsWith(`/virement-requests/${virement.id}/confirmation/`) &&
       incoming.method() === 'POST'
     ) {
       const body = incoming.postDataJSON()
@@ -1032,7 +1032,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     if (
       virement &&
       path.endsWith(
-        `/virement-requests/${virement.id}/confirmation/corrections`,
+        `/virement-requests/${virement.id}/confirmation/corrections/`,
       ) &&
       incoming.method() === 'POST'
     ) {
@@ -1058,7 +1058,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     if (
       virement &&
       path.endsWith(
-        `/virement-requests/${virement.id}/reversement/corrections`,
+        `/virement-requests/${virement.id}/reversement/corrections/`,
       ) &&
       incoming.method() === 'POST'
     ) {
@@ -1083,7 +1083,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     }
     if (
       virement &&
-      path.endsWith(`/virement-requests/${virement.id}/reversement`) &&
+      path.endsWith(`/virement-requests/${virement.id}/reversement/`) &&
       incoming.method() === 'POST'
     ) {
       const body = incoming.postDataJSON()
@@ -1108,7 +1108,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     }
     if (
       virement &&
-      path.endsWith(`/virement-requests/${virement.id}/reversement/history`)
+      path.endsWith(`/virement-requests/${virement.id}/reversement/history/`)
     ) {
       const older = new URL(incoming.url()).searchParams.has('cursor')
       return route.fulfill({
@@ -1118,11 +1118,11 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
           data: older ? reversements.slice(1) : reversements.slice(0, 1),
           next:
             !older && reversements.length > 1
-              ? `/api/v1/activities/activity-1/virement-requests/${virement.id}/reversement/history?cursor=older`
+              ? `/api/v1/activities/activity-1/virement-requests/${virement.id}/reversement/history/?cursor=older`
               : null,
           previous:
             older && reversements.length > 1
-              ? `/api/v1/activities/activity-1/virement-requests/${virement.id}/reversement/history?cursor=newer`
+              ? `/api/v1/activities/activity-1/virement-requests/${virement.id}/reversement/history/?cursor=newer`
               : null,
         },
       })

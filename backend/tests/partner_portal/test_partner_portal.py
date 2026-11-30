@@ -586,7 +586,7 @@ def test_partner_closed_finance_uses_latest_definitive_facts(planning, auth_env)
     activity, request_row, version = settled_activity(planning)
     corrected = post(
         planning["agent"],
-        reversement_path(activity, request_row) + "/corrections",
+        reversement_path(activity, request_row) + "corrections/",
         {
             "expected_version": version,
             "return_date": "2026-10-29",

@@ -492,7 +492,10 @@ function ExecutionWorkspace({
         cursors.reversement,
       ],
       cursorPath(
-        `/activities/${params.activityId}/virement-requests/${reversementRequestId}/reversement/history`,
+        ApiUrls.activityReversementHistory(
+          params.activityId,
+          reversementRequestId,
+        ),
         cursors.reversement,
       ),
       onDenied,
@@ -932,7 +935,12 @@ function ExecutionWorkspace({
           moveCursor(
             'reversement',
             link,
-            `/activities/${params.activityId}/virement-requests/${reversementRequestId}/reversement/history`,
+            cursorResourcePath(
+              ApiUrls.activityReversementHistory(
+                params.activityId,
+                reversementRequestId,
+              ),
+            ),
           )
         }
       />
@@ -2558,9 +2566,15 @@ function ExternalTransferStep({
                 const data = new FormData(event.currentTarget)
                 const correcting = Boolean(current.current_confirmation)
                 const saved = await mutate(
-                  `/virement-requests/${current.id}/confirmation${
-                    correcting ? '/corrections' : ''
-                  }`,
+                  correcting
+                    ? ApiUrls.activityVirementConfirmationCorrections(
+                        current.activity_id,
+                        current.id,
+                      )
+                    : ApiUrls.activityVirementConfirmation(
+                        current.activity_id,
+                        current.id,
+                      ),
                   {
                     expected_version: version,
                     transfer_date: String(data.get('transfer_date') || ''),
@@ -2781,9 +2795,15 @@ function ReversementStep({
                   current.reversement.current_declaration,
                 )
                 const saved = await mutate(
-                  `/virement-requests/${reversementRequestId}/reversement${
-                    correcting ? '/corrections' : ''
-                  }`,
+                  correcting
+                    ? ApiUrls.activityReversementCorrections(
+                        detail.id,
+                        reversementRequestId,
+                      )
+                    : ApiUrls.activityReversement(
+                        detail.id,
+                        reversementRequestId,
+                      ),
                   {
                     expected_version: version,
                     return_date: String(data.get('return_date') || ''),

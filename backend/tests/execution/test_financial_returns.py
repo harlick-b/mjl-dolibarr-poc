@@ -94,7 +94,7 @@ def request_fixture(planning, kind):
 def decide(planning, path, request, decision, role="supervisor"):
     response = post(
         planning[role],
-        f"{path}/{request['id']}/decisions",
+        f"{path}{request['id']}/decisions/",
         {
             "expected_version": request["activity_version"],
             "decision": decision,
@@ -120,7 +120,7 @@ def test_return_rollback_then_concurrent_fresh_submission(planning, monkeypatch,
         scoped.setattr(auth, "business_audit", fail)
         with pytest.raises(RuntimeError, match="synthetic return audit failure"):
             decide(planning, path, request, "return")
-    unchanged = planning["agent"].get(f"{path}/{request['id']}").json()
+    unchanged = planning["agent"].get(f"{path}{request['id']}/").json()
     assert unchanged["state"] == "submitted"
     assert unchanged["decisions"] == []
     assert unchanged["activity_version"] == request["activity_version"]
@@ -138,7 +138,7 @@ def test_return_rollback_then_concurrent_fresh_submission(planning, monkeypatch,
     assert fresh["decisions"] == []
     skipped_review = post(
         planning["validator"],
-        f"{path}/{fresh['id']}/decisions",
+        f"{path}{fresh['id']}/decisions/",
         {
             "expected_version": fresh["activity_version"],
             "decision": "approve",
@@ -148,7 +148,7 @@ def test_return_rollback_then_concurrent_fresh_submission(planning, monkeypatch,
     history = planning["agent"].get(path).json()["data"]
     assert sorted(row["state"] for row in history) == ["returned", "submitted"]
     assert (
-        planning["agent"].get(f"{path}/{request['id']}").json()["decisions"]
+        planning["agent"].get(f"{path}{request['id']}/").json()["decisions"]
         == returned["decisions"]
     )
 
@@ -189,7 +189,7 @@ def test_returned_database_terminal_and_details_downgrade_refuses_data(planning,
         DBAPIError, match="Refusing destructive financial-request-details downgrade"
     ):
         command.downgrade(Config("alembic.ini"), "0020_pta9a")
-    retained = planning["agent"].get(f"{path}/{request['id']}")
+    retained = planning["agent"].get(f"{path}{request['id']}/")
     assert retained.status_code == 200, retained.text
     assert retained.json()["state"] == "returned"
     assert retained.json()["decisions"] == returned["decisions"]
@@ -269,7 +269,7 @@ def test_returned_disbursement_can_be_corrected_to_zero_and_closed(planning):
     )
     assert closed.status_code == 200, closed.text
     assert closed.json()["state"] == "closed"
-    original = planning["agent"].get(f"{path}/{request['id']}").json()
+    original = planning["agent"].get(f"{path}{request['id']}/").json()
     assert original["amount"] == "300000"
     assert original["decisions"] == returned["decisions"]
     fiche = planning["agent"].get(fiche_path(activity))
@@ -314,7 +314,7 @@ def test_replacements_drive_settlement_and_closure_with_both_returns_in_history(
             request = submitted.json()
     confirmation = post(
         planning["agent"],
-        f"{path}/{approved['id']}/confirmation",
+        f"{path}{approved['id']}/confirmation/",
         {
             "expected_version": approved["activity_version"],
             "transfer_date": "2026-10-27",

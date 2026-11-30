@@ -32,7 +32,7 @@ def confirmed_virement(
     activity, source, request = approved_virement(
         clients, amounts=amounts, allocations=allocations
     )
-    confirmation_path = f"{virement_collection(activity)}{request['id']}/confirmation"
+    confirmation_path = f"{virement_collection(activity)}{request['id']}/confirmation/"
     confirmation = post(
         clients["agent"],
         confirmation_path,
@@ -47,7 +47,7 @@ def confirmed_virement(
 
 
 def reversement_path(activity, request):
-    return f"{virement_collection(activity)}{request['id']}/reversement"
+    return f"{virement_collection(activity)}{request['id']}/reversement/"
 
 
 def test_agent_declares_exact_reversement_and_corrects_history(planning):
@@ -83,7 +83,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
 
     corrected = post(
         planning["agent2"],
-        path + "/corrections",
+        path + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
             "return_date": "2026-10-29",
@@ -96,7 +96,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
     assert corrected.json()["revision"] == 2
     assert corrected.json()["confirmation_id"] == confirmation["id"]
 
-    history = planning["validator"].get(path + "/history")
+    history = planning["validator"].get(path + "history/")
     assert history.status_code == 200, history.text
     assert history.json()["count"] == 2
     assert [row["revision"] for row in history.json()["data"]] == [2, 1]
@@ -113,7 +113,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
     assert current["reversement"]["declared_amount"] == "100000"
     assert current["reversement"]["allowed_actions"] == ["read", "correct"]
     assert "correct_confirmation" not in current["allowed_actions"]
-    assert planning["validator"].get(path + "/history?limit=101").status_code == 422
+    assert planning["validator"].get(path + "history/?limit=101").status_code == 422
 
 
 def test_reversement_history_has_absolute_bidirectional_cursor_links(planning):
@@ -121,7 +121,7 @@ def test_reversement_history_has_absolute_bidirectional_cursor_links(planning):
     path = reversement_path(activity, request)
     current_version = confirmation["activity_version"]
     for revision in range(1, 4):
-        target = path if revision == 1 else path + "/corrections"
+        target = path if revision == 1 else path + "corrections/"
         body = {
             "expected_version": current_version,
             "return_date": "2026-10-28",
@@ -133,7 +133,7 @@ def test_reversement_history_has_absolute_bidirectional_cursor_links(planning):
         assert response.status_code == 201, response.text
         current_version = response.json()["activity_version"]
 
-    first = planning["validator"].get(path + "/history?limit=1").json()
+    first = planning["validator"].get(path + "history/?limit=1").json()
     assert [row["revision"] for row in first["data"]] == [3]
     assert first["next"].startswith("http://localhost/api/v1/")
     assert first["previous"] is None
@@ -177,7 +177,7 @@ def test_reversement_formula_and_large_exact_xof(planning):
     assert declared.json()["returned_amount"] == "500000000"
     corrected = post(
         planning["agent2"],
-        reversement_path(activity, request) + "/corrections",
+        reversement_path(activity, request) + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
             "return_date": "2026-10-29",
@@ -245,7 +245,7 @@ def test_reversement_rejects_client_amount_role_dates_and_noop(planning):
     assert declared.status_code == 201, declared.text
     unchanged = post(
         planning["agent2"],
-        path + "/corrections",
+        path + "corrections/",
         {
             **body,
             "expected_version": declared.json()["activity_version"],
@@ -277,14 +277,14 @@ def test_reversement_enforces_roles_origin_scope_and_active_session(planning):
     assert (
         post(
             planning["agent"],
-            f"{virement_collection(activity)}not-a-request/reversement",
+            f"{virement_collection(activity)}not-a-request/reversement/",
             body,
         ).status_code
         == 404
     )
     foreign = post(
         planning["agent"],
-        f"{virement_collection(other_activity)}{request['id']}/reversement",
+        f"{virement_collection(other_activity)}{request['id']}/reversement/",
         {**body, "expected_version": other_activity["version"]},
     )
     assert foreign.status_code == 404
@@ -358,8 +358,8 @@ def test_reversement_rechecks_locked_financial_and_latest_confirmation_basis(
 
     original_basis = virement_module.verified_financial_basis
 
-    def stale_spending(db, item):
-        total, operations, authors = original_basis(db, item)
+    def stale_spending(db, item, *, lock=False):
+        total, operations, authors = original_basis(db, item, lock=lock)
         return total + 1, operations, authors
 
     monkeypatch.setattr(virement_module, "verified_financial_basis", stale_spending)
@@ -373,12 +373,12 @@ def test_reversement_rechecks_locked_financial_and_latest_confirmation_basis(
         },
     )
     assert stale.status_code == 409
-    assert stale.json()["code"] == "financial_basis_stale"
+    assert stale.json()["code"] == "virement_not_settled"
     monkeypatch.setattr(virement_module, "verified_financial_basis", original_basis)
 
     corrected = post(
         planning["agent2"],
-        confirmation_path + "/corrections",
+        confirmation_path + "corrections/",
         {
             "expected_version": confirmation["activity_version"],
             "transfer_date": "2026-10-28",
@@ -388,9 +388,9 @@ def test_reversement_rechecks_locked_financial_and_latest_confirmation_basis(
     )
     assert corrected.status_code == 201, corrected.text
 
-    import app.planning.finance.reversement as reversement_module
+    import app.controllers.activity_settlements as settlement_controller
 
-    original_current = reversement_module.current_confirmation
+    original_current = settlement_controller.current_confirmation
 
     def stale_confirmation(db, request_id, *, lock=False):
         statement = select(VirementConfirmation).where(
@@ -400,7 +400,9 @@ def test_reversement_rechecks_locked_financial_and_latest_confirmation_basis(
             statement = statement.with_for_update()
         return db.scalar(statement)
 
-    monkeypatch.setattr(reversement_module, "current_confirmation", stale_confirmation)
+    monkeypatch.setattr(
+        settlement_controller, "current_confirmation", stale_confirmation
+    )
     rejected = post(
         planning["agent"],
         reversement_path(activity, request),
@@ -411,7 +413,7 @@ def test_reversement_rechecks_locked_financial_and_latest_confirmation_basis(
         },
     )
     assert rejected.status_code == 503
-    monkeypatch.setattr(reversement_module, "current_confirmation", original_current)
+    monkeypatch.setattr(settlement_controller, "current_confirmation", original_current)
     with Session(planning["auth"].engine) as db:
         assert db.scalar(select(ReversementDeclaration.id)) is None
 
@@ -438,7 +440,7 @@ def test_reversement_is_immutable_serialized_and_freezes_confirmation(planning):
 
     frozen = post(
         planning["agent"],
-        confirmation_path + "/corrections",
+        confirmation_path + "corrections/",
         {
             "expected_version": winner["activity_version"],
             "transfer_date": "2026-10-28",
@@ -475,13 +477,13 @@ def test_reversement_is_immutable_serialized_and_freezes_confirmation(planning):
 
 def test_reversement_openapi_has_only_three_responsibilities(planning):
     paths = planning["agent"].app.openapi()["paths"]
-    base = "/api/v1/activities/{identifier}/virement-requests/{request_id}/reversement"
+    base = "/api/v1/activities/{identifier}/virement-requests/{request_id}/reversement/"
     assert set(paths[base]) == {"post"}
-    assert set(paths[base + "/corrections"]) == {"post"}
-    assert set(paths[base + "/history"]) == {"get"}
+    assert set(paths[base + "corrections/"]) == {"post"}
+    assert set(paths[base + "history/"]) == {"get"}
     schemas = planning["agent"].app.openapi()["components"]["schemas"]
-    assert schemas["ReversementDeclarationInput"]["additionalProperties"] is False
-    assert schemas["ReversementCorrectionInput"]["additionalProperties"] is False
+    assert schemas["ReversementDeclaration"]["additionalProperties"] is False
+    assert schemas["ReversementCorrection"]["additionalProperties"] is False
 
 
 def test_reversement_schema_guard_and_destructive_downgrade(planning, auth_env):
@@ -631,7 +633,7 @@ def test_confirmation_correction_commits_before_fresh_reversement(planning):
     )
     corrected = post(
         planning["agent2"],
-        confirmation_path + "/corrections",
+        confirmation_path + "corrections/",
         {
             "expected_version": confirmation["activity_version"],
             "transfer_date": "2026-10-28",
@@ -675,7 +677,7 @@ def test_confirmation_correction_and_reversement_have_one_serial_winner(
     def correction():
         return post(
             planning["agent2"],
-            confirmation_path + "/corrections",
+            confirmation_path + "corrections/",
             {
                 "expected_version": confirmation["activity_version"],
                 "transfer_date": "2026-10-28",

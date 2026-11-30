@@ -23,10 +23,6 @@ from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
-from app.planning.finance.reversement import router as reversement_router
-from app.planning.finance.virement_confirmation import (
-    router as virement_confirmation_router,
-)
 from app.planning.finance.zero_spending import router as zero_spending_router
 from app.planning.operations.documents import router as documents_router
 from app.planning.operations.fiche import router as fiche_router
@@ -66,8 +62,6 @@ def create_app(
     app.include_router(access_router)
     app.include_router(webapi_router)
     app.include_router(fiche_router)
-    app.include_router(virement_confirmation_router)
-    app.include_router(reversement_router)
     app.include_router(documents_router)
     app.include_router(zero_spending_router)
     app.include_router(annual_export_router)

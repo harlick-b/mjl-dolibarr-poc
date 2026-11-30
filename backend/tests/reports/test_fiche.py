@@ -500,7 +500,7 @@ def test_fiche_explains_external_declaration_corrections(planning):
     confirmation_reason = "Date et note du virement corrigées."
     corrected_confirmation = post(
         planning["agent2"],
-        confirmation_path + "/corrections",
+        confirmation_path + "corrections/",
         {
             "expected_version": confirmation["activity_version"],
             "transfer_date": "2026-10-28",
@@ -511,7 +511,7 @@ def test_fiche_explains_external_declaration_corrections(planning):
     assert corrected_confirmation.status_code == 201, corrected_confirmation.text
     cleared_confirmation = post(
         planning["agent2"],
-        confirmation_path + "/corrections",
+        confirmation_path + "corrections/",
         {
             "expected_version": corrected_confirmation.json()["activity_version"],
             "transfer_date": "2026-10-28",
@@ -535,7 +535,7 @@ def test_fiche_explains_external_declaration_corrections(planning):
     reversement_reason = "Date et note du reversement corrigées."
     corrected_reversement = post(
         planning["agent2"],
-        path + "/corrections",
+        path + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
             "return_date": "2026-10-30",

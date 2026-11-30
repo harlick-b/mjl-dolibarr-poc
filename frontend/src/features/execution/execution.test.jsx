@@ -3835,7 +3835,7 @@ test('Agent sees the next partial-virement form while the approved one remains c
     }
     if (
       path.endsWith(
-        `/virement-requests/${approvedRequestId}/confirmation/history`,
+        `/virement-requests/${approvedRequestId}/confirmation/history/`,
       )
     )
       return Promise.resolve(
@@ -3974,7 +3974,7 @@ test('Agent declares the fixed approved virement amount without retyping it', as
       )
     if (
       path.endsWith(
-        `/virement-requests/${requestId}/confirmation/corrections`,
+        `/virement-requests/${requestId}/confirmation/corrections/`,
       ) &&
       options.method === 'POST'
     ) {
@@ -4001,7 +4001,7 @@ test('Agent declares the fixed approved virement amount without retyping it', as
       return Promise.resolve(new Response(JSON.stringify(corrected)))
     }
     if (
-      path.endsWith(`/virement-requests/${requestId}/confirmation`) &&
+      path.endsWith(`/virement-requests/${requestId}/confirmation/`) &&
       options.method === 'POST'
     ) {
       confirmationAttempts += 1
@@ -4041,7 +4041,7 @@ test('Agent declares the fixed approved virement amount without retyping it', as
         new Response(JSON.stringify(virement.current_confirmation)),
       )
     }
-    if (path.endsWith(`/virement-requests/${requestId}/confirmation/history`))
+    if (path.endsWith(`/virement-requests/${requestId}/confirmation/history/`))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -4135,7 +4135,7 @@ test('Agent declares the fixed approved virement amount without retyping it', as
     }),
   )
   expect(fetch).toHaveBeenCalledWith(
-    `/api/v1/activities/activity-1/virement-requests/${requestId}/confirmation`,
+    `/api/v1/activities/activity-1/virement-requests/${requestId}/confirmation/`,
     expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({
@@ -4349,7 +4349,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
         ),
       )
     if (
-      path.endsWith(`/virement-requests/${requestId}/reversement`) &&
+      path.endsWith(`/virement-requests/${requestId}/reversement/`) &&
       options.method === 'POST'
     ) {
       reversementDeclarationAttempts += 1
@@ -4397,7 +4397,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
     }
     if (
       path.endsWith(
-        `/virement-requests/${requestId}/reversement/corrections`,
+        `/virement-requests/${requestId}/reversement/corrections/`,
       ) &&
       options.method === 'POST'
     ) {
@@ -4424,7 +4424,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
       execution.version = 10
       return Promise.resolve(new Response(JSON.stringify(corrected)))
     }
-    if (path.endsWith(`/virement-requests/${requestId}/reversement/history`))
+    if (path.endsWith(`/virement-requests/${requestId}/reversement/history/`))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -4434,7 +4434,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
           }),
         ),
       )
-    if (path.endsWith(`/virement-requests/${requestId}/confirmation/history`))
+    if (path.endsWith(`/virement-requests/${requestId}/confirmation/history/`))
       return Promise.resolve(new Response(JSON.stringify(empty)))
     if (path.endsWith(`/virement-requests/${requestId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
@@ -4541,7 +4541,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   )
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
-      `/api/v1/activities/activity-1/virement-requests/${requestId}/reversement`,
+      `/api/v1/activities/activity-1/virement-requests/${requestId}/reversement/`,
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -4564,7 +4564,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   expect(
     fetch.mock.calls.filter(
       ([path, options]) =>
-        String(path).endsWith(`/virement-requests/${requestId}/reversement`) &&
+        String(path).endsWith(`/virement-requests/${requestId}/reversement/`) &&
         options.method === 'POST',
     ),
   ).toHaveLength(2)
@@ -4625,7 +4625,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   await user.click(correctButton)
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
-      `/api/v1/activities/activity-1/virement-requests/${requestId}/reversement/corrections`,
+      `/api/v1/activities/activity-1/virement-requests/${requestId}/reversement/corrections/`,
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -4741,10 +4741,10 @@ test('a related virement uses the Activity reversement owner for history and cor
       )
     if (path.endsWith(`/virement-requests/${selectedId}/`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
-    if (path.endsWith(`/virement-requests/${ownerId}/reversement/history`))
+    if (path.endsWith(`/virement-requests/${ownerId}/reversement/history/`))
       return Promise.resolve(new Response(JSON.stringify(empty)))
     if (
-      path.endsWith(`/virement-requests/${ownerId}/reversement/corrections`) &&
+      path.endsWith(`/virement-requests/${ownerId}/reversement/corrections/`) &&
       options.method === 'POST'
     )
       return Promise.resolve(
@@ -4795,7 +4795,7 @@ test('a related virement uses the Activity reversement owner for history and cor
     '200 000 F CFA',
   )
   expect(fetch).toHaveBeenCalledWith(
-    `/api/v1/activities/${activityId}/virement-requests/${ownerId}/reversement/history`,
+    `/api/v1/activities/${activityId}/virement-requests/${ownerId}/reversement/history/`,
     expect.objectContaining({ method: 'GET' }),
   )
   await user.type(
@@ -4808,7 +4808,7 @@ test('a related virement uses the Activity reversement owner for history and cor
   )
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
-      `/api/v1/activities/${activityId}/virement-requests/${ownerId}/reversement/corrections`,
+      `/api/v1/activities/${activityId}/virement-requests/${ownerId}/reversement/corrections/`,
       expect.objectContaining({ method: 'POST' }),
     ),
   )

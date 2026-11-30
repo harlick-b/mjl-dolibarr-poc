@@ -436,7 +436,7 @@ def test_settlement_date_only_corrections_are_visible(planning):
     activity, _, request, confirmation, confirmation_path = confirmed_virement(planning)
     fixed = post(
         planning["agent"],
-        confirmation_path + "/corrections",
+        confirmation_path + "corrections/",
         {
             "expected_version": confirmation["activity_version"],
             "transfer_date": "2026-10-28",
@@ -466,7 +466,7 @@ def test_settlement_date_only_corrections_are_visible(planning):
     assert declared.status_code == 201, declared.text
     corrected = post(
         planning["agent"],
-        path + "/corrections",
+        path + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
             "return_date": "2026-10-29",

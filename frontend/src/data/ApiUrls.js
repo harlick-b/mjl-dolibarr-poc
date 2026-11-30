@@ -60,6 +60,18 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/decisions/`,
   activityVirementCancellation: (activityId, requestId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/cancellation/`,
+  activityVirementConfirmation: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/confirmation/`,
+  activityVirementConfirmationCorrections: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/confirmation/corrections/`,
+  activityVirementConfirmationHistory: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/confirmation/history/`,
+  activityReversement: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/reversement/`,
+  activityReversementCorrections: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/reversement/corrections/`,
+  activityReversementHistory: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/reversement/history/`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>
