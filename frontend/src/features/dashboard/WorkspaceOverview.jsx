@@ -305,7 +305,7 @@ function BusinessOverview({ screen, user }) {
     ],
     queryFn: ({ signal }) =>
       api.request(
-        `/api/v1/ptas/${pta.id}/execution${executionFilterKey || listCursor ? '?' + new URLSearchParams({ ...executionFilters, ...(listCursor ? { cursor: listCursor } : {}) }) : ''}`,
+        `${ApiUrls.ptaExecution(pta.id)}${executionFilterKey || listCursor ? '?' + new URLSearchParams({ ...executionFilters, ...(listCursor ? { cursor: listCursor } : {}) }) : ''}`,
         { signal },
       ),
     enabled: !selectionDenied && screen === 'execution' && Boolean(pta),
@@ -452,7 +452,10 @@ function BusinessOverview({ screen, user }) {
                   onFilterChange={(values) => change({ ...values, cursor: '' })}
                   onPage={(link) =>
                     change({
-                      cursor: cursorFrom(link, `/ptas/${pta.id}/execution`),
+                      cursor: cursorFrom(
+                        link,
+                        ApiUrls.ptaExecution(pta.id).slice('/api/v1'.length),
+                      ),
                     })
                   }
                 />

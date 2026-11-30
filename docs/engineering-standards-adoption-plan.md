@@ -7,7 +7,60 @@ Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
 Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress and Activity-closure Step
-6 slices are complete. The remaining resources stay in Steps 6–7.
+6 slices, plus the PTA-execution collection and its Agent options, are complete.
+The remaining resources stay in Steps 6–7.
+
+### PTA execution collection contract — 2026-11-30
+
+This slice covers the existing internal Execution list and the Agent choices used
+to filter it. It excludes Activity execution history, finance, files, reports and
+all changes to Activity state or presentation.
+
+`GET /api/v1/ptas/{identifier}/execution/` and
+`GET /api/v1/ptas/{identifier}/execution/agents/` now have dedicated
+`webapi/pta_execution.py`, `query/pta_execution.py` and
+`serializers/pta_execution.py` owners. The moved query preserves the existing PTA
+scope, approved and non-withdrawn selection, newest-first cursor ordering,
+approved-revision name and date filters, verified settlement states, active
+assignments and reviewer read-only projection. It temporarily reuses the legacy
+execution projector and closure-state verifier because Activity history and
+finance still share those facts; those helpers move only with their owning
+slices.
+
+The Execution page, its embedded workspace view and Agent filter now build their
+canonical trailing-slash resources through `ApiUrls`. Cursor links retain the
+same opaque values and filters. The transport, Query keys, visible design and
+business behavior are unchanged.
+
+Focused evidence on the final pre-review candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/pta_execution/test_contract.py
+# 1 passed
+cd backend && TEST_DATABASE_URL=<disposable PostgreSQL 17> .venv/bin/pytest -q tests/execution/test_execution.py::test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers tests/execution/test_execution.py::test_execution_filters_use_approved_name_and_do_not_change_authorization tests/execution/test_closure.py::test_ready_filter_reuses_verified_closure_basis
+# 3 passed
+cd frontend && npm run test:unit -- --run src/features/dashboard/dashboard.test.jsx
+# 4 passed
+cd frontend && npm run test:unit -- --run src/features/execution/execution.test.jsx
+# 55 passed, 1 reversement timing failure; the failed scenario passed alone
+cd backend && .venv/bin/ruff check app tests/webapi/pta_execution/test_contract.py tests/execution/test_execution.py
+cd backend && .venv/bin/mypy app
+# passed; 155 source files
+```
+
+An additional legacy filter scenario failed before reaching the collection read:
+its execution setup now lacks mandatory Task weights and received the expected
+`task_weights_incomplete` rejection. It is not counted as collection evidence and
+this structural slice does not weaken that business rule.
+
+Independent review found no implementation, standards or behavior defect. The
+reviewer confirmed the moved authorization, filtering, cursor ordering,
+projection, Agent eligibility, route isolation and frontend path handling. It
+independently passed the OpenAPI contract, Ruff, mypy, `git diff --check` and
+three focused frontend checks. It inspected, but did not recreate, the disposable
+PostgreSQL evidence. Its one low documentation finding required this review
+outcome to be recorded here before project status could reference it; this
+paragraph is the correction returned to the same reviewer.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 

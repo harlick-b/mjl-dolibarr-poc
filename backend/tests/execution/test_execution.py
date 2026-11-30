@@ -330,7 +330,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
         row["full_name"] or row["email"] for row in activity["agents"]
     ]
     listing = planning["validator"].get(
-        f"/api/v1/ptas/{activity['pta_id']}/execution?limit=1"
+        f"/api/v1/ptas/{activity['pta_id']}/execution/?limit=1"
     )
     assert listing.status_code == 200, listing.text
     assert listing.json()["object"] == "list"
@@ -345,7 +345,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
         json={"expected_version": activity["version"], "agent_ids": [agent["id"]]},
     )
     assert assigned.status_code == 200, assigned.text
-    endpoint = f"/api/v1/ptas/{activity['pta_id']}/execution"
+    endpoint = f"/api/v1/ptas/{activity['pta_id']}/execution/"
     assert planning["validator"].get(endpoint).json()["data"][0]["agents"] == [
         agent["full_name"] or "Agent"
     ]
@@ -421,7 +421,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
         .json()["count"]
         == 0
     )
-    agent_options = f"/api/v1/ptas/{activity['pta_id']}/execution/agents"
+    agent_options = f"/api/v1/ptas/{activity['pta_id']}/execution/agents/"
     assert planning["validator"].get(
         agent_options, params={"q": agent["full_name"] or agent["email"]}
     ).json()["data"] == [
@@ -1139,7 +1139,7 @@ def test_concurrent_execution_edits_reject_stale_second_write(planning):
 
 def test_execution_openapi_exposes_closure_responsibility(planning):
     paths = planning["agent"].app.openapi()["paths"]
-    assert set(paths["/api/v1/ptas/{identifier}/execution"]) == {"get"}
+    assert set(paths["/api/v1/ptas/{identifier}/execution/"]) == {"get"}
     assert set(paths["/api/v1/activities/{identifier}/execution/"]) == {"get"}
     history = "/api/v1/activities/{identifier}/execution/history"
     assert set(paths[history]) == {"get"}
@@ -1516,7 +1516,7 @@ def test_execution_and_actor_deactivation_serialize(planning, first):
 def test_execution_filters_use_approved_name_and_do_not_change_authorization(planning):
     activity = approved_execution_activity(planning)
     client = planning["agent"]
-    path = f"/api/v1/ptas/{activity['pta_id']}/execution"
+    path = f"/api/v1/ptas/{activity['pta_id']}/execution/"
     assert (
         client.get(path, params={"q": activity["name"], "state": "ongoing"}).json()[
             "count"
@@ -1571,7 +1571,7 @@ def test_execution_filter_ignores_new_unapproved_tasks(planning):
         },
     )
     assert changed.status_code == 200, changed.text
-    path = f"/api/v1/ptas/{activity['pta_id']}/execution"
+    path = f"/api/v1/ptas/{activity['pta_id']}/execution/"
     physical = agent.get(path, params={"state": "physical", "q": activity["name"]})
     assert physical.status_code == 200, physical.text
     assert physical.json()["count"] == 1

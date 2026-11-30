@@ -501,12 +501,14 @@ function ExecutionWorkspace({
     ...filters,
     ...(listCursor ? { cursor: listCursor } : {}),
   }).toString()
+  const listPath = params.ptaId ? ApiUrls.ptaExecution(params.ptaId) : ''
+  const listCursorPath = listPath.slice('/api/v1'.length)
   const list = useQuery({
     ...executionQuery(
       api,
       session.user.id,
       ['list', params.ptaId, listParams],
-      `/ptas/${params.ptaId}/execution${listParams ? '?' + listParams : ''}`,
+      `${listPath}${listParams ? '?' + listParams : ''}`,
       onDenied,
     ),
     enabled: screen === 'list' && Boolean(params.ptaId),
@@ -748,9 +750,7 @@ function ExecutionWorkspace({
             return navigate({ search: { ...search, ...values } })
           }}
           result={list.data}
-          onPage={(link) =>
-            setListCursor(cursorFrom(link, `/ptas/${params.ptaId}/execution`))
-          }
+          onPage={(link) => setListCursor(cursorFrom(link, listCursorPath))}
         />
       </>
     )
@@ -962,7 +962,7 @@ export function ExecutionList({
         <ActivityExplorerFilters
           value={filters}
           onChange={(values) => onFilterChange?.(values)}
-          agentPath={ptaId ? `/ptas/${ptaId}/execution/agents` : undefined}
+          agentPath={ptaId ? ApiUrls.ptaExecutionAgents(ptaId) : undefined}
           searchLabel={filterText.searchActivity}
           stateLabel={filterText.state}
           stateOptions={stateOptions}

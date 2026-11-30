@@ -78,7 +78,7 @@ def test_disbursement_requires_an_agent_entered_amount(planning):
 
 def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
     activity = finish_activity(planning)
-    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution"
+    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution/"
     physical = planning["validator"].get(list_path, params={"state": "physical"}).json()
     assert [row["id"] for row in physical["data"]] == [activity["id"]]
     submitted = post(

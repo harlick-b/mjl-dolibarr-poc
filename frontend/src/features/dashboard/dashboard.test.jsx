@@ -315,15 +315,15 @@ test('changing the project clears the local Activity page cursor', async () => {
       return new Response(JSON.stringify(list([{ id: 'pta-1', year: 2026 }])))
     if (path.includes('/projects/project-2/ptas'))
       return new Response(JSON.stringify(list([{ id: 'pta-2', year: 2027 }])))
-    if (path.includes('/ptas/pta-1/execution?cursor=older'))
+    if (path.includes('/ptas/pta-1/execution/?cursor=older'))
       return new Response(
-        JSON.stringify(list([], null, '/api/v1/ptas/pta-1/execution')),
+        JSON.stringify(list([], null, '/api/v1/ptas/pta-1/execution/')),
       )
-    if (path.endsWith('/ptas/pta-1/execution'))
+    if (path.endsWith('/ptas/pta-1/execution/'))
       return new Response(
-        JSON.stringify(list([], '/api/v1/ptas/pta-1/execution?cursor=older')),
+        JSON.stringify(list([], '/api/v1/ptas/pta-1/execution/?cursor=older')),
       )
-    if (path.endsWith('/ptas/pta-2/execution'))
+    if (path.endsWith('/ptas/pta-2/execution/'))
       return new Response(JSON.stringify(list([])))
     return new Response(JSON.stringify(list([])))
   })
@@ -347,7 +347,7 @@ test('changing the project clears the local Activity page cursor', async () => {
   await waitFor(() =>
     expect(
       fetch.mock.calls.some(([url]) =>
-        String(url).includes('/ptas/pta-1/execution?cursor=older'),
+        String(url).includes('/ptas/pta-1/execution/?cursor=older'),
       ),
     ).toBe(true),
   )
@@ -360,13 +360,13 @@ test('changing the project clears the local Activity page cursor', async () => {
   await waitFor(() =>
     expect(
       fetch.mock.calls.some(([url]) =>
-        String(url).endsWith('/ptas/pta-2/execution'),
+        String(url).endsWith('/ptas/pta-2/execution/'),
       ),
     ).toBe(true),
   )
   expect(
     fetch.mock.calls.some(([url]) =>
-      String(url).includes('/ptas/pta-2/execution?cursor='),
+      String(url).includes('/ptas/pta-2/execution/?cursor='),
     ),
   ).toBe(false)
 })

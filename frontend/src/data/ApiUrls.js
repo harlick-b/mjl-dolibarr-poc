@@ -66,5 +66,9 @@ export const ApiUrls = Object.freeze({
     `/api/v1/ptas/${encodeURIComponent(ptaId)}/activity-agents/`,
   ptaActivities: (ptaId) =>
     `/api/v1/ptas/${encodeURIComponent(ptaId)}/activities/`,
+  ptaExecution: (ptaId) =>
+    `/api/v1/ptas/${encodeURIComponent(ptaId)}/execution/`,
+  ptaExecutionAgents: (ptaId) =>
+    `/api/v1/ptas/${encodeURIComponent(ptaId)}/execution/agents/`,
   taskCategories: '/api/v1/task-categories',
 })

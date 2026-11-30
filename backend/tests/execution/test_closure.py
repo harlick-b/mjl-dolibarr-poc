@@ -77,7 +77,7 @@ def settled_activity(clients, *, reversement=True):
 
 def test_agent_closes_complete_activity_atomically(planning):
     activity, _request, version = settled_activity(planning)
-    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution"
+    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution/"
     responsible_agent = planning["agent"].get("/api/v1/auth/session").json()["user"]
     ready = planning["validator"].get(list_path, params={"state": "ready"}).json()
     assert [row["id"] for row in ready["data"]] == [activity["id"]]
@@ -134,7 +134,7 @@ def test_agent_closes_complete_activity_atomically(planning):
 
 def test_ready_filter_reuses_verified_closure_basis(planning):
     activity, _request, _version = settled_activity(planning)
-    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution"
+    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution/"
 
     with Session(planning["auth"].engine) as db, db.begin():
         recorded = db.scalar(
@@ -579,7 +579,7 @@ def test_closure_fails_closed_without_required_reversement(planning):
     assert projection["realization_status"] == "validated"
     assert projection["closure_blockers"] == ["reversement_not_settled"]
     reversal = planning["validator"].get(
-        f"/api/v1/ptas/{activity['pta_id']}/execution",
+        f"/api/v1/ptas/{activity['pta_id']}/execution/",
         params={"state": "reversal"},
     )
     assert reversal.status_code == 200, reversal.text

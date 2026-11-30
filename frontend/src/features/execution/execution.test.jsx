@@ -1198,6 +1198,11 @@ test('execution explorer searches assigned Agents and shows readable active filt
   await user.click(agent)
   await user.click(screen.getByRole('option', { name: 'Agent de test' }))
   expect(
+    fetch.mock.calls.some(([url]) =>
+      String(url).includes('/ptas/pta-1/execution/agents/'),
+    ),
+  ).toBe(true)
+  expect(
     await screen.findByRole('button', {
       name: 'Retirer le filtre Agent affecté',
     }),
@@ -1251,7 +1256,7 @@ test('execution explorer keeps the selected activity period in its API request',
   expect(
     requests.some(
       (url) =>
-        url.includes('/ptas/pta-1/execution') &&
+        url.includes('/ptas/pta-1/execution/?') &&
         url.includes('from=2026-07-01') &&
         url.includes('to=2026-09-30'),
     ),

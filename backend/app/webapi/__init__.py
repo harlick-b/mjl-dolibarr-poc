@@ -29,6 +29,7 @@ from app.webapi.partners import router as partners_router
 from app.webapi.profile import router as profile_router
 from app.webapi.projects import router as projects_router
 from app.webapi.pta_activities import router as pta_activities_router
+from app.webapi.pta_execution import router as pta_execution_router
 from app.webapi.ptas import router as ptas_router
 from app.webapi.task_categories import router as task_categories_router
 
@@ -58,5 +59,6 @@ router.include_router(partner_pta_export_router)
 router.include_router(profile_router)
 router.include_router(ptas_router)
 router.include_router(pta_activities_router)
+router.include_router(pta_execution_router)
 router.include_router(projects_router)
 router.include_router(task_categories_router)

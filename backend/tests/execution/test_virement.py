@@ -150,7 +150,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
     assert execution.json()["virement_context"]["current_request_id"] == request["id"]
     assert execution.json()["virement_context"]["current_state"] == "approved"
     transfer = planning["validator"].get(
-        f"/api/v1/ptas/{activity['pta_id']}/execution",
+        f"/api/v1/ptas/{activity['pta_id']}/execution/",
         params={"state": "transfer"},
     )
     assert transfer.status_code == 200, transfer.text

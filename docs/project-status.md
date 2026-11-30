@@ -6,6 +6,27 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## PTA execution collection standards slice — 2026-11-30
+
+The internal Execution list and its Agent filter choices now use canonical
+trailing-slash resources with dedicated router, query and serializer owners. The
+Execution page and embedded workspace view build both resources through
+`ApiUrls`. People using the app see the same rows, filters, paging, labels and
+read-only reviewer behavior.
+
+The move preserves PTA scope, approved-revision names and dates, newest-first
+ordering, active Agent assignments, settlement-derived status and existing
+authorization. Activity history, financial writes, files and reports remain in
+their current owners for later slices.
+
+The OpenAPI contract, three focused PostgreSQL behaviors, four dashboard tests,
+Ruff and mypy passed. The complete 56-test Execution frontend run had the same
+single reversement timing failure recorded in the preceding closure slice; that
+scenario passed alone. A separate older backend scenario stops during setup on
+the current mandatory Task-weight rule before it exercises this collection.
+Exact commands and the independent review result are recorded in the adoption
+plan.
+
 ## Activity closure standards slice — 2026-11-30
 
 Assigned Agents now close an eligible Activity through the canonical
