@@ -1900,9 +1900,7 @@ function ActivityDetail({
     queryKey: ['execution', user.id, 'activity', item.id],
     queryFn: async ({ signal }) => {
       try {
-        return await api.request(`/api/v1/activities/${item.id}/execution`, {
-          signal,
-        })
+        return await api.request(ApiUrls.activityExecution(item.id), { signal })
       } catch (error) {
         if (error.status === 401) onDenied()
         throw error

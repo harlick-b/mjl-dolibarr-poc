@@ -1,0 +1,102 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+
+class Output(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ClosureOutput(Output):
+    closed_by_id: str
+    closed_by_name: str
+    closed_at: str
+
+
+class ExecutionSubtaskOutput(Output):
+    id: str
+    name: str
+    description: str
+    approved_allocation: str
+    weight: str
+    planned_start: str
+    planned_end: str
+    execution_started_at: str | None
+    execution_completed: bool
+    actual_spent: str | None
+    execution_observation: str
+    allowed_actions: list[str]
+
+
+class ExecutionTaskOutput(Output):
+    id: str
+    type_id: str
+    type_label: str
+    name: str
+    description: str
+    approved_allocation: str
+    weight: str | None
+    planned_start: str | None
+    planned_end: str | None
+    progress: str | None
+    position: int
+    execution_started_at: str | None
+    execution_completed: bool
+    actual_spent: str | None
+    execution_observation: str
+    variance: str | None
+    allowed_actions: list[str]
+    subtasks: list[ExecutionSubtaskOutput]
+
+
+class VirementContextOutput(Output):
+    disbursement_request_id: str | None
+    disbursement_state: str | None
+    amount: str | None
+    authorized_amount: str | None
+    transferred_amount: str | None
+    current_request_id: str | None
+    current_state: str | None
+    can_submit: bool
+    unavailable_reason: str | None
+    confirmation_revision: int | None
+
+
+class ExecutionDetailOutput(Output):
+    id: str
+    pta_id: str
+    project_id: str
+    project_name: str
+    partner_name: str
+    pta_name: str
+    approved_revision_number: int
+    agents: list[str]
+    reference: str
+    name: str
+    description: str
+    planned_start: str
+    planned_end: str
+    approved_allocation: str
+    approved_revision_id: str
+    version: int
+    state: str
+    closure: ClosureOutput | None
+    closure_blockers: list[str]
+    execution_paused: bool
+    pause_reason: str | None
+    mutation_unavailable_reason: str | None
+    completed_tasks: int
+    task_count: int
+    progress: str | None
+    works_completed: bool
+    spending_total: str | None
+    disbursement_remaining_amount: str | None
+    disbursement_can_submit: bool
+    balance: str | None
+    required_reversement: str | None
+    realization_status: Literal[
+        "not_started", "in_progress", "completed_pending_validation", "validated"
+    ]
+    tasks: list[ExecutionTaskOutput]
+    virement_context: VirementContextOutput
+    allowed_actions: list[str]

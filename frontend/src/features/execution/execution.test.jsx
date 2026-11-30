@@ -407,7 +407,7 @@ test('financial summary keeps the current authorization state on older history p
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(execution))
       if (path.includes('/disbursement-requests?cursor=older'))
         return new Response(
@@ -535,7 +535,7 @@ test('activity tabs keep one header and preserve the execution sidebar context',
             'Content-Disposition': 'attachment; filename="ACT-000001.pdf"',
           },
         })
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(execution))
       if (path.endsWith('/activities/activity-1/'))
         return new Response(JSON.stringify(activity))
@@ -576,6 +576,11 @@ test('activity tabs keep one header and preserve the execution sidebar context',
     { name: 'Former les équipes' },
     { timeout: 5000 },
   )
+  expect(
+    fetch.mock.calls.some(([url]) =>
+      String(url).endsWith('/api/v1/activities/activity-1/execution/'),
+    ),
+  ).toBe(true)
   const activityHeader = header.closest('[data-ui="activity-header"]')
   expect(await within(activityHeader).findByText('Terminée')).toBeVisible()
   expect(within(activityHeader).queryByText('100 %')).toBeNull()
@@ -739,7 +744,7 @@ test('agent records tasks before the collapsed financial workflow', async () => 
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(current))
       return new Response(JSON.stringify(empty))
     }),
@@ -844,7 +849,7 @@ test('shows an active realization correction to a read-only reviewer', async () 
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }),
       )
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return new Response(JSON.stringify(current))
     if (path.endsWith('/activities/activity-1/disbursement-requests'))
       return new Response(
@@ -988,7 +993,7 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
         }
         return new Response(JSON.stringify(current))
       }
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(current))
       return new Response(JSON.stringify(empty))
     }),
@@ -1072,7 +1077,7 @@ test('execution detail stays in page loading until all first-view reads are read
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(detail({ started: true })))
       if (path.includes('/disbursement-requests'))
         return new Promise((resolve) => {
@@ -1315,7 +1320,8 @@ test('an execution correction keeps its version across refresh and closing resto
           },
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }
-      else if (path.endsWith('/activities/activity-1/execution')) body = current
+      else if (path.endsWith('/activities/activity-1/execution/'))
+        body = current
       return new Response(JSON.stringify(body))
     }),
   )
@@ -1502,7 +1508,7 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
       }
       return Promise.resolve(new Response(JSON.stringify(current)))
     }
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     if (
       path.endsWith('/execution/history') ||
@@ -1617,7 +1623,7 @@ test.each([
           )
         if (path.endsWith('/funding-requests'))
           return new Response(JSON.stringify(funding))
-        if (path.endsWith('/activities/activity-1/execution'))
+        if (path.endsWith('/activities/activity-1/execution/'))
           return new Response(JSON.stringify(current))
         return new Response(
           JSON.stringify({
@@ -1709,7 +1715,7 @@ test('a funding row opens only that current request without another read', async
         fundingReads.push(path)
         return new Response(JSON.stringify(funding))
       }
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(current))
       return new Response(
         JSON.stringify({
@@ -1873,7 +1879,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
     }
     if (path.endsWith('/zero-spending-declarations'))
       return Promise.resolve(new Response(JSON.stringify(declarations)))
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     if (
       path.endsWith('/execution/history') ||
@@ -2068,7 +2074,7 @@ test.each([
             }),
           ),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return Promise.resolve(new Response(JSON.stringify(current)))
       if (
         path.endsWith('/execution/history') ||
@@ -2237,7 +2243,7 @@ test('historical zero-spending page points to the active declaration', async () 
           }),
         ),
       )
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     if (
       path.endsWith('/execution/history') ||
@@ -2337,7 +2343,7 @@ test.each(['AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'])(
             }),
           ),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return Promise.resolve(new Response(JSON.stringify(current)))
       if (
         path.endsWith('/execution/history') ||
@@ -2407,7 +2413,7 @@ test('completed work exposes the financial blocker without a closure action', as
             approved_revision_id: current.approved_revision_id,
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(current))
       return new Response(JSON.stringify(emptyList))
     }),
@@ -2493,7 +2499,7 @@ test.each([
           return new Response(
             JSON.stringify({ ...emptyList, count: 1, data: [declaration] }),
           )
-        if (path.endsWith('/activities/activity-1/execution'))
+        if (path.endsWith('/activities/activity-1/execution/'))
           return new Response(JSON.stringify(current))
         return new Response(JSON.stringify(emptyList))
       }),
@@ -2608,7 +2614,7 @@ test('Agent records an Operation and its start in one submission', async () => {
       current = detail({ started: true, completed: true })
       return Promise.resolve(new Response(JSON.stringify(current)))
     }
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
     return Promise.resolve(new Response('{}', { status: 404 }))
   })
@@ -2751,7 +2757,7 @@ test.each(['disbursement', 'virement', 'zero-spending'])(
             },
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }
-        else if (path.endsWith('/execution')) body = current
+        else if (path.endsWith('/execution/')) body = current
         else if (
           path.endsWith(`/${kind}-requests`) &&
           options.method === 'POST'
@@ -2968,7 +2974,7 @@ test('Agent submits finalized spending for disbursement authorization', async ()
           }),
         ),
       )
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(
         new Response(
           JSON.stringify(detail({ started: true, completed: true })),
@@ -3154,7 +3160,7 @@ test('financial review opens as a local modal without replacing the Activity pag
             next: '/api/v1/activities/activity-1/disbursement-requests?cursor=older',
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(
           JSON.stringify(detail({ started: true, completed: true })),
         )
@@ -3343,7 +3349,7 @@ test.each([
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(
           JSON.stringify(detail({ started: true, completed: true })),
         )
@@ -3461,7 +3467,7 @@ test('virement review uses the shared decision composition and submits its obser
         return new Response(
           JSON.stringify({ ...empty, count: 1, data: [request] }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(execution))
       return new Response(JSON.stringify(empty))
     }),
@@ -3609,7 +3615,7 @@ test.each([
             }),
           ),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return Promise.resolve(new Response(JSON.stringify(execution)))
       return Promise.resolve(new Response('{}', { status: 404 }))
     })
@@ -3676,7 +3682,7 @@ test('virement review displays the total of previously authorized virements', as
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }),
         )
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(execution))
       if (path.endsWith('/virement-requests'))
         return new Response(
@@ -3852,7 +3858,7 @@ test('Agent sees the next partial-virement form while the approved one remains c
           }),
         ),
       )
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     return Promise.resolve(new Response('{}', { status: 404 }))
   })
@@ -4040,7 +4046,7 @@ test('Agent declares the fixed approved virement amount without retyping it', as
       )
     if (path.endsWith(`/virement-requests/${requestId}`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (
       path.endsWith('/execution/history') ||
@@ -4425,7 +4431,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
       return Promise.resolve(new Response(JSON.stringify(empty)))
     if (path.endsWith(`/virement-requests/${requestId}`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (
       path.endsWith('/execution/history') ||
@@ -4744,7 +4750,7 @@ test('a related virement uses the Activity reversement owner for history and cor
           }),
         ),
       )
-    if (path.endsWith(`/activities/${activityId}/execution`))
+    if (path.endsWith(`/activities/${activityId}/execution/`))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     if (path.includes('/funding-requests'))
       return Promise.resolve(
@@ -4885,7 +4891,7 @@ test('zero reversement displays settlement without a declaration form', async ()
       )
     if (path.endsWith(`/virement-requests/${requestId}`))
       return Promise.resolve(new Response(JSON.stringify(virement)))
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(execution)))
     return Promise.resolve(new Response(JSON.stringify(empty)))
   })
@@ -4966,7 +4972,7 @@ test('an uncertain virement submission stays blocked until reconciliation succee
       )
     if (path.endsWith('/virement-requests') && options.method === 'POST')
       return Promise.reject(new TypeError('Synthetic uncertain response'))
-    if (path.endsWith('/activities/activity-1/execution')) {
+    if (path.endsWith('/activities/activity-1/execution/')) {
       executionCalls += 1
       if (executionCalls === 1)
         return Promise.resolve(new Response(JSON.stringify(execution)))
@@ -5115,7 +5121,7 @@ test.each([
         }
         if (path.includes('/funding-requests'))
           return new Response(JSON.stringify(funding))
-        if (path.endsWith('/execution')) {
+        if (path.endsWith('/execution/')) {
           refreshes++
           return new Response(JSON.stringify(current))
         }
@@ -5233,7 +5239,7 @@ test('a funding review can cancel and keeps a rejected return reason for retry',
       }
       if (path.endsWith('/funding-requests'))
         return new Response(JSON.stringify(funding))
-      if (path.endsWith('/activities/activity-1/execution'))
+      if (path.endsWith('/activities/activity-1/execution/'))
         return new Response(JSON.stringify(current))
       return new Response(
         JSON.stringify({
@@ -5345,7 +5351,7 @@ test('a reasoned execution correction refreshes funding without a redundant paus
           }),
         )
       }
-      if (path.endsWith('/execution'))
+      if (path.endsWith('/execution/'))
         return new Response(JSON.stringify(current))
       return new Response(
         JSON.stringify({
@@ -5442,7 +5448,7 @@ test.each([503, 403, 404])(
               expires_at: new Date(Date.now() + 60000).toISOString(),
             }),
           )
-        if (path.endsWith('/execution'))
+        if (path.endsWith('/execution/'))
           return new Response(
             JSON.stringify(detail({ started: true, completed: true })),
           )

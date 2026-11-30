@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.webapi.activity_creation import router as activity_creation_router
 from app.webapi.activity_detail import router as activity_detail_router
 from app.webapi.activity_edit import router as activity_edit_router
+from app.webapi.activity_execution import router as activity_execution_router
 from app.webapi.activity_history import router as activity_history_router
 from app.webapi.activity_planning import router as activity_planning_router
 from app.webapi.activity_review_decision import (
@@ -35,6 +36,7 @@ router = APIRouter()
 router.include_router(activity_creation_router)
 router.include_router(activity_detail_router)
 router.include_router(activity_edit_router)
+router.include_router(activity_execution_router)
 router.include_router(activity_history_router)
 router.include_router(activity_planning_router)
 router.include_router(activity_review_decision_router)

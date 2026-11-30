@@ -140,7 +140,7 @@ test('an approved Activity shows its due administrative reminder without repeati
         )
       if (path.endsWith('/activities/reminder-activity/'))
         return new Response(JSON.stringify(activity))
-      if (path.endsWith('/activities/reminder-activity/execution'))
+      if (path.endsWith('/activities/reminder-activity/execution/'))
         return new Response(
           JSON.stringify({
             realization_status: 'not_started',

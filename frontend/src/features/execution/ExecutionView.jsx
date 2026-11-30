@@ -304,7 +304,10 @@ function executionQuery(api, userId, key, path, onDenied) {
     queryKey: ['execution', userId, ...key],
     queryFn: async ({ signal, client, queryKey }) => {
       try {
-        return await api.request(`/api/v1${path}`, { signal })
+        return await api.request(
+          path.startsWith('/api/v1/') ? path : `/api/v1${path}`,
+          { signal },
+        )
       } catch (error) {
         if ([403, 404].includes(error.status))
           client.setQueryData(queryKey, null)
@@ -375,7 +378,7 @@ function ExecutionWorkspace({
       api,
       session.user.id,
       ['activity', params.activityId],
-      `/activities/${params.activityId}/execution`,
+      ApiUrls.activityExecution(params.activityId),
       onDenied,
     ),
     enabled: screen === 'detail' && Boolean(params.activityId),

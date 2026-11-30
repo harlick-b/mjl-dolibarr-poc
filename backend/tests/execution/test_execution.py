@@ -315,10 +315,10 @@ def test_execution_is_role_date_revision_and_workflow_guarded(planning):
 def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planning):
     activity = approved_execution_activity(planning)
     detail = planning["supervisor"].get(
-        f"/api/v1/activities/{activity['id']}/execution"
+        f"/api/v1/activities/{activity['id']}/execution/"
     )
     assert detail.status_code == 200, detail.text
-    assert detail.json()["operation_count"] == 2
+    assert detail.json()["task_count"] == 2
     assert detail.json()["tasks"][0]["allowed_actions"] == []
     assert detail.json()["mutation_unavailable_reason"] == "reviewer_read_only"
     assert detail.json()["project_name"] == activity["project_name"]
@@ -1140,7 +1140,7 @@ def test_concurrent_execution_edits_reject_stale_second_write(planning):
 def test_execution_openapi_exposes_closure_responsibility(planning):
     paths = planning["agent"].app.openapi()["paths"]
     assert set(paths["/api/v1/ptas/{identifier}/execution"]) == {"get"}
-    assert set(paths["/api/v1/activities/{identifier}/execution"]) == {"get"}
+    assert set(paths["/api/v1/activities/{identifier}/execution/"]) == {"get"}
     history = "/api/v1/activities/{identifier}/execution/history"
     assert set(paths[history]) == {"get"}
     mutation = "/api/v1/activities/{identifier}/tasks/{task_id}/execution"

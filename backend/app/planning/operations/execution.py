@@ -51,6 +51,10 @@ from app.planning.core.task_hierarchy import (
     manual_task_progress,
     percentage,
 )
+from app.serializers.activity_execution import (
+    ClosureOutput,
+    ExecutionDetailOutput,
+)
 
 router = APIRouter(
     prefix="/api/v1",
@@ -115,101 +119,6 @@ class ExecutionMutation(Input):
 
 class ClosureInput(Input):
     expected_version: int = Field(gt=0, strict=True)
-
-
-class ClosureOutput(Input):
-    closed_by_id: str
-    closed_by_name: str
-    closed_at: str
-
-
-class ExecutionSubtaskOutput(Input):
-    id: str
-    name: str
-    description: str
-    approved_allocation: str
-    weight: str
-    planned_start: str
-    planned_end: str
-    execution_started_at: str | None
-    execution_completed: bool
-    actual_spent: str | None
-    execution_observation: str
-    allowed_actions: list[str]
-
-
-class ExecutionTaskOutput(Input):
-    id: str
-    type_id: str
-    type_label: str
-    name: str
-    description: str
-    approved_allocation: str
-    weight: str | None
-    planned_start: str | None
-    planned_end: str | None
-    progress: str | None
-    position: int
-    execution_started_at: str | None
-    execution_completed: bool
-    actual_spent: str | None
-    execution_observation: str
-    variance: str | None
-    allowed_actions: list[str]
-    subtasks: list[ExecutionSubtaskOutput]
-
-
-class VirementContextOutput(Input):
-    disbursement_request_id: str | None
-    disbursement_state: str | None
-    amount: str | None
-    authorized_amount: str | None
-    transferred_amount: str | None
-    current_request_id: str | None
-    current_state: str | None
-    can_submit: bool
-    unavailable_reason: str | None
-    confirmation_revision: int | None
-
-
-class ExecutionDetailOutput(Input):
-    id: str
-    pta_id: str
-    project_id: str
-    project_name: str
-    partner_name: str
-    pta_name: str
-    approved_revision_number: int
-    agents: list[str]
-    reference: str
-    name: str
-    description: str
-    planned_start: str
-    planned_end: str
-    approved_allocation: str
-    approved_revision_id: str
-    version: int
-    state: str
-    closure: ClosureOutput | None
-    closure_blockers: list[str]
-    execution_paused: bool
-    pause_reason: str | None
-    mutation_unavailable_reason: str | None
-    completed_tasks: int
-    task_count: int
-    progress: str | None
-    works_completed: bool
-    spending_total: str | None
-    disbursement_remaining_amount: str | None
-    disbursement_can_submit: bool
-    balance: str | None
-    required_reversement: str | None
-    realization_status: Literal[
-        "not_started", "in_progress", "completed_pending_validation", "validated"
-    ]
-    tasks: list[ExecutionTaskOutput]
-    virement_context: VirementContextOutput
-    allowed_actions: list[str]
 
 
 class ExecutionListItem(Input):
@@ -1256,18 +1165,6 @@ def execution_list(
             and ((direction == "previous" and more) or (direction == "next" and marker))
             else None,
         }
-
-
-@router.get("/activities/{identifier}/execution", response_model=ExecutionDetailOutput)
-def execution_activity(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
-    with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, evidence(request, auth)[0])
-        return execution_detail(
-            db,
-            get_activity(db, identifier, actor=actor, shared=True),
-            actor.role,
-            actor.id,
-        )
 
 
 @router.patch(

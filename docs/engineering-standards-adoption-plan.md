@@ -5,9 +5,9 @@ Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
 Partner-Activity-documents, Partner-PTA-export, Assignment-Agents and internal
 PTA-Activity-collection, Activity-detail, Activity-creation, Activity-edit,
-Activity-submission, Activity-review-decision and Activity-planning-lifecycle
-Step 6 slices are complete. The
-remaining resources stay in Steps 6–7.
+Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
+Activity-execution-detail Step 6 slices are complete. The remaining resources
+stay in Steps 6–7.
 
 ### Financial-request form and shared-button adoption — 2026-11-20
 
@@ -975,6 +975,67 @@ Activity revision-decision callers with the canonical trailing slash and that
 the two recorded PostgreSQL failures contradict the assigned-Agent rule before
 reaching this endpoint. Docker access was unavailable to the reviewer, so the
 implementer's five-pass/two-gap PostgreSQL result remains separate evidence.
+
+### Activity execution-detail resource contract
+
+This slice covers only the existing internal Activity execution-detail read and
+its two active Activity-page consumers. It does not change progress writes,
+closure, finance, documents, reports, execution lists or the approved Activity
+page design.
+
+`GET /api/v1/activities/{identifier}/execution/` now has the dedicated
+`webapi/activity_execution.py`, `query/activity_execution.py` and
+`serializers/activity_execution.py` owners. The query keeps the existing
+actor-scoped Activity lookup and read transaction. The projection and every
+business fact are unchanged, including exact XOF strings, approved-revision
+identity, Agent actions, reviewer read-only behavior, closure blockers and
+financial context. The shared projection remains temporarily in
+`planning/operations/execution.py` because the still-legacy progress and closure
+mutations return the same body; it will move with those mutations rather than be
+duplicated in this read slice.
+
+The shared Activity shell and Execution workspace now use
+`ApiUrls.activityExecution(...)` through the Axios-backed `RestClient` and their
+existing user-scoped Query key. This preserves one cached execution projection
+while changing the active read to the canonical trailing-slash resource. Existing
+temporary state, invalidation, access-loss behavior and visual composition are
+unchanged.
+
+Evidence for the candidate:
+
+```text
+cd backend && .venv/bin/pytest -q tests/webapi/activity_execution_detail/test_behavior.py tests/webapi/activity_execution_detail/test_contract.py
+# 2 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/pytest -q tests/execution/test_execution.py::test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers tests/execution/test_execution.py::test_execution_openapi_exposes_closure_responsibility
+# 2 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd backend && .venv/bin/pytest -q tests/planning/test_planning.py::test_p20_v18_openapi_cursors_and_bounded_review_surface
+# 1 passed on disposable PostgreSQL; one existing Starlette/httpx deprecation warning
+cd frontend && npm run test:unit -- src/features/execution/execution.test.jsx
+# 56 passed
+cd frontend && npm run test:unit -- src/features/planning/pages/planning.test.jsx -t "an approved Activity shows its due administrative reminder"
+# 1 passed, 78 skipped by the focused name filter
+cd backend && .venv/bin/ruff check <affected backend source and tests>
+cd backend && .venv/bin/ruff format --check <affected backend source and tests>
+cd backend && .venv/bin/mypy AppMain app
+# Static checks passed; 154 source files passed typing
+cd frontend && npx eslint <affected frontend files>
+cd frontend && npx prettier --check <affected frontend files>
+cd frontend && npm run build
+# Static checks passed; build passed with the existing large-chunk warning
+```
+
+The adjacent reviewer-scope test contained a stale `operation_count` assertion;
+both the previous and canonical response contracts expose that fact as
+`task_count`. Correcting the assertion restored the intended read-only reviewer
+check without changing the API body.
+
+Independent review found no blocking, medium or low issue. The reviewer
+independently passed Ruff/format, mypy across 154 source files,
+ESLint/Prettier, the OpenAPI contract, the focused Planning interaction, all 56
+Execution component checks and `git diff --check`. It inspected but did not
+recreate the disposable-PostgreSQL runs, so the four focused database passes
+remain implementer evidence. Review is not user acceptance or production
+readiness.
 
 ### Activity planning lifecycle resource contract
 

@@ -6,6 +6,26 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity execution-detail standards slice — 2026-11-30
+
+The internal Activity execution view now reads the canonical
+`GET /api/v1/activities/{activity_id}/execution/` resource through a dedicated
+API router, scoped query and output serializers. The shared Activity shell and
+Execution workspace use `ApiUrls` and the Axios-backed `RestClient`, while
+retaining their existing user-scoped Query cache.
+
+Business behavior and design are unchanged. Assigned-Agent actions, reviewer
+read-only behavior, approved-revision identity, exact XOF values, closure
+blockers, financial context and server-side role/resource isolation retain their
+current rules. Progress writes, closure, finance, files and reports remain later
+standards slices; the shared execution projection stays with those legacy writes
+until they move together.
+
+The canonical contract and scoped disposable-PostgreSQL behavior passed, as did
+the adjacent reviewer/OpenAPI checks, all 56 Execution-page checks, the affected
+Planning interaction, static checks, typing and the production build. Exact
+evidence and independent review are recorded in the adoption plan.
+
 ## Activity planning lifecycle standards slice — 2026-11-30
 
 Activity revision reads, assignment replacement, amendments, withdrawals and
