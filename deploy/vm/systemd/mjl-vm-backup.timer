@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the MJL PostgreSQL backup every day
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+AccuracySec=1min
+Unit=mjl-vm-backup.service
+
+[Install]
+WantedBy=timers.target

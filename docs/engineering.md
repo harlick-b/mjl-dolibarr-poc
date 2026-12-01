@@ -176,6 +176,16 @@ other private-network callers and other policies retain their socket address.
 VM mode also requires the Compose `postgres:5432` PostgreSQL seam. Public ingress and any later upstream gateway need
 their own deployment verification.
 
+VM continuity uses PostgreSQL 17 custom-format dumps through the host-side
+`scripts/vm-backup.sh` and `scripts/vm-restore.sh` operator interfaces. The backup
+publishes only after `pg_restore --list` validation and checksum creation, then
+applies the fixed 30-day retention. Restore verifies the environment and checksum
+and accepts only a separate existing empty database in one transaction. The
+commands serialize through one backup-directory lock and remain explicit operator
+or systemd actions; application startup never creates, deletes or restores a
+backup. Systemd executes a root-owned operational copy rather than a writable
+source checkout, and backup paths must already exist in canonical private form.
+
 Keep generic Uvicorn proxy-header trust disabled. Render staging derives abuse-
 limit client addresses only from a syntactically valid `CF-Connecting-IP` paired
 with `CF-Ray`, because Cloudflare overwrites that provider header at Render's edge.

@@ -3747,3 +3747,41 @@ returned to the same reviewer, who cleared it with no remaining blocking or
 medium finding. The reviewer could not access Docker, so the live Compose evidence
 remains implementer evidence; its independent focused code and configuration
 checks passed.
+
+### VM backup and restore — 2026-12-01
+
+The VM package now has root-operated PostgreSQL 17 backup and restore commands.
+Each successful daily backup contains the full database, including uploaded file
+bytes, and is published with a checksum only after PostgreSQL validates its custom
+format. Complete backups older than 30 days are removed only after a new backup
+succeeds. A failure preserves previous recovery points. A systemd timer runs at
+02:00 VM local time, catches up after downtime and stops a stuck run after four
+hours; monitoring must still report a failed or missed run because it can exceed
+the accepted 24-hour data-loss window. Systemd uses root-owned operational copies
+of the scripts and Compose definition rather than the source checkout.
+
+Restore is bound to the configured Compose project and VM environment. It rejects
+damaged or cross-environment backup names, the running source and system databases,
+and any populated target. It restores into a separate empty database in one
+transaction. Backup and restore share a lock and cannot overlap. Backups remain on
+the VM by client decision, so loss of that VM or disk remains unrecoverable from
+this copy.
+
+The disposable PostgreSQL rehearsal created an invited administrator and an
+Activity document containing binary data. A 232,483-byte dump of the 10,098,355-
+byte database restored into separate databases in one second or less. The restored
+database retained migration `0041_reviewer_finance`, the administrator email and
+the exact document name, bytes and SHA-256 value. A damaged backup and a second
+restore into the populated target were rejected. The final rehearsal also ran the
+backup and restore from separately installed operational copies, and the
+application accepted the restored schema.
+
+All five command tests, shell syntax, Compose configuration, timer-calendar,
+diff-format and staging-boundary checks passed. Independent review initially
+found unsafe broad-path handling, a writable-checkout root execution risk, an
+unbounded service timeout and missing direct populated-target coverage. The
+candidate was corrected and returned to the same reviewer, who cleared it with no
+remaining blocking or medium finding. The reviewer could not access Docker or
+install systemd, so live PostgreSQL and installed-layout evidence remains
+implementer evidence; ShellCheck was unavailable and host unit verification was
+inconclusive in the sandbox.

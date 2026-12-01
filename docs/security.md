@@ -213,6 +213,18 @@ address. VM mode accepts only the Compose `postgres:5432` database seam. This do
 real data, a provider/region, certificate custody, live email, backups or
 production operation; SEC-E1 through SEC-E6 remain open as applicable.
 
+The current client decision keeps daily PostgreSQL backups on the same VM for 30
+days, with an accepted data-loss window of 24 hours and a recovery target of four
+hours. Root-only configuration and backup directories, atomic publication,
+checksums, environment binding, serialized operations and empty-target restore
+guards protect the local recovery path. Root-owned operational copies prevent the
+scheduled service from executing a developer-writable checkout, and canonical
+path checks reject broad or symlink-traversing backup destinations. This does not
+cover loss or compromise of
+the VM or disk. Disk encryption, administrative access, failure monitoring and
+the final client-VM restore rehearsal remain external operational evidence under
+MJL-SEC-10 and MJL-SEC-18.
+
 ## Evidence, status and maintenance
 
 Use NOT_ASSESSED, TO_VERIFY, EXTERNAL_DEPENDENCY, COMPLIANT,

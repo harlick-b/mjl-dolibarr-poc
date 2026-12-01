@@ -1,0 +1,8 @@
+# Install as /etc/mjl/vm-backup.conf with mode 600 and root ownership.
+# Each VM has one distinct Compose project, environment file and backup directory.
+MJL_VM_COMPOSE_PROJECT=mjl-production
+MJL_VM_COMPOSE_FILE=/usr/local/libexec/mjl/compose.vm.yaml
+MJL_VM_ENV_FILE=/etc/mjl/production.env
+MJL_VM_BACKUP_DIR=/var/backups/mjl-production
+MJL_VM_EXPECTED_ENVIRONMENT=vm-production
+MJL_VM_BACKUP_RETENTION_DAYS=30

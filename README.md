@@ -320,11 +320,100 @@ certificates and accounts for preproduction and production. Authentication can
 still be deliberately disabled with `MJL_AUTH_MODE=off` for an empty scaffold.
 
 Real preproduction or production data also remains blocked until the client and
-security owners approve hosting and key custody, define protected off-VM backup
-storage and retention, and accept evidence from a restore exercise. A copy on the
-same VM cannot recover loss of that VM. Confirm disk capacity from measured
-PostgreSQL data, uploaded documents, write-ahead logs and retained backups; the
-proposed 100–200 GB is not yet an accepted capacity.
+security owners approve hosting, key custody, disk protection and the remaining
+operational controls. Backups are currently kept on the same VM by client
+decision. They can recover database damage or operator mistakes but cannot recover
+loss of the VM or its disk. Confirm disk capacity from measured PostgreSQL data,
+uploaded documents, write-ahead logs and 30 retained days of backups; the proposed
+100–200 GB is not yet an accepted capacity.
+
+### Back up and restore the VM database
+
+The VM backup contains the complete PostgreSQL database, including uploaded file
+bytes. It does not contain the private Compose environment file, TLS key or
+application images. Keep those configuration items recoverable through the
+client's approved administrative process.
+
+Install the repository at `/opt/mjl`. Copy the backup commands and the Compose
+definition to a root-owned operational directory, then create one root-owned
+configuration and backup directory per VM:
+
+```bash
+sudo install -d -o root -g root -m 755 /usr/local/libexec/mjl
+sudo install -o root -g root -m 755 /opt/mjl/scripts/vm-backup.sh \
+  /opt/mjl/scripts/vm-restore.sh /usr/local/libexec/mjl/
+sudo install -o root -g root -m 644 /opt/mjl/compose.vm.yaml \
+  /usr/local/libexec/mjl/compose.vm.yaml
+sudo install -d -m 700 /etc/mjl /var/backups/mjl-production
+sudo install -m 600 deploy/vm/vm-backup.conf.example \
+  /etc/mjl/vm-backup.conf
+sudo editor /etc/mjl/vm-backup.conf
+```
+
+Refresh these root-owned operational copies after an approved deployment changes
+the scripts or `compose.vm.yaml`. Set the actual Compose project, operational
+Compose-file path, private environment-file path, backup directory and expected
+`vm-preprod` or `vm-production` environment. The command refuses files writable
+by other users, a different running environment, a noncanonical or broadly rooted
+backup directory, or a retention value other than the agreed 30 days.
+
+Run and inspect one manual backup before enabling the schedule:
+
+```bash
+sudo /usr/local/libexec/mjl/vm-backup.sh --config /etc/mjl/vm-backup.conf
+sudo /usr/local/libexec/mjl/vm-backup.sh --config /etc/mjl/vm-backup.conf \
+  --retention-preview
+```
+
+A successful run writes a PostgreSQL custom-format dump and matching `.sha256`
+file. It checks free space, validates the dump before publishing it and removes
+complete backups older than 30 days only after the new backup succeeds. A failed
+run preserves every prior recovery point. Backup and restore operations share a
+lock so they cannot overlap.
+
+Install the daily systemd schedule after the manual run succeeds:
+
+```bash
+sudo install -m 644 deploy/vm/systemd/mjl-vm-backup.service \
+  /etc/systemd/system/mjl-vm-backup.service
+sudo install -m 644 deploy/vm/systemd/mjl-vm-backup.timer \
+  /etc/systemd/system/mjl-vm-backup.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now mjl-vm-backup.timer
+systemctl list-timers mjl-vm-backup.timer
+```
+
+The timer runs daily at 02:00 in the VM's configured time zone and catches up
+after downtime. This meets the accepted maximum 24-hour data-loss window only
+while daily runs succeed. A run that exceeds four hours is stopped and counts as
+a failed backup. Check `systemctl status mjl-vm-backup.service` and
+`journalctl -u mjl-vm-backup.service`; automated failure alerting remains part of
+the later monitoring slice.
+
+Restore into a new empty database, never over the running source database. First
+create a clearly named empty target through the exact environment's Compose
+project, then select one backup filename:
+
+```bash
+docker compose --project-name mjl-production \
+  --file /opt/mjl/compose.vm.yaml \
+  --env-file /etc/mjl/production.env \
+  exec -T postgres sh -ceu \
+  'createdb --username="$POSTGRES_USER" mjl_restore_YYYYMMDD'
+
+sudo /usr/local/libexec/mjl/vm-restore.sh \
+  --config /etc/mjl/vm-backup.conf \
+  --backup mjl-vm-production-YYYYMMDDTHHMMSSZ.dump \
+  --target-database mjl_restore_YYYYMMDD
+```
+
+The restore verifies the checksum and environment, rejects the live/system
+databases, refuses a populated target and uses one PostgreSQL transaction. After
+checking the restored migration version, accounts and documents, an operator may
+change `POSTGRES_DB` in the private Compose environment to the restored database
+and deliberately recreate the stack. Keep the original database unchanged until
+the recovered application is accepted. Rehearse and time these steps on the
+client VM; the agreed recovery target is four hours.
 
 Remove the disposable verification stack, including its database volume, with:
 
