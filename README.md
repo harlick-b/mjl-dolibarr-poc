@@ -243,6 +243,77 @@ Free Render services sleep and share the workspace's monthly free-instance hours
 free Supabase projects can pause and have no automatic backups. Those limits make
 this staging package unsuitable for production or important data.
 
+## Verify the VM deployment scaffold
+
+`compose.vm.yaml` packages the immutable Vite build behind Nginx, FastAPI and a
+self-hosted PostgreSQL 17 database. It is an infrastructure scaffold for the
+proposed preproduction and production VMs. Authentication is deliberately off,
+Nginx binds HTTPS to host loopback, and the stack may contain only disposable
+data. It does not authorize public ingress, sensitive data or production use.
+
+Create a private local configuration and a disposable certificate:
+
+```bash
+cp .env.vm.example .env.vm.local
+chmod 600 .env.vm.local
+mkdir -p .local/vm-scaffold
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+  -subj '/CN=localhost' \
+  -keyout .local/vm-scaffold/tls.key \
+  -out .local/vm-scaffold/tls.crt
+chmod 600 .local/vm-scaffold/tls.key
+```
+
+Set absolute certificate paths and a generated PostgreSQL password in the private
+environment file. Use a unique Compose project name for every VM; this separates
+its containers, network and PostgreSQL volume. For example, use
+`mjl-vm-preprod` and `mjl-vm-prod` only when those environments are later approved.
+For local scaffold verification:
+
+```bash
+export COMPOSE_FILE=compose.vm.yaml
+export COMPOSE_PROJECT_NAME=mjl-vm-scaffold
+export COMPOSE_ENV_FILES=.env.vm.local
+
+docker compose config --quiet
+docker compose up -d --build --wait
+curl --fail --insecure https://127.0.0.1:8443/api/health/ready
+```
+
+Only Nginx is bound to the host, on `127.0.0.1:${MJL_VM_HTTPS_PORT:-8443}`.
+FastAPI and PostgreSQL remain on internal Docker networks. Nginx revalidates HTML
+and browser deep links, permits long-lived caching only for Vite's versioned
+assets, forces API responses to `no-store`, and accepts the application's 20 MiB
+file limit plus its bounded request metadata. Container JSON logs rotate after
+three 10 MiB files per service. PostgreSQL data remains in the project-specific
+named volume after `docker compose down`.
+
+The future deployment procedure must apply Alembic migrations explicitly and
+initialize MJL ownership and the first Admin through deliberate operator commands;
+none runs during container startup. Do not run those steps from this scaffold:
+the current authentication policy rejects a self-hosted VM environment, and its
+client-address limits do not yet distinguish users behind Nginx. A later approved
+slice must solve both before authenticated checks.
+
+Real preproduction or production data also remains blocked until the client and
+security owners approve hosting and key custody, define protected off-VM backup
+storage and retention, and accept evidence from a restore exercise. A copy on the
+same VM cannot recover loss of that VM. Confirm disk capacity from measured
+PostgreSQL data, uploaded documents, write-ahead logs and retained backups; the
+proposed 100–200 GB is not yet an accepted capacity.
+
+Remove the disposable verification stack, including its database volume, with:
+
+```bash
+docker compose --project-name mjl-vm-scaffold \
+  --file compose.vm.yaml \
+  --env-file .env.vm.local \
+  down --volumes
+```
+
+Confirm that exact disposable project name before running the command. Never use
+`down --volumes` with a preproduction or production project.
+
 ## Find your way around
 
 | Location                                                                | Contents                                                                                                  |

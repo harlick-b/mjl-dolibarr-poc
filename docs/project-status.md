@@ -3672,3 +3672,36 @@ Independent specification review found no finding. Standards review found no
 implementation defect and required the adoption plan to record the exact final
 commands and outcomes; that evidence was added, returned to the same reviewer and
 cleared with no remaining finding.
+
+### VM deployment scaffold — 2026-12-01
+
+The repository now has a disposable, loopback-only VM scaffold with separate
+Nginx, FastAPI and PostgreSQL 17 containers. Nginx serves the immutable Vite build
+and forwards `/api` on one HTTPS origin. FastAPI and PostgreSQL have no host port;
+separate internal application and database networks restrict their reachability.
+PostgreSQL uses a project-specific named volume, and every service has a health
+check, restart policy and bounded JSON logs. The existing Render/Supabase staging
+package and its configuration remain unchanged.
+
+The scaffold deliberately sets authentication to `off` and may contain only
+disposable data. It does not run migrations, ownership provisioning or Admin
+bootstrap during startup. A future approved slice must add a VM authentication
+policy and distinguish client addresses behind Nginx. Hosting approval, public
+ingress, certificate/key custody, protected off-VM backup storage, restore
+evidence and measured disk sizing remain required before sensitive preproduction
+or production data.
+
+With disposable environment values and a one-day certificate,
+`docker compose -f compose.vm.yaml config --quiet`, the backend/gateway image
+build and `docker compose ... up -d --wait` passed. Live checks established root
+and deep-link delivery with `no-cache`, immutable caching for an existing hashed
+asset, no cache header for a missing asset, API readiness with `no-store`, a 20
+MiB request reaching FastAPI and a 22 MiB request rejected by Nginx. Docker
+inspection showed only Nginx bound to host loopback. A PostgreSQL probe value
+survived a container restart. `git diff --check` passed, and the staging
+Dockerfile, Blueprint and environment example had no diff. Application suites and
+migrations were not run because this slice changes deployment packaging only.
+
+Independent review found and corrected two medium issues: missing assets no longer
+receive immutable caching, and the destructive disposable cleanup command now
+pins the exact scaffold project instead of relying on ambient Compose settings.

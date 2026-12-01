@@ -1,4 +1,5 @@
 /.playwright-mcp/
+/.local/
 /ressources/
 /docs/inspiration/
 /docs/mails templates/
@@ -17,4 +18,5 @@
 .env.*
 !.env.example
 !.env.staging.example
+!.env.vm.example
 /frontend/.husky/_/

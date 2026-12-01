@@ -1,0 +1,14 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /frontend
+ENV HUSKY=0
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . ./
+RUN npm run build
+
+FROM nginx:1.28-alpine
+COPY nginx.vm.conf /etc/nginx/nginx.conf
+COPY nginx-security-headers.vm.conf /etc/nginx/mjl-security-headers.conf
+COPY nginx-browser-security-headers.vm.conf /etc/nginx/mjl-browser-security-headers.conf
+COPY --from=build /frontend/dist /usr/share/nginx/html
+EXPOSE 8443
