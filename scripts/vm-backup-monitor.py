@@ -73,6 +73,10 @@ class HealthReport:
     service_result: str
 
 
+class InvalidMonitorState(ValueError):
+    """The private alert-suppression state cannot be read safely."""
+
+
 def _private_caller_owned(path: Path, label: str) -> None:
     path_stat = path.stat()
     if path_stat.st_uid != os.geteuid() or stat.S_IMODE(path_stat.st_mode) & 0o077:
@@ -115,10 +119,10 @@ def _mail_config(section: configparser.SectionProxy) -> MailConfig | None:
     if security not in {"starttls", "tls"}:
         raise ValueError("Mail security must be starttls or tls")
     try:
-        port = section.getint("port")
+        port = section.getint("port", fallback=None)
     except (ValueError, configparser.Error) as error:
         raise ValueError("Mail port must be a number from 1 to 65535") from error
-    if not 1 <= port <= 65535:
+    if port is None or not 1 <= port <= 65535:
         raise ValueError("Mail port must be a number from 1 to 65535")
     username = section.get("username", "").strip() or None
     password = section.get("password", "") or None
@@ -132,7 +136,7 @@ def _mail_config(section: configparser.SectionProxy) -> MailConfig | None:
     for label in ("sender", "recipient"):
         try:
             Address(addr_spec=values[label])
-        except (TypeError, ValueError) as error:
+        except (IndexError, TypeError, ValueError) as error:
             raise ValueError(f"Mail {label} must be one valid email address") from error
     ca_value = section.get("ca_file", "").strip()
     ca_file = None
@@ -242,9 +246,9 @@ def _load_state(state_file: Path) -> tuple[tuple[str, ...], datetime | None]:
         active = tuple(sorted(str(code) for code in state["active_issues"]))
         sent_at = datetime.fromisoformat(state["last_sent_at"])
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-        raise ValueError("Monitor state file is invalid") from error
+        raise InvalidMonitorState("Monitor state file is invalid") from error
     if sent_at.tzinfo is None:
-        raise ValueError("Monitor state timestamp must include a timezone")
+        raise InvalidMonitorState("Monitor state timestamp must include a timezone")
     return active, sent_at.astimezone(UTC)
 
 
@@ -311,13 +315,17 @@ def process_report(
 ) -> str:
     if config.mail is None:
         raise ValueError("Email alerts are not configured")
-    active_before, last_sent_at = _load_state(state_file)
+    try:
+        active_before, last_sent_at = _load_state(state_file)
+    except InvalidMonitorState as error:
+        print(f"Warning: invalid state ignored: {error}", file=sys.stderr)
+        active_before, last_sent_at = (), None
     active_now = tuple(sorted(issue.code for issue in report.issues))
     event: str | None = None
     if active_now and active_now != active_before:
         event = "alert"
     elif active_now and last_sent_at is not None:
-        if (now - last_sent_at).total_seconds() >= 24 * 60 * 60:
+        if last_sent_at > now or (now - last_sent_at).total_seconds() >= 24 * 60 * 60:
             event = "reminder"
     elif not active_now and active_before:
         event = "recovery"

@@ -3806,7 +3806,7 @@ states; private and canonical configuration/state paths; status without email;
 initial alert, suppression, reminder, recovery and failed-delivery retry; both TLS
 modes; and delivery to a disposable encrypted local SMTP receiver. Static checks
 cover the installed root-owned command, protected state directory, two-minute
-timeout, service hardening and persistent 15-minute calendar. All 17 focused
+timeout, service hardening and persistent 15-minute calendar. All 21 focused
 Python tests and all six VM backup, restore and package shell tests passed. Python
 compilation, shell syntax, Ruff lint and formatting, timer-calendar, diff-format
 and staging-boundary checks also passed.
@@ -3820,6 +3820,17 @@ real mail service and installed VM systemd units remains external. Host-level
 systemd verification was inconclusive in the development sandbox because the
 command is not installed at its final VM path and host systemd access is
 restricted.
+
+A later review of the committed change found that damaged suppression state could
+stop all alerts, a saved timestamp ahead of the VM clock could postpone daily
+reminders and two malformed mail fields could escape the normal configuration
+error. The corrected candidate ignores only invalid state content, reports the
+warning, sends the current problem and replaces state after successful delivery.
+It also sends a reminder after clock rollback and reports missing ports or
+malformed addresses without a traceback. Four focused regressions cover these
+paths. The same independent reviewers rechecked the corrections and found both
+medium findings and the low finding resolved, with no new blocking or medium
+issue.
 
 The client must still provide the real mail server, sender, recipient and optional
 credentials, then verify delivery from each client VM. Monitoring on the same VM

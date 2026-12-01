@@ -51,7 +51,7 @@ disposable local TLS receiver. Static checks cover the installed command, privat
 state directory, service timeout, hardening, 15-minute schedule and fixed
 thresholds.
 
-The final candidate passed all 17 focused Python tests, including delivery to a
+The corrected candidate passed all 21 focused Python tests, including delivery to a
 disposable encrypted local SMTP receiver. All six VM backup, restore and package
 shell tests also passed, as did Python compilation, shell syntax, Ruff lint and
 format checks, the timer-calendar check, diff formatting and the explicit staging
@@ -65,6 +65,16 @@ low-severity formatting finding was corrected and the affected checks rerun.
 Live delivery through the client's mail server and execution of the installed
 systemd units remain external deployment checks; host-level systemd verification
 was inconclusive in the development sandbox.
+
+A later committed-diff review found three alert-availability edge cases: damaged
+suppression state stopped all delivery, a saved timestamp ahead of the VM clock
+could postpone reminders and two malformed mail fields escaped the bounded
+configuration error. The correction treats damaged suppression state as absent
+while preserving path-security failures, sends a reminder after clock rollback
+and reports missing ports or malformed addresses cleanly. Focused regressions
+cover each case. The same independent reviewers rechecked the corrections and
+found both medium findings and the low finding resolved, with no new blocking or
+medium issue.
 
 ## Remaining work
 

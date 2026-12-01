@@ -251,6 +251,38 @@ class VmBackupMonitorConfigAndStatusTest(unittest.TestCase):
         self.assertIn("Email alerts: not configured", output.getvalue())
         self.assertIn("Email alerts are not configured", errors.getvalue())
 
+    def test_missing_mail_port_is_reported_as_a_configuration_error(self) -> None:
+        config_path = self.write_config(mail_configured=True)
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8").replace("port = 587\n", ""),
+            encoding="utf-8",
+        )
+        errors = io.StringIO()
+
+        with redirect_stderr(errors):
+            result = self.monitor.main(["--config", str(config_path), "--status"])
+
+        self.assertEqual(result, 2)
+        self.assertIn("Mail port must be a number", errors.getvalue())
+
+    def test_malformed_mail_address_is_reported_as_a_configuration_error(self) -> None:
+        config_path = self.write_config(mail_configured=True)
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8").replace(
+                "recipient = operator@example.test", "recipient = a@"
+            ),
+            encoding="utf-8",
+        )
+        errors = io.StringIO()
+
+        with redirect_stderr(errors):
+            result = self.monitor.main(["--config", str(config_path), "--status"])
+
+        self.assertEqual(result, 2)
+        self.assertIn(
+            "Mail recipient must be one valid email address", errors.getvalue()
+        )
+
 
 class VmBackupMonitorAlertLifecycleTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -384,6 +416,55 @@ class VmBackupMonitorAlertLifecycleTest(unittest.TestCase):
             )
 
         self.assertEqual(self.deliveries, [])
+
+    def test_corrupt_state_does_not_block_a_current_alert(self) -> None:
+        self.state_file.write_text("not valid JSON\n", encoding="utf-8")
+        os.chmod(self.state_file, 0o600)
+        errors = io.StringIO()
+
+        with redirect_stderr(errors):
+            result = self.monitor.process_report(
+                self.config,
+                self.report("stale_backup"),
+                state_file=self.state_file,
+                now=self.started,
+                deliver=self.deliver,
+            )
+
+        self.assertEqual(result, "alert sent")
+        self.assertEqual(len(self.deliveries), 1)
+        self.assertIn("invalid state ignored", errors.getvalue().lower())
+        saved_state = self.monitor.json.loads(
+            self.state_file.read_text(encoding="utf-8")
+        )
+        self.assertEqual(saved_state["active_issues"], ["stale_backup"])
+
+    def test_future_state_timestamp_does_not_suppress_a_reminder(self) -> None:
+        self.state_file.write_text(
+            self.monitor.json.dumps(
+                {
+                    "active_issues": ["stale_backup"],
+                    "last_sent_at": (self.started + timedelta(days=2)).isoformat(),
+                }
+            ),
+            encoding="utf-8",
+        )
+        os.chmod(self.state_file, 0o600)
+
+        result = self.monitor.process_report(
+            self.config,
+            self.report("stale_backup"),
+            state_file=self.state_file,
+            now=self.started,
+            deliver=self.deliver,
+        )
+
+        self.assertEqual(result, "reminder sent")
+        self.assertEqual(len(self.deliveries), 1)
+        saved_state = self.monitor.json.loads(
+            self.state_file.read_text(encoding="utf-8")
+        )
+        self.assertEqual(saved_state["last_sent_at"], self.started.isoformat())
 
 
 class VmBackupMonitorMailTransportTest(unittest.TestCase):
