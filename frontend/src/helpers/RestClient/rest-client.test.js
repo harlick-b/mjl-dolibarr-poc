@@ -201,7 +201,7 @@ test('sends protected file bodies without forcing a JSON content type', async ()
     headers: {},
   })
 
-  await new RestClient().request('/api/v1/activities/activity-1/documents', {
+  await new RestClient().request('/api/v1/activities/activity-1/documents/', {
     method: 'POST',
     csrf: 'csrf-current',
     rawBody: file,

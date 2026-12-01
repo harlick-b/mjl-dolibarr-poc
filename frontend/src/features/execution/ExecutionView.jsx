@@ -864,7 +864,7 @@ function ExecutionWorkspace({
               throw new DOMException('Cancelled upload', 'AbortError')
           }
           try {
-            const path = `/api/v1/activities/${params.activityId}/documents`
+            const path = ApiUrls.activityDocuments(params.activityId)
             const before = await api.request(`${path}?limit=100`, {
               signal: requestController.signal,
             })

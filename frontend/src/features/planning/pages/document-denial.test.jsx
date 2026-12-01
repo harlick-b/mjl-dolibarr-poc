@@ -37,10 +37,10 @@ test.each([
     vi.stubGlobal(
       'fetch',
       vi.fn(async (path) => {
-        if (path.endsWith('/preview')) return new Response('image')
+        if (path.endsWith('/preview/')) return new Response('image')
         if (listFailed && source === 'list')
           return new Response('{}', { status })
-        if (path.endsWith('/download')) return new Response('{}', { status })
+        if (path.endsWith('/download/')) return new Response('{}', { status })
         return new Response(
           JSON.stringify({
             data: [
@@ -118,7 +118,7 @@ test('a 401 Activity document download uses the workspace denial path', async ()
   vi.stubGlobal(
     'fetch',
     vi.fn(async (path) =>
-      path.endsWith('/download')
+      path.endsWith('/download/')
         ? new Response('{}', { status: 401 })
         : new Response(
             JSON.stringify({
@@ -218,7 +218,7 @@ test('assignment loss closes an upload and refreshes retained document permissio
   )
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/activities/activity/documents',
+      '/api/v1/activities/activity/documents/',
       expect.objectContaining({ method: 'POST' }),
     ),
   )

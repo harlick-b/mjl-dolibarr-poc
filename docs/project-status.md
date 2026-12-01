@@ -6,6 +6,23 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Internal documents and reports standards slice — 2026-12-01
+
+Internal Activity documents now use dedicated serializer, query, controller and
+route owners for upload, cursor listing, metadata detail, withdrawal, Partner
+sharing, protected download and protected image preview. Activity Fiche and
+annual PTA CSV, XLSX and PDF exports use dedicated query, controller and route
+owners while retaining the existing renderers. Internal callers build canonical
+trailing-slash resources through `ApiUrls`; creation identifies the canonical
+document detail in `Location`.
+
+Business behavior and visible design are unchanged. Existing file validation,
+assignment and visibility checks, immutable withdrawal history, sharing rules,
+protected delivery headers, atomic audit and annual financial facts remain in
+force. Document metadata reads explicitly exclude stored file content. Exact
+focused evidence, broader-run gaps and independent review are recorded in the
+adoption plan.
+
 ## Activity zero-spending standards slice — 2026-12-01
 
 Assigned Agents now submit reasoned zero-spending declarations through canonical

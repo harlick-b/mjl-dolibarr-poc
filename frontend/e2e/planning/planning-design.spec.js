@@ -875,7 +875,7 @@ test('a failed editor attachment keeps the saved Draft and skips submission', as
       },
     ],
   })
-  await page.route('**/api/v1/activities/activity-1/documents', (route) =>
+  await page.route('**/api/v1/activities/activity-1/documents/', (route) =>
     route.fulfill({ status: 500, json: { code: 'upload_failed' } }),
   )
   await page.route('**/api/v1/activities/activity-1/submissions/', (route) => {

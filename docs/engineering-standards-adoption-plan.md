@@ -9,8 +9,8 @@ Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress, Activity-closure and
 Activity-execution-history, Activity-disbursement, Activity-virement and
 Activity-settlement Step 6 slices, plus the PTA-execution collection and its
-Agent options and Zero-spending are complete. The remaining resources stay in
-Steps 6–7.
+Agent options, Zero-spending and Internal-documents-and-reports are complete.
+The remaining resources stay in Steps 6–7.
 
 ## Authoritative remaining slice order — 2026-11-30
 
@@ -21,20 +21,97 @@ focused checks and independent review. A newly discovered dependency may extend
 the current row only when it is required to preserve its existing behavior;
 record that scope change here before implementation.
 
-| Order | Slice | Included work | Excluded work / completion boundary | Status |
-| --- | --- | --- | --- | --- |
-| 1 | Settlement completion | External-virement confirmation plus Activity-level reversement: current reads, declaration/correction writes, history, canonical routes, frontend callers and adjacent closure verification. | No closure redesign, banking execution, partial reversement or new exception workflow. Complete when both resources and all current consumers use their adopted owners and the existing closure rules still pass. | Complete |
-| 2 | Zero spending | Zero-spending submission, declaration detail, review decisions, return/fresh-declaration behavior, history, canonical routes and frontend callers. | Funding is already complete. The established workflow has no cancellation. No change to spending, reviewer eligibility or closure rules. | Complete |
-| 3 | Internal documents and reports | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers. | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule. | **Next** |
-| 4 | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership. | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits. | Pending |
-| 5 | Providers and operational commands | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers. | No queue, automatic retry, webhook, provider change or production operation. | Pending |
-| 6 | Final ownership and verification | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review. | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness. | Pending |
+| Order | Slice                                     | Included work                                                                                                                                                                                | Excluded work / completion boundary                                                                                                                                                                               | Status   |
+| ----- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1     | Settlement completion                     | External-virement confirmation plus Activity-level reversement: current reads, declaration/correction writes, history, canonical routes, frontend callers and adjacent closure verification. | No closure redesign, banking execution, partial reversement or new exception workflow. Complete when both resources and all current consumers use their adopted owners and the existing closure rules still pass. | Complete |
+| 2     | Zero spending                             | Zero-spending submission, declaration detail, review decisions, return/fresh-declaration behavior, history, canonical routes and frontend callers.                                           | Funding is already complete. The established workflow has no cancellation. No change to spending, reviewer eligibility or closure rules.                                                                          | Complete |
+| 3     | Internal documents and reports            | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers.                                                | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule.                                                                                                   | Complete |
+| 4     | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership.                                | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits.                                                                                                      | **Next** |
+| 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | Pending  |
+| 6     | Final ownership and verification          | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review.    | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness.                                                                                 | Pending  |
 
 When a slice is committed, mark it **Complete**, record its evidence in its
 contract section, and change exactly one following row to **Next**; local Git
 history records the corresponding commit. This table is the source of truth for
 what implementation comes next; the historical batch descriptions below explain
 grouping but do not create additional slices.
+
+### Internal documents and reports contract — 2026-12-01
+
+This slice moves internal Activity document reads and writes, Activity Fiche
+generation and annual PTA exports to dedicated route, controller, query and
+serializer owners. Existing PDF, spreadsheet and CSV renderers remain the report
+owners. Internal document collections and actions and annual export creation now
+use canonical trailing-slash paths; protected frontend consumers build those
+paths through `ApiUrls`. Partner portal resources remain unchanged.
+
+Business behavior and visible design are unchanged. File type and size checks,
+assignment and role checks, draft visibility, withdrawal and replacement rules,
+partner sharing, protected delivery headers, immutable audits, annual report
+facts and exact XOF values retain their existing rules. The new document detail
+read gives successful creation responses a canonical resource in `Location`.
+
+The reviewed working-tree candidate is based on `43536477`. The final focused
+PostgreSQL rerun passed the route contract, metadata-only and parent-scoped
+document detail, bounded annual row selection, all three internal report formats
+and the Partner export consumer of the shared annual query. The focused Planning
+document interaction, backend formatting, Ruff, mypy, frontend Prettier, ESLint
+and production build pass.
+
+Recorded final commands and results:
+
+```bash
+cd backend
+TEST_DATABASE_URL='postgresql+psycopg://mjl:internal_reports_test@127.0.0.1:55440/mjl_test_base' \
+  .venv/bin/pytest -q \
+  tests/webapi/internal_documents_reports/test_contract.py \
+  tests/execution/test_documents.py::test_document_detail_is_parent_scoped_and_does_not_load_content \
+  tests/reports/test_annual_export.py::test_current_pta_csv_exports_metrics_and_definitive_financial_facts \
+  tests/reports/test_annual_export.py::test_current_pta_csv_is_complete_beyond_ui_page_and_refuses_over_bound \
+  tests/reports/test_annual_excel.py::test_excel_report_contains_summary_and_approved_rows \
+  tests/reports/test_annual_pdf.py::test_pdf_contains_current_summary_and_approved_activity \
+  tests/partner_portal/test_partner_export.py::test_partner_exports_only_public_approved_rows
+# 7 passed, 1 dependency deprecation warning
+
+.venv/bin/ruff format --check app AppMain \
+  tests/webapi/internal_documents_reports/test_contract.py \
+  tests/execution/test_documents.py tests/reports/test_annual_export.py
+.venv/bin/ruff check app AppMain \
+  tests/webapi/internal_documents_reports/test_contract.py \
+  tests/execution/test_documents.py tests/reports/test_annual_export.py
+.venv/bin/mypy app AppMain
+# passed; 192 files formatted, 188 source files typed
+
+cd ../frontend
+npm run test:unit -- src/features/planning/pages/planning.test.jsx \
+  -t 'an Agent manages Activity documents without losing modal state'
+# 1 passed, 78 skipped by the name filter
+
+npx prettier --check src/data/ApiUrls.js \
+  src/features/execution/ExecutionView.jsx \
+  src/features/planning/pages/PlanningView.jsx \
+  ../docs/engineering-standards-adoption-plan.md ../docs/project-status.md
+npm run lint -- --quiet
+npm run build
+# passed; build retained the existing large-chunk warning
+```
+
+An earlier, broader backend selection ran the five complete document/Fiche/report
+files and passed 42 of 63 cases before the reviewer corrections; its 21 failures
+remain an unfinished broad-run gap and are not classified as predecessor defects.
+An earlier four-file frontend selection passed 155 of 159 checks with four
+failures outside the touched document assertions. Neither earlier aggregate is
+reported as a final pass.
+
+Independent review initially found four medium issues: the document detail read
+loaded file content, the annual database projection remained under a report
+owner, one Planning collection path bypassed `ApiUrls`, and the evidence/status
+record was incomplete. The implementation corrected all four. The same two
+reviewers then re-inspected the requirements, diff, surrounding code and focused
+evidence and reported no remaining blocking or medium finding. Their independent
+static reruns passed Ruff formatting and checks, mypy, Prettier, ESLint and
+`git diff --check`; the PostgreSQL selection and production build were not
+repeated during review.
 
 ### Activity zero-spending contract — 2026-12-01
 

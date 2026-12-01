@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit, User
 from app.planning.core.models import Activity, ActivityAssignment, Operation
-from app.planning.operations.fiche import (
+from app.query.activity_fiche import (
     _template_projection,
 )
-from app.planning.operations.fiche import (
+from app.query.activity_fiche import (
     projection as fiche_projection,
 )
 from tests.auth.test_access import headers

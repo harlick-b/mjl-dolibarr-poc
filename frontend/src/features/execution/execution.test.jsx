@@ -4285,12 +4285,12 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   }
   const fetch = vi.fn((url, options = {}) => {
     const path = String(url)
-    if (path.endsWith('/activities/activity-1/documents?limit=100'))
+    if (path.endsWith('/activities/activity-1/documents/?limit=100'))
       return Promise.resolve(
         new Response(JSON.stringify({ ...empty, data: reversementEvidence })),
       )
     if (
-      path.endsWith('/activities/activity-1/documents') &&
+      path.endsWith('/activities/activity-1/documents/') &&
       options.method === 'POST'
     ) {
       reversementUploadAttempts += 1
@@ -4553,7 +4553,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
     ),
   )
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/documents',
+    '/api/v1/activities/activity-1/documents/',
     expect.objectContaining({ method: 'POST', body: evidence }),
   )
   expect(

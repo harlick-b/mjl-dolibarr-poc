@@ -1,0 +1,273 @@
+import hashlib
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, load_only
+
+from app.auth.service import AuthError, AuthService
+from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
+from app.planning.core.service import (
+    CONTEXT,
+    is_assigned_agent,
+    locked_mutation,
+    locked_read,
+    principal,
+    require_agent_assignment,
+)
+from app.query.activity_documents import (
+    activity_parent,
+    document_output,
+    sharing_eligible,
+)
+from app.serializers.activity_documents import (
+    ActivityDocumentSharing,
+)
+from app.serializers.activity_documents import (
+    ActivityDocumentWithdrawal as ActivityDocumentWithdrawalInput,
+)
+
+
+@dataclass(frozen=True)
+class StoredActivityDocument:
+    payload: dict[str, Any]
+    document_id: str
+
+
+@dataclass(frozen=True)
+class ActivityDocumentContent:
+    content: bytes
+    media_type: str
+    name: str
+
+
+def authorize_activity_document_upload(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    activity_id: str,
+) -> None:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            mutation=True,
+        )
+        activity_parent(db, activity_id, actor)
+        require_agent_assignment(db, activity_id, actor)
+
+
+def store_activity_document(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    activity_id: str,
+    name: str,
+    media_type: str,
+    body: bytes,
+) -> StoredActivityDocument:
+    with Session(auth.engine) as db, db.begin():
+        locked_mutation(db)
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            mutation=True,
+        )
+        parent = activity_parent(db, activity_id, actor)
+        require_agent_assignment(db, activity_id, actor)
+        item = ActivityDocument(
+            context_id=CONTEXT,
+            activity_id=activity_id,
+            display_name=name,
+            media_type=media_type,
+            byte_size=len(body),
+            sha256=hashlib.sha256(body).hexdigest(),
+            content=body,
+            uploaded_by_id=actor.id,
+            uploaded_at=auth.now(db),
+        )
+        db.add(item)
+        db.flush()
+        auth.audit(
+            db,
+            "document.upload",
+            actor.id,
+            item.id,
+            details={
+                "activity_id": activity_id,
+                "media_type": media_type,
+                "byte_size": len(body),
+                "sha256": item.sha256,
+            },
+        )
+        return StoredActivityDocument(
+            document_output(
+                item,
+                role=actor.role,
+                assigned=is_assigned_agent(db, activity_id, actor.id),
+                actor_id=actor.id,
+                activity_state=parent.state,
+            ),
+            item.id,
+        )
+
+
+def withdraw_activity_document(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    activity_id: str,
+    document_id: str,
+    body: ActivityDocumentWithdrawalInput,
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        locked_mutation(db)
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            roles={"AGENT_SAISIE", "VALIDATEUR_DEFINITIF"},
+            mutation=True,
+        )
+        parent = activity_parent(db, activity_id, actor)
+        require_agent_assignment(db, activity_id, actor)
+        item = db.get(ActivityDocument, document_id, with_for_update=True)
+        if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
+            raise AuthError(404, "document_not_found")
+        if db.get(ActivityDocumentWithdrawal, item.id):
+            raise AuthError(409, "document_withdrawn")
+        if actor.role == "AGENT_SAISIE" and (
+            item.uploaded_by_id != actor.id or parent.state == "closed"
+        ):
+            raise AuthError(403, "document_withdrawal_forbidden")
+        replacement = None
+        if body.replacement_document_id:
+            replacement = db.get(
+                ActivityDocument, body.replacement_document_id, with_for_update=True
+            )
+            if (
+                not replacement
+                or replacement.context_id != CONTEXT
+                or replacement.activity_id != activity_id
+            ):
+                raise AuthError(404, "document_replacement_not_found")
+            if (
+                replacement.id == item.id
+                or replacement.uploaded_at <= item.uploaded_at
+                or db.get(ActivityDocumentWithdrawal, replacement.id) is not None
+            ):
+                raise AuthError(409, "document_replacement_ineligible")
+        withdrawal = ActivityDocumentWithdrawal(
+            document_id=item.id,
+            replacement_document_id=replacement.id if replacement else None,
+            reason=body.reason,
+            withdrawn_by_id=actor.id,
+            withdrawn_at=auth.now(db),
+        )
+        db.add(withdrawal)
+        db.flush()
+        auth.audit(
+            db,
+            "document.withdraw",
+            actor.id,
+            item.id,
+            details={
+                "activity_id": activity_id,
+                **({"replacement_document_id": replacement.id} if replacement else {}),
+            },
+        )
+        return document_output(
+            item,
+            withdrawal,
+            replacement,
+            role=actor.role,
+            assigned=is_assigned_agent(db, activity_id, actor.id),
+            actor_id=actor.id,
+            activity_state=parent.state,
+        )
+
+
+def read_activity_document_content(
+    auth: AuthService,
+    session_id: str | None,
+    activity_id: str,
+    document_id: str,
+    *,
+    preview: bool,
+) -> ActivityDocumentContent:
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id)
+        activity_parent(db, activity_id, actor)
+        item = db.get(ActivityDocument, document_id)
+        if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
+            raise AuthError(404, "document_not_found")
+        if db.get(ActivityDocumentWithdrawal, item.id):
+            raise AuthError(409, "document_withdrawn")
+        if preview and item.media_type not in {"image/jpeg", "image/png"}:
+            raise AuthError(422, "document_preview_unsupported")
+        auth.audit(
+            db,
+            "document.preview" if preview else "document.download",
+            actor.id,
+            item.id,
+            details={"activity_id": activity_id},
+        )
+        return ActivityDocumentContent(item.content, item.media_type, item.display_name)
+
+
+def share_activity_document(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    activity_id: str,
+    document_id: str,
+    body: ActivityDocumentSharing,
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        locked_mutation(db)
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            roles={"VALIDATEUR_DEFINITIF"},
+            mutation=True,
+        )
+        parent = activity_parent(db, activity_id, actor)
+        item = db.scalar(
+            select(ActivityDocument)
+            .options(
+                load_only(
+                    ActivityDocument.id,
+                    ActivityDocument.activity_id,
+                    ActivityDocument.context_id,
+                    ActivityDocument.partner_shared,
+                    ActivityDocument.sharing_version,
+                    raiseload=True,
+                )
+            )
+            .where(ActivityDocument.id == document_id)
+            .with_for_update()
+        )
+        if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
+            raise AuthError(404, "document_not_found")
+        if item.sharing_version != body.expected_version:
+            raise AuthError(409, "version_conflict")
+        if body.shared and (
+            not sharing_eligible(db, parent)
+            or db.get(ActivityDocumentWithdrawal, item.id) is not None
+        ):
+            raise AuthError(409, "document_sharing_ineligible")
+        if item.partner_shared == body.shared:
+            raise AuthError(409, "version_conflict")
+        item.partner_shared = body.shared
+        item.sharing_version += 1
+        db.flush()
+        auth.audit(
+            db,
+            "document.share" if body.shared else "document.unshare",
+            actor.id,
+            item.id,
+            details={"activity_id": activity_id, "version": item.sharing_version},
+        )
+        return {"shared": item.partner_shared, "version": item.sharing_version}

@@ -139,7 +139,7 @@ test('uncertain upload from an older page can be reconciled inside the native di
   await fixture(
     page,
     async (route, url) => {
-      if (url.pathname !== '/api/v1/activities/state-activity/documents')
+      if (url.pathname !== '/api/v1/activities/state-activity/documents/')
         return false
       const method = route.request().method()
       if (method === 'POST') {

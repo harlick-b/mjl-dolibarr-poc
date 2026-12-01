@@ -41,7 +41,7 @@ def workbook_cells(content):
 
 def excel(client, pta_id):
     return client.post(
-        f"/api/v1/ptas/{pta_id}/exports",
+        f"/api/v1/ptas/{pta_id}/exports/",
         headers=headers(client),
         json={"format": "xlsx"},
     )
@@ -117,7 +117,7 @@ def test_excel_authorization_bounds_and_rollback(planning, auth_env, monkeypatch
     )
 
     activity = approve_named(planning, "Rapport annuel")
-    path = f"/api/v1/ptas/{activity['pta_id']}/exports"
+    path = f"/api/v1/ptas/{activity['pta_id']}/exports/"
     for role in ("agent", "supervisor", "validator"):
         assert excel(planning[role], activity["pta_id"]).status_code == 200
     assert excel(planning["admin"], activity["pta_id"]).status_code == 403
@@ -132,7 +132,7 @@ def test_excel_authorization_bounds_and_rollback(planning, auth_env, monkeypatch
     schema = planning["agent"].get("/openapi.json").json()
     assert (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        in schema["paths"]["/api/v1/ptas/{identifier}/exports"]["post"]["responses"][
+        in schema["paths"]["/api/v1/ptas/{identifier}/exports/"]["post"]["responses"][
             "200"
         ]["content"]
     )

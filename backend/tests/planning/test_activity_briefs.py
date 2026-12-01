@@ -848,7 +848,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     assert "Brief" not in audit_export.text
     export = post(
         planning["validator"],
-        f"/api/v1/ptas/{item['pta_id']}/exports",
+        f"/api/v1/ptas/{item['pta_id']}/exports/",
         {"format": "csv"},
     )
     assert export.status_code == 200 and "Brief" not in export.text

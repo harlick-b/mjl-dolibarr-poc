@@ -340,13 +340,13 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         for denied_path in (
             "/api/v1/notifications/",
             "/api/v1/audit-events/",
-            f"/api/v1/activities/{activity['id']}/documents",
+            f"/api/v1/activities/{activity['id']}/documents/",
             f"/api/v1/activities/{activity['id']}/execution",
         ):
             assert denied.get(denied_path).status_code == 403, denied_path
         assert (
             denied.post(
-                f"/api/v1/ptas/{pta['id']}/exports",
+                f"/api/v1/ptas/{pta['id']}/exports/",
                 headers=headers(denied),
                 json={"format": "csv"},
             ).status_code

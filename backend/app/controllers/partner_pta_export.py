@@ -12,7 +12,7 @@ from app.partner_portal.visibility import visible_pta
 from app.planning.core.models import AnnualPTA, Project
 from app.planning.core.presentation import annual_metrics_data
 from app.planning.core.service import CONTEXT, cutoff_value, locked_read
-from app.planning.reports import annual_export as annual_csv
+from app.query.annual_pta_export import current_rows
 from app.serializers.partner_pta_export import PartnerPTAExportInput
 
 
@@ -43,7 +43,7 @@ def create_partner_pta_export(
             or not db.scalar(select(visible_pta(pta.id)))
         ):
             raise AuthError(404, "portal_resource_not_found")
-        rows = annual_csv.current_rows(db, pta)
+        rows = current_rows(db, pta)
         metrics = annual_metrics_data(db, pta, cutoff_value(db, None))
         export_id = str(uuid4())
         content = partner_csv(

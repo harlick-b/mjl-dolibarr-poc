@@ -120,6 +120,10 @@ function cursorPath(path, token) {
   return token ? `${path}?cursor=${encodeURIComponent(token)}` : path
 }
 
+function activityDocumentsPath(activityId) {
+  return ApiUrls.activityDocuments(activityId).replace('/api/v1', '')
+}
+
 function workflowActivityId(path) {
   return path.match(
     /^\/activities\/([^/]+)\/(?:submissions|amendments(?:\/[^/]+\/cancellation)?|withdrawals(?:\/[^/]+\/cancellation)?|transfers(?:\/[^/]+\/cancellation)?|revisions\/[^/]+\/decisions)\/?$/,
@@ -282,7 +286,7 @@ function Workspace({ screen, session, onDenied }) {
       const controller = new AbortController()
       exportController.current = controller
       const { blob, filename } = await api.download(
-        `/api/v1/ptas/${ptaId}/exports`,
+        ApiUrls.annualPTAExports(ptaId),
         {
           method: 'POST',
           csrf: session.csrf,
@@ -646,7 +650,7 @@ function Workspace({ screen, session, onDenied }) {
               })
               if (file) {
                 try {
-                  await api.request(`/api/v1/activities/${row.id}/documents`, {
+                  await api.request(ApiUrls.activityDocuments(row.id), {
                     method: 'POST',
                     csrf: session.csrf,
                     rawBody: file,
@@ -707,11 +711,7 @@ function Workspace({ screen, session, onDenied }) {
           source={source}
           onDenied={denyWorkspace}
           onDocumentPage={(link) =>
-            setCursor(
-              'document',
-              link,
-              `/activities/${activity.data.id}/documents`,
-            )
+            setCursor('document', link, activityDocumentsPath(activity.data.id))
           }
           onHistoryPage={(link) =>
             setCursor('revision', link, activityHistoryPath(activity.data.id))
@@ -816,7 +816,7 @@ const DocumentWithdrawalModal = ({
       api,
       user.id,
       ['documents', activityId, 'replacement-candidates', replacementCursor],
-      `/activities/${activityId}/documents?limit=60${
+      `${activityDocumentsPath(activityId)}?limit=60${
         replacementCursor
           ? `&cursor=${encodeURIComponent(replacementCursor)}`
           : ''
@@ -896,7 +896,7 @@ const DocumentWithdrawalModal = ({
             setReplacementCursor(
               cursorFrom(
                 replacementDocuments.data?.previous,
-                `/activities/${activityId}/documents`,
+                activityDocumentsPath(activityId),
               ),
             )
           }
@@ -904,7 +904,7 @@ const DocumentWithdrawalModal = ({
             setReplacementCursor(
               cursorFrom(
                 replacementDocuments.data?.next,
-                `/activities/${activityId}/documents`,
+                activityDocumentsPath(activityId),
               ),
             )
           }
@@ -1990,7 +1990,7 @@ function ActivityDetail({
             })
             if (file) {
               try {
-                await api.request(`/api/v1/activities/${item.id}/documents`, {
+                await api.request(ApiUrls.activityDocuments(item.id), {
                   method: 'POST',
                   csrf,
                   rawBody: file,
@@ -2202,7 +2202,7 @@ function ActivityDetail({
         <div className="flex flex-wrap items-center gap-2">
           {item.approved_revision_id && (
             <ProtectedDownload
-              path={`/api/v1/activities/${item.id}/fiche.pdf`}
+              path={ApiUrls.activityFiche(item.id)}
               onDenied={onDenied}
               variant="activityHeader"
             >
@@ -2630,7 +2630,7 @@ export function ActivityDocuments({
     api,
     user.id,
     ['documents', activityId, cursor],
-    cursorPath(`/activities/${activityId}/documents`, cursor),
+    cursorPath(activityDocumentsPath(activityId), cursor),
     onDenied,
   )
   const documents = useQuery({
@@ -2690,7 +2690,7 @@ export function ActivityDocuments({
         size: file.size,
         uploadedById: user.id,
       }
-      return api.request(`/api/v1/activities/${activityId}/documents`, {
+      return api.request(ApiUrls.activityDocuments(activityId), {
         method: 'POST',
         csrf,
         rawBody: file,
@@ -2739,17 +2739,14 @@ export function ActivityDocuments({
     retry: false,
     networkMode: 'always',
     mutationFn: ({ documentId, reason, replacementDocumentId }) =>
-      api.request(
-        `/api/v1/activities/${activityId}/documents/${documentId}/withdrawal`,
-        {
-          method: 'POST',
-          csrf,
-          body: {
-            reason,
-            replacement_document_id: replacementDocumentId || null,
-          },
+      api.request(ApiUrls.activityDocumentWithdrawal(activityId, documentId), {
+        method: 'POST',
+        csrf,
+        body: {
+          reason,
+          replacement_document_id: replacementDocumentId || null,
         },
-      ),
+      }),
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({
@@ -2781,7 +2778,7 @@ export function ActivityDocuments({
     mutationFn: (document) => {
       if (!navigator.onLine) throw new TypeError('Offline')
       return api.request(
-        `/api/v1/activities/${activityId}/documents/${document.id}/sharing`,
+        ApiUrls.activityDocumentSharing(activityId, document.id),
         {
           method: 'PATCH',
           csrf,
@@ -2944,10 +2941,16 @@ export function ActivityDocuments({
                       <ProtectedFilePreview
                         aria-label={`${common.preview} de ${document.name}`}
                         size="sm"
-                        path={`/api/v1/activities/${activityId}/documents/${document.id}/preview`}
+                        path={ApiUrls.activityDocumentPreview(
+                          activityId,
+                          document.id,
+                        )}
                         title={document.name}
                         download={false}
-                        downloadPath={`/api/v1/activities/${activityId}/documents/${document.id}/download`}
+                        downloadPath={ApiUrls.activityDocumentDownload(
+                          activityId,
+                          document.id,
+                        )}
                         errorMessage={(error) =>
                           error?.kind === 'offline'
                             ? 'Connexion indisponible. Reconnectez-vous pour afficher l’aperçu.'
@@ -2964,7 +2967,10 @@ export function ActivityDocuments({
                     )}
                   {!document.withdrawal && (
                     <ProtectedDownload
-                      path={`/api/v1/activities/${activityId}/documents/${document.id}/download`}
+                      path={ApiUrls.activityDocumentDownload(
+                        activityId,
+                        document.id,
+                      )}
                       onDenied={(status) => {
                         if (status === 401) onDenied()
                         else void denyDocument(document.id)

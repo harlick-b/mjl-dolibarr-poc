@@ -283,7 +283,7 @@ test('a returned Activity presents the existing correction in the shared notice'
 function annualPageFetch(exportReply, role = 'AGENT_SAISIE') {
   return vi.fn((url, options = {}) => {
     const path = String(url)
-    if (path.endsWith('/ptas/pta-1/exports')) return exportReply(options)
+    if (path.endsWith('/ptas/pta-1/exports/')) return exportReply(options)
     if (path.includes('/auth/session'))
       return Promise.resolve(
         new Response(
@@ -657,7 +657,7 @@ test.skip.each([
     )
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
     const request = fetch.mock.calls.find(([url]) =>
-      String(url).endsWith('/ptas/pta-1/exports'),
+      String(url).endsWith('/ptas/pta-1/exports/'),
     )[1]
     expect(request.method).toBe('POST')
     expect(JSON.parse(request.body)).toEqual({ format })
@@ -698,7 +698,7 @@ test.skip('an offline annual export is neither sent nor replayed', async () => {
   )
   expect(
     fetch.mock.calls.filter(([url]) =>
-      String(url).endsWith('/ptas/pta-1/exports'),
+      String(url).endsWith('/ptas/pta-1/exports/'),
     ),
   ).toHaveLength(0)
   expect(createObjectURL).not.toHaveBeenCalled()
@@ -717,7 +717,7 @@ test.skip('an offline annual export is neither sent nor replayed', async () => {
   await waitFor(() => expect(exportSignal.aborted).toBe(true))
   expect(
     fetch.mock.calls.filter(([url]) =>
-      String(url).endsWith('/ptas/pta-1/exports'),
+      String(url).endsWith('/ptas/pta-1/exports/'),
     ),
   ).toHaveLength(1)
   expect(createObjectURL).not.toHaveBeenCalled()
@@ -746,7 +746,7 @@ test.skip('a denied annual export does not invalidate the session', async () => 
   await waitFor(() => expect(createObjectURL).not.toHaveBeenCalled())
   expect(
     fetch.mock.calls.filter(([url]) =>
-      String(url).endsWith('/ptas/pta-1/exports'),
+      String(url).endsWith('/ptas/pta-1/exports/'),
     ),
   ).toHaveLength(1)
   expect(createObjectURL).not.toHaveBeenCalled()
@@ -1186,14 +1186,14 @@ test('an Agent manages Activity documents without losing modal state', async () 
           }),
         ),
       )
-    if (path.endsWith('/documents/document-1/preview'))
+    if (path.endsWith('/documents/document-1/preview/'))
       return Promise.resolve(
         new Response(previewStatus === 200 ? 'png' : '{}', {
           status: previewStatus,
         }),
       )
     if (
-      path.endsWith('/documents/document-conflict/withdrawal') &&
+      path.endsWith('/documents/document-conflict/withdrawal/') &&
       options.method === 'POST'
     ) {
       const body = JSON.parse(options.body)
@@ -1220,7 +1220,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
       )
     }
     if (
-      path.endsWith('/documents/document-2/withdrawal') &&
+      path.endsWith('/documents/document-2/withdrawal/') &&
       options.method === 'POST'
     ) {
       withdrawalAttempts += 1
@@ -1257,7 +1257,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
         ),
       )
     }
-    if (path.endsWith('/activities/activity-1/documents?limit=60'))
+    if (path.endsWith('/activities/activity-1/documents/?limit=60'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -1276,14 +1276,14 @@ test('an Agent manages Activity documents without losing modal state', async () 
                 allowed_actions: ['withdraw'],
               },
             ],
-            next: '/api/v1/activities/activity-1/documents?limit=60&cursor=candidate-next',
+            next: '/api/v1/activities/activity-1/documents/?limit=60&cursor=candidate-next',
             previous: null,
           }),
         ),
       )
     if (
       path.endsWith(
-        '/activities/activity-1/documents?limit=60&cursor=candidate-next',
+        '/activities/activity-1/documents/?limit=60&cursor=candidate-next',
       )
     )
       return Promise.resolve(
@@ -1293,11 +1293,11 @@ test('an Agent manages Activity documents without losing modal state', async () 
             count: 2,
             data: documents.filter((document) => document.id === 'document-1'),
             next: null,
-            previous: '/api/v1/activities/activity-1/documents?limit=60',
+            previous: '/api/v1/activities/activity-1/documents/?limit=60',
           }),
         ),
       )
-    if (path.endsWith('/activities/activity-1/documents?cursor=older'))
+    if (path.endsWith('/activities/activity-1/documents/?cursor=older'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -1305,11 +1305,11 @@ test('an Agent manages Activity documents without losing modal state', async () 
             count: documents.length,
             data: documents.filter((document) => document.id === 'document-2'),
             next: null,
-            previous: '/api/v1/activities/activity-1/documents',
+            previous: '/api/v1/activities/activity-1/documents/',
           }),
         ),
       )
-    if (path.endsWith('/activities/activity-1/documents')) {
+    if (path.endsWith('/activities/activity-1/documents/')) {
       if (options.method === 'POST') {
         documents = [
           {
@@ -1356,7 +1356,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
             object: 'list',
             count: documents.length,
             data: documents,
-            next: '/api/v1/activities/activity-1/documents?cursor=older',
+            next: '/api/v1/activities/activity-1/documents/?cursor=older',
             previous: null,
           }),
         ),
@@ -1421,7 +1421,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   expect(
     fetch.mock.calls.filter(
       ([url, options]) =>
-        String(url).endsWith('/activities/activity-1/documents') &&
+        String(url).endsWith('/activities/activity-1/documents/') &&
         options?.method === 'POST',
     ),
   ).toHaveLength(0)
@@ -1431,7 +1431,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   expect(
     fetch.mock.calls.filter(
       ([url, options]) =>
-        String(url).endsWith('/activities/activity-1/documents') &&
+        String(url).endsWith('/activities/activity-1/documents/') &&
         options?.method === 'POST',
     ),
   ).toHaveLength(0)
@@ -1457,7 +1457,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
     'Connexion indisponible',
   )
   expect(
-    fetch.mock.calls.filter(([url]) => String(url).endsWith('/preview')),
+    fetch.mock.calls.filter(([url]) => String(url).endsWith('/preview/')),
   ).toHaveLength(0)
   await user.click(
     within(preview).getAllByRole('button', { name: 'Fermer' })[0],
@@ -1470,7 +1470,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   ).toHaveAttribute('src', 'blob:preview')
   expect(createObjectURL).toHaveBeenCalledOnce()
   expect(
-    fetch.mock.calls.filter(([url]) => String(url).endsWith('/preview')),
+    fetch.mock.calls.filter(([url]) => String(url).endsWith('/preview/')),
   ).toHaveLength(1)
   expect(
     within(preview).getByRole('button', { name: 'Télécharger' }),
@@ -1490,7 +1490,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   const pdfRow = screen.getByText('preuve.pdf').closest('li')
   expect(within(pdfRow).queryByRole('button', { name: /Aperçu/ })).toBeNull()
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/documents',
+    '/api/v1/activities/activity-1/documents/',
     expect.objectContaining({
       method: 'POST',
       body: expect.any(File),
@@ -1581,7 +1581,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   )
   expect(
     fetch.mock.calls.filter(([url]) =>
-      String(url).endsWith('/documents/document-2/withdrawal'),
+      String(url).endsWith('/documents/document-2/withdrawal/'),
     ),
   ).toHaveLength(0)
   online.mockReturnValue(true)
@@ -1614,7 +1614,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   expect(withdrawnRow).toHaveTextContent('Pièce incorrecte.')
   expect(withdrawnRow).toHaveTextContent('Remplacée par preuve.png')
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/documents/document-2/withdrawal',
+    '/api/v1/activities/activity-1/documents/document-2/withdrawal/',
     expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({
@@ -1653,7 +1653,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   )
   expect(reconciledRow).toHaveTextContent('Retrait déjà enregistré.')
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/documents/document-conflict/withdrawal',
+    '/api/v1/activities/activity-1/documents/document-conflict/withdrawal/',
     expect.objectContaining({ method: 'POST' }),
   )
   expect(
@@ -2184,7 +2184,7 @@ test('assignment edits retain their base version and can discard a stale draft',
     fetch.mock.calls.some(([url]) => String(url).includes('/history')),
   ).toBe(false)
   expect(
-    fetch.mock.calls.some(([url]) => String(url).includes('/documents')),
+    fetch.mock.calls.some(([url]) => String(url).includes('/documents/')),
   ).toBe(false)
   expect(
     fetch.mock.calls.some(([url]) => String(url).includes('/revisions/')),
@@ -2326,7 +2326,7 @@ test.each([['is unavailable', false]])(
           )
         }
         if (
-          path.endsWith('/activities/review-1/documents') &&
+          path.endsWith('/activities/review-1/documents/') &&
           options.method === 'POST'
         ) {
           uploadCalls += 1
@@ -2343,7 +2343,7 @@ test.each([['is unavailable', false]])(
             status: 201,
           })
         }
-        if (path.endsWith('/activities/review-1/documents?limit=60')) {
+        if (path.endsWith('/activities/review-1/documents/?limit=60')) {
           const collision = {
             id: 'existing-document',
             name: 'note.pdf',

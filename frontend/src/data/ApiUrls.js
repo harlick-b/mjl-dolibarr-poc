@@ -76,6 +76,20 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/`,
   activityZeroSpendingDecisions: (activityId, declarationId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/${encodeURIComponent(declarationId)}/decisions/`,
+  activityDocuments: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/documents/`,
+  activityDocument: (activityId, documentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/documents/${encodeURIComponent(documentId)}/`,
+  activityDocumentWithdrawal: (activityId, documentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/documents/${encodeURIComponent(documentId)}/withdrawal/`,
+  activityDocumentDownload: (activityId, documentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/documents/${encodeURIComponent(documentId)}/download/`,
+  activityDocumentPreview: (activityId, documentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/documents/${encodeURIComponent(documentId)}/preview/`,
+  activityDocumentSharing: (activityId, documentId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/documents/${encodeURIComponent(documentId)}/sharing/`,
+  activityFiche: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/fiche.pdf`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>
@@ -118,5 +132,7 @@ export const ApiUrls = Object.freeze({
     `/api/v1/ptas/${encodeURIComponent(ptaId)}/execution/`,
   ptaExecutionAgents: (ptaId) =>
     `/api/v1/ptas/${encodeURIComponent(ptaId)}/execution/agents/`,
+  annualPTAExports: (ptaId) =>
+    `/api/v1/ptas/${encodeURIComponent(ptaId)}/exports/`,
   taskCategories: '/api/v1/task-categories',
 })

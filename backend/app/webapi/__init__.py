@@ -3,8 +3,10 @@ from fastapi import APIRouter
 from app.webapi.activity_creation import router as activity_creation_router
 from app.webapi.activity_detail import router as activity_detail_router
 from app.webapi.activity_disbursements import router as activity_disbursements_router
+from app.webapi.activity_documents import router as activity_documents_router
 from app.webapi.activity_edit import router as activity_edit_router
 from app.webapi.activity_execution import router as activity_execution_router
+from app.webapi.activity_fiche import router as activity_fiche_router
 from app.webapi.activity_funding import router as activity_funding_router
 from app.webapi.activity_history import router as activity_history_router
 from app.webapi.activity_planning import router as activity_planning_router
@@ -15,6 +17,7 @@ from app.webapi.activity_settlements import router as activity_settlements_route
 from app.webapi.activity_submission import router as activity_submission_router
 from app.webapi.activity_virements import router as activity_virements_router
 from app.webapi.activity_zero_spending import router as activity_zero_spending_router
+from app.webapi.annual_pta_export import router as annual_pta_export_router
 from app.webapi.assignment_agents import router as assignment_agents_router
 from app.webapi.audit_export import router as audit_export_router
 from app.webapi.audit_filter_options import router as audit_filter_options_router
@@ -41,9 +44,11 @@ from app.webapi.task_categories import router as task_categories_router
 router = APIRouter()
 router.include_router(activity_creation_router)
 router.include_router(activity_detail_router)
+router.include_router(activity_documents_router)
 router.include_router(activity_disbursements_router)
 router.include_router(activity_edit_router)
 router.include_router(activity_execution_router)
+router.include_router(activity_fiche_router)
 router.include_router(activity_funding_router)
 router.include_router(activity_virements_router)
 router.include_router(activity_history_router)
@@ -53,6 +58,7 @@ router.include_router(activity_settlements_router)
 router.include_router(activity_zero_spending_router)
 router.include_router(activity_submission_router)
 router.include_router(assignment_agents_router)
+router.include_router(annual_pta_export_router)
 router.include_router(audit_export_router)
 router.include_router(audit_filter_options_router)
 router.include_router(audit_history_router)

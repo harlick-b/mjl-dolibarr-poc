@@ -4,14 +4,10 @@ from datetime import date, datetime
 from html import escape
 from typing import Any, cast
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.security import APIKeyCookie
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, load_only
 
-from app.auth.dto import ErrorResponse
 from app.auth.models import Audit, User
-from app.auth.routes import Auth, evidence
 from app.auth.service import AuthError
 from app.planning.core.models import (
     Activity,
@@ -37,7 +33,6 @@ from app.planning.core.models import (
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import get_activity, locked_read, principal
 from app.planning.core.task_hierarchy import (
     activity_progress,
     format_percentage,
@@ -47,25 +42,6 @@ from app.planning.reports.activity_fiche_pdf import (
     render_activity_fiche,
     task_fiche_label,
 )
-
-router = APIRouter(
-    prefix="/api/v1",
-    tags=["PTA Activity Fiche"],
-    dependencies=[
-        Depends(
-            APIKeyCookie(name="mjl_local", scheme_name="LocalSession", auto_error=False)
-        ),
-        Depends(
-            APIKeyCookie(
-                name="__Host-mjl", scheme_name="SecureSession", auto_error=False
-            )
-        ),
-    ],
-    responses={
-        status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 429, 503)
-    },
-)
-
 
 ROLE_LABELS = {
     "AGENT_SAISIE": "Agent de saisie",
@@ -850,34 +826,3 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
 
 def render_fiche(data: dict[str, Any]) -> bytes:
     return render_activity_fiche(_template_projection(data))
-
-
-class PDFResponse(Response):
-    media_type = "application/pdf"
-
-
-@router.get("/activities/{identifier}/fiche.pdf", response_class=PDFResponse)
-def activity_fiche(identifier: str, request: Request, auth: Auth) -> Response:
-    with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(db, auth, evidence(request, auth)[0])
-        activity = get_activity(db, identifier, actor=actor, shared=True)
-        if not activity.approved_revision_id:
-            raise AuthError(409, "fiche_unavailable")
-        generated_at = auth.now(db)
-        document = render_fiche(projection(db, activity, generated_at))
-        auth.audit(
-            db,
-            "activity.fiche_generated",
-            actor.id,
-            activity.id,
-            details={"role": actor.role, "version": activity.version},
-        )
-        reference = activity.reference
-    return PDFResponse(
-        content=document,
-        headers={
-            "Content-Disposition": f'attachment; filename="fiche-{reference}.pdf"',
-            "Content-Length": str(len(document)),
-        },
-    )

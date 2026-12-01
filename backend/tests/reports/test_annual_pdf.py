@@ -10,7 +10,7 @@ from tests.reports.test_annual_export import approve_named
 
 def pdf(client, pta_id):
     return client.post(
-        f"/api/v1/ptas/{pta_id}/exports",
+        f"/api/v1/ptas/{pta_id}/exports/",
         headers=headers(client),
         json={"format": "pdf"},
     )
@@ -84,7 +84,7 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
     )
 
     activity = approve_named(planning, "Rapport PDF")
-    path = f"/api/v1/ptas/{activity['pta_id']}/exports"
+    path = f"/api/v1/ptas/{activity['pta_id']}/exports/"
     for role in ("agent", "supervisor", "validator"):
         assert pdf(planning[role], activity["pta_id"]).status_code == 200
     assert pdf(planning["admin"], activity["pta_id"]).status_code == 403
@@ -93,7 +93,7 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
     schema = planning["agent"].get("/openapi.json").json()
     assert (
         "application/pdf"
-        in schema["paths"]["/api/v1/ptas/{identifier}/exports"]["post"]["responses"][
+        in schema["paths"]["/api/v1/ptas/{identifier}/exports/"]["post"]["responses"][
             "200"
         ]["content"]
     )

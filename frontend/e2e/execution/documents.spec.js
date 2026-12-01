@@ -67,7 +67,7 @@ test('an Agent adds an optional Activity attachment', async ({ page }) => {
         },
       })
     if (
-      path === '/api/v1/activities/activity-1/documents/document-1/download'
+      path === '/api/v1/activities/activity-1/documents/document-1/download/'
     ) {
       downloaded += 1
       return route.fulfill({
@@ -76,7 +76,9 @@ test('an Agent adds an optional Activity attachment', async ({ page }) => {
         headers: { 'Content-Disposition': 'attachment; filename="preuve.png"' },
       })
     }
-    if (path === '/api/v1/activities/activity-1/documents/document-1/preview') {
+    if (
+      path === '/api/v1/activities/activity-1/documents/document-1/preview/'
+    ) {
       previewed += 1
       return route.fulfill({
         body: Buffer.from(
@@ -89,7 +91,7 @@ test('an Agent adds an optional Activity attachment', async ({ page }) => {
     }
     if (
       path ===
-        '/api/v1/activities/activity-1/documents/document-2/withdrawal' &&
+        '/api/v1/activities/activity-1/documents/document-2/withdrawal/' &&
       request.method() === 'POST'
     ) {
       withdrawal = request.postDataJSON()
@@ -110,7 +112,7 @@ test('an Agent adds an optional Activity attachment', async ({ page }) => {
       )
       return route.fulfill({ status: 201, json: documents[1] })
     }
-    if (path === '/api/v1/activities/activity-1/documents') {
+    if (path === '/api/v1/activities/activity-1/documents/') {
       if (request.method() === 'POST') {
         upload = {
           csrf: request.headers()['x-csrf-token'],

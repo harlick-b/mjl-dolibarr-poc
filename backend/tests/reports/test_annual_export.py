@@ -10,7 +10,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from app.planning.reports import annual_export as annual_export_module
+from app.query import annual_pta_export as annual_export_query
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
 from tests.execution.test_disbursement import finish_activity
@@ -31,7 +31,7 @@ from tests.planning.test_withdrawals import request_withdrawal
 
 def export(client, pta_id):
     return client.post(
-        f"/api/v1/ptas/{pta_id}/exports",
+        f"/api/v1/ptas/{pta_id}/exports/",
         headers=headers(client),
         json={"format": "csv"},
     )
@@ -309,7 +309,7 @@ def test_current_pta_csv_authorization_openapi_and_audit_rollback(planning):
     assert (
         planning["agent"]
         .post(
-            f"/api/v1/ptas/{activity['pta_id']}/exports",
+            f"/api/v1/ptas/{activity['pta_id']}/exports/",
             json={"format": "csv"},
         )
         .status_code
@@ -318,7 +318,7 @@ def test_current_pta_csv_authorization_openapi_and_audit_rollback(planning):
     assert (
         planning["agent"]
         .post(
-            f"/api/v1/ptas/{activity['pta_id']}/exports",
+            f"/api/v1/ptas/{activity['pta_id']}/exports/",
             headers=headers(planning["agent"]),
             json={"format": "ods"},
         )
@@ -328,14 +328,14 @@ def test_current_pta_csv_authorization_openapi_and_audit_rollback(planning):
     wrong_origin = headers(planning["agent"])
     wrong_origin["Origin"] = "https://attacker.invalid"
     rejected_origin = planning["agent"].post(
-        f"/api/v1/ptas/{activity['pta_id']}/exports",
+        f"/api/v1/ptas/{activity['pta_id']}/exports/",
         headers=wrong_origin,
         json={"format": "csv"},
     )
     assert rejected_origin.status_code == 403
     assert rejected_origin.headers["content-type"].startswith("application/json")
     schema = planning["validator"].get("/openapi.json").json()
-    operation = schema["paths"]["/api/v1/ptas/{identifier}/exports"]["post"]
+    operation = schema["paths"]["/api/v1/ptas/{identifier}/exports/"]["post"]
     assert {item["name"] for item in operation["parameters"]} >= {
         "X-CSRF-Token",
         "Origin",
@@ -382,7 +382,7 @@ def test_current_pta_csv_is_complete_beyond_ui_page_and_refuses_over_bound(
         audits_before = len(
             list(db.scalars(select(Audit.id).where(Audit.action == "pta.export")))
         )
-    monkeypatch.setattr(annual_export_module, "MAX_EXPORT_ROWS", 1)
+    monkeypatch.setattr(annual_export_query, "MAX_EXPORT_ROWS", 1)
     refused = export(planning["agent"], first["pta_id"])
     assert refused.status_code == 422
     assert refused.headers["content-type"].startswith("application/json")
