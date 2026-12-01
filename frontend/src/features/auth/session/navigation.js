@@ -1,5 +1,5 @@
 import { Urls } from '@/data/Urls'
-import { authorization } from './authorization'
+import { authorization } from '@/helpers/userRoles'
 
 // Remember only visible top-level modules, never resources, search values,
 // fragments, proofs or form data.

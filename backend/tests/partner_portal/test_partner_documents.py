@@ -349,7 +349,7 @@ def test_sharing_after_closure_and_schema_guard(planning):
     from sqlalchemy import text
     from sqlalchemy.orm import Session
 
-    from app.auth.service import AuthError
+    from app.controllers.authentication import AuthError
     from tests.reports.test_annual_export import approve_zero_and_close
 
     activity = approve_zero_and_close(planning)

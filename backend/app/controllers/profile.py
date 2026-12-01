@@ -3,7 +3,7 @@
 from sqlalchemy.orm import Session
 
 from app.auth.policy import normalize_full_name
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.serializers.profile import Names, ProfileRead, ProfileUpdate
 
 

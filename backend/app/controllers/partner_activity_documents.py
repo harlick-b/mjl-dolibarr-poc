@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.partner_portal.access import partner_principal
 from app.partner_portal.visibility import shared_document_conditions, visible_activity
 from app.planning.core.models import ActivityDocument

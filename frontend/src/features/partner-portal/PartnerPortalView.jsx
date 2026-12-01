@@ -4,8 +4,8 @@ import { Select } from '@/shared/ui/select'
 import { EmptyContent } from '@/shared/ui/EmptyContent'
 import { Button } from '@/shared/ui/button'
 import { Panel } from '@/shared/ui/layout'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import { authorization } from '@/features/auth/session/authorization'
+import useGetUser from '@/hooks/useGetUser'
+import { authorization } from '@/helpers/userRoles'
 import { PageLoading, LoadingPlaceholder } from '@/shared/ui/PageLoading'
 import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -108,7 +108,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const search = useSearch({ strict: false })
-  const session = useSessionQuery()
+  const session = useGetUser()
   const user = session.data?.user
   const permitted = authorization(session.data).can('partner')
   const [downloadGuard] = useState(() => new DownloadGuard())

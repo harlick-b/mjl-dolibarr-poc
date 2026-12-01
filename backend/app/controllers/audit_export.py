@@ -15,7 +15,7 @@ from app.audit.filters import (
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
 from app.auth.models import Audit
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.service import (
     principal,
 )

@@ -9,7 +9,7 @@ from urllib.parse import quote
 from fastapi import Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.operations.documents import MAX_BYTES, filename, validate
 
 REQUEST_METADATA_LIMIT = 20_000

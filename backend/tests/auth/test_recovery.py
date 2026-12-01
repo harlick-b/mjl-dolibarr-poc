@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, event, func, select, text
 from sqlalchemy.orm import Session
 
 from app.auth.models import OTP, Abuse, Audit, Context, Recovery, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from tests.auth.test_access import PASSWORD, activate, headers
 from tests.auth.test_access import admin as admin_fixture
 from tests.auth.test_auth import messages

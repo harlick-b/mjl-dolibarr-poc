@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
 from app.partner_portal.access import partner_principal
 from app.planning.core.service import locked_read
 

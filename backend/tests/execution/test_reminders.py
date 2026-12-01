@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import ActivityReminder
 from app.planning.notifications.financial_notifications import (
     _actor_id as financial_actor_id,

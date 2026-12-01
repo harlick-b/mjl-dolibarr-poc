@@ -333,7 +333,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
 
     def reject_after_audit(*args, **kwargs):
         original(*args, **kwargs)
-        from app.auth.service import AuthError
+        from app.controllers.authentication import AuthError
 
         raise AuthError(409, "test_rollback")
 

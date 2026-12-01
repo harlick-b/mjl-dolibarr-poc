@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -3534,7 +3534,7 @@ def test_p01_p16_provisioning_failure_rolls_back(
     auth_env, caplog, monkeypatch, failure
 ):
     from app.auth.policy import Policy
-    from app.auth.service import AuthService
+    from app.controllers.authentication import AuthService
     from app.core.database import make_engine
 
     engine = make_engine(auth_env.url)

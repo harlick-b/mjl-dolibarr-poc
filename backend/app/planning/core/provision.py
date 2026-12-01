@@ -6,7 +6,7 @@ import os
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.policy import load_policy
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.core.database import make_engine
 from AppMain.settings import database_url
 

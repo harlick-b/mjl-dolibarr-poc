@@ -7,20 +7,20 @@ opportunities, not measured latency claims. No broad parallelization was applied
 
 ## Avoidable waits and repeated work
 
-| Priority | Hot path / source | Finding and smallest next change |
-| --- | --- | --- |
-| Addressed for planning reads, 6 November | `backend/app/planning/service.py`, principal | Ordinary reads now share session/user locks; `mutation=True` still forces exclusive locks. A deterministic overlapping projects/reminders regression reproduces and fixes the Dashboard lock timeout. Partner-specific and audited-download optimizations remain separate work. |
-| High | `backend/app/planning/execution.py`, execution_list | Builds full execution_detail per activity, then discards fields. This repeats financial reads, operations and closure-history validation. Build a batched list projection; keep full closure validation on mutations. |
-| High | `backend/app/planning/routes.py`, activity history; `planning/service.py`, revision_item | Reads all revisions and decisions, merges history, then cursor-filters in Python. Push the merged page window to PostgreSQL and batch only its decision records. Preserve ordering and authorization. |
-| Medium | `ExecutionView.jsx`, financial mutation success | Waits for execution/planning refreshes before clearing selection. Show confirmed success immediately and refresh affected records concurrently; prevent follow-on actions until authoritative state is ready. |
-| Medium | `PlanningView.jsx`, mutation/document/export success; `AuditHistoryView.jsx`, export | Success feedback or dialog closure waits for list/history refresh after the server confirmed the operation or download. Separate confirmed operation success from read refresh failure. |
-| Medium | `NotificationView.jsx`, mark-read success | Awaits list/count refresh. Use returned authoritative notification data where sufficient and refresh other views independently. |
-| Medium | `backend/app/auth/access.py`, invitation_item | Latest delivery outcome query per invitation. Batch outcomes for the selected user/generation pairs. |
-| Medium | `backend/app/planning/{funding,disbursement,zero_spending,virement}.py`, list/output | Related decisions and source/confirmation/reversement are read per row. Batch by request IDs without changing state-derived actions or exact XOF. |
-| Medium | `backend/app/partner_portal/routes.py`, PTA list | Annual metrics perform a query pair for every PTA. Group metrics for the selected page using one consistent cutoff. |
-| Medium | `backend/app/auth/service.py`, environment_verified | Full schema/constraint/function evidence is re-read on business requests. Measure first; deduplicate within a transaction before considering any cache. A cross-request cache requires explicit invalidation and fail-closed rules. |
-| Medium | `backend/app/auth/service.py`, endpoint_limit; `main.py` | Separate rate-limit transaction performs clock/insert/locked read/update and contends on same-IP rows. Consider atomic UPSERT/RETURNING after measurement. Admission must finish before the handler. |
-| High risk / later | `backend/app/auth/service.py`, login | Global advisory lock is held during Argon2 verification. Investigate verification outside the lock followed by locked credential/version revalidation; requires race and abuse/security review. |
+| Priority                                 | Hot path / source                                                                        | Finding and smallest next change                                                                                                                                                                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Addressed for planning reads, 6 November | `backend/app/planning/service.py`, principal                                             | Ordinary reads now share session/user locks; `mutation=True` still forces exclusive locks. A deterministic overlapping projects/reminders regression reproduces and fixes the Dashboard lock timeout. Partner-specific and audited-download optimizations remain separate work. |
+| High                                     | `backend/app/planning/execution.py`, execution_list                                      | Builds full execution_detail per activity, then discards fields. This repeats financial reads, operations and closure-history validation. Build a batched list projection; keep full closure validation on mutations.                                                           |
+| High                                     | `backend/app/planning/routes.py`, activity history; `planning/service.py`, revision_item | Reads all revisions and decisions, merges history, then cursor-filters in Python. Push the merged page window to PostgreSQL and batch only its decision records. Preserve ordering and authorization.                                                                           |
+| Medium                                   | `ExecutionView.jsx`, financial mutation success                                          | Waits for execution/planning refreshes before clearing selection. Show confirmed success immediately and refresh affected records concurrently; prevent follow-on actions until authoritative state is ready.                                                                   |
+| Medium                                   | `PlanningView.jsx`, mutation/document/export success; `AuditHistoryView.jsx`, export     | Success feedback or dialog closure waits for list/history refresh after the server confirmed the operation or download. Separate confirmed operation success from read refresh failure.                                                                                         |
+| Medium                                   | `NotificationView.jsx`, mark-read success                                                | Awaits list/count refresh. Use returned authoritative notification data where sufficient and refresh other views independently.                                                                                                                                                 |
+| Medium                                   | `backend/app/query/account_administration.py`, invitation_item                           | Latest delivery outcome query per invitation. Batch outcomes for the selected user/generation pairs.                                                                                                                                                                            |
+| Medium                                   | `backend/app/planning/{funding,disbursement,zero_spending,virement}.py`, list/output     | Related decisions and source/confirmation/reversement are read per row. Batch by request IDs without changing state-derived actions or exact XOF.                                                                                                                               |
+| Medium                                   | `backend/app/partner_portal/routes.py`, PTA list                                         | Annual metrics perform a query pair for every PTA. Group metrics for the selected page using one consistent cutoff.                                                                                                                                                             |
+| Medium                                   | `backend/app/controllers/authentication.py`, environment_verified                        | Full schema/constraint/function evidence is re-read on business requests. Measure first; deduplicate within a transaction before considering any cache. A cross-request cache requires explicit invalidation and fail-closed rules.                                             |
+| Medium                                   | `backend/app/controllers/authentication.py`, endpoint_limit; `AppMain/asgi.py`           | Separate rate-limit transaction performs clock/insert/locked read/update and contends on same-IP rows. Consider atomic UPSERT/RETURNING after measurement. Admission must finish before the handler.                                                                            |
+| High risk / later                        | `backend/app/controllers/authentication.py`, login                                       | Global advisory lock is held during Argon2 verification. Investigate verification outside the lock followed by locked credential/version revalidation; requires race and abuse/security review.                                                                                 |
 
 Backend database calls are synchronous. Do not use `asyncio.gather` on a shared
 SQLAlchemy Session; remove repeated reads or batch within the transaction.
@@ -97,7 +97,7 @@ planned. Query owns server data: pages use `useQuery`, mutations invalidate affe
 `queryKey` prefixes, and complete authoritative mutation responses may update their
 exact keys with `setQueryData`. Explicit read retries use Query's `refetch`.
 
-`SessionProvider` shares one session Query observer through React context without
+`UserProvider` shares one session Query observer through React context without
 copying its data into React state. Session recovery remains an access-gate
 transition: it masks and clears protected data before verifying identity. Bare
 session-key invalidation cannot replace that security sequence. Reference catalogs
@@ -105,21 +105,21 @@ stay in their consuming screens/forms rather than a global eager-loading context
 
 ### Page request budgets
 
-| Surface | Required reads | Conditional reads |
-| --- | --- | --- |
-| Auth/account | Shared session | Invitation/reset proof only on their routes; actions on submission |
-| Admin users | Users and invitations pages | Partner names for displayed Partner users; invitation Partner choices only when that role is selected, one cursor page at a time |
-| Partners/references | Partner and operation-type lists shown on this page | No projects or assignment agents |
-| Projects | Project list | Partner choices only when creation dialog opens |
-| PTA | Project/year context, then its activities and metrics | No reference catalogs |
-| New activity | Operation-type choices | No existing PTA activities or metrics, even with cached PTA context |
-| Activity | Detail, displayed revisions/current snapshot and documents | Selected revision/amendment on demand; types while editing; agents only for actionable assignment controls |
-| Execution list | Selected PTA execution page | No detail/financial histories |
-| Execution detail | Visible execution and financial sections | Selected requests and state-dependent histories only when applicable |
-| Partner portal | Visible profile/project/PTA/activity selectors | Detail/documents for selected activity; downloads on action |
-| History / notifications | Current page | Export/action on demand; eligible navigation unread count remains separate |
-| Health | Page-owned readiness query and existing interval | No duplicate route prefetch |
-| Documents | Visible document list | Bytes on preview/download; replacement candidates only in withdrawal dialog |
+| Surface                 | Required reads                                             | Conditional reads                                                                                                                |
+| ----------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Auth/account            | Shared session                                             | Invitation/reset proof only on their routes; actions on submission                                                               |
+| Admin users             | Users and invitations pages                                | Partner names for displayed Partner users; invitation Partner choices only when that role is selected, one cursor page at a time |
+| Partners/references     | Partner and operation-type lists shown on this page        | No projects or assignment agents                                                                                                 |
+| Projects                | Project list                                               | Partner choices only when creation dialog opens                                                                                  |
+| PTA                     | Project/year context, then its activities and metrics      | No reference catalogs                                                                                                            |
+| New activity            | Operation-type choices                                     | No existing PTA activities or metrics, even with cached PTA context                                                              |
+| Activity                | Detail, displayed revisions/current snapshot and documents | Selected revision/amendment on demand; types while editing; agents only for actionable assignment controls                       |
+| Execution list          | Selected PTA execution page                                | No detail/financial histories                                                                                                    |
+| Execution detail        | Visible execution and financial sections                   | Selected requests and state-dependent histories only when applicable                                                             |
+| Partner portal          | Visible profile/project/PTA/activity selectors             | Detail/documents for selected activity; downloads on action                                                                      |
+| History / notifications | Current page                                               | Export/action on demand; eligible navigation unread count remains separate                                                       |
+| Health                  | Page-owned readiness query and existing interval           | No duplicate route prefetch                                                                                                      |
+| Documents               | Visible document list                                      | Bytes on preview/download; replacement candidates only in withdrawal dialog                                                      |
 
 Enable requests using both active screen and required identifiers: disabled Query
 observers may still contain cached data. Only required queries contribute to the
@@ -132,15 +132,15 @@ remove that remaining traversal; it belongs to the backend list-projection slice
 
 ### Ordered remaining work
 
-| Order | Outcome and implementation | Verification before completion |
-| --- | --- | --- |
-| 1 | Scope mutation invalidations to affected projections with feature-owned query keys. Separate confirmed success from subsequent read failures; retain ordered reconciliation for uncertain writes. | Count requests after writes; affected views update, unrelated lists do not reload; failed refresh cannot suggest resending a successful invitation or retrying an uncertain approval. |
-| 2 | Replace full-detail execution list construction with a dedicated batched projection. Keep full closure validation on mutations. | Disposable PostgreSQL query-count evidence, identical authorized list fields and exact XOF totals; no per-row detail-query growth. |
-| 3 | Select a bounded merged activity-history cursor page in PostgreSQL and batch its decisions. | Forward/reverse traversal, timestamp ties, empty pages, concurrent inserts and unauthorized IDs; no full-history Python sort. |
-| 4 | Batch invitation delivery outcomes, financial relations and Partner PTA metrics. Add only the Partner-name data needed by the Admin table. | Match user plus invitation generation, preserve allowed actions and one metrics cutoff, approved-only Partner scope and response privacy. |
-| 5 | Audit each business/Partner GET for shared identity locks, including reads that write audit records. | Deterministic parallel-read and revocation/role-change races; download audit remains atomic and truthful. |
-| 6 | Measure schema-verification and rate-limit cost. Deduplicate within a transaction; consider atomic rate-limit UPSERT. | Schema drift still fails closed; concurrent admission, thresholds and rollover remain correct. Cross-request integrity caching requires an explicit invalidation contract. |
-| 7 | Design shorter authentication/export lock duration before implementation: expensive work outside locks requires locked credential/version or snapshot revalidation. | Dedicated credential-change, revocation, audit rollback and abuse races; no weakening based solely on latency. |
+| Order | Outcome and implementation                                                                                                                                                                        | Verification before completion                                                                                                                                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Scope mutation invalidations to affected projections with feature-owned query keys. Separate confirmed success from subsequent read failures; retain ordered reconciliation for uncertain writes. | Count requests after writes; affected views update, unrelated lists do not reload; failed refresh cannot suggest resending a successful invitation or retrying an uncertain approval. |
+| 2     | Replace full-detail execution list construction with a dedicated batched projection. Keep full closure validation on mutations.                                                                   | Disposable PostgreSQL query-count evidence, identical authorized list fields and exact XOF totals; no per-row detail-query growth.                                                    |
+| 3     | Select a bounded merged activity-history cursor page in PostgreSQL and batch its decisions.                                                                                                       | Forward/reverse traversal, timestamp ties, empty pages, concurrent inserts and unauthorized IDs; no full-history Python sort.                                                         |
+| 4     | Batch invitation delivery outcomes, financial relations and Partner PTA metrics. Add only the Partner-name data needed by the Admin table.                                                        | Match user plus invitation generation, preserve allowed actions and one metrics cutoff, approved-only Partner scope and response privacy.                                             |
+| 5     | Audit each business/Partner GET for shared identity locks, including reads that write audit records.                                                                                              | Deterministic parallel-read and revocation/role-change races; download audit remains atomic and truthful.                                                                             |
+| 6     | Measure schema-verification and rate-limit cost. Deduplicate within a transaction; consider atomic rate-limit UPSERT.                                                                             | Schema drift still fails closed; concurrent admission, thresholds and rollover remain correct. Cross-request integrity caching requires an explicit invalidation contract.            |
+| 7     | Design shorter authentication/export lock duration before implementation: expensive work outside locks requires locked credential/version or snapshot revalidation.                               | Dedicated credential-change, revocation, audit rollback and abuse races; no weakening based solely on latency.                                                                        |
 
 Each slice ends with focused checks and an independent review-only agent; accepted
 findings return to that reviewer after correction. Preserve exact money, fresh

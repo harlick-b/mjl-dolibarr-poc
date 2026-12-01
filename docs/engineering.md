@@ -278,8 +278,8 @@ business/account action allowlist; historical authentication/security records re
 authentication events use the separate security logger. Public before/after changes come from named safe audit fields, including
 changed Operation fields and assignment identifiers, never raw audit details. Older events without those facts cannot reconstruct them.
 
-`SessionProvider` shares the actual session `useQuery` result through React context;
-consumers use `useSessionQuery`. Do not copy query data into Context state. Keep
+`UserProvider` shares the actual session `useQuery` result through React context;
+consumers use `useGetUser`. Do not copy query data into Context state. Keep
 reference/options queries at the screen or open form that consumes them instead
 of loading catalogs in a global provider. Enable queries by both active screen
 and required identifiers: a disabled observer can still expose cached data.
@@ -440,8 +440,8 @@ follow from this guide.
 ### Authorization ownership
 
 The access coordinator owns identity freshness and exposes the derived
-`authorization(session)` view from `features/auth/session/authorization.js`. Page guards,
-navigation and workspace destinations use this catalog; unverified/unknown roles
+`authorization(session)` view from `helpers/userRoles.js` through the query-backed
+`context/UserProvider.jsx` and `hooks/useGetUser.js`. Page guards, navigation and workspace destinations use this catalog; unverified/unknown roles
 have no page capabilities. Query remains the session cache, with no second mutable
 permission store. These UI capabilities are presentation checks, not authority.
 

@@ -2,7 +2,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 
 MAX_XOF = 9_223_372_036_854_775_807
 PERCENT_TOTAL = 10_000

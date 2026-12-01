@@ -5,8 +5,6 @@ from fastapi.security import APIKeyCookie
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_virements import (
     ActivityVirementResult,
     cancel_activity_virement,
@@ -35,6 +33,8 @@ from app.serializers.activity_virements import (
     VirementMutationRead,
     VirementSubmit,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}/virement-requests",

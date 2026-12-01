@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.service import validate_draft
 from app.planning.core.task_hierarchy import (
     activity_progress,

@@ -4,17 +4,17 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.partners import create_partner, update_partner
 from app.core.pagination import list_args
 from app.query.partners import list_partners
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partners import (
     PartnerList,
     PartnerRead,
     PartnerUpdate,
     PartnerWrite,
 )
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(

@@ -3,7 +3,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import ReversementDeclaration
 
 

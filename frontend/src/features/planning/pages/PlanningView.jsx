@@ -21,8 +21,8 @@ import { activityStatusClass } from '../lib/activity-status'
 import { Select } from '@/shared/ui/select'
 import { EmptyContent, EmptyTable } from '@/shared/ui/EmptyContent'
 import { Panel } from '@/shared/ui/layout'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import { authorization } from '@/features/auth/session/authorization'
+import useGetUser from '@/hooks/useGetUser'
+import { authorization } from '@/helpers/userRoles'
 import { PageLoading, LoadingPlaceholder } from '@/shared/ui/PageLoading'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -102,7 +102,7 @@ function planningQuery(api, user, key, path, onDenied, read) {
 
 export function PlanningView({ screen }) {
   const params = useParams({ strict: false })
-  const session = useSessionQuery()
+  const session = useGetUser()
   if (session.isPending) return <PlanningLoading screen={screen} />
   if (!authorization(session.data).can('business'))
     return <AccessDeniedState role={session.data?.user?.role} />
@@ -1104,7 +1104,7 @@ function Projects({
   const [creating, setCreating] = useState(false)
   const focusFallback = useRef(null)
   const { api } = useAPI()
-  const session = useSessionQuery()
+  const session = useGetUser()
   const [partnerCursor, setPartnerCursor] = useState('')
   const partnerChoices = useQuery({
     queryKey: [
@@ -1318,7 +1318,7 @@ function PTA({
   const [creatingBrief, setCreatingBrief] = useState(null)
   const editPtaOpener = useRef(null)
   const briefOpener = useRef(null)
-  const reviewer = authorization(useSessionQuery().data).can('ptaManagement')
+  const reviewer = authorization(useGetUser().data).can('ptaManagement')
   if (!context) return <PageLoading title={strings.annualPlan} />
   return (
     <div className="grid gap-6">

@@ -3,8 +3,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_execution import (
     close_activity_execution,
     record_subtask_execution,
@@ -22,6 +20,8 @@ from app.serializers.activity_execution import (
     ExecutionHistoryList,
     ExecutionMutation,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}",

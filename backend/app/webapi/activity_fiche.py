@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_fiche import build_activity_fiche
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}",

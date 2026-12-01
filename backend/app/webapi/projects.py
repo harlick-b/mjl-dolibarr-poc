@@ -4,11 +4,10 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.projects import create_project, update_project
 from app.core.pagination import list_args
 from app.query.projects import list_projects, retrieve_project
+from app.serializers.authentication import ErrorResponse
 from app.serializers.projects import (
     ProjectClose,
     ProjectCreate,
@@ -16,6 +15,7 @@ from app.serializers.projects import (
     ProjectList,
     ProjectRead,
 )
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(

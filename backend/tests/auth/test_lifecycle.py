@@ -10,7 +10,7 @@ from sqlalchemy import event, select, text
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from tests.auth.test_access import PASSWORD, activate, headers
 from tests.auth.test_access import admin as admin_fixture
 
@@ -148,7 +148,7 @@ def test_login_waits_before_rows_against_lifecycle_order(admin, ordinary):
             connection.commit()
             original = auth.engine
             # Bind only this call to the independently checked-out connection.
-            from app.auth.service import AuthService
+            from app.controllers.authentication import AuthService
 
             service = AuthService(original, auth.policy)
             service.engine = connection
@@ -846,7 +846,7 @@ def test_late_otp_delivery_never_restores_authority(
 )
 def test_page_reads_can_overlap_same_session(admin, path):
     from app.auth.models import Context
-    from app.auth.service import digest
+    from app.controllers.authentication import digest
 
     enable(admin)
     auth = admin.app.state.auth

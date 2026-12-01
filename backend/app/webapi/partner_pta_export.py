@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.partner_pta_export import create_partner_pta_export
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_pta_export import PartnerPTAExportInput
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(

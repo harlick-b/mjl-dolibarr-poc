@@ -5,11 +5,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.core.pagination import list_args
 from app.query.pta_activities import list_pta_activities
+from app.serializers.authentication import ErrorResponse
 from app.serializers.pta_activities import PTAActivityList
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/ptas/{identifier}/activities",

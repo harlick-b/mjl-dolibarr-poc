@@ -1,4 +1,23 @@
 export const ApiUrls = Object.freeze({
+  authentication: Object.freeze({
+    session: '/api/v1/auth/session',
+    'invitations/inspect': '/api/v1/auth/invitations/inspect',
+    'invitations/accept': '/api/v1/auth/invitations/accept',
+    'password-reset/requests': '/api/v1/auth/password-reset/requests',
+    'password-reset/inspect': '/api/v1/auth/password-reset/inspect',
+    'password-reset/complete': '/api/v1/auth/password-reset/complete',
+    login: '/api/v1/auth/login',
+    'otp/verify': '/api/v1/auth/otp/verify',
+    'otp/resend': '/api/v1/auth/otp/resend',
+    logout: '/api/v1/auth/logout',
+  }),
+  accountUsers: '/api/v1/access/users',
+  accountUser: (userId) => `/api/v1/access/users/${encodeURIComponent(userId)}`,
+  accountInvitations: '/api/v1/access/invitations',
+  accountInvitationResend: (invitationId) =>
+    `/api/v1/access/invitations/${encodeURIComponent(invitationId)}/resend`,
+  accountInvitationRevoke: (invitationId) =>
+    `/api/v1/access/invitations/${encodeURIComponent(invitationId)}/revoke`,
   activities: '/api/v1/activities',
   activitySubmissions: (activityId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/submissions/`,

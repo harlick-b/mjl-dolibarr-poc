@@ -2,7 +2,7 @@ import { Urls } from '@/data/Urls'
 import { useId, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronUp, UserRound, LogOut, Folder } from 'lucide-react'
-import { authorization, roleLabels } from '../session/authorization'
+import { authorization, roleLabels } from '@/helpers/userRoles'
 import { strings } from '@/locales/fr/AccountMenu'
 import { Button } from '@/shared/ui/button'
 

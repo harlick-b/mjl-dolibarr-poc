@@ -1,12 +1,11 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class ErrorResponse(BaseModel):
-    code: str
-    message: str
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
 BusinessRole = Literal["AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
@@ -20,6 +19,11 @@ Role = Literal[
     "VALIDATEUR_DEFINITIF",
     "PARTENAIRE",
 ]
+
+
+class ErrorResponse(BaseModel):
+    code: str
+    message: str
 
 
 class SessionIdentity(BaseModel):
@@ -70,3 +74,36 @@ class RecoveryRequested(BaseModel):
 
 class PasswordReset(BaseModel):
     state: Literal["password_reset"]
+
+
+class InvitationInput(Input):
+    selector: str = Field(max_length=36)
+    verifier: str = Field(max_length=128)
+
+
+class Acceptance(InvitationInput):
+    password: str = Field(max_length=128)
+    confirmation: str = Field(max_length=128)
+
+
+class Login(Input):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+
+class Code(Input):
+    code: str = Field(max_length=128)
+
+
+class RecoveryRequest(Input):
+    email: str = Field(max_length=254)
+
+
+class RecoveryProof(Input):
+    selector: str = Field(max_length=36)
+    verifier: str = Field(max_length=128)
+
+
+class RecoveryCompletion(RecoveryProof):
+    password: str = Field(max_length=128)
+    confirmation: str = Field(max_length=128)

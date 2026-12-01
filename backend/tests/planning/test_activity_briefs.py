@@ -761,7 +761,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     from sqlalchemy import func, select
     from sqlalchemy.orm import Session
 
-    from app.auth.service import AuthService
+    from app.controllers.authentication import AuthService
     from app.planning.core.models import (
         Activity,
         ActivityAssignment,

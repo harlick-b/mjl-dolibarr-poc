@@ -5,8 +5,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from app.auth.routes import Auth
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityRevision,
@@ -28,6 +27,7 @@ from app.planning.operations.execution import (
     approved_operations,
     execution_facts,
 )
+from app.webapi.authentication import Auth
 
 
 def active_request(

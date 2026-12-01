@@ -4,8 +4,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.security import APIKeyCookie
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_funding import (
     ActivityFundingResult,
     cancel_activity_funding,
@@ -25,6 +23,8 @@ from app.serializers.activity_funding import (
     FundingMutationRead,
     FundingSubmit,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}/funding-requests",

@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { authorization, workspacePath, pageForPath } from './authorization'
+import { authorization, workspacePath, pageForPath } from '@/helpers/userRoles'
 const session = (role) => ({ state: 'verified', user: { id: 'fixture', role } })
 test('Admin starts on Users and does not see Dashboard', () => {
   const policy = authorization(session('ADMIN_PLATEFORME'))

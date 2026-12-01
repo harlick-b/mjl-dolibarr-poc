@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
 from app.planning.core.models import OperationType
 from app.planning.core.service import CONTEXT, clean, locked_mutation, principal
 from app.serializers.task_categories import TaskCategoryWrite, task_category_item

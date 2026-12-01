@@ -2,7 +2,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
 from app.partner_portal.access import partner_principal
 from app.partner_portal.presentation import activity_detail_data
 from app.partner_portal.visibility import visible_activity

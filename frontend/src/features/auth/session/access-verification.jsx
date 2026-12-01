@@ -6,7 +6,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react'
-import { authorization, isKnownRole } from './authorization'
+import { authorization, isKnownRole } from '@/helpers/userRoles'
 import { ApiError } from '@/helpers/RestClient'
 
 const SESSION_KEY = ['auth', 'session']

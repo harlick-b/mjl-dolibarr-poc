@@ -9,7 +9,7 @@ import {
   History,
   Download,
 } from 'lucide-react'
-import { authorization, pageForPath } from '../session/authorization'
+import { authorization, pageForPath } from '@/helpers/userRoles'
 import { NotificationMenu } from '@/features/notifications/NotificationMenu'
 import { AccountMenu } from './AccountMenu'
 import { strings } from '@/locales/fr/Navigation'

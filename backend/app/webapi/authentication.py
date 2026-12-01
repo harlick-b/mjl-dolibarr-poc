@@ -2,22 +2,33 @@ from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.auth.client_address import client_address
-from app.auth.dto import (
+from app.controllers.authentication import (
+    AuthError,
+    AuthService,
+    request_id,
+)
+from app.serializers.authentication import (
+    Acceptance,
     Anonymous,
     ChallengeSent,
+    Code,
     ErrorResponse,
+    Input,
+    InvitationInput,
     Invited,
+    Login,
     PasswordReset,
     PasswordSet,
     Pending,
+    RecoveryCompletion,
+    RecoveryProof,
+    RecoveryRequest,
     RecoveryRequested,
     Verified,
 )
-from app.auth.service import AuthError, AuthService, request_id
 
 router = APIRouter(
     prefix="/api/v1/auth",
@@ -27,43 +38,6 @@ router = APIRouter(
         for status in (400, 401, 403, 409, 422, 429, 503)
     },
 )
-
-
-class Input(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class InvitationInput(Input):
-    selector: str = Field(max_length=36)
-    verifier: str = Field(max_length=128)
-
-
-class Acceptance(InvitationInput):
-    password: str = Field(max_length=128)
-    confirmation: str = Field(max_length=128)
-
-
-class Login(Input):
-    email: str = Field(max_length=254)
-    password: str = Field(max_length=128)
-
-
-class Code(Input):
-    code: str = Field(max_length=128)
-
-
-class RecoveryRequest(Input):
-    email: str = Field(max_length=254)
-
-
-class RecoveryProof(Input):
-    selector: str = Field(max_length=36)
-    verifier: str = Field(max_length=128)
-
-
-class RecoveryCompletion(RecoveryProof):
-    password: str = Field(max_length=128)
-    confirmation: str = Field(max_length=128)
 
 
 def service(request: Request) -> AuthService:

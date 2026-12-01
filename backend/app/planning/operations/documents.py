@@ -7,7 +7,7 @@ from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 
 MAX_BYTES = 20 * 1024 * 1024
 

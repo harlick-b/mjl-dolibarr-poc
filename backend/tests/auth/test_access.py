@@ -769,7 +769,7 @@ def test_upgrade_existing_a1_pending_proof_requires_deliberate_reissue(auth_env)
     from alembic.config import Config
     from sqlalchemy import text
 
-    from app.auth.service import digest
+    from app.controllers.authentication import digest
     from app.core.database import make_engine
 
     config = Config("alembic.ini")

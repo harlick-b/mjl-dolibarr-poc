@@ -6,6 +6,24 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Authentication and account administration standards slice — 2026-12-01
+
+Authentication routes, schemas and transaction logic now use the prescribed
+web-route, serializer and controller owners. Admin account lists use a dedicated
+query owner; invitation and account lifecycle writes use a transaction-owning
+controller. The frontend shares its existing Query session through
+`UserProvider`/`useGetUser`, derives roles in one helper and builds authentication
+and account paths through `ApiUrls`. The access coordinator remains the single
+owner of session verification and transitions.
+
+Business behavior and visible design are unchanged. Access remains Admin-invited
+with password plus mandatory email OTP. Password/recovery proof rules, neutral
+recovery responses, session and pending-OTP revocation, cookie/CSRF protections,
+abuse limits and account eligibility checks remain server-enforced. The existing
+page-based Admin account table is retained; a pagination-contract change was not
+part of this structure slice. Exact focused evidence, broader-run gaps and the
+independent review disposition are recorded in the adoption plan.
+
 ## Internal documents and reports standards slice — 2026-12-01
 
 Internal Activity documents now use dedicated serializer, query, controller and

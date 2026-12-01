@@ -3,8 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Check } from 'lucide-react'
 import useAPI from '@/hooks/useAPI'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import { sessionKey } from '@/features/auth/session/auth'
+import useGetUser from '@/hooks/useGetUser'
+import { sessionKey } from '@/hooks/sessionQuery'
 import { Modal } from '@/shared/ui/BusinessModal'
 import { BusinessForm } from '@/shared/ui/BusinessForm'
 import { Panel } from '@/shared/ui/layout'
@@ -27,7 +27,7 @@ export function ActivityBriefModal({
   onDenied,
 }) {
   const { api } = useAPI()
-  const session = useSessionQuery().data
+  const session = useGetUser().data
   const client = useQueryClient()
   const [base] = useState(context)
   const [name, setName] = useState('')

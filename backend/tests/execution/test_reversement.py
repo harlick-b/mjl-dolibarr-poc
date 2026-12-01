@@ -7,7 +7,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import ReversementDeclaration, VirementConfirmation
 from app.planning.finance.reversement import required_amount
 from tests.auth.test_access import headers

@@ -2,8 +2,8 @@ import { ActivityExplorerFilters } from '@/shared/ui/ActivityExplorerFilters'
 import { strings as filterText } from '@/locales/fr/ListFilters'
 import { EmptyContent } from '@/shared/ui/EmptyContent'
 import { Panel } from '@/shared/ui/layout'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import { authorization } from '@/features/auth/session/authorization'
+import useGetUser from '@/hooks/useGetUser'
+import { authorization } from '@/helpers/userRoles'
 import {
   PageLoading,
   RefreshIndicator,
@@ -338,7 +338,7 @@ export function ExecutionView({
   embedded = false,
   section = 'combined',
 }) {
-  const session = useSessionQuery()
+  const session = useGetUser()
   const params = useParams({ strict: false })
   if (session.isPending) return <ExecutionLoading screen={screen} />
   if (!authorization(session.data).can('business'))

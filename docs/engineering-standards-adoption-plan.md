@@ -9,8 +9,9 @@ Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress, Activity-closure and
 Activity-execution-history, Activity-disbursement, Activity-virement and
 Activity-settlement Step 6 slices, plus the PTA-execution collection and its
-Agent options, Zero-spending and Internal-documents-and-reports are complete.
-The remaining resources stay in Steps 6–7.
+Agent options, Zero-spending, Internal-documents-and-reports and Authentication-
+and-account-administration are complete. The remaining resources stay in Steps
+6–7.
 
 ## Authoritative remaining slice order — 2026-11-30
 
@@ -26,8 +27,8 @@ record that scope change here before implementation.
 | 1     | Settlement completion                     | External-virement confirmation plus Activity-level reversement: current reads, declaration/correction writes, history, canonical routes, frontend callers and adjacent closure verification. | No closure redesign, banking execution, partial reversement or new exception workflow. Complete when both resources and all current consumers use their adopted owners and the existing closure rules still pass. | Complete |
 | 2     | Zero spending                             | Zero-spending submission, declaration detail, review decisions, return/fresh-declaration behavior, history, canonical routes and frontend callers.                                           | Funding is already complete. The established workflow has no cancellation. No change to spending, reviewer eligibility or closure rules.                                                                          | Complete |
 | 3     | Internal documents and reports            | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers.                                                | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule.                                                                                                   | Complete |
-| 4     | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership.                                | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits.                                                                                                      | **Next** |
-| 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | Pending  |
+| 4     | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership.                                | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits.                                                                                                      | Complete |
+| 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | **Next** |
 | 6     | Final ownership and verification          | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review.    | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness.                                                                                 | Pending  |
 
 When a slice is committed, mark it **Complete**, record its evidence in its
@@ -35,6 +36,84 @@ contract section, and change exactly one following row to **Next**; local Git
 history records the corresponding commit. This table is the source of truth for
 what implementation comes next; the historical batch descriptions below explain
 grouping but do not create additional slices.
+
+### Authentication and account administration contract — 2026-12-01
+
+This slice moves session, invitation acceptance, login, mandatory OTP, logout and
+password recovery routes to the `webapi` owner and their inputs and outputs to
+`serializers`. The existing deep authentication controller retains password,
+proof, abuse-limit, cookie/session, transaction and atomic-audit behavior under
+`controllers/authentication.py`. Account list projections now belong to `query`,
+while invitation and lifecycle writes belong to a transaction-owning account
+controller. Account and authentication callers build their paths through
+`ApiUrls`.
+
+The frontend session Query is shared through `context/UserProvider.jsx` and
+`hooks/useGetUser.js`. The provider exposes the existing centralized role
+projection without copying session state; the access coordinator remains the
+sole owner of verification, replacement, expiry and logout transitions. Visible
+design and navigation behavior are unchanged.
+
+MJL keeps the established page-based Admin account table in this structure-only
+slice. Replacing its visible page navigation with a cursor interface would change
+the account-management workflow and is deferred unless separately authorized.
+Invitation-only access, mandatory email OTP, Unicode password rules, neutral
+recovery, proof rotation, independent sessions, revocation, cookie/CSRF checks,
+rate limits and mail timing remain unchanged.
+
+The working-tree candidate is based on `3a03bd42`. Final focused PostgreSQL
+verification passed one adopted route contract and five end-to-end workflow cases
+covering invitation activation, password login, OTP verification, logout,
+invitation administration, recovery without sign-in, role change and account
+deactivation. The frontend auth/account/RestClient selection passed all 92 cases;
+Ruff, mypy, Prettier, ESLint and the production build pass.
+
+Recorded final commands and results:
+
+```bash
+cd backend
+TEST_DATABASE_URL='postgresql+psycopg://mjl:auth_standards_test@127.0.0.1:55441/mjl_test_base' \
+  .venv/bin/pytest -q \
+  tests/webapi/authentication/test_contract.py \
+  tests/auth/test_auth.py::test_full_http_journey_requires_otp_and_revokes_old_session \
+  tests/auth/test_access.py::test_admin_invites_and_lists_ordinary_user \
+  tests/auth/test_access.py::test_resend_revoke_versions_and_late_delivery \
+  tests/auth/test_recovery.py::test_valid_recovery_preserves_identity_and_requires_fresh_login \
+  tests/auth/test_lifecycle.py::test_role_change_and_deactivation_revoke_contexts
+# 6 passed, 1 dependency deprecation warning
+
+.venv/bin/ruff format --check app AppMain tests/webapi/authentication/test_contract.py
+.venv/bin/ruff check app AppMain tests/webapi/authentication/test_contract.py
+.venv/bin/mypy app AppMain
+
+cd ../frontend
+npm run test:unit -- src/helpers/RestClient/rest-client.test.js \
+  src/features/auth/auth.test.jsx \
+  src/features/auth/session/access-verification.test.jsx \
+  src/features/access/access.test.jsx \
+  src/features/auth/session/page-catalog.test.js \
+  src/features/auth/session/navigation.test.js
+# 92 passed
+
+npm run lint -- --quiet
+npm run build
+# passed; build retained the existing large-chunk warning
+```
+
+An earlier broad PostgreSQL selection passed 151 of 157 cases. Two OpenAPI cases
+failed on the pre-existing disbursement attachment media-type description, two
+historical auth migration cases attempted to cross the intentionally irreversible
+reviewer-eligibility migration, and two isolated database setups exceeded their
+statement timeout late in the run. These are recorded as broader-run gaps rather
+than a final pass; the affected auth/account workflows passed the final focused
+rerun.
+
+Independent review first found stale owner names in current guides and HTTP
+request extraction below the web-route boundary. Both were corrected. Re-review
+then caught a changed post-delivery authorization mode; restoring mutation and
+CSRF authorization preserved the original invitation behavior, and the same
+reviewer cleared the correction. A separate requirements reviewer corrected the
+focused-test wording and found no business-rule blocker.
 
 ### Internal documents and reports contract — 2026-12-01
 
@@ -686,7 +765,7 @@ checks and review condition. The baseline inventory is:
 | BE-004   | Planning currently combines Pydantic input/output, scoped queries, projections and mutations in `planning/routes.py` and `core/service.py`. Split read/write serializers, actor-scoped queries and transaction-owning controllers. Keep SQLAlchemy models and database validation appropriate to PostgreSQL. | Reject server-owned input; preserve scoped list/detail/search/export/aggregate reads and atomic audit.                                                                | Partner, Task Category, Project and PTA read splits through Activity Agent options implemented; remaining resources stay in Step 6.                          |
 | BE-005   | FastAPI composition is in `AppMain/asgi.py`; several large routers still mix resources. Aggregate resource routers in `app/webapi/` during their paired slices and keep declared output aligned.                                                                                                             | Update Docker/dev/CLI imports and OpenAPI together. Change each contract only with all consumers.                                                                     | Step 4 composition plus Partner, Task Category, Project and PTA read routing through Activity Agent options implemented; remaining resources stay in Step 6. |
 | BE-006   | Mail/provider adapters and scheduled commands currently live with feature owners. Move external clients to `xlib/` and real background/operational work to `tasks/` without adding queues or retries.                                                                                                        | Preserve one bounded mail attempt and keep network work outside transactions. Mock external work in ordinary tests.                                                   | Step 6 pending.                                                                                                                                              |
-| BE-007   | MJL auth already enforces server credentials, authorization and scoped sessions, but ownership differs from the standard layout. MJL invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                                                                  | Reorganize only after auth flow coverage; preserve revocation, abuse limits, cookies and CSRF.                                                                        | Approved product adaptation; Step 6 migration.                                                                                                               |
+| BE-007   | MJL auth enforces server credentials, authorization and scoped sessions through adopted serializer, controller, query and web-route owners. MJL invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                                                       | Preserve revocation, abuse limits, cookies and CSRF through focused auth-flow coverage.                                                                               | Approved product adaptation; authentication/account slice complete.                                                                                          |
 | BE-008   | Retain PostgreSQL/SQLAlchemy/Alembic, uv/pyproject, Ruff and mypy as explicitly approved. Do not install MongoDB, Beanie or sapx or copy source-project versions.                                                                                                                                            | Verify locked dependencies and existing configured checks; no dependency-wide upgrade.                                                                                | Approved adaptation.                                                                                                                                         |
 | BE-009   | Tests currently use domain folders with shared disposable PostgreSQL fixtures. Move touched endpoint tests to `tests/webapi/<resource>/` and pure logic to `tests/unit/` while preserving isolated real PostgreSQL.                                                                                          | Do not weaken exact status/body/database/authorization assertions or rewrite untouched tests only for uniformity.                                                     | Partner, Task Category, Project and PTA read endpoint tests through Activity Agent options moved; remaining folder migration stays in Step 6.                |
 | FE-001   | Standards and staged adoption are now linked from onboarding. Existing deviations migrate deliberately.                                                                                                                                                                                                      | Do not claim repository-wide compliance from a single pilot.                                                                                                          | Step 2 compliant.                                                                                                                                            |
@@ -697,10 +776,10 @@ checks and review condition. The baseline inventory is:
 | FE-006   | One RestClient/provider/useAPI seam with access-generation protection now uses Axios while preserving the current parsed-body caller contract. RestClient, its provider/context and `useAPI` now have their final standard owners.                                                                           | Verify credentials, CSRF, cancellation, trusted URLs, blobs and expiry before migrating resources. No second generic client.                                          | Step 4 transport and shared ownership complete.                                                                                                              |
 | FE-007   | Current reads and writes return parsed bodies. Migrate deliberately to standard method distinctions and Axios response handling, resource by resource.                                                                                                                                                       | Temporary compatibility must be bounded and removed; never leak credential-bearing Axios errors.                                                                      | Partner, Task Category, Project and PTA Activity Agent option contracts implemented; remaining resources stay in Step 6.                                     |
 | FE-008   | Query keys usually include user/resource/parameters. MJL's documented default is one-minute freshness and five-minute memory retention, with mount refetch; session/proof/blob queries use zero/specialized lifetimes. Treat these as data-specific project overrides.                                       | Preserve access-scope purges, readiness gates, invalidation and stale-response rejection.                                                                             | Approved override; verify per slice.                                                                                                                         |
-| FE-009   | Session Query and the access coordinator already separate credentials, readiness and authorization. Move ownership without changing invitation, OTP, recovery or logout behavior.                                                                                                                            | Test network retry, account replacement, logout failure and late responses before/after the move.                                                                     | Revocation coverage reviewed; ownership move remains Step 6.                                                                                                 |
+| FE-009   | Session Query and the access coordinator separate credentials, readiness and authorization; the Query observer now has the prescribed `UserProvider`/`useGetUser` owners without changing invitation, OTP, recovery or logout behavior.                                                                      | Test network retry, account replacement, logout failure and late responses before/after the move.                                                                     | Authentication/account ownership complete.                                                                                                                   |
 | FE-010   | Retain current npm/Vite/React 19/Query 5/Tailwind 4/Vitest/Playwright toolchain and lockfile. Source-project versions are observations, not downgrade targets.                                                                                                                                               | Keep config and aliases aligned; run configured lint, CSS, unit, browser and build checks as applicable.                                                              | Approved adaptation.                                                                                                                                         |
 | FE-011   | Retain colocated Vitest/Testing Library tests and Playwright journeys instead of migrating to Jest. Tests already use synthetic isolated data. Coherent goals and focused rule/risk checks coexist; wording alone is not a test objective.                                                                   | Test observable refresh/error/scope behavior, not only requests, invalidation calls or internal mocks. Distinguish controlled-browser checks from connected journeys. | Approved adaptation; Activity-submission, financial-return, session-revocation and Partner lifecycle slices complete.                                        |
-| FE-012   | `features/auth/session/authorization.js` centralizes the page catalog, but pages still repeat role strings. Move the pure role helper and expose derived flags through `UserProvider`/`useGetUser` backed by the same session Query.                                                                         | No second permission store; server remains authoritative. Verify unknown roles and session/account changes.                                                           | Steps 4–7 pending.                                                                                                                                           |
+| FE-012   | `helpers/userRoles.js` centralizes the page catalog and `UserProvider`/`useGetUser` exposes its derived flags from the same session Query.                                                                                                                                                                   | No second permission store; server remains authoritative. Verify unknown roles and session/account changes.                                                           | Authentication/account ownership complete.                                                                                                                   |
 | AUTH-001 | Public registration, optional OTP and its password examples conflict with MJL. The approved MJL contract is Admin invitation, mandatory email OTP, Unicode 8–128 password rules and reset without sign-in.                                                                                                   | Preserve complete auth flow and server enforcement; record this as product precedence, not partial compliance.                                                        | Approved product adaptation.                                                                                                                                 |
 
 FE-011 follow-up: the submission UI fixture represents an assigned Agent and

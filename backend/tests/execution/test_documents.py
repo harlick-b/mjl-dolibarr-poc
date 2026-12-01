@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
 from app.planning.operations import documents as document_service
 from tests.auth.test_access import admin as admin

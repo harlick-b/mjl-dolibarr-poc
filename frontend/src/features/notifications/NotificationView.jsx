@@ -1,7 +1,7 @@
 import { formatDate, formatDateTime } from '@/shared/lib/format'
 import { EmptyContent } from '@/shared/ui/EmptyContent'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import { authorization } from '@/features/auth/session/authorization'
+import useGetUser from '@/hooks/useGetUser'
+import { authorization } from '@/helpers/userRoles'
 import { strings } from '@/locales/fr/NotificationView'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -152,7 +152,7 @@ function notificationPresentation(item) {
 }
 
 export function NotificationView({ onSelect }) {
-  const session = useSessionQuery()
+  const session = useGetUser()
   if (session.isPending) return <NotificationLoading />
   if (!authorization(session.data).can('notifications'))
     return <AccessDeniedState role={session.data?.user?.role} />

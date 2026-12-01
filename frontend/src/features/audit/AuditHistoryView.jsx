@@ -9,8 +9,8 @@ import { EmptyContent } from '@/shared/ui/EmptyContent'
 import { Button } from '@/shared/ui/button'
 import { DatePicker } from '@/shared/ui/DatePicker'
 import { Panel } from '@/shared/ui/layout'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import { authorization } from '@/features/auth/session/authorization'
+import useGetUser from '@/hooks/useGetUser'
+import { authorization } from '@/helpers/userRoles'
 import { PageLoading, RefreshIndicator } from '@/shared/ui/PageLoading'
 import { strings } from '@/locales/fr/AuditHistoryView'
 import { useState } from 'react'
@@ -38,7 +38,7 @@ const outcomeLabels = {
 }
 
 export function AuditHistoryView() {
-  const session = useSessionQuery()
+  const session = useGetUser()
   if (session.isPending) return <HistoryLoading />
   if (!authorization(session.data).can('audit'))
     return <AccessDeniedState role={session.data?.user?.role} />

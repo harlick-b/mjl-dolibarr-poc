@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { ApiUrls } from '@/data/ApiUrls'
 
 export class ApiError extends Error {
   constructor(message, { status, code, fields, kind = 'http', retryAt } = {}) {
@@ -244,7 +245,9 @@ export class RestClient {
   }
 
   auth(path, options) {
-    return this.request(`/api/v1/auth/${path}`, {
+    const endpoint = ApiUrls.authentication[path]
+    if (!endpoint) throw new Error(`Unknown authentication endpoint: ${path}`)
+    return this.request(endpoint, {
       ...options,
       access: path === 'session' ? 'session' : 'public',
     })

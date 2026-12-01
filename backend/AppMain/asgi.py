@@ -13,12 +13,10 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.auth.access import router as access_router
 from app.auth.client_address import client_address
 from app.auth.models import Context
 from app.auth.policy import load_policy
-from app.auth.routes import router as auth_router
-from app.auth.service import AuthError, AuthService, digest, request_id
+from app.controllers.authentication import AuthError, AuthService, digest, request_id
 from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
@@ -54,8 +52,6 @@ def create_app(
         redoc_url=None,
     )
     app.include_router(router)
-    app.include_router(auth_router)
-    app.include_router(access_router)
     app.include_router(webapi_router)
     if frontend_directory is not None:
         app.mount(

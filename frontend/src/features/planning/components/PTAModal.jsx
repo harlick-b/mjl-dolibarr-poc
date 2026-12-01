@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import useAPI from '@/hooks/useAPI'
 import { ApiUrls } from '@/data/ApiUrls'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
+import useGetUser from '@/hooks/useGetUser'
 import { ptaContextUrl, usePTAMutation } from '@/hooks/usePTAs'
-import { sessionKey } from '@/features/auth/session/auth'
+import { sessionKey } from '@/hooks/sessionQuery'
 import { Modal } from '@/shared/ui/BusinessModal'
 import { BusinessForm } from '@/shared/ui/BusinessForm'
 import { Panel } from '@/shared/ui/layout'
@@ -28,7 +28,7 @@ export function PTAModal({
   const [pta] = useState(initialPTA)
   const [project] = useState(initialProject)
   const { api } = useAPI()
-  const session = useSessionQuery().data
+  const session = useGetUser().data
   const client = useQueryClient()
   const active = useRef(true)
   useEffect(() => {

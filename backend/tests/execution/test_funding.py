@@ -678,7 +678,7 @@ def test_funding_schema_drift_and_destructive_downgrade_fail_closed(planning):
     from sqlalchemy import text
     from sqlalchemy.exc import DBAPIError
 
-    from app.auth.service import AuthError
+    from app.controllers.authentication import AuthError
 
     activity = increase(planning, approved_execution_activity(planning))
     authorize(planning, activity)

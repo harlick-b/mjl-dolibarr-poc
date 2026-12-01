@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.annual_pta_export import build_annual_pta_export
 from app.core.api_contracts import MUTATION_HEADERS
 from app.planning.reports.annual_report import XLSX_MEDIA_TYPE
 from app.serializers.annual_pta_export import AnnualPTAExport
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/ptas/{identifier}/exports",

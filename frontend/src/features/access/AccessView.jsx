@@ -6,16 +6,13 @@ import { EmptyTable } from '@/shared/ui/EmptyContent'
 import { AdminShell, AdminMain } from '@/shared/ui/layout'
 import { cursorFrom } from '@/shared/lib/pagination'
 import { RetryableError } from '@/shared/ui/RetryableError'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
-import {
-  authorization,
-  roleLabels,
-} from '@/features/auth/session/authorization'
+import useGetUser from '@/hooks/useGetUser'
+import { authorization, roleLabels } from '@/helpers/userRoles'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { LoaderCircle } from 'lucide-react'
-import { sessionKey } from '@/features/auth/session/auth'
+import { sessionKey } from '@/hooks/sessionQuery'
 import useAPI from '@/hooks/useAPI'
 import { strings } from '@/locales/fr/AccessView'
 import { strings as common } from '@/locales/fr/common'
@@ -43,7 +40,7 @@ const states = {
   revoked: 'Révoquée',
 }
 export function AccessView() {
-  const sessionQuery = useSessionQuery()
+  const sessionQuery = useGetUser()
   const access = useAccess()
   const session = access.session ?? sessionQuery.data
   const user = session?.user
@@ -55,7 +52,7 @@ export function AccessView() {
 }
 
 export function AccessGate({ children }) {
-  const session = useSessionQuery()
+  const session = useGetUser()
   const user =
     !session.isError &&
     session.data?.state === 'verified' &&
@@ -91,8 +88,10 @@ function listQuery(api, principal, kind, filters, onDenied) {
     networkMode: 'always',
     queryFn: async ({ signal }) => {
       try {
+        const resource =
+          kind === 'users' ? ApiUrls.accountUsers : ApiUrls.accountInvitations
         const result = await api.request(
-          `/api/v1/access/${kind}?${new URLSearchParams(filters)}`,
+          `${resource}?${new URLSearchParams(filters)}`,
           { signal },
         )
         if (
@@ -159,7 +158,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
     networkMode: 'always',
     meta: { localError: true },
     mutationFn: ({ path, body, signal, method }) =>
-      api.request(`/api/v1/access/${path}`, {
+      api.request(path, {
         body,
         method,
         signal,
@@ -251,10 +250,12 @@ function Accounts({ session, onDenied = () => {}, checking }) {
     }
     const lifecycle = ['role', 'deactivate'].includes(dialog.kind)
     const path = lifecycle
-      ? `users/${dialog.item.id}`
+      ? ApiUrls.accountUser(dialog.item.id)
       : dialog.kind === 'invite'
-        ? 'invitations'
-        : `invitations/${dialog.item.id}/${dialog.kind}`
+        ? ApiUrls.accountInvitations
+        : dialog.kind === 'resend'
+          ? ApiUrls.accountInvitationResend(dialog.item.id)
+          : ApiUrls.accountInvitationRevoke(dialog.item.id)
     const role = data.get('role')
     const body =
       dialog.kind === 'invite'
@@ -713,7 +714,7 @@ function Pagination({ query, page, change, label }) {
 }
 function AccessDialog({ dialog, pending, notice, close, submit }) {
   const { api } = useAPI()
-  const session = useSessionQuery()
+  const session = useGetUser()
   const draftVersion = useRef(null)
   const [partnerCursor, setPartnerCursor] = useState('')
   const [inviteRole, setInviteRole] = useState('AGENT_SAISIE')

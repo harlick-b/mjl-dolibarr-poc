@@ -118,9 +118,10 @@ function AdminOverview({ user }) {
     queryFn: async ({ signal }) => {
       const [active, pending] = await Promise.all(
         ['active', 'pending'].map((state) =>
-          api.request(`/api/v1/access/users?state=${state}&page=1&size=1`, {
-            signal,
-          }),
+          api.request(
+            `${ApiUrls.accountUsers}?${new URLSearchParams({ state, page: 1, size: 1 })}`,
+            { signal },
+          ),
         ),
       )
       return { active: active.total, pending: pending.total }

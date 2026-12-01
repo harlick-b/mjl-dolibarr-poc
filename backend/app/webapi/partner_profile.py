@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.query.partner_profile import retrieve_partner_profile
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_profile import PartnerProfileRead
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/partner-portal/profile",

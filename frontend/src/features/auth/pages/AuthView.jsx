@@ -4,7 +4,7 @@ import { Urls } from '@/data/Urls'
 import { useLogout } from '../session/LogoutProvider'
 import { loginDestination } from '../session/navigation'
 import { Button } from '@/shared/ui/button'
-import { useSessionQuery } from '@/features/auth/session/SessionProvider'
+import useGetUser from '@/hooks/useGetUser'
 import {
   useCallback,
   useEffect,
@@ -21,7 +21,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
-import { sessionKey } from '../session/auth'
+import { sessionKey } from '@/hooks/sessionQuery'
 import useAPI from '@/hooks/useAPI'
 import { strings } from '@/locales/fr/AuthView'
 import { strings as common } from '@/locales/fr/common'
@@ -106,7 +106,7 @@ function AuthPage({ path }) {
   const client = useQueryClient()
   const { api } = useAPI()
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
-  const sessionResult = useSessionQuery()
+  const sessionResult = useGetUser()
   const access = useAccess()
   const verifyAccess = access.verify
   const refetchAccess = useCallback(async () => {

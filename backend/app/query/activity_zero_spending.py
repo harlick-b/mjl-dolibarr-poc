@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ZeroSpendingDeclaration
 from app.planning.core.service import Cursor, get_activity, principal
 from app.planning.finance.zero_spending import exact_declaration, output

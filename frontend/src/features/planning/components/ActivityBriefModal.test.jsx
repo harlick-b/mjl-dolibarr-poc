@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { SessionProvider } from '@/features/auth/session/SessionProvider'
+import UserProvider from '@/context/UserProvider'
 import { RestClientProvider } from '@/context/RestClientProvider'
 import { ActivityBriefModal } from './ActivityBriefModal'
 
@@ -43,7 +43,7 @@ function setup(post, extra = {}) {
   const rendered = render(
     <QueryClientProvider client={client}>
       <RestClientProvider client={api}>
-        <SessionProvider>
+        <UserProvider>
           <ActivityBriefModal
             context={{
               year: 2027,
@@ -54,7 +54,7 @@ function setup(post, extra = {}) {
             onSaved={saved}
             {...extra}
           />
-        </SessionProvider>
+        </UserProvider>
       </RestClientProvider>
     </QueryClientProvider>,
   )

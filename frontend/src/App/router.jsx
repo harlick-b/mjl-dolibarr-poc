@@ -14,12 +14,8 @@ import { Button } from '@/shared/ui/button'
 import { WorkspaceMain, WorkspaceFrame } from '@/shared/ui/layout'
 import { strings } from '@/locales/fr/Router'
 import { strings as common } from '@/locales/fr/common'
-import { SessionProvider } from '@/features/auth/session/SessionProvider'
-import {
-  authorization,
-  workspacePath,
-  pageForPath,
-} from '@/features/auth/session/authorization'
+import UserProvider from '@/context/UserProvider'
+import { authorization, workspacePath, pageForPath } from '@/helpers/userRoles'
 import { ApplicationSidebar } from '@/features/auth/components/ApplicationSidebar'
 import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
 import {
@@ -586,7 +582,7 @@ export function App({ router }) {
         <QueryClientProvider client={router.options.context.queryClient}>
           <AccessProvider coordinator={router.options.context.access}>
             <LogoutProvider>
-              <SessionProvider>
+              <UserProvider>
                 <RouterProvider router={router} />
                 <Toaster
                   position="bottom-center"
@@ -602,7 +598,7 @@ export function App({ router }) {
                     },
                   }}
                 />
-              </SessionProvider>
+              </UserProvider>
             </LogoutProvider>
           </AccessProvider>
         </QueryClientProvider>

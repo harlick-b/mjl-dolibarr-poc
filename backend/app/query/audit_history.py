@@ -9,7 +9,7 @@ from app.audit.filters import filter_scope, history_conditions
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, BUSINESS_ACTIONS, visible_actions
 from app.auth.models import Audit
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.service import BUSINESS_ROLES, Cursor, page_rows, principal
 from app.query.audit_filter_options import visible_audit_condition
 

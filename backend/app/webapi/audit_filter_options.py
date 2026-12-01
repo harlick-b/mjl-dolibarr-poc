@@ -5,12 +5,12 @@ from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.core.pagination import list_args
 from app.planning.core.service import principal
 from app.query.audit_filter_options import FilterKind, filter_options_page
 from app.serializers.audit_filter_options import FilterOptions
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/audit-events/filter-options",

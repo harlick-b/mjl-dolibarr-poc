@@ -1,6 +1,6 @@
 import { businessActionClassName } from '@/shared/ui/button-variants'
 import { Link } from '@tanstack/react-router'
-import { workspacePath } from '../session/authorization'
+import { workspacePath } from '@/helpers/userRoles'
 import { FallbackState } from '@/shared/ui/FallbackState'
 import { strings } from '@/locales/fr/common'
 
