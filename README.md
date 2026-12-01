@@ -341,7 +341,8 @@ configuration and backup directory per VM:
 ```bash
 sudo install -d -o root -g root -m 755 /usr/local/libexec/mjl
 sudo install -o root -g root -m 755 /opt/mjl/scripts/vm-backup.sh \
-  /opt/mjl/scripts/vm-restore.sh /usr/local/libexec/mjl/
+  /opt/mjl/scripts/vm-restore.sh \
+  /opt/mjl/scripts/vm-backup-monitor.py /usr/local/libexec/mjl/
 sudo install -o root -g root -m 644 /opt/mjl/compose.vm.yaml \
   /usr/local/libexec/mjl/compose.vm.yaml
 sudo install -d -m 700 /etc/mjl /var/backups/mjl-production
@@ -387,8 +388,66 @@ The timer runs daily at 02:00 in the VM's configured time zone and catches up
 after downtime. This meets the accepted maximum 24-hour data-loss window only
 while daily runs succeed. A run that exceeds four hours is stopped and counts as
 a failed backup. Check `systemctl status mjl-vm-backup.service` and
-`journalctl -u mjl-vm-backup.service`; automated failure alerting remains part of
-the later monitoring slice.
+`journalctl -u mjl-vm-backup.service`; automated failure alerting uses the
+monitoring setup below.
+
+### Monitor backups and send email alerts
+
+The backup monitor checks every 15 minutes. It reports a failed backup service,
+no complete backup, a backup older than 24 hours, a future-dated backup and backup
+storage below the configured free-space threshold. It sends one email when a
+problem begins, one reminder after each 24 hours while the same problem remains,
+and one recovery email when all checks become healthy. A failed email attempt is
+retried on the next check.
+
+Install the private monitor configuration, then fill in the client's mail server,
+sender and recipient values. `security` must be `starttls` or `tls`; username and
+password are optional but must be supplied together. Leave `ca_file` empty to use
+the VM's normal trusted certificate authorities:
+
+```bash
+sudo install -o root -g root -m 600 \
+  deploy/vm/vm-backup-monitor.conf.example \
+  /etc/mjl/vm-backup-monitor.conf
+sudo editor /etc/mjl/vm-backup-monitor.conf
+```
+
+Check the local status before enabling email alerts:
+
+```bash
+sudo /usr/local/libexec/mjl/vm-backup-monitor.py \
+  --config /etc/mjl/vm-backup-monitor.conf \
+  --status
+```
+
+The command shows the environment, last backup-service result, newest complete
+backup age, free disk percentage and whether email is configured. It sends no
+email in status mode. Missing mail values are reported as `Email alerts: not
+configured` and return a configuration error, so do not enable the timer until
+all client-provided values are present and the status is understood.
+
+Install and enable the monitor only after that check:
+
+```bash
+sudo install -m 644 deploy/vm/systemd/mjl-vm-backup-monitor.service \
+  /etc/systemd/system/mjl-vm-backup-monitor.service
+sudo install -m 644 deploy/vm/systemd/mjl-vm-backup-monitor.timer \
+  /etc/systemd/system/mjl-vm-backup-monitor.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now mjl-vm-backup-monitor.timer
+systemctl list-timers mjl-vm-backup-monitor.timer
+```
+
+Inspect `systemctl status mjl-vm-backup-monitor.service` and
+`journalctl -u mjl-vm-backup-monitor.service` after the first run. The monitor
+state is root-only under `/var/lib/mjl-backup-monitor`; deleting it causes the
+current problem to be reported as new. Email bodies contain only the VM
+environment, operational problem and suggested response, never application data
+or uploaded files.
+
+This monitor runs inside the VM. It cannot send an email if the whole VM, its
+network or its mail route is unavailable. The client's external monitoring and
+incident owner remain required for that case.
 
 Restore into a new empty database, never over the running source database. First
 create a clearly named empty target through the exact environment's Compose

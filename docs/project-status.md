@@ -3785,3 +3785,43 @@ remaining blocking or medium finding. The reviewer could not access Docker or
 install systemd, so live PostgreSQL and installed-layout evidence remains
 implementer evidence; ShellCheck was unavailable and host unit verification was
 inconclusive in the sandbox.
+
+### VM backup monitoring — 2026-12-01
+
+The VM package now has a root-operated backup health monitor scheduled every 15
+minutes. It reports the actual backup service result, missing complete recovery
+points, recovery points older than 24 hours, future-dated recovery points and
+backup storage below the configured free-space threshold. A local status mode
+performs the same checks without sending email or changing alert state.
+
+The monitor uses client-supplied encrypted SMTP settings from a separate
+root-private file. It sends one problem email, one reminder per 24 hours while the
+same problem remains and one recovery email. Suppression state is written
+atomically only after successful mail delivery, so failed delivery is retried at
+the next 15-minute check. Messages identify only the VM environment, operational
+problem and response; they contain no application records or uploaded files.
+
+Focused checks cover healthy, failed, missing, stale, future-dated and low-space
+states; private and canonical configuration/state paths; status without email;
+initial alert, suppression, reminder, recovery and failed-delivery retry; both TLS
+modes; and delivery to a disposable encrypted local SMTP receiver. Static checks
+cover the installed root-owned command, protected state directory, two-minute
+timeout, service hardening and persistent 15-minute calendar. All 17 focused
+Python tests and all six VM backup, restore and package shell tests passed. Python
+compilation, shell syntax, Ruff lint and formatting, timer-calendar, diff-format
+and staging-boundary checks also passed.
+
+Independent review found that the initial candidate rounded backup age down and
+could delay the stale alert until about 25 hours. The candidate now compares the
+exact elapsed time and tests the 24-hour-and-one-minute boundary. The reviewers
+found no remaining blocking or medium issue; their low-severity Python formatting
+finding was corrected and the affected checks rerun. Testing with the client's
+real mail service and installed VM systemd units remains external. Host-level
+systemd verification was inconclusive in the development sandbox because the
+command is not installed at its final VM path and host systemd access is
+restricted.
+
+The client must still provide the real mail server, sender, recipient and optional
+credentials, then verify delivery from each client VM. Monitoring on the same VM
+cannot report loss of that VM, its network or its mail route; external monitoring
+and a named incident owner remain required.

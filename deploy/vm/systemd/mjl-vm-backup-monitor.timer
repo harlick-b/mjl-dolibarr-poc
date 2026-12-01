@@ -1,0 +1,11 @@
+[Unit]
+Description=Check MJL PostgreSQL backup health every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+AccuracySec=1min
+Unit=mjl-vm-backup-monitor.service
+
+[Install]
+WantedBy=timers.target

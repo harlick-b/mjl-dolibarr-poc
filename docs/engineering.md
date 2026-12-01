@@ -185,6 +185,12 @@ commands serialize through one backup-directory lock and remain explicit operato
 or systemd actions; application startup never creates, deletes or restores a
 backup. Systemd executes a root-owned operational copy rather than a writable
 source checkout, and backup paths must already exist in canonical private form.
+`scripts/vm-backup-monitor.py` checks those recovery points and the backup systemd
+result every 15 minutes. It keeps only bounded root-private delivery state, uses
+encrypted SMTP settings from a separate private operator file and sends one alert,
+daily reminders and one recovery notice. Its status mode performs the same checks
+without sending or changing alert state. Application startup and runtime remain
+independent from this host continuity monitor.
 
 Keep generic Uvicorn proxy-header trust disabled. Render staging derives abuse-
 limit client addresses only from a syntactically valid `CF-Connecting-IP` paired
