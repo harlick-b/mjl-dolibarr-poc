@@ -887,7 +887,7 @@ test('shows an active realization correction to a read-only reviewer', async () 
     expect.any(Object),
   )
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/zero-spending-declarations',
+    '/api/v1/activities/activity-1/zero-spending-declarations/',
     expect.any(Object),
   )
   expect(screen.getAllByText('En correction').length).toBeGreaterThan(0)
@@ -1841,7 +1841,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
         ),
       )
     if (
-      path.endsWith('/zero-spending-declarations') &&
+      path.endsWith('/zero-spending-declarations/') &&
       options.method === 'POST'
     ) {
       submissionAttempts += 1
@@ -1882,7 +1882,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
         ),
       )
     }
-    if (path.endsWith('/zero-spending-declarations'))
+    if (path.endsWith('/zero-spending-declarations/'))
       return Promise.resolve(new Response(JSON.stringify(declarations)))
     if (path.endsWith('/activities/activity-1/execution/'))
       return Promise.resolve(new Response(JSON.stringify(current)))
@@ -1947,7 +1947,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   )
   expect(fetch).toHaveBeenCalledWith(
-    '/api/v1/activities/activity-1/zero-spending-declarations',
+    '/api/v1/activities/activity-1/zero-spending-declarations/',
     expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({
@@ -2054,7 +2054,7 @@ test.each([
             }),
           ),
         )
-      if (path.endsWith('/zero-spending-declarations/zero-1/decisions')) {
+      if (path.endsWith('/zero-spending-declarations/zero-1/decisions/')) {
         declaration = {
           ...declaration,
           state: decision === 'approve' ? 'approved' : 'prevalidated',
@@ -2067,7 +2067,7 @@ test.each([
         }
         return Promise.resolve(new Response(JSON.stringify(declaration)))
       }
-      if (path.endsWith('/zero-spending-declarations'))
+      if (path.endsWith('/zero-spending-declarations/'))
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -2137,7 +2137,7 @@ test.each([
       )
     }
     expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/activities/activity-1/zero-spending-declarations/zero-1/decisions',
+      '/api/v1/activities/activity-1/zero-spending-declarations/zero-1/decisions/',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -2220,7 +2220,7 @@ test('historical zero-spending page points to the active declaration', async () 
           }),
         ),
       )
-    if (path.includes('/zero-spending-declarations?cursor=older'))
+    if (path.includes('/zero-spending-declarations/?cursor=older'))
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -2229,13 +2229,13 @@ test('historical zero-spending page points to the active declaration', async () 
             data: [returned],
             next: null,
             previous:
-              '/api/v1/activities/activity-1/zero-spending-declarations?cursor=newer',
+              '/api/v1/activities/activity-1/zero-spending-declarations/?cursor=newer',
           }),
         ),
       )
     if (
-      path.endsWith('/zero-spending-declarations') ||
-      path.includes('/zero-spending-declarations?cursor=newer')
+      path.endsWith('/zero-spending-declarations/') ||
+      path.includes('/zero-spending-declarations/?cursor=newer')
     )
       return Promise.resolve(
         new Response(
@@ -2243,7 +2243,7 @@ test('historical zero-spending page points to the active declaration', async () 
             object: 'list',
             count: 2,
             data: [active, returned],
-            next: '/api/v1/activities/activity-1/zero-spending-declarations?cursor=older',
+            next: '/api/v1/activities/activity-1/zero-spending-declarations/?cursor=older',
             previous: null,
           }),
         ),
@@ -2500,7 +2500,7 @@ test.each([
               approved_revision_id: current.approved_revision_id,
             }),
           )
-        if (path.endsWith('/zero-spending-declarations'))
+        if (path.endsWith('/zero-spending-declarations/'))
           return new Response(
             JSON.stringify({ ...emptyList, count: 1, data: [declaration] }),
           )

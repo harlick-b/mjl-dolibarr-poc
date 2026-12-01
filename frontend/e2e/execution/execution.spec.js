@@ -90,7 +90,7 @@ test('PTA-7A Agent submits the zero-spending path without payment controls', asy
         },
       })
     if (
-      path.endsWith('/zero-spending-declarations') &&
+      path.endsWith('/zero-spending-declarations/') &&
       request.method() === 'POST'
     ) {
       mutations += 1
@@ -117,7 +117,7 @@ test('PTA-7A Agent submits the zero-spending path without payment controls', asy
         json: { ...declarations.data[0], activity_version: 8 },
       })
     }
-    if (path.endsWith('/zero-spending-declarations'))
+    if (path.endsWith('/zero-spending-declarations/'))
       return route.fulfill({ json: declarations })
     if (path.endsWith('/activities/activity-zero/execution'))
       return route.fulfill({ json: detail })
@@ -131,7 +131,7 @@ test('PTA-7A Agent submits the zero-spending path without payment controls', asy
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
-        '/zero-spending-declarations',
+        '/zero-spending-declarations/',
       )
     )
       return route.fulfill({ json: emptyCollection })
@@ -273,7 +273,7 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
-        '/zero-spending-declarations',
+        '/zero-spending-declarations/',
       )
     )
       return route.fulfill({ json: emptyCollection })
@@ -449,7 +449,7 @@ test('PTA-3A start, spending, completion and correction browser journey', async 
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
-        '/zero-spending-declarations',
+        '/zero-spending-declarations/',
       )
     )
       return route.fulfill({ json: emptyCollection })
@@ -623,7 +623,7 @@ test('reviewer sees pause, resume and paginated history without mutation control
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
-        '/zero-spending-declarations',
+        '/zero-spending-declarations/',
       )
     )
       return route.fulfill({ json: emptyCollection })
@@ -1336,7 +1336,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
-        '/zero-spending-declarations',
+        '/zero-spending-declarations/',
       )
     )
       return route.fulfill({ json: emptyCollection })

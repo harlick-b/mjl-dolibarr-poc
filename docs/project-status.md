@@ -1,10 +1,35 @@
 # Project status
 
-Updated 2026-11-30. MJL is under development; implemented does not mean accepted
+Updated 2026-12-01. MJL is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## Activity zero-spending standards slice — 2026-12-01
+
+Assigned Agents now submit reasoned zero-spending declarations through canonical
+trailing-slash resources. Supervisors and final Validators use the same resource
+family for the established two-stage review, while authorized users retain
+canonical declaration detail and complete cursor-paged history. Inputs, outputs, transaction work and
+actor-scoped reads now have dedicated serializer, controller, query and route
+owners. The Execution page builds the affected paths through `ApiUrls`.
+
+Business behavior and visible design are unchanged. Every approved operation
+must be complete with an explicit zero spend; the two reviewers remain distinct
+and excluded contributors cannot review. A returned declaration stays terminal
+in history and allows a fresh declaration. There is no cancellation. Audit,
+notifications, locking, assignment checks and exact approved-revision evidence
+remain atomic and server-enforced.
+
+The slice also restores the existing database closure rule for an approved zero
+declaration. A later cumulative-finance migration had accidentally replaced that
+branch, so the API reported the Activity as closable while PostgreSQL rejected
+it. The new migration restores that branch for the exact approved revision and
+keeps the positive-spending settlement checks unchanged. Focused workflow,
+concurrency, rollback, migration, database-integrity and annual-export checks
+pass. Exact evidence and the independent review result are recorded in the
+adoption plan.
 
 ## Activity settlement standards slice — 2026-11-30
 

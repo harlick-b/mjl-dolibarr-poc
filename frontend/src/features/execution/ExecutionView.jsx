@@ -439,7 +439,7 @@ function ExecutionWorkspace({
         financeSection ? cursors.zeroSpending : undefined,
       ],
       cursorPath(
-        `/activities/${params.activityId}/zero-spending-declarations`,
+        ApiUrls.activityZeroSpending(params.activityId),
         financeSection ? cursors.zeroSpending : undefined,
       ),
       onDenied,
@@ -692,7 +692,8 @@ function ExecutionWorkspace({
       setError(
         problem.code === 'activity_assignment_required'
           ? strings.assignmentRequired
-          : variables.path === '/zero-spending-declarations' &&
+          : variables.path ===
+                ApiUrls.activityZeroSpending(params.activityId) &&
               problem.status === 422
             ? strings.zeroSpendingRejected
             : problem.message,
@@ -928,7 +929,7 @@ function ExecutionWorkspace({
           moveCursor(
             'zeroSpending',
             link,
-            `/activities/${params.activityId}/zero-spending-declarations`,
+            cursorResourcePath(ApiUrls.activityZeroSpending(params.activityId)),
           )
         }
         onReversementPage={(link) =>
@@ -2147,10 +2148,13 @@ function ZeroSpendingSection({
               <Button
                 disabled={pending || !navigator.onLine}
                 onClick={() =>
-                  submit(`/zero-spending-declarations/${active.id}/decisions`, {
-                    expected_version: version,
-                    decision: 'prevalidate',
-                  })
+                  submit(
+                    ApiUrls.activityZeroSpendingDecisions(detail.id, active.id),
+                    {
+                      expected_version: version,
+                      decision: 'prevalidate',
+                    },
+                  )
                 }
               >
                 Prévalider
@@ -2160,10 +2164,13 @@ function ZeroSpendingSection({
               <Button
                 disabled={pending || !navigator.onLine}
                 onClick={() =>
-                  submit(`/zero-spending-declarations/${active.id}/decisions`, {
-                    expected_version: version,
-                    decision: 'approve',
-                  })
+                  submit(
+                    ApiUrls.activityZeroSpendingDecisions(detail.id, active.id),
+                    {
+                      expected_version: version,
+                      decision: 'approve',
+                    },
+                  )
                 }
               >
                 Valider
@@ -2178,7 +2185,7 @@ function ZeroSpendingSection({
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
                 return submit(
-                  `/zero-spending-declarations/${active.id}/decisions`,
+                  ApiUrls.activityZeroSpendingDecisions(detail.id, active.id),
                   {
                     expected_version: draftBasis.current?.version ?? version,
                     decision: 'return',
@@ -2210,7 +2217,7 @@ function ZeroSpendingSection({
           onSubmit={(event) => {
             event.preventDefault()
             const data = new FormData(event.currentTarget)
-            return submit('/zero-spending-declarations', {
+            return submit(ApiUrls.activityZeroSpending(detail.id), {
               expected_version: draftBasis.current?.version ?? detail.version,
               expected_approved_revision_id:
                 draftBasis.current?.approvedRevisionId ??

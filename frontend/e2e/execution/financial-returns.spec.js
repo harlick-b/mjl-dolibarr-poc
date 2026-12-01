@@ -287,7 +287,7 @@ for (const kind of ['disbursement', 'virement']) {
       if (
         [
           '/api/v1/activities/activity-1/funding-requests',
-          '/api/v1/activities/activity-1/zero-spending-declarations',
+          '/api/v1/activities/activity-1/zero-spending-declarations/',
           ...(kind === 'disbursement'
             ? ['/api/v1/activities/activity-1/virement-requests']
             : []),

@@ -34,9 +34,15 @@ from tests.planning.test_planning import (
 
 
 def finish_activity(
-    clients, amounts=(100_000, 200_000), actor="agent", allocations=None
+    clients,
+    amounts=(100_000, 200_000),
+    actor="agent",
+    allocations=None,
+    weights=None,
 ):
-    activity = approved_execution_activity(clients, allocations=allocations)
+    activity = approved_execution_activity(
+        clients, allocations=allocations, weights=weights
+    )
     detail = (
         clients["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )

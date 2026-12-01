@@ -157,7 +157,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0041_reviewer_finance"]:
+        if revisions != ["0042_zero_spending_closure"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "ownership_context_singleton",
@@ -324,7 +324,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "71e84530457b994a464ec6e0be4f6db821c27b73152f87c8a5ae511dc1c1dbec"
+            "b1ced5801ad4b7bc3c16b2cd6a118915fd906752c76d72ab5a9c838c2222263d"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:

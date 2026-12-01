@@ -167,6 +167,10 @@ implementation boundaries; [README](../README.md) owns setup.
   predecessor evidence. Hash-based schema guards need canonical predecessor
   definitions restored on downgrade; identify columns by stable names, not
   physical positions left behind by drop/re-add.
+- When a migration replaces a shared trigger function, preserve every established
+  business branch in that function. Recheck the adjacent workflows at the database
+  boundary; an API projection can say an action is allowed while the replacement
+  trigger silently rejects it.
 - Cursor APIs need page-owned pagination state and independent cursors for each
   list or detail history. Browser URLs keep applied filters and deliberate
   shareable views, never opaque cursors. Bounded reference lists must expose

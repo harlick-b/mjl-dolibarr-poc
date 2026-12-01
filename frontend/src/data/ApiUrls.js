@@ -72,6 +72,10 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/reversement/corrections/`,
   activityReversementHistory: (activityId, requestId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/reversement/history/`,
+  activityZeroSpending: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/`,
+  activityZeroSpendingDecisions: (activityId, declarationId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/${encodeURIComponent(declarationId)}/decisions/`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>

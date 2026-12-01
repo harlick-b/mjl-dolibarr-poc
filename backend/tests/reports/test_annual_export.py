@@ -55,7 +55,7 @@ def approve_zero_and_close(clients):
     activity = finish_activity(clients, amounts=(0, 0))
     submitted = post(
         clients["agent"],
-        f"/api/v1/activities/{activity['id']}/zero-spending-declarations",
+        f"/api/v1/activities/{activity['id']}/zero-spending-declarations/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -65,7 +65,7 @@ def approve_zero_and_close(clients):
     prevalidated = post(
         clients["supervisor"],
         f"/api/v1/activities/{activity['id']}/zero-spending-declarations/"
-        f"{submitted['id']}/decisions",
+        f"{submitted['id']}/decisions/",
         {
             "expected_version": submitted["activity_version"],
             "decision": "prevalidate",
@@ -74,7 +74,7 @@ def approve_zero_and_close(clients):
     approved = post(
         clients["validator"],
         f"/api/v1/activities/{activity['id']}/zero-spending-declarations/"
-        f"{submitted['id']}/decisions",
+        f"{submitted['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",

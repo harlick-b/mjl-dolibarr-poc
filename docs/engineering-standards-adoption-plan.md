@@ -9,7 +9,8 @@ Activity-submission, Activity-review-decision, Activity-planning-lifecycle and
 Activity-execution-detail, Activity-execution-progress, Activity-closure and
 Activity-execution-history, Activity-disbursement, Activity-virement and
 Activity-settlement Step 6 slices, plus the PTA-execution collection and its
-Agent options, are complete. The remaining resources stay in Steps 6–7.
+Agent options and Zero-spending are complete. The remaining resources stay in
+Steps 6–7.
 
 ## Authoritative remaining slice order — 2026-11-30
 
@@ -23,8 +24,8 @@ record that scope change here before implementation.
 | Order | Slice | Included work | Excluded work / completion boundary | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Settlement completion | External-virement confirmation plus Activity-level reversement: current reads, declaration/correction writes, history, canonical routes, frontend callers and adjacent closure verification. | No closure redesign, banking execution, partial reversement or new exception workflow. Complete when both resources and all current consumers use their adopted owners and the existing closure rules still pass. | Complete |
-| 2 | Zero spending | Zero-spending submission, review decisions, return/correction behavior, history, applicable cancellation, canonical routes and frontend callers. | Funding is already complete. No change to spending, reviewer eligibility or closure rules. | **Next** |
-| 3 | Internal documents and reports | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers. | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule. | Pending |
+| 2 | Zero spending | Zero-spending submission, declaration detail, review decisions, return/fresh-declaration behavior, history, canonical routes and frontend callers. | Funding is already complete. The established workflow has no cancellation. No change to spending, reviewer eligibility or closure rules. | Complete |
+| 3 | Internal documents and reports | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers. | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule. | **Next** |
 | 4 | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership. | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits. | Pending |
 | 5 | Providers and operational commands | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers. | No queue, automatic retry, webhook, provider change or production operation. | Pending |
 | 6 | Final ownership and verification | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review. | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness. | Pending |
@@ -34,6 +35,121 @@ contract section, and change exactly one following row to **Next**; local Git
 history records the corresponding commit. This table is the source of truth for
 what implementation comes next; the historical batch descriptions below explain
 grouping but do not create additional slices.
+
+### Activity zero-spending contract — 2026-12-01
+
+This slice moves zero-spending submission, declaration detail, review decisions and cursor history
+to dedicated serializers, a transaction controller, an actor-scoped query and a
+canonical trailing-slash route family. The Execution page builds collection and
+decision paths through `ApiUrls`. Creation and decision responses identify the
+canonical declaration in `Location`, and cursor links retain the canonical
+collection path.
+
+The existing business behavior is unchanged. Only the assigned Agent can submit
+a reasoned declaration after every approved operation is complete with an
+explicit zero spend. A distinct Supervisor prevalidates and a distinct Validator
+approves. Either reviewer may return the declaration; the returned declaration
+remains in history and permits a fresh declaration. There is no cancellation.
+Current-revision checks, reviewer exclusions, financial freezes, exact evidence,
+locking, audit and notifications remain in force. The visible design is
+unchanged.
+
+Focused verification exposed a database regression introduced when migration
+`0040_financial_request_details` replaced the shared Activity-closure trigger:
+the API projected an approved zero declaration as closable, but PostgreSQL still
+rejected every zero closure. Migration `0042_zero_spending_closure` restores the
+already-established zero branch for the exact approved revision while retaining
+the cumulative positive-spending settlement checks. Its downgrade restores the
+immediately preceding positive-only trigger. This is required compatibility for
+the existing zero-spending workflow, not a new closure rule.
+
+The final PostgreSQL selection passed 15 of 16 cases before a test-only doubled
+slash in its OpenAPI lookup was corrected; all submission, return, fresh
+declaration, role isolation, reviewer exclusion, concurrent write, audit
+rollback, closure race, migration round-trip and annual-export cases passed in
+that run. The corrected OpenAPI check and four remaining database-integrity cases
+then passed. A stale destructive-downgrade assertion was aligned with the newer
+irreversible reviewer-eligibility boundary and passed separately while verifying
+that the schema head and declaration remained intact. Backend Ruff, formatting
+and mypy passed. Seven focused Execution-page zero-spending checks, Prettier,
+ESLint and the production build passed. The complete 56-test Execution file
+passed 55 cases; its unrelated reversement calendar test still searches October
+2026 while the current-date calendar opens December 2026. The internal Fiche
+wording assertion for validated zero spending remains an input to the next
+Internal documents and reports slice.
+
+Recorded commands and results for the reviewed candidate:
+
+```bash
+cd backend
+.venv/bin/pytest -q tests/webapi/activity_zero_spending/test_contract.py
+# 1 passed
+
+TEST_DATABASE_URL='postgresql+psycopg://mjl:zero_spending_test@127.0.0.1:55439/mjl_test_base' \
+  .venv/bin/pytest -q \
+  tests/webapi/activity_zero_spending/test_contract.py \
+  tests/execution/test_zero_spending.py::test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes \
+  tests/execution/test_zero_spending.py::test_zero_declaration_rejects_nonzero_and_stale_inputs \
+  tests/execution/test_zero_spending.py::test_return_releases_correction_and_preserves_history \
+  tests/execution/test_zero_spending.py::test_validator_return_commits_and_allows_fresh_declaration \
+  tests/execution/test_zero_spending.py::test_review_is_role_guarded \
+  tests/execution/test_zero_spending.py::test_contributor_supervisor_is_excluded_from_review \
+  tests/execution/test_zero_spending.py::test_declaration_and_execution_correction_serialize \
+  tests/execution/test_zero_spending.py::test_audit_failure_rolls_back_zero_declaration \
+  tests/execution/test_zero_spending.py::test_decision_audit_failure_rolls_back_decision_and_state \
+  tests/execution/test_zero_spending.py::test_final_decision_and_closure_serialize \
+  tests/execution/test_zero_spending.py::test_zero_spending_openapi_exposes_only_list_submit_and_decisions \
+  tests/execution/test_zero_spending.py::test_zero_spending_closure_migration_round_trip_when_empty \
+  tests/reports/test_annual_export.py::test_current_pta_csv_distinguishes_unfinished_and_validated_zero
+# 15 passed; 1 test-only OpenAPI path assertion failed, then was corrected
+
+TEST_DATABASE_URL='postgresql+psycopg://mjl:zero_spending_test@127.0.0.1:55439/mjl_test_base' \
+  .venv/bin/pytest -q \
+  tests/execution/test_zero_spending.py::test_zero_spending_openapi_exposes_only_list_submit_and_decisions \
+  tests/execution/test_zero_spending.py::test_unexpected_zero_spending_schema_fails_closed \
+  tests/execution/test_zero_spending.py::test_database_rejects_duplicated_operation_snapshot \
+  tests/execution/test_zero_spending.py::test_database_rejects_missing_explicit_zero_facts
+# 5 passed
+
+TEST_DATABASE_URL='postgresql+psycopg://mjl:zero_spending_test@127.0.0.1:55439/mjl_test_base' \
+  .venv/bin/pytest -q \
+  tests/execution/test_zero_spending.py::test_used_zero_spending_data_survives_blocked_downgrade
+# 1 passed, 1 existing Starlette/httpx deprecation warning
+
+# Review correction: the advertised declaration Location now resolves.
+TEST_DATABASE_URL='postgresql+psycopg://mjl:zero_spending_test@127.0.0.1:55439/mjl_test_base' \
+  .venv/bin/pytest -q \
+  tests/execution/test_zero_spending.py::test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes \
+  tests/execution/test_zero_spending.py::test_zero_spending_openapi_exposes_canonical_resources
+# 2 passed, 1 existing Starlette/httpx deprecation warning
+
+.venv/bin/ruff format --check AppMain/asgi.py app migrations/versions/0042_zero_spending_closure.py tests/webapi/activity_zero_spending tests/execution/test_zero_spending.py
+.venv/bin/ruff check AppMain/asgi.py app migrations/versions/0042_zero_spending_closure.py tests/webapi/activity_zero_spending tests/execution/test_zero_spending.py
+.venv/bin/mypy app
+# Ruff passed; mypy passed in 175 source files
+
+cd ../frontend
+npm run test:unit -- --run src/features/execution/execution.test.jsx -t "zero-spending|zero reversement"
+# 7 passed, 49 skipped
+npx prettier --check src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx e2e/execution/execution.spec.js e2e/execution/financial-returns.spec.js
+npx eslint src/data/ApiUrls.js src/features/execution/ExecutionView.jsx src/features/execution/execution.test.jsx e2e/execution/execution.spec.js e2e/execution/financial-returns.spec.js
+npm run build
+# Formatting, lint and build passed; build retained the existing large-chunk warning
+
+npm run test:unit -- --run src/features/execution/execution.test.jsx
+# 55 passed; 1 unrelated current-date reversement calendar assertion failed
+```
+
+Independent specification review found no business-rule defect and cleared the
+evidence finding after the command record was added. Independent standards
+review initially found that mutation `Location` headers named a declaration URL
+without a matching read route and that exact evidence was missing. The candidate
+added the actor-scoped detail read, followed the returned `Location` in the main
+workflow test, documented exact commands and renamed the expanded OpenAPI test.
+The same reviewer cleared both substantive findings after reinspection. Its only
+remaining non-blocking gap is direct real-database multi-page, reverse and bound
+coverage for the moved cursor query; shared cursor validation and unchanged moved
+query logic remain the current evidence boundary.
 
 ### Activity settlement completion contract — 2026-11-30
 
