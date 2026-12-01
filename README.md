@@ -243,12 +243,13 @@ Free Render services sleep and share the workspace's monthly free-instance hours
 free Supabase projects can pause and have no automatic backups. Those limits make
 this staging package unsuitable for production or important data.
 
-## Verify the VM deployment scaffold
+## Rehearse authenticated VM deployment
 
 `compose.vm.yaml` packages the immutable Vite build behind Nginx, FastAPI and a
 self-hosted PostgreSQL 17 database. It is an infrastructure scaffold for the
-proposed preproduction and production VMs. Authentication is deliberately off,
-Nginx binds HTTPS to host loopback, and the stack may contain only disposable
+proposed preproduction and production VMs. Its `vm` authentication mode reuses
+the existing invitation, password, email-code, session and password-reset flows.
+Nginx binds HTTPS to host loopback, and the rehearsal may contain only disposable
 data. It does not authorize public ingress, sensitive data or production use.
 
 Create a private local configuration and a disposable certificate:
@@ -265,20 +266,34 @@ chmod 600 .local/vm-scaffold/tls.key
 ```
 
 Set absolute certificate paths and a generated PostgreSQL password in the private
-environment file. Use a unique Compose project name for every VM; this separates
-its containers, network and PostgreSQL volume. For example, use
-`mjl-vm-preprod` and `mjl-vm-prod` only when those environments are later approved.
-For local scaffold verification:
+environment file. Generate `MJL_AUTH_KEY` with `openssl rand -hex 32`, and keep
+`APP_BASE_URL` equal to the exact HTTPS address and port used in the browser.
+The example enables only `vm-rehearsal`, requires the exact
+`disposable-rehearsal-only` acknowledgment and captures mail inside the backend
+container. Do not use that mailbox for preproduction or production.
+
+Use a unique Compose project name for every environment; this separates its
+containers, networks and PostgreSQL volume. The local rehearsal uses:
 
 ```bash
 export COMPOSE_FILE=compose.vm.yaml
-export COMPOSE_PROJECT_NAME=mjl-vm-scaffold
+export COMPOSE_PROJECT_NAME=mjl-vm-auth-rehearsal
 export COMPOSE_ENV_FILES=.env.vm.local
 
 docker compose config --quiet
 docker compose up -d --build --wait
+docker compose exec -T backend alembic upgrade head
+docker compose exec -T backend python -m app.planning.core.provision \
+  --reason 'Initialize disposable VM rehearsal'
+docker compose exec -T backend python -m app.auth.bootstrap \
+  --email 'you@example.com' --name 'Your Name'
 curl --fail --insecure https://127.0.0.1:8443/api/health/ready
 ```
+
+These initialization commands are deliberate operator actions and never run at
+container startup. The disposable mailbox stores invitation, email-code and
+password-reset messages under `/tmp/mjl-vm-mail-rehearsal` inside the backend
+container. Remove the rehearsal when testing is complete.
 
 Only Nginx is bound to the host, on `127.0.0.1:${MJL_VM_HTTPS_PORT:-8443}`.
 FastAPI and PostgreSQL remain on internal Docker networks. Nginx revalidates HTML
@@ -288,12 +303,21 @@ file limit plus its bounded request metadata. Container JSON logs rotate after
 three 10 MiB files per service. PostgreSQL data remains in the project-specific
 named volume after `docker compose down`.
 
-The future deployment procedure must apply Alembic migrations explicitly and
-initialize MJL ownership and the first Admin through deliberate operator commands;
-none runs during container startup. Do not run those steps from this scaffold:
-the current authentication policy rejects a self-hosted VM environment, and its
-client-address limits do not yet distinguish users behind Nginx. A later approved
-slice must solve both before authenticated checks.
+Nginx replaces the VM visitor-address header with the address it observes before
+forwarding to FastAPI. FastAPI accepts that value only from Nginx's configured
+address on the private application network. Keep `MJL_VM_GATEWAY_IP` inside
+`MJL_VM_APPLICATION_SUBNET`, and choose an unused private subnet if the example
+range conflicts with another Docker or VM network. Generic forwarded headers remain untrusted.
+If the client later adds a load balancer, VPN gateway or security portal, its exact
+address contract must be reviewed before enabling it.
+
+For a future real VM, use `MJL_ENVIRONMENT=vm-preprod` or `vm-production`, remove
+the rehearsal acknowledgment and mailbox, and provide approved live email
+settings. The current live transport is Resend; use it only if the client approves
+it. A different client email system requires its specific later integration.
+Use separate project names, databases, volumes, authentication keys, passwords,
+certificates and accounts for preproduction and production. Authentication can
+still be deliberately disabled with `MJL_AUTH_MODE=off` for an empty scaffold.
 
 Real preproduction or production data also remains blocked until the client and
 security owners approve hosting and key custody, define protected off-VM backup
@@ -305,7 +329,7 @@ proposed 100–200 GB is not yet an accepted capacity.
 Remove the disposable verification stack, including its database volume, with:
 
 ```bash
-docker compose --project-name mjl-vm-scaffold \
+docker compose --project-name mjl-vm-auth-rehearsal \
   --file compose.vm.yaml \
   --env-file .env.vm.local \
   down --volumes

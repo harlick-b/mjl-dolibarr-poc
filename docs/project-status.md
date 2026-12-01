@@ -3705,3 +3705,45 @@ migrations were not run because this slice changes deployment packaging only.
 Independent review found and corrected two medium issues: missing assets no longer
 receive immutable caching, and the destructive disposable cleanup command now
 pins the exact scaffold project instead of relying on ambient Compose settings.
+
+### VM authentication readiness — 2026-12-01
+
+The VM stack now supports a fail-closed `vm` authentication mode using the
+existing application accounts and flows with self-hosted PostgreSQL 17.
+`vm-rehearsal` requires HTTPS, a generated key, the exact disposable-data
+acknowledgment and a safe container-local mailbox. `vm-preprod` and
+`vm-production` reject that mailbox and require the existing live Resend settings;
+the client's final email service remains an external decision.
+
+Nginx overwrites `X-MJL-Client-IP` from its observed connection and removes
+generic forwarded-address headers. FastAPI accepts the value only for VM policies
+from Nginx's exact configured private address. VM mode requires the Compose
+`postgres:5432` database seam. The existing local and Render staging
+policies keep their prior rules. Compose passes explicit VM settings while still
+allowing a deliberate authentication-off scaffold; startup still does not run
+migrations, ownership provisioning or Admin bootstrap.
+
+Nine focused policy/address/endpoint-limit tests, Ruff, formatting, mypy and
+Compose configuration passed; two unrelated database-backed migration tests were
+deselected because this worktree had no host `TEST_DATABASE_URL`.
+The exact candidate images built and all services became healthy with a one-day
+certificate and disposable PostgreSQL volume. Explicit migrations, ownership and
+Admin bootstrap passed. The live HTTPS journey passed invitation acceptance,
+password plus email-code login, secure cookie checks, forged CSRF rejection,
+Admin invitation of an Agent, Agent login/logout and password reset. The old
+password was rejected after reset; the new password reached the existing OTP
+cooldown because the previous code was less than 60 seconds old. Two concurrent
+edge clients produced distinct abuse counters while a forged visitor-address
+header produced none. Two active accounts survived PostgreSQL restart.
+
+Real VM access/data, the production domain and certificate, approved live email,
+off-VM backup with tested restore, monitoring, hosting/security approval and final
+preproduction rehearsal remain required. This evidence is not production
+authorization or client acceptance. Independent review initially found that
+private-network trust
+was too broad, the database host was not constrained and the global endpoint
+limiter had missed the trusted-gateway argument. The candidate was corrected and
+returned to the same reviewer, who cleared it with no remaining blocking or
+medium finding. The reviewer could not access Docker, so the live Compose evidence
+remains implementer evidence; its independent focused code and configuration
+checks passed.

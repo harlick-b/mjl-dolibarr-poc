@@ -24,8 +24,9 @@ services:
       backend:
         condition: service_healthy
     networks:
-      - edge
-      - application
+      edge:
+      application:
+        ipv4_address: ${MJL_VM_GATEWAY_IP:-192.168.240.254}
     restart: unless-stopped
     logging: *bounded-logging
     healthcheck:
@@ -48,8 +49,16 @@ services:
       dockerfile: Dockerfile.vm
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mjl}:${POSTGRES_PASSWORD:?Set a generated POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mjl_foundation}
-      MJL_AUTH_MODE: "off"
-      MJL_ENVIRONMENT: vm-scaffold
+      MJL_AUTH_MODE: ${MJL_AUTH_MODE:-off}
+      MJL_ENVIRONMENT: ${MJL_ENVIRONMENT:-vm-scaffold}
+      MJL_VM_ACK: ${MJL_VM_ACK:-}
+      MJL_VM_MAILBOX: ${MJL_VM_MAILBOX:-}
+      MJL_AUTH_KEY: ${MJL_AUTH_KEY:-}
+      APP_BASE_URL: ${APP_BASE_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
+      MJL_VM_GATEWAY_IP: ${MJL_VM_GATEWAY_IP:-192.168.240.254}
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +105,9 @@ networks:
   edge:
   application:
     internal: true
+    ipam:
+      config:
+        - subnet: ${MJL_VM_APPLICATION_SUBNET:-192.168.240.0/24}
   database:
     internal: true
 

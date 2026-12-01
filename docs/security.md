@@ -203,6 +203,16 @@ Per-client staging abuse limits accept Cloudflare's single validated
 `CF-Connecting-IP` only alongside Render's `CF-Ray`; generic forwarded headers
 remain untrusted and other environments retain the socket address.
 
+The self-hosted VM policy is a separate production-preparation deliverable. Its
+disposable rehearsal requires HTTPS, a strong private authentication key, private
+PostgreSQL 17, an explicit disposable-data acknowledgment and a container-local
+test mailbox. Real VM modes forbid that mailbox and currently require approved
+Resend settings. Nginx overwrites the VM client-address header and FastAPI trusts
+it only when the socket caller exactly matches Nginx's configured private Compose
+address. VM mode accepts only the Compose `postgres:5432` database seam. This does not approve public ingress,
+real data, a provider/region, certificate custody, live email, backups or
+production operation; SEC-E1 through SEC-E6 remain open as applicable.
+
 ## Evidence, status and maintenance
 
 Use NOT_ASSESSED, TO_VERIFY, EXTERNAL_DEPENDENCY, COMPLIANT,

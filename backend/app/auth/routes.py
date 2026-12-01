@@ -133,7 +133,8 @@ def request_password_reset(
     with Session(auth.engine) as db, db.begin():
         auth.guard(db, *evidence(request, auth))
     normalized, allowed = auth.recovery_request_allowed(
-        body.email, client_address(request, auth.policy.fixture)
+        body.email,
+        client_address(request, auth.policy.fixture, auth.policy.vm_gateway_address),
     )
     if allowed and not getattr(request.state, "endpoint_limited", False):
         background.add_task(
@@ -173,7 +174,7 @@ def login(body: Login, request: Request, auth: Auth) -> dict[str, object]:
         *evidence(request, auth),
         body.email,
         body.password,
-        client_address(request, auth.policy.fixture),
+        client_address(request, auth.policy.fixture, auth.policy.vm_gateway_address),
     )
 
 

@@ -31,6 +31,22 @@ from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
 
+def endpoint_limit(request: Request) -> bool:
+    auth: AuthService | None = request.app.state.auth
+    if not auth:
+        return True
+    address = client_address(
+        request, auth.policy.fixture, auth.policy.vm_gateway_address
+    )
+    with Session(auth.engine) as db, db.begin():
+        return auth.limit(
+            db,
+            "endpoint:" + address,
+            auth.policy.ip_window_seconds,
+            auth.policy.ip_limit,
+        )
+
+
 def create_app(
     database_url: str | None = None, frontend_directory: Path | None = None
 ) -> FastAPI:
@@ -108,20 +124,6 @@ def create_app(
                 path="/",
             )
         return response
-
-    def endpoint_limit(request: Request) -> bool:
-        auth: AuthService | None = request.app.state.auth
-        if not auth:
-            return True
-        ip = client_address(request, auth.policy.fixture)
-        with Session(auth.engine) as db, db.begin():
-            return (
-                auth.limit(
-                    db, "endpoint:" + ip, policy.ip_window_seconds, policy.ip_limit
-                )
-                if policy
-                else False
-            )
 
     @app.middleware("http")
     async def sensitive_headers(

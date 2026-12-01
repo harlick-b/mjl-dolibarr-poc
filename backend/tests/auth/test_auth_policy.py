@@ -79,6 +79,92 @@ def test_staging_policy_requires_explicit_https_demo_configuration(monkeypatch):
         load_policy("postgresql+psycopg://postgres:secret@pooler.example.com/postgres")
 
 
+def test_vm_rehearsal_policy_requires_https_disposable_mailbox_and_acknowledgment(
+    monkeypatch,
+):
+    from app.auth.policy import load_policy
+
+    monkeypatch.setenv("MJL_AUTH_MODE", "vm")
+    monkeypatch.setenv("MJL_ENVIRONMENT", "vm-rehearsal")
+    monkeypatch.setenv("MJL_VM_ACK", "disposable-rehearsal-only")
+    monkeypatch.setenv("APP_BASE_URL", "https://localhost:8443")
+    monkeypatch.setenv("MJL_AUTH_KEY", "c" * 64)
+    monkeypatch.setenv("MJL_VM_MAILBOX", "/tmp/mjl-vm-mail-auth-policy")
+    monkeypatch.setenv("MJL_VM_GATEWAY_IP", "192.168.240.254")
+
+    policy = load_policy(
+        "postgresql+psycopg://mjl:secret@postgres:5432/mjl_vm_rehearsal"
+    )
+
+    assert policy and policy.fixture == "vm-rehearsal-v1"
+    assert policy.origin == "https://localhost:8443"
+    assert policy.mailbox.as_posix() == "/tmp/mjl-vm-mail-auth-policy"
+    assert policy.resend_api_key is None
+    assert policy.lifecycle_database == "mjl_vm_rehearsal"
+    assert policy.recovery_enabled
+    assert policy.vm_gateway_address == "192.168.240.254"
+
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@external.example:5432/remote_db")
+
+    monkeypatch.setenv("RESEND_API_KEY", "must-not-be-used-in-rehearsal")
+    monkeypatch.setenv("EMAIL_FROM", "MJL <mail@example.com>")
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_vm_rehearsal")
+    monkeypatch.delenv("RESEND_API_KEY")
+    monkeypatch.delenv("EMAIL_FROM")
+    monkeypatch.setenv("EMAIL_REPLY_TO", "reply@example.com")
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_vm_rehearsal")
+    monkeypatch.delenv("EMAIL_REPLY_TO")
+
+    monkeypatch.delenv("MJL_VM_ACK")
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_vm_rehearsal")
+
+
+def test_vm_production_policy_requires_https_and_live_resend_configuration(monkeypatch):
+    from app.auth.policy import load_policy
+
+    monkeypatch.setenv("MJL_AUTH_MODE", "vm")
+    monkeypatch.setenv("MJL_ENVIRONMENT", "vm-production")
+    monkeypatch.setenv("APP_BASE_URL", "https://mjl.example.bj")
+    monkeypatch.setenv("MJL_AUTH_KEY", "d" * 64)
+    monkeypatch.setenv("RESEND_API_KEY", "resend-production-secret")
+    monkeypatch.setenv("EMAIL_FROM", "MJL <connexion@example.bj>")
+    monkeypatch.delenv("MJL_VM_MAILBOX", raising=False)
+    monkeypatch.setenv("MJL_VM_GATEWAY_IP", "192.168.240.254")
+
+    policy = load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_production")
+
+    assert policy and policy.fixture == "vm-v1"
+    assert policy.origin == "https://mjl.example.bj"
+    assert policy.mailbox is None
+    assert policy.resend_api_key == "resend-production-secret"
+    assert policy.email_from == "MJL <connexion@example.bj>"
+    assert policy.lifecycle_database == "mjl_production"
+    assert policy.recovery_enabled
+
+    monkeypatch.setenv("MJL_ENVIRONMENT", "vm-preprod")
+    preprod = load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_preprod")
+    assert preprod and preprod.fixture == "vm-v1"
+    assert preprod.lifecycle_database == "mjl_preprod"
+
+    monkeypatch.setenv("MJL_ENVIRONMENT", "vm-production")
+    monkeypatch.setenv("MJL_VM_MAILBOX", "/tmp/mjl-vm-mail-forbidden")
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_production")
+    monkeypatch.delenv("MJL_VM_MAILBOX")
+    monkeypatch.setenv("MJL_VM_ACK", "disposable-rehearsal-only")
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_production")
+    monkeypatch.delenv("MJL_VM_ACK")
+
+    monkeypatch.delenv("RESEND_API_KEY")
+    with pytest.raises(ValueError, match="VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_production")
+
+
 def test_synthetic_password_unicode_categories_match_browser():
     from app.auth.policy import password_valid
 

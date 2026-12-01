@@ -164,6 +164,18 @@ FastAPI from one origin; local development keeps separate Vite/FastAPI processes
 Migrations, MJL ownership provisioning and first-Admin bootstrap remain explicit
 operator actions and never run during application startup.
 
+Self-hosted VM deployments use the distinct fail-closed `vm` policy with private
+PostgreSQL 17. `vm-rehearsal` requires an explicit disposable-data acknowledgment
+and a `/tmp/mjl-vm-mail-*` capture; `vm-preprod` and `vm-production` reject that
+mailbox and require the existing live Resend settings. A different client email
+system remains a later provider-specific integration after client selection.
+VM Nginx overwrites `X-MJL-Client-IP` from its observed connection address and
+clears generic forwarded-address headers. FastAPI accepts that value only for VM
+fixtures when the socket caller exactly matches the configured gateway address;
+other private-network callers and other policies retain their socket address.
+VM mode also requires the Compose `postgres:5432` PostgreSQL seam. Public ingress and any later upstream gateway need
+their own deployment verification.
+
 Keep generic Uvicorn proxy-header trust disabled. Render staging derives abuse-
 limit client addresses only from a syntactically valid `CF-Connecting-IP` paired
 with `CF-Ray`, because Cloudflare overwrites that provider header at Render's edge.

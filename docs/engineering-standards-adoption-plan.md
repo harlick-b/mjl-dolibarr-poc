@@ -3359,3 +3359,21 @@ Starlette's outer response for an otherwise unhandled server exception does not
 pass through the application middleware. Its baseline headers and any separate
 production frontend ingress remain deployment verification items rather than
 claims established by this combined demo-staging topology.
+
+### Self-hosted VM authentication adaptation — 2026-12-01
+
+The existing application-managed invitation, password, email-code, session,
+logout and recovery contracts now have a distinct fail-closed VM policy. The
+disposable rehearsal uses a bounded private mailbox; real preprod/production VM
+modes require the existing live Resend adapter until the client selects another
+specific email system. This records the MJL deployment adaptation of BE-007 and
+BE-009; it does not change AUTH-001 behavior, roles, API contracts or persistence.
+
+VM Nginx owns the visitor-address boundary: it replaces the application-specific
+header and clears generic forwarded headers. The backend accepts that value only
+for VM policies from Nginx's exact configured private address. VM policies also
+require the Compose `postgres:5432` database seam. Focused public-interface tests and
+an isolated Compose journey cover fail-closed configuration, existing policy
+regressions, two distinct edge clients, forged-header replacement and the full
+disposable authentication flow. Final commands, outcomes and independent review
+are recorded in project status.
