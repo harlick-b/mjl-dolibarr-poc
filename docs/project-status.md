@@ -6,6 +6,30 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Planning and Execution page decomposition — 2026-12-01
+
+The Planning and Execution route views now retain their existing Query and
+mutation orchestration while delegating coherent workflow sections to local
+`sections/` modules. Execution separates the activity list, execution detail,
+financial requests, settlement, reversement and closure. Planning separates
+Projects/PTAs, Activity detail, assignments, documents and workflow actions.
+Their unit suites use the same workflow boundaries and share only local fixture
+and rendering support.
+
+This is a source-ownership change. Routes, API paths, Query behavior, requests,
+page markup, styling, permissions and business rules are unchanged. Focused
+verification reports 55 passed and one known failure across Execution, plus
+72 passed, three known failures and four intentional skips across Planning. The
+four failures reproduce already recorded baseline gaps: one reversement fixture
+selects a past October 2026 date, while three Planning fixtures search for a
+removed `planning-card` wrapper. The broader unit run after the source
+corrections reports 413 passed, 9 known failures and 4 skipped across 426 tests;
+the final test-only ownership move then passes all 49 affected Execution tests.
+Static checks and the production build pass with their existing warnings.
+Separate specification and standards reviewers cleared the corrected final
+candidate with no remaining finding or verification gap. These results are
+implementation evidence, not acceptance or production readiness.
+
 ## Final standards ownership — 2026-12-01
 
 Frontend route features now live under `src/pages`, reusable application UI under

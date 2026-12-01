@@ -11,8 +11,10 @@ Activity-execution-history, Activity-disbursement, Activity-virement and
 Activity-settlement Step 6 slices, plus the PTA-execution collection and its
 Agent options, Zero-spending, Internal-documents-and-reports and Authentication-
 and-account-administration plus Providers-and-operational-commands are complete.
-Final ownership and verification is complete; all planned adoption slices are
-implemented and independently reviewed.
+Final ownership and verification is complete. The subsequent Planning/Execution
+page-decomposition slice is also complete and independently reviewed; it changes
+local file ownership only and does not reopen the completed API or UI contract
+migrations.
 
 ## Authoritative remaining slice order — 2026-11-30
 
@@ -31,12 +33,57 @@ record that scope change here before implementation.
 | 4     | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership.                                | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits.                                                                                                      | Complete |
 | 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | Complete |
 | 6     | Final ownership and verification          | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review.    | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness.                                                                                 | Complete |
+| 7     | Planning and Execution page decomposition | Split the two largest route views and their unit suites by existing workflow responsibility, retaining their current orchestration and public exports.                                      | No route, API, query, markup, styling, state, permission or business-rule change. Complete after focused/broad checks and independent review of the actual diff.                                                    | Complete  |
 
 When a slice is committed, mark it **Complete**, record its evidence in its
 contract section, and change exactly one following row to **Next**; local Git
 history records the corresponding commit. This table is the source of truth for
 what implementation comes next; the historical batch descriptions below explain
 grouping but do not create additional slices.
+
+### Planning and Execution page-decomposition contract — 2026-12-01
+
+This structure-only slice keeps route-level Query and mutation orchestration in
+`ExecutionView.jsx` and `PlanningView.jsx`. Execution rendering moves into local
+activity-list, execution-detail, financial-request, settlement, reversement and
+closure sections. Planning rendering moves into local Project, PTA,
+Activity-detail, assignment, document and workflow-action sections. Existing public
+exports remain available from their route views for current callers.
+
+The two monolithic unit files are replaced by suites that follow the same
+workflow boundaries. Each feature has one local test-support module for shared
+fixtures and rendering helpers. Test cases are moved without changing their
+assertions or weakening their workflow coverage.
+
+This slice changes no route, API path, Query key, request contract, page markup,
+styling, permission, financial invariant or business rule. Completion requires
+the focused Planning and Execution suites, configured frontend static/build
+checks, a broader unit run and independent review of the actual diff. Known
+baseline failures remain recorded as failures and are not acceptance evidence.
+
+Recorded candidate evidence:
+
+- `cd frontend && npm run test:unit -- --run` with the six split Execution
+  suites: 55 passed and one known date-dependent reversement case failed.
+- `cd frontend && npm run test:unit -- --run` with the five split Planning
+  suites initially reported 72 passed and three known presentation-fixture
+  failures. That run exposed four omitted intentionally skipped export cases;
+  they were restored unchanged and moved with the new-Activity tests to their
+  matching workflow owners. The corrected four-file boundary selection reports
+  109 passed, one known failure and four skipped.
+- `cd frontend && npm run test:unit`: after the source corrections and restored
+  skip inventory, 413 passed, 9 known baseline failures and 4 skipped across
+  426 tests in 290.86 seconds. The final test-only ownership correction then
+  passed all 49 affected Execution tests in their realization, finance and
+  closure files.
+- `cd frontend && npm run format:check`, `npm run lint`, `npm run lint:css`
+  and `npm run build`: passed. Lint retains the existing AccessProvider warning
+  and the build retains the existing large-chunk warning.
+
+Separate specification and standards reviewers inspected the requirements,
+actual diff, test inventory, public exports and evidence. After workflow-action
+ownership and four misplaced test groups were corrected, both reviewers cleared
+the same final candidate with no remaining finding or verification gap.
 
 ### Final ownership and verification contract — 2026-12-01
 

@@ -46,10 +46,9 @@ Group files by the feature they implement. Put code in shared folders only when
 several features actually use it. Keep tool configuration at the package root
 where the tool discovers it; directory depth is not an architectural goal.
 
-The layout below describes the current implementation before standards adoption.
-The target ownership and exact directory names are defined by BE-002 and FE-002;
-update this section as each coherent slice moves rather than claiming the target
-layout before the code reaches it.
+The layout below describes the current implementation after standards adoption.
+BE-002 and FE-002 define the ownership rules; update this section when a coherent
+slice changes those owners.
 
 ```text
 backend/
@@ -122,6 +121,10 @@ live with application composition. Import another folder through the existing
 `@/` alias, and use relative imports within a folder. Shared code does not import
 feature screens. Backend imports use explicit package paths. No forwarding
 modules or barrel re-exports are needed just to preserve former file locations.
+Large route pages keep Query and mutation orchestration in their route view and
+place coherent workflow sections in a local `sections/` directory. Their tests
+use the same workflow boundaries and one local support module for shared fixtures
+and rendering helpers.
 Application/CLI entry points remain `AppMain.asgi:create_app`, `app.tasks.bootstrap_admin`,
 `app.tasks.provision_context` and `app.tasks.activity_reminders`.
 
