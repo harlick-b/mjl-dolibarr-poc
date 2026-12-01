@@ -33,7 +33,7 @@ def test_account_names_reject_empty_control_or_oversized_values(raw):
 
 
 def test_templates_render_escaped_personalized_html_and_plain_text():
-    from app.auth.mail import MailRenderer
+    from app.xlib.mail import MailRenderer
 
     message = MailRenderer().render(
         "invitation",
@@ -57,7 +57,7 @@ def test_templates_render_escaped_personalized_html_and_plain_text():
 
 
 def test_login_code_keeps_leading_zero_and_notice_templates_have_no_button():
-    from app.auth.mail import MailRenderer
+    from app.xlib.mail import MailRenderer
 
     code = MailRenderer().render("otp", otp_code="012345", expiration_text="10 minutes")
     notice = MailRenderer().render(
@@ -70,7 +70,7 @@ def test_login_code_keeps_leading_zero_and_notice_templates_have_no_button():
 
 
 def test_all_personalized_templates_and_strict_variables():
-    from app.auth.mail import MailRenderer
+    from app.xlib.mail import MailRenderer
 
     renderer = MailRenderer()
     recovery = renderer.render(
@@ -111,7 +111,7 @@ def test_all_personalized_templates_and_strict_variables():
 
 
 def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
-    from app.auth.mail import MailRenderer, ResendMailer
+    from app.xlib.mail import MailRenderer, ResendMailer
 
     requests: list[Request] = []
 
@@ -233,7 +233,7 @@ def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
 def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
     import json
 
-    from app.auth.mail import MailRenderer, ResendMailer
+    from app.xlib.mail import MailRenderer, ResendMailer
 
     requests: list[Request] = []
 
@@ -264,7 +264,7 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
 
 
 def test_resend_transport_distinguishes_rejection_from_uncertain_delivery():
-    from app.auth.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
+    from app.xlib.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
 
     message = MailRenderer().render(
         "otp", otp_code="012345", expiration_text="10 minutes"
@@ -298,7 +298,7 @@ def test_resend_transport_distinguishes_rejection_from_uncertain_delivery():
 
 @pytest.mark.parametrize("body", [None, [], "accepted", 42, {"id": "x" * 65}])
 def test_resend_transport_marks_malformed_acceptance_as_uncertain(body):
-    from app.auth.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
+    from app.xlib.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
 
     message = MailRenderer().render(
         "otp", otp_code="012345", expiration_text="10 minutes"

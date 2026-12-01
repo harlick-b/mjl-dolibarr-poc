@@ -10,8 +10,8 @@ Activity-execution-detail, Activity-execution-progress, Activity-closure and
 Activity-execution-history, Activity-disbursement, Activity-virement and
 Activity-settlement Step 6 slices, plus the PTA-execution collection and its
 Agent options, Zero-spending, Internal-documents-and-reports and Authentication-
-and-account-administration are complete. The remaining resources stay in Steps
-6–7.
+and-account-administration plus Providers-and-operational-commands are complete.
+Final ownership and verification remains in Steps 6–7.
 
 ## Authoritative remaining slice order — 2026-11-30
 
@@ -28,14 +28,73 @@ record that scope change here before implementation.
 | 2     | Zero spending                             | Zero-spending submission, declaration detail, review decisions, return/fresh-declaration behavior, history, canonical routes and frontend callers.                                           | Funding is already complete. The established workflow has no cancellation. No change to spending, reviewer eligibility or closure rules.                                                                          | Complete |
 | 3     | Internal documents and reports            | Internal document upload/list/withdrawal/sharing/download/preview, Activity Fiche and annual PTA exports, including protected file consumers.                                                | Partner-facing document, Fiche and export slices are already complete. No new report format or accounting rule.                                                                                                   | Complete |
 | 4     | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership.                                | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits.                                                                                                      | Complete |
-| 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | **Next** |
-| 6     | Final ownership and verification          | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review.    | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness.                                                                                 | Pending  |
+| 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | Complete |
+| 6     | Final ownership and verification          | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review.    | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness.                                                                                 | **Next** |
 
 When a slice is committed, mark it **Complete**, record its evidence in its
 contract section, and change exactly one following row to **Next**; local Git
 history records the corresponding commit. This table is the source of truth for
 what implementation comes next; the historical batch descriptions below explain
 grouping but do not create additional slices.
+
+### Providers and operational commands contract — 2026-12-01
+
+This structure-only slice moves the existing mail renderer plus Resend and
+synthetic-mailbox adapters to `app/xlib/mail.py`. The authoritative templates
+remain in `app/auth/templates`. The first-Admin bootstrap, MJL ownership-context
+provisioning and Activity reminder dispatcher become explicit `app/tasks`
+modules. README commands, connected-browser setup, tests and internal imports
+move to those canonical owners without compatibility forwarding modules.
+
+The existing interfaces and behavior remain unchanged: credentials still come
+from environment-backed policy, mail has one bounded synchronous attempt,
+uncertain delivery remains terminal, reminder creation and delivery keep their
+current transaction/audit ordering, and bootstrap/provisioning remain deliberate
+operator commands. This slice adds no scheduler, queue, retry, webhook, provider,
+startup action or production execution. Focused checks cover mail rendering and
+provider outcomes, reminder dispatch/delivery, command invocation and stale-owner
+inventory.
+
+The working-tree candidate is based on `61c0d46e`. All 23 isolated mail tests
+pass, covering templates, escaping, plain-text equivalence, Resend responses and
+uncertain delivery. Against disposable PostgreSQL, 21 reminder and concurrent
+Admin-bootstrap cases pass after deselecting two historical downgrade assertions
+that now stop at the intentionally irreversible reviewer-eligibility migration.
+The initial broad selection therefore finished with 21 passed and 2 failed; both
+failures occurred before reaching their older expected downgrade and are recorded
+as migration-history gaps rather than a final pass.
+
+Recorded candidate commands and results:
+
+```bash
+cd backend
+.venv/bin/pytest -q tests/auth/test_mail_accounts.py
+# 23 passed
+
+TEST_DATABASE_URL='postgresql+psycopg://<disposable-local>/mjl_test_base' \
+  .venv/bin/pytest -q tests/execution/test_reminders.py \
+  tests/auth/test_auth_security.py::test_t01_concurrent_cli_bootstrap \
+  -k 'not migration_round_trip_without_history and not notification_history_blocks_each_unsafe_downgrade'
+# 21 passed, 2 deselected, 1 dependency deprecation warning
+
+.venv/bin/python -m app.tasks.bootstrap_admin --help
+.venv/bin/python -m app.tasks.provision_context --help
+.venv/bin/python -m app.tasks.activity_reminders --help
+.venv/bin/ruff format --check app tests/auth/test_auth_security.py \
+  tests/auth/test_mail_accounts.py tests/execution/test_reminders.py
+.venv/bin/ruff check app tests/auth/test_auth_security.py \
+  tests/auth/test_mail_accounts.py tests/execution/test_reminders.py
+.venv/bin/mypy app AppMain
+
+cd ../frontend
+npm run lint
+# passed with the existing access-verification hook warning
+```
+
+Independent review found no code, security or behavior defect. It identified
+stale ownership descriptions in the current engineering tree and the historical
+Notifications contract. Both now name the adopted `xlib` and `tasks` owners; the
+same reviewer cleared the correction with no remaining blocker.
 
 ### Authentication and account administration contract — 2026-12-01
 
@@ -764,7 +823,7 @@ checks and review condition. The baseline inventory is:
 | BE-003   | Current Python is typed and checked with Ruff/mypy. Retain Ruff/pyproject as the user-approved project tooling adaptation; use the standard naming/interface rules.                                                                                                                                          | A move must not hide mismatches behind `Any` or forwarding modules. Run Ruff/mypy and inspect dependency direction.                                                   | Approved adaptation; ongoing.                                                                                                                                |
 | BE-004   | Planning currently combines Pydantic input/output, scoped queries, projections and mutations in `planning/routes.py` and `core/service.py`. Split read/write serializers, actor-scoped queries and transaction-owning controllers. Keep SQLAlchemy models and database validation appropriate to PostgreSQL. | Reject server-owned input; preserve scoped list/detail/search/export/aggregate reads and atomic audit.                                                                | Partner, Task Category, Project and PTA read splits through Activity Agent options implemented; remaining resources stay in Step 6.                          |
 | BE-005   | FastAPI composition is in `AppMain/asgi.py`; several large routers still mix resources. Aggregate resource routers in `app/webapi/` during their paired slices and keep declared output aligned.                                                                                                             | Update Docker/dev/CLI imports and OpenAPI together. Change each contract only with all consumers.                                                                     | Step 4 composition plus Partner, Task Category, Project and PTA read routing through Activity Agent options implemented; remaining resources stay in Step 6. |
-| BE-006   | Mail/provider adapters and scheduled commands currently live with feature owners. Move external clients to `xlib/` and real background/operational work to `tasks/` without adding queues or retries.                                                                                                        | Preserve one bounded mail attempt and keep network work outside transactions. Mock external work in ordinary tests.                                                   | Step 6 pending.                                                                                                                                              |
+| BE-006   | Mail/provider adapters and scheduled commands use `xlib/` and `tasks/` owners without adding queues or retries.                                                                                                                                                                                              | Preserve one bounded mail attempt and keep network work outside transactions. Mock external work in ordinary tests.                                                   | Providers/commands slice complete.                                                                                                                           |
 | BE-007   | MJL auth enforces server credentials, authorization and scoped sessions through adopted serializer, controller, query and web-route owners. MJL invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                                                       | Preserve revocation, abuse limits, cookies and CSRF through focused auth-flow coverage.                                                                               | Approved product adaptation; authentication/account slice complete.                                                                                          |
 | BE-008   | Retain PostgreSQL/SQLAlchemy/Alembic, uv/pyproject, Ruff and mypy as explicitly approved. Do not install MongoDB, Beanie or sapx or copy source-project versions.                                                                                                                                            | Verify locked dependencies and existing configured checks; no dependency-wide upgrade.                                                                                | Approved adaptation.                                                                                                                                         |
 | BE-009   | Tests currently use domain folders with shared disposable PostgreSQL fixtures. Move touched endpoint tests to `tests/webapi/<resource>/` and pure logic to `tests/unit/` while preserving isolated real PostgreSQL.                                                                                          | Do not weaken exact status/body/database/authorization assertions or rewrite untouched tests only for uniformity.                                                     | Partner, Task Category, Project and PTA read endpoint tests through Activity Agent options moved; remaining folder migration stays in Step 6.                |
@@ -2433,8 +2492,8 @@ workflow rules or the completed sidebar-modal design.
 
 The inbox API now has dedicated `webapi/notifications.py`,
 `query/notifications.py`, `controllers/notifications.py` and
-`serializers/notifications.py` owners. Reminder dispatch and delivery remain in
-`planning/notifications/reminders.py`. The frontend uses
+`serializers/notifications.py` owners. The later provider/commands slice moved
+reminder dispatch and delivery to `app/tasks/activity_reminders.py`. The frontend uses
 `ApiUrls.notifications`, `RestClient.list` and `useNotifications`; its standard
 array result retains `count`, `next` and `previous` metadata. Every known API
 caller moved with the canonical trailing-slash routes.

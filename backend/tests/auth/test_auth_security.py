@@ -80,7 +80,7 @@ def test_t01_concurrent_cli_bootstrap(auth_env):
             [
                 sys.executable,
                 "-m",
-                "app.auth.bootstrap",
+                "app.tasks.bootstrap_admin",
                 "--email",
                 EMAIL,
                 "--name",

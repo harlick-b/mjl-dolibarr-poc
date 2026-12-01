@@ -62,13 +62,15 @@ backend/
     controllers/            # Resource mutations, transactions and audit
     query/                  # Actor-scoped resource reads
     serializers/            # Resource input/output contracts and projections
-    auth/                   # Authentication, access administration and mail
+    auth/                   # Authentication policy, persistence and security log
       templates/            # HTML/plain-text mail resources
+    tasks/                  # Operational commands and background work
+    xlib/                   # Mail rendering and external-provider adapters
     planning/               # PTA routes plus responsibility packages
       core/                 # Models, planning rules and projections
       finance/              # Funding and settlement workflows
       operations/           # Execution, evidence and Fiche delivery
-      notifications/        # Review, assignment and reminder delivery
+      notifications/        # Review, assignment and financial notification delivery
       reports/              # Annual CSV, Excel and PDF output
     partner_portal/         # Partner routes, CSV and sanitized Fiche
     audit/                  # Global history and audit export
@@ -121,8 +123,8 @@ live with application composition. Import another folder through the existing
 `@/` alias, and use relative imports within a folder. Shared code does not import
 feature screens. Backend imports use explicit package paths. No forwarding
 modules or barrel re-exports are needed just to preserve former file locations.
-Application/CLI entry points remain `AppMain.asgi:create_app`, `app.auth.bootstrap`,
-`app.planning.core.provision` and `app.planning.notifications.reminders`.
+Application/CLI entry points remain `AppMain.asgi:create_app`, `app.tasks.bootstrap_admin`,
+`app.tasks.provision_context` and `app.tasks.activity_reminders`.
 
 Backend tests import shared helpers through explicit `tests.<group>` paths;
 the root `conftest.py` supplies disposable fixtures to every group. Run a group

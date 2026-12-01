@@ -72,7 +72,7 @@ schema without users or sample business data.
 Invite the first administrator, replacing the example name and email with yours:
 
 ```bash
-docker compose exec -T backend python -m app.auth.bootstrap \
+docker compose exec -T backend python -m app.tasks.bootstrap_admin \
   --email 'you@example.com' --name 'Your Name'
 ```
 
@@ -111,10 +111,10 @@ settings. This enables local development, not production hosting.
 Run `./scripts/dev.sh` from the repository root. The Docker stack is not needed
 for this mode; stop its services first if they already use the configured ports.
 If this is a new empty database, initialize the single MJL ownership record once
-with `uv run python -m app.planning.core.provision --reason 'Initialize local
+with `uv run python -m app.tasks.provision_context --reason 'Initialize local
 development'` from `backend/` after loading `.env`. This does not create sample
 business data. For the first Admin invitation, load `.env` and run `uv run python
--m app.auth.bootstrap --email 'you@example.com' --name 'Your Name'` from
+-m app.tasks.bootstrap_admin --email 'you@example.com' --name 'Your Name'` from
 `backend/`.
 
 Keep integration tests on a separate disposable local PostgreSQL database.
@@ -202,9 +202,9 @@ are only for a database missing its ownership record or, for bootstrap, an empty
 identity store; skip them when already initialized:
 
 ```bash
-(cd backend && .venv/bin/python -m app.planning.core.provision \
+(cd backend && .venv/bin/python -m app.tasks.provision_context \
   --reason 'Initialize non-sensitive demo staging')
-(cd backend && .venv/bin/python -m app.auth.bootstrap \
+(cd backend && .venv/bin/python -m app.tasks.bootstrap_admin \
   --email 'you@example.com' --name 'Your Name')
 ```
 

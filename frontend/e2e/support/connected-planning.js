@@ -57,14 +57,14 @@ assert policy.planning_lifecycle_fixture == 'SYNTHETIC_EXECUTION_TEST_ONLY'`,
   inBackend(
     'python',
     '-m',
-    'app.planning.core.provision',
+    'app.tasks.provision_context',
     '--reason',
     'Connected Activity submission journey',
   )
   inBackend(
     'python',
     '-m',
-    'app.auth.bootstrap',
+    'app.tasks.bootstrap_admin',
     '--email',
     'submission-admin@example.test',
     '--name',

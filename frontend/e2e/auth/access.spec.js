@@ -51,7 +51,7 @@ test('C12–C14 Admin invitation journey, focus, denials, cache and online-only 
     container,
     'python',
     '-m',
-    'app.auth.bootstrap',
+    'app.tasks.bootstrap_admin',
     '--email',
     'admin-browser@example.test',
     '--name',

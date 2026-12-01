@@ -4,9 +4,9 @@ from typing import Literal
 
 from jinja2 import UndefinedError
 
-from app.auth.mail import MailDeliveryUncertain
 from app.controllers.authentication import AuthService
 from app.planning.core.models import Activity
+from app.xlib.mail import MailDeliveryUncertain
 
 EmailAttemptStatus = Literal["delivered", "failed", "uncertain"]
 

@@ -10,9 +10,9 @@ from uuid import uuid4
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
-from app.auth.mail import MailRenderer, ResendMailer, TestMailbox
 from app.auth.models import OTP, Abuse, Audit, Context, Invitation, Recovery, User
 from app.auth.policy import Policy, normalize_email, normalize_full_name
+from app.xlib.mail import MailRenderer, ResendMailer, TestMailbox
 
 request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 logger = logging.getLogger(__name__)

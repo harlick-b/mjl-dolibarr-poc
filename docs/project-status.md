@@ -6,6 +6,22 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Provider and operational-command standards slice — 2026-12-01
+
+Mail rendering, the synthetic mailbox and the Resend transport now have the
+prescribed `app/xlib/mail.py` owner while continuing to use the authoritative
+templates in `app/auth/templates`. First-Admin bootstrap, MJL ownership-context
+provisioning and Activity reminder dispatch now use explicit `app/tasks` entry
+points. README commands, connected-browser preparation, tests and internal
+callers use those canonical paths without compatibility modules.
+
+Behavior is unchanged. Mail still performs one bounded synchronous attempt,
+provider uncertainty remains terminal, reminder mail remains outside database
+transactions, and the existing audit and transaction ordering is preserved.
+Bootstrap and provisioning remain deliberate operator actions and are not run at
+application startup. Exact focused evidence, migration-history gaps and the
+independent review disposition are recorded in the adoption plan.
+
 ## Authentication and account administration standards slice — 2026-12-01
 
 Authentication routes, schemas and transaction logic now use the prescribed

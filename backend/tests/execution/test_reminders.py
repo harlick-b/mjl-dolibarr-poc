@@ -15,14 +15,14 @@ from app.planning.core.models import ActivityReminder
 from app.planning.notifications.financial_notifications import (
     _actor_id as financial_actor_id,
 )
-from app.planning.notifications.reminders import (
-    deliver_reminder,
-    dispatch_due_reminders,
-)
 from app.planning.notifications.workflow_notifications import (
     _actor_id as activity_actor_id,
 )
 from app.query.notifications import _reminder_outputs
+from app.tasks.activity_reminders import (
+    deliver_reminder,
+    dispatch_due_reminders,
+)
 from tests.auth.test_access import admin, headers
 from tests.auth.test_auth import messages
 from tests.execution.test_closure import close_path, settled_activity
@@ -238,7 +238,7 @@ def test_same_end_date_amendment_keeps_the_existing_delivery_cycle(
     activity, operation_type = approved_activity(planning)
     assigned, _ids = assign(planning, activity, "agent")
     monkeypatch.setattr(
-        "app.planning.notifications.reminders.deliver_reminder",
+        "app.tasks.activity_reminders.deliver_reminder",
         lambda _auth, _identifier: None,
     )
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 8)) == 1
@@ -466,7 +466,7 @@ def test_failed_mail_is_recorded_once_without_retry(planning, monkeypatch):
 
 
 def test_uncertain_mail_is_recorded_once_without_retry(planning, monkeypatch):
-    from app.auth.mail import MailDeliveryUncertain
+    from app.xlib.mail import MailDeliveryUncertain
 
     activity, _ = approved_activity(planning)
     assign(planning, activity, "agent")

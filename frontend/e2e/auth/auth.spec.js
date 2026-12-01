@@ -36,7 +36,7 @@ test('T01–T18 real first Admin browser journey, cache isolation and online-onl
       container,
       'python',
       '-m',
-      'app.auth.bootstrap',
+      'app.tasks.bootstrap_admin',
       '--email',
       email,
       '--name',
