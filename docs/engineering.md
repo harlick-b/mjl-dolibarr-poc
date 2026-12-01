@@ -79,6 +79,7 @@ backend/
     versions/               # Ordered revisions with descriptive filenames
   tests/
     conftest.py             # Shared disposable database/mail fixtures
+    webapi/                 # Adopted endpoint/resource tests
     core/ auth/ planning/ execution/ reports/ audit/ partner_portal/
   pyproject.toml, alembic.ini, Dockerfile
 
@@ -87,19 +88,17 @@ frontend/
     index.jsx               # Browser entry point
     App/                    # Router, application setup and PWA updates
     assets/tailwind.css     # Global styles and approved design tokens
-    context/                # RestClient provider and context
+    context/                # RestClient provider and access/session contexts
     data/                   # Browser destinations plus adopted API resource paths
-    helpers/RestClient/     # Axios transport and focused tests
-    hooks/useAPI.js         # Shared RestClient consumer hook
-    features/
-      auth/                 # components/, pages/, session/ and lib/
-      planning/             # components/, pages/ and lib/
-      access/ execution/
-      notifications/ audit/ partner-portal/ health/
-    pages/                  # Adopted resource pages, currently Partners
-    shared/
-      ui/                   # Reused controls, forms and modal
-      lib/                  # Display, pagination and class-name helpers
+    helpers/                # Non-visual shared utilities and RestClient/
+    hooks/                  # Reusable Query and UI hooks, including useAPI
+    lib/                    # Primitive support such as class-name merging
+    components/
+      ui/                   # Low-level shadcn/Radix primitives
+      shared/               # Reused controls, forms, shell and modal UI
+    pages/                  # Route-level features and their local components/lib/tests
+      Access/ Auth/ AuditHistory/ Dashboard/ Execution/ Health/
+      PartnerPortal/ Partners/ Planning/ Profile/
     locales/fr/             # Page/control dictionaries and common labels
     test/setup.js           # Common test environment
   e2e/                      # Browser journeys grouped by feature

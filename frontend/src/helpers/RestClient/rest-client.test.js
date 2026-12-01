@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import axios from 'axios'
 import { RestClient } from './index'
 import { QueryClient } from '@tanstack/react-query'
-import { createAccessCoordinator } from '@/features/auth/session/access-verification'
+import { createAccessCoordinator } from '@/context/AccessProvider'
 
 vi.mock('axios', () => ({
   default: {

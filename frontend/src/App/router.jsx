@@ -1,63 +1,53 @@
 import { AuthUrls, Urls } from '@/data/Urls'
-import { WorkspaceOverview } from '@/features/dashboard/WorkspaceOverview'
-import { ProfileView } from '@/features/auth/pages/ProfileView'
-import {
-  LogoutProvider,
-  LogoutScreen,
-  useLogout,
-} from '@/features/auth/session/LogoutProvider'
-import {
-  loginDestination,
-  rememberPage,
-} from '@/features/auth/session/navigation'
-import { Button } from '@/shared/ui/button'
-import { WorkspaceMain, WorkspaceFrame } from '@/shared/ui/layout'
+import { WorkspaceOverview } from '@/pages/Dashboard/WorkspaceOverview'
+import { ProfileView } from '@/pages/Profile/ProfileView'
+import { LogoutProvider, LogoutScreen, useLogout } from '@/App/LogoutProvider'
+import { loginDestination, rememberPage } from '@/App/navigation'
+import { Button } from '@/components/ui/button'
+import { WorkspaceMain, WorkspaceFrame } from '@/components/shared/layout'
 import { strings } from '@/locales/fr/Router'
 import { strings as common } from '@/locales/fr/common'
 import UserProvider from '@/context/UserProvider'
 import { authorization, workspacePath, pageForPath } from '@/helpers/userRoles'
-import { ApplicationSidebar } from '@/features/auth/components/ApplicationSidebar'
-import { AccessDeniedState } from '@/features/auth/components/AccessDeniedState'
+import { ApplicationSidebar } from '@/components/shared/ApplicationSidebar'
+import { AccessDeniedState } from '@/components/shared/AccessDeniedState'
 import {
   AccessGate,
   AccessLoading,
   AccessView,
-} from '@/features/access/AccessView'
-import {
-  AuthView,
-  ServiceUnavailableLogin,
-} from '@/features/auth/pages/AuthView'
-import { loadAuthProof } from '@/features/auth/route-loader'
+} from '@/pages/Access/AccessView'
+import { AuthView, ServiceUnavailableLogin } from '@/pages/Auth/AuthView'
+import { loadAuthProof } from '@/pages/Auth/route-loader'
 import {
   AccessVerificationState,
   AuthFrame,
   AuthLoading,
-} from '@/features/auth/components/AuthFrame'
+} from '@/pages/Auth/components/AuthFrame'
 import {
   AccessProvider,
   createAccessCoordinator,
   useAccess,
-} from '@/features/auth/session/access-verification'
+} from '@/context/AccessProvider'
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { redirect } from '@tanstack/react-router'
-import { HealthView } from '@/features/health/HealthView'
+import { HealthView } from '@/pages/Health/HealthView'
 import {
   ExecutionView,
   ExecutionLoading,
-} from '@/features/execution/ExecutionView'
+} from '@/pages/Execution/ExecutionView'
 import {
   PlanningView,
   PlanningLoading,
-} from '@/features/planning/pages/PlanningView'
+} from '@/pages/Planning/pages/PlanningView'
 import {
   AuditHistoryView,
   HistoryLoading,
-} from '@/features/audit/AuditHistoryView'
+} from '@/pages/AuditHistory/AuditHistoryView'
 import {
   PartnerPortalView,
   PartnerLoading,
-} from '@/features/partner-portal/PartnerPortalView'
+} from '@/pages/PartnerPortal/PartnerPortalView'
 import {
   MutationCache,
   QueryClient,
@@ -77,7 +67,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { FallbackState } from '@/shared/ui/FallbackState'
+import { FallbackState } from '@/components/shared/FallbackState'
 import { PartnersPage } from '@/pages/Partners'
 
 function WorkspaceShell() {

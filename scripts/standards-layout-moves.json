@@ -60,5 +60,323 @@
       "source": "backend/app/core/config.py",
       "destination": "backend/AppMain/settings.py"
     }
+  ],
+  "final-frontend-ownership": [
+    {
+      "source": "frontend/src/features/access",
+      "destination": "frontend/src/pages/Access"
+    },
+    {
+      "source": "frontend/src/features/audit",
+      "destination": "frontend/src/pages/AuditHistory"
+    },
+    {
+      "source": "frontend/src/features/dashboard",
+      "destination": "frontend/src/pages/Dashboard"
+    },
+    {
+      "source": "frontend/src/features/execution",
+      "destination": "frontend/src/pages/Execution"
+    },
+    {
+      "source": "frontend/src/features/health",
+      "destination": "frontend/src/pages/Health"
+    },
+    {
+      "source": "frontend/src/features/partner-portal",
+      "destination": "frontend/src/pages/PartnerPortal"
+    },
+    {
+      "source": "frontend/src/features/planning",
+      "destination": "frontend/src/pages/Planning"
+    },
+    {
+      "source": "frontend/src/features/notifications/NotificationView.jsx",
+      "destination": "frontend/src/components/shared/notifications/NotificationView.jsx"
+    },
+    {
+      "source": "frontend/src/features/notifications/notification-path.js",
+      "destination": "frontend/src/components/shared/notifications/notification-path.js"
+    },
+    {
+      "source": "frontend/src/features/notifications/notification.test.jsx",
+      "destination": "frontend/src/components/shared/notifications/notification.test.jsx"
+    },
+    {
+      "source": "frontend/src/features/notifications/NotificationMenu.jsx",
+      "destination": "frontend/src/components/shared/notifications/NotificationMenu.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/auth.test.jsx",
+      "destination": "frontend/src/pages/Auth/index.test.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/components/AuthCard.jsx",
+      "destination": "frontend/src/pages/Auth/components/AuthCard.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/components/AuthFrame.jsx",
+      "destination": "frontend/src/pages/Auth/components/AuthFrame.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/components/OtpInput.jsx",
+      "destination": "frontend/src/pages/Auth/components/OtpInput.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/pages/AuthView.jsx",
+      "destination": "frontend/src/pages/Auth/AuthView.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/lib/auth-title.js",
+      "destination": "frontend/src/pages/Auth/auth-title.js"
+    },
+    {
+      "source": "frontend/src/features/auth/route-loader.js",
+      "destination": "frontend/src/pages/Auth/route-loader.js"
+    },
+    {
+      "source": "frontend/src/features/auth/pages/ProfileView.jsx",
+      "destination": "frontend/src/pages/Profile/ProfileView.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/pages/profile.test.jsx",
+      "destination": "frontend/src/pages/Profile/ProfileView.test.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/components/AccessDeniedState.jsx",
+      "destination": "frontend/src/components/shared/AccessDeniedState.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/components/AccountMenu.jsx",
+      "destination": "frontend/src/components/shared/AccountMenu.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/components/ApplicationSidebar.jsx",
+      "destination": "frontend/src/components/shared/ApplicationSidebar.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/session/LogoutProvider.jsx",
+      "destination": "frontend/src/App/LogoutProvider.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/session/access-verification.jsx",
+      "destination": "frontend/src/context/AccessProvider.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/session/access-verification.test.jsx",
+      "destination": "frontend/src/context/AccessProvider.test.jsx"
+    },
+    {
+      "source": "frontend/src/features/auth/session/navigation.js",
+      "destination": "frontend/src/App/navigation.js"
+    },
+    {
+      "source": "frontend/src/features/auth/session/navigation.test.js",
+      "destination": "frontend/src/App/navigation.test.js"
+    },
+    {
+      "source": "frontend/src/features/auth/session/page-catalog.test.js",
+      "destination": "frontend/src/helpers/userRoles.page-catalog.test.js"
+    },
+    {
+      "source": "frontend/src/shared/hooks/useScopedPagination.js",
+      "destination": "frontend/src/hooks/useScopedPagination.js"
+    },
+    {
+      "source": "frontend/src/shared/hooks/useScopedPagination.test.jsx",
+      "destination": "frontend/src/hooks/useScopedPagination.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/lib/activity-navigation.js",
+      "destination": "frontend/src/helpers/activity-navigation.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/activity-navigation.test.js",
+      "destination": "frontend/src/helpers/activity-navigation.test.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/download.js",
+      "destination": "frontend/src/helpers/download.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/format.js",
+      "destination": "frontend/src/helpers/format.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/format.test.js",
+      "destination": "frontend/src/helpers/format.test.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/pagination.js",
+      "destination": "frontend/src/helpers/pagination.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/pagination.test.js",
+      "destination": "frontend/src/helpers/pagination.test.js"
+    },
+    {
+      "source": "frontend/src/shared/lib/utils.js",
+      "destination": "frontend/src/lib/utils.js"
+    },
+    {
+      "source": "frontend/src/shared/ui/ActivityExplorerFilters.jsx",
+      "destination": "frontend/src/components/shared/ActivityExplorerFilters.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/AgentNames.jsx",
+      "destination": "frontend/src/components/shared/AgentNames.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/AgentSearchPanel.jsx",
+      "destination": "frontend/src/components/shared/AgentSearchPanel.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/AgentSearchPanel.test.jsx",
+      "destination": "frontend/src/components/shared/AgentSearchPanel.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/Breadcrumbs.jsx",
+      "destination": "frontend/src/components/shared/Breadcrumbs.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/Breadcrumbs.test.jsx",
+      "destination": "frontend/src/components/shared/Breadcrumbs.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/BusinessForm.jsx",
+      "destination": "frontend/src/components/shared/BusinessForm.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/BusinessForm.test.jsx",
+      "destination": "frontend/src/components/shared/BusinessForm.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/BusinessModal.jsx",
+      "destination": "frontend/src/components/shared/BusinessModal.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/CorrectionNotice.jsx",
+      "destination": "frontend/src/components/shared/CorrectionNotice.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/CorrectionNotice.test.jsx",
+      "destination": "frontend/src/components/shared/CorrectionNotice.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/DatePicker.jsx",
+      "destination": "frontend/src/components/shared/DatePicker.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/DatePicker.test.jsx",
+      "destination": "frontend/src/components/shared/DatePicker.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/EmptyContent.jsx",
+      "destination": "frontend/src/components/shared/EmptyContent.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/ExactNumberInput.jsx",
+      "destination": "frontend/src/components/shared/ExactNumberInput.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/ExactNumberInput.test.jsx",
+      "destination": "frontend/src/components/shared/ExactNumberInput.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/FallbackState.jsx",
+      "destination": "frontend/src/components/shared/FallbackState.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/FileSelection.jsx",
+      "destination": "frontend/src/components/shared/FileSelection.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/ListFilters.jsx",
+      "destination": "frontend/src/components/shared/ListFilters.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/PageLoading.jsx",
+      "destination": "frontend/src/components/shared/PageLoading.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/Pagination.jsx",
+      "destination": "frontend/src/components/shared/Pagination.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/Pagination.test.jsx",
+      "destination": "frontend/src/components/shared/Pagination.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/ProtectedDownload.jsx",
+      "destination": "frontend/src/components/shared/ProtectedDownload.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/ProtectedFilePreview.jsx",
+      "destination": "frontend/src/components/shared/ProtectedFilePreview.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/QueryFilterSelect.jsx",
+      "destination": "frontend/src/components/shared/QueryFilterSelect.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/QueryFilterSelect.test.jsx",
+      "destination": "frontend/src/components/shared/QueryFilterSelect.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/RequiredFieldError.jsx",
+      "destination": "frontend/src/components/shared/RequiredFieldError.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/RetryableError.jsx",
+      "destination": "frontend/src/components/shared/RetryableError.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/StatusBadge.jsx",
+      "destination": "frontend/src/components/shared/StatusBadge.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/button-variants.js",
+      "destination": "frontend/src/components/ui/button-variants.js"
+    },
+    {
+      "source": "frontend/src/shared/ui/button.jsx",
+      "destination": "frontend/src/components/ui/button.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/calendar.jsx",
+      "destination": "frontend/src/components/ui/calendar.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/dialog-events.js",
+      "destination": "frontend/src/components/ui/dialog-events.js"
+    },
+    {
+      "source": "frontend/src/shared/ui/fallback.test.jsx",
+      "destination": "frontend/src/components/shared/fallback.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/field-styles.js",
+      "destination": "frontend/src/components/ui/field-styles.js"
+    },
+    {
+      "source": "frontend/src/shared/ui/form-submit-context.js",
+      "destination": "frontend/src/components/ui/form-submit-context.js"
+    },
+    {
+      "source": "frontend/src/shared/ui/layout.jsx",
+      "destination": "frontend/src/components/shared/layout.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/required-field-feedback.js",
+      "destination": "frontend/src/components/ui/required-field-feedback.js"
+    },
+    {
+      "source": "frontend/src/shared/ui/required-field-feedback.test.jsx",
+      "destination": "frontend/src/components/ui/required-field-feedback.test.jsx"
+    },
+    {
+      "source": "frontend/src/shared/ui/select.jsx",
+      "destination": "frontend/src/components/ui/select.jsx"
+    }
   ]
 }

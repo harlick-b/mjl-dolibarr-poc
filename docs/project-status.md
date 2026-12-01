@@ -6,6 +6,52 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Final standards ownership — 2026-12-01
+
+Frontend route features now live under `src/pages`, reusable application UI under
+`src/components/shared`, low-level primitives under `src/components/ui`, shared
+hooks under `src/hooks`, and non-visual utilities under `src/helpers` or
+`src/lib`. The application shell and access/session providers use `src/App` and
+`src/context`. Shadcn generation aliases point to these owners. No source file or
+import remains under the former `src/features` and `src/shared` owners. Routes,
+API paths, markup, styling and business behavior did not change in this move.
+
+The final backend inventory confirms adopted resource routes, serializers,
+actor-scoped queries, transaction-owning controllers, provider adapters and
+operational commands under their prescribed owners. Migrated `tests/webapi`
+resource directories now have package markers so all 1,004 backend tests can be
+collected together; untouched domain and integration tests retain their coherent
+feature folders.
+
+Ruff, Ruff formatting, mypy, ESLint, Prettier, CSS lint and the production build
+pass. The build retains its existing large-chunk warning and ESLint retains the
+existing access-coordinator cleanup warning. The final frontend unit run reports
+413 passed, 9 failed and 4 skipped. The same nine failures reproduce on the
+pre-move `HEAD` candidate; they cover the current Planning presentation/mutation
+fixtures, uncertain-upload fixtures and a reversement calendar date that is now
+in the past. The pre-move comparison also produced one additional intermittent
+execution failure. These are recorded regression gaps, not passes.
+
+The full backend run was started against disposable PostgreSQL after successful
+collection, then deliberately stopped after passing work had progressed beyond
+7% because a complete 1,004-test serial run is disproportionate for this
+structure-only slice. It had four failures before interruption; the same four
+fail on pre-move `a625f7a8`. One is an existing OpenAPI media-type description
+validation gap and three are older downgrade tests blocked by an existing
+irreversible migration. The run did not finish and is not reported as passing.
+The adoption plan records the four exact pytest node IDs, comparison command and
+results for the working tree and isolated `a625f7a8` archive.
+A combined 37-test canonical web-route
+contract selection found one stale assertion that treated the shared Activity
+GET/PATCH item path as read-only; the other 36 passed. After correcting ownership
+of that assertion and its slashless-path lookup, the Activity detail/edit pair
+passes 2 tests. Focused slice evidence remains recorded in the adoption plan.
+Completion of standards adoption is implementation evidence, not user acceptance
+or production readiness.
+
+Two independent review-only agents cleared the corrected final ownership
+candidate with no remaining blocking or medium finding.
+
 ## Provider and operational-command standards slice — 2026-12-01
 
 Mail rendering, the synthetic mailbox and the Resend transport now have the

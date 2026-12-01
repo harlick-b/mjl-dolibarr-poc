@@ -28,7 +28,7 @@ or separate design manifest is required.
 Use Tailwind utilities for application styling. `tailwind.css` is the build entry:
 it contains only local font imports, the Tailwind import and approved `@theme`
 tokens. Page/component selectors and `@apply` blocks do not belong there. Shared
-panels, workspace frames and buttons live in `frontend/src/shared/ui`; auth form
+panels, workspace frames and buttons live in `frontend/src/components/shared`; auth form
 defaults live in `AuthCard`. Keep component-specific states on the affected
 control, and use low-specificity defaults where a specialized control (such as
 OTP) needs to override a form default. `data-ui` attributes are structural/test
@@ -212,7 +212,7 @@ Invitation HTML and plain text follow the supplied
 
 ### Shared business dialogs
 
-Reuse `frontend/src/shared/ui/BusinessModal.jsx` for business dialogs, including
+Reuse `frontend/src/components/shared/BusinessModal.jsx` for business dialogs, including
 read-only inspection where applicable. Keep outside-click, Escape and focus-return
 behavior in that shared component instead of recreating it in individual screens.
 

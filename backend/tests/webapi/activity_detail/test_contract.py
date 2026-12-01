@@ -6,10 +6,12 @@ def test_activity_detail_openapi_uses_the_canonical_resource() -> None:
     paths = app.openapi()["paths"]
     resource = "/api/v1/activities/{identifier}/"
 
-    assert set(paths[resource]) == {"get"}
+    # Activity editing deliberately shares this item resource; this contract
+    # owns the read operation while the edit contract owns PATCH.
+    assert "get" in paths[resource]
     operation = paths[resource]["get"]
     assert operation.get("security")
     assert {"401", "403", "404", "409", "422", "429", "503"} <= set(
         operation["responses"]
     )
-    assert "get" not in paths[resource.removesuffix("/")]
+    assert "get" not in paths.get(resource.removesuffix("/"), {})
