@@ -264,3 +264,7 @@ implementation boundaries; [README](../README.md) owns setup.
   bucket. Creating a reviewer-owned shell may grant visibility without making
   that person a content or execution author; freeze review exclusions from the
   exact authorship kinds named by the rule.
+- Separate immutable evidence from current workflow eligibility. A corrected
+  current value may clear a blocker while the original input remains append-only
+  history; making every historical exception permanently blocking can strand a
+  valid workflow.

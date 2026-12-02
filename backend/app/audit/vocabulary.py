@@ -90,6 +90,7 @@ ACTION_LABELS = {
     "virement_confirmation.corrected": "Confirmation de virement corrigée",
     "virement_confirmation.declared": "Virement externe confirmé",
     "zero_spending.approved": "Dépense nulle validée",
+    "zero_spending.cancel": "Déclaration sans dépense annulée",
     "zero_spending.prevalidated": "Dépense nulle prévalidée",
     "zero_spending.returned": "Déclaration sans dépense retournée",
     "zero_spending.submit": "Déclaration sans dépense soumise",

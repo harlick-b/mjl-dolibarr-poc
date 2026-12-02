@@ -752,7 +752,7 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
     assert removal.status_code == 409
 
 
-def test_amendment_pause_preserves_execution_and_cancellation_resumes(planning):
+def test_amendment_draft_allows_execution_and_submission_pauses(planning):
     activity = approved_execution_activity(planning)
     operation = activity["tasks"][0]
     started = patch(
@@ -761,6 +761,7 @@ def test_amendment_pause_preserves_execution_and_cancellation_resumes(planning):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "25.00",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -768,42 +769,56 @@ def test_amendment_pause_preserves_execution_and_cancellation_resumes(planning):
         },
     ).json()
     amended = open_amendment(planning, started)
-    paused = (
+    edited = patch(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}",
+        plan(
+            {"id": amended["tasks"][0]["type_id"]},
+            name=amended["name"],
+            description="Modification précise préparée par l’Agent.",
+            planned_start=amended["planned_start"],
+            planned_end=amended["planned_end"],
+            allocation=amended["allocation"],
+            tasks=amended["tasks"],
+            expected_version=amended["version"],
+        ),
+    )
+    assert edited.status_code == 200, edited.text
+    amended = edited.json()
+    drafting = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )
-    assert paused["execution_paused"] is True
-    assert paused["pause_reason"] == "amendment_pending"
-    assert paused["tasks"][0]["execution_started_at"] is not None
-    assert (
-        patch(
-            planning["agent"],
-            execution_path(activity, operation),
-            {
-                "action": "record",
-                "expected_version": amended["version"],
-                "expected_approved_revision_id": activity["approved_revision_id"],
-                "actual_spent": "100000",
-                "execution_completed": True,
-                "execution_observation": "Terminé.",
-            },
-        ).status_code
-        == 409
-    )
-    resumed = cancel_amendment(planning, amended)
+    assert drafting["execution_paused"] is False
+    assert drafting["pause_reason"] is None
+    assert drafting["tasks"][0]["execution_started_at"] is not None
     recorded = patch(
-        planning["agent2"],
+        planning["agent"],
         execution_path(activity, operation),
         {
             "action": "record",
-            "expected_version": resumed["version"],
+            "expected_version": amended["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "100000",
+            "progress": "100.00",
             "execution_completed": True,
             "execution_observation": "Terminé.",
-            "correction_reason": "Progression finalisée après reprise.",
+            "correction_reason": "Progression finalisée pendant la préparation.",
         },
     )
     assert recorded.status_code == 200, recorded.text
+    submitted = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/submissions/",
+        {
+            "expected_version": recorded.json()["version"],
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+    paused = planning["agent"].get(
+        f"/api/v1/activities/{activity['id']}/execution"
+    ).json()
+    assert paused["execution_paused"] is True
+    assert paused["pause_reason"] == "amendment_pending"
 
 
 @pytest.mark.parametrize("future_start", [False, True])

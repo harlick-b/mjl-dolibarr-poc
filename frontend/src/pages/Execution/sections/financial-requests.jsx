@@ -326,7 +326,11 @@ export function ZeroSpendingSection({
   const draftBasis = useRef(null)
   if (!result) return fallback
   const declarations = result.data
-  const active = current || declarations.find((row) => row.state !== 'returned')
+  const active =
+    current ||
+    declarations.find(
+      (row) => row.state !== 'returned' && row.state !== 'cancelled',
+    )
   const stateLabels = strings.zeroSpendingStates
   const version = active?.activity_version || detail.version
   const captureDraftBasis = () => {
@@ -444,6 +448,42 @@ export function ZeroSpendingSection({
               </Button>
             </BusinessForm>
           )}
+          {active.allowed_actions.includes('cancel') && (
+            <BusinessForm
+              className="grid gap-5 [&_>_label]:w-full"
+              onChangeCapture={captureDraftBasis}
+              onSubmit={(event) => {
+                event.preventDefault()
+                const data = new FormData(event.currentTarget)
+                return submit(
+                  ApiUrls.activityZeroSpendingCancellation(
+                    detail.id,
+                    active.id,
+                  ),
+                  {
+                    expected_version: draftBasis.current?.version ?? version,
+                    reason: String(data.get('cancellation_reason') || ''),
+                  },
+                )
+              }}
+            >
+              <label>
+                Motif d’annulation *
+                <textarea
+                  name="cancellation_reason"
+                  required
+                  maxLength="4000"
+                />
+              </label>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={pending || !navigator.onLine}
+              >
+                Annuler la déclaration
+              </Button>
+            </BusinessForm>
+          )}
         </>
       ) : role === 'AGENT_SAISIE' &&
         detail.mutation_unavailable_reason !==
@@ -479,15 +519,20 @@ export function ZeroSpendingSection({
       ) : (
         <p>{strings.noPendingZeroSpending}</p>
       )}
-      {declarations.some((row) => row.state === 'returned') && (
+      {declarations.some((row) =>
+        ['returned', 'cancelled'].includes(row.state),
+      ) && (
         <details>
           <summary>{strings.returnedDeclarations}</summary>
           <ol className="border-l border-l-border grid gap-4 ml-2 pl-6 [&_li::marker]:text-primary [&_button]:text-primary [&_button]:font-semibold [&_button]:text-left [&_button]:underline">
             {declarations
-              .filter((row) => row.state === 'returned')
+              .filter((row) => ['returned', 'cancelled'].includes(row.state))
               .map((row) => (
                 <li key={row.id}>
                   {stateLabels[row.state]} · {row.reason}
+                  {row.cancellation?.reason && (
+                    <p>Motif d’annulation : {row.cancellation.reason}</p>
+                  )}
                 </li>
               ))}
           </ol>

@@ -62,6 +62,10 @@ from a browser-supplied identifier.
 
 Validated accounting records remain immutable under CLIENT-INT-01. Preserve
 definitive financial facts, linked reasoned corrections and original audit history.
+Current workflow eligibility is calculated from the latest reasoned correction,
+not from a superseded mistaken amount; clearing the current blocker never deletes
+or rewrites the earlier audit fact. Pending zero-spending cancellation is likewise
+a terminal, actor/time/reason audit event rather than deletion.
 Drafts are not universally immutable. The business rules define current
 finalization, financial returns, zero spending and additional funding; late
 settlement exceptions and accounting entries require separate scope.

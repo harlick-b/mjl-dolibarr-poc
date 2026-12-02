@@ -179,8 +179,10 @@ revision cannot be removed through draft removal. User-facing states remain few
 and follow business actions; there is no manual Activity status selector.
 
 Approved changes use a separate candidate revision and two-stage review while
-preserving the approved baseline, reasons and decisions. Execution pauses from
-opening the amendment; unaffected Activities continue. Reasoned Agent cancellation
+preserving the approved baseline, reasons and decisions. Opening an amendment
+creates an editable Draft and does not pause execution against the still-approved
+baseline. Submission pauses the affected Activity while the proposed old/new
+values undergo Supervisor then Validator review. Reasoned Agent cancellation
 restores the approved baseline without erasing history. Changes after planned
 start/end are allowed through controlled revision, subject to financial freezes.
 
@@ -206,6 +208,11 @@ immutable; the Agent records physical completion and final actual spending.
 Spending corrections require a reason and preserve history. Explicit zero is valid;
 unknown spending is not completion. Verify exact approved Operation membership
 and ordered execution/approval audit evidence before financial submission.
+When a Task or Subtask amount exceeds its own planned amount, warn the Agent and
+require explicit confirmation. That local variance does not require a budget
+revision while total Activity spending remains within the approved Activity
+budget. When the Activity total exceeds that budget, explain before save that
+continuation requires the normal reviewed budget modification.
 
 Budget insufficiency requires an approved budget revision **and a separate
 funding approval** before work or financial processing resumes. Funding is the
@@ -223,10 +230,17 @@ normal financial review step.
 
 All outstanding increments remain due: 100 → 120 → 150 needs 20 and 30 approved.
 Later decreases, return or cancellation cannot erase an outstanding funding
-requirement or a genuine historical shortfall. Downward spending correction may
-fix a mistake but cannot silently remove that pause. An individual Operation
-variance alone is not Activity-level insufficiency. Frozen settlement cannot be
-changed through a late budget exception.
+requirement. A reasoned spending correction that brings the current Activity total
+back within its currently approved budget clears an accidental overrun pause while
+the original value and correction remain auditable. A current total still above
+the approved budget remains blocked until the budget revision and its separate
+funding approval are complete. An individual Operation variance alone is not
+Activity-level insufficiency. Frozen settlement cannot be changed through a late
+budget exception.
+
+Every unfinished Activity must expose either the Agent's supported next action or
+the pending reviewer/prerequisite responsible for progress; a blocker must not
+leave the Activity with an unexplained empty action state.
 
 ## Financial requests and closure
 
@@ -273,7 +287,10 @@ For zero spending, every Operation must be complete with explicit zero. Agent
 submits a reasoned declaration, Supervisor prevalidates and distinct Validator
 approves. Submitted/prevalidated/approved declarations freeze planning/execution.
 Return is terminal and releases correction for a fresh declaration; there is no
-cancellation action. Closure rechecks the exact approved revision and zero basis.
+cancellation after approval. Until final approval, the assigned Agent may cancel
+with a reason; the cancelled declaration and any completed prevalidation remain
+history, and a fresh declaration may be submitted. Closure rechecks the exact
+approved revision and zero basis.
 No artificial décaissement, virement or reversement is created.
 
 The execution projection distinguishes the signed unused balance from required

@@ -158,7 +158,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0042_zero_spending_closure"]:
+        if revisions != ["0043_zero_spending_cancellation"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "ownership_context_singleton",
@@ -222,6 +222,7 @@ class AuthService:
             "zero_spending_state_allowed",
             "zero_spending_reason_required",
             "zero_spending_snapshot_bounded",
+            "zero_spending_cancellation_facts",
             "zero_spending_one_current_per_activity",
             "zero_spending_decision_stage",
             "zero_spending_decision_role_allowed",
@@ -325,7 +326,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "b1ced5801ad4b7bc3c16b2cd6a118915fd906752c76d72ab5a9c838c2222263d"
+            "ed030055428f6486d193e28ac97212debb199e65cedfa106d7cb7efd799a1f40"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -708,7 +709,14 @@ class AuthService:
                 "before_state",
                 "after_state",
             }
-            zero_states = {None, "submitted", "prevalidated", "returned", "approved"}
+            zero_states = {
+                None,
+                "submitted",
+                "prevalidated",
+                "returned",
+                "approved",
+                "cancelled",
+            }
             if (
                 (
                     business.get("reason") is not None

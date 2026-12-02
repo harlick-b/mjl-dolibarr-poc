@@ -271,6 +271,57 @@ def test_return_releases_correction_and_preserves_history(planning):
     assert history["data"][0]["state"] == "returned"
 
 
+def test_agent_cancels_pending_zero_declaration_and_can_submit_fresh(planning):
+    activity = finish_zero_activity(planning)
+    submitted = post(
+        planning["agent"],
+        collection(activity),
+        {
+            "expected_version": activity["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "reason": "Aucune dépense.",
+        },
+    ).json()
+    assert "cancel" in submitted["allowed_actions"]
+
+    cancelled = post(
+        planning["agent"],
+        f"{collection(activity)}{submitted['id']}/cancellation/",
+        {
+            "expected_version": submitted["activity_version"],
+            "reason": "Une dépense doit être corrigée.",
+        },
+    )
+    assert cancelled.status_code == 201, cancelled.text
+    payload = cancelled.json()
+    assert payload["state"] == "cancelled"
+    assert payload["cancellation"]["reason"] == "Une dépense doit être corrigée."
+    assert cancelled.headers["location"].endswith(
+        f"/zero-spending-declarations/{submitted['id']}/"
+    )
+
+    fresh = post(
+        planning["agent"],
+        collection(activity),
+        {
+            "expected_version": payload["activity_version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "reason": "Déclaration corrigée.",
+        },
+    )
+    assert fresh.status_code == 201, fresh.text
+    assert fresh.json()["id"] != submitted["id"]
+    with Session(planning["auth"].engine) as db:
+        audit = db.scalar(
+            select(Audit).where(
+                Audit.target == submitted["id"],
+                Audit.action == "zero_spending.cancel",
+            )
+        )
+        assert audit is not None
+        assert audit.business["reason"] == "Une dépense doit être corrigée."
+
+
 def test_validator_return_commits_and_allows_fresh_declaration(planning):
     activity = finish_zero_activity(planning)
     submitted = post(
@@ -438,7 +489,7 @@ def test_zero_spending_closure_migration_round_trip_when_empty(auth_env):
     command.upgrade(config, "head")
     with create_engine(auth_env.url).connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0042_zero_spending_closure"
+            "0043_zero_spending_cancellation"
         )
         function = db.scalar(
             text(
@@ -538,10 +589,42 @@ def test_used_zero_spending_data_survives_blocked_downgrade(planning, auth_env):
         command.downgrade(Config("alembic.ini"), "0017_pta6a")
     with create_engine(auth_env.url).connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0042_zero_spending_closure"
+            "0043_zero_spending_cancellation"
         )
         assert (
             db.scalar(text("SELECT count(*) FROM pta_zero_spending_declaration")) == 1
+        )
+
+
+def test_cancelled_zero_spending_blocks_destructive_downgrade(planning, auth_env):
+    activity = finish_zero_activity(planning)
+    submitted = post(
+        planning["agent"],
+        collection(activity),
+        {
+            "expected_version": activity["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "reason": "Aucune dépense.",
+        },
+    ).json()
+    cancelled = post(
+        planning["agent"],
+        f"{collection(activity)}{submitted['id']}/cancellation/",
+        {
+            "expected_version": submitted["activity_version"],
+            "reason": "Déclaration saisie par erreur.",
+        },
+    )
+    assert cancelled.status_code == 201, cancelled.text
+
+    with pytest.raises(
+        Exception,
+        match="Cannot downgrade while cancelled zero-spending declarations exist",
+    ):
+        command.downgrade(Config("alembic.ini"), "0042_zero_spending_closure")
+    with create_engine(auth_env.url).connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "0043_zero_spending_cancellation"
         )
 
 

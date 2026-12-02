@@ -899,7 +899,7 @@ class ZeroSpendingDeclaration(Base):
         ),
         UniqueConstraint("activity_id", "id", name="zero_spending_declaration_scope"),
         CheckConstraint(
-            "state IN ('submitted','prevalidated','returned','approved')",
+            "state IN ('submitted','prevalidated','returned','approved','cancelled')",
             name="zero_spending_state_allowed",
         ),
         CheckConstraint(
@@ -914,7 +914,15 @@ class ZeroSpendingDeclaration(Base):
             "zero_spending_one_current_per_activity",
             "activity_id",
             unique=True,
-            postgresql_where=text("state <> 'returned'"),
+            postgresql_where=text("state NOT IN ('returned','cancelled')"),
+        ),
+        CheckConstraint(
+            "(state='cancelled' AND cancelled_by_id IS NOT NULL AND "
+            "cancelled_at IS NOT NULL AND cancellation_reason IS NOT NULL AND "
+            "length(btrim(cancellation_reason)) BETWEEN 1 AND 4000) OR "
+            "(state<>'cancelled' AND cancelled_by_id IS NULL AND "
+            "cancelled_at IS NULL AND cancellation_reason IS NULL)",
+            name="zero_spending_cancellation_facts",
         ),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
@@ -926,6 +934,9 @@ class ZeroSpendingDeclaration(Base):
     submitter_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     state: Mapped[str] = mapped_column(String(16), default="submitted")
+    cancelled_by_id: Mapped[str | None] = mapped_column(ForeignKey("auth_user.id"))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancellation_reason: Mapped[str | None] = mapped_column(String(4000))
 
 
 class ZeroSpendingDecision(Base):

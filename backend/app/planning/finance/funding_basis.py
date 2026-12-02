@@ -72,12 +72,9 @@ def funding_basis(db: Session, item: Activity) -> tuple[list[dict[str, str]], bo
     allocations = {
         row.id: int(cast(str, row.snapshot["allocation"])) for row in revisions
     }
-    covers = [
-        (positions[c["approved_revision_id"]], int(c["new_allocation"]))
-        for c in changes
-        if c["approved_revision_id"] in funded
-    ]
-    # Read original events: a later correction must not erase a genuine shortfall.
+    # Replay the immutable history to verify the current spending basis. Earlier
+    # mistakes remain in audit, while the current corrected amounts decide whether
+    # the Activity still has a genuine shortfall.
     events = db.scalars(
         select(Audit)
         .where(
@@ -193,18 +190,11 @@ def funding_basis(db: Session, item: Activity) -> tuple[list[dict[str, str]], bo
             ):
                 raise AuthError(409, "execution_history_unverified")
             amounts[operation] = int(raw) if isinstance(raw, str) else 0
-        spent = sum(amounts.get(task_id, 0) for task_id in current_task_ids)
-        if (
-            current is not None
-            and spent > allocations[current]
-            and not any(
-                position > positions[current] and allocation >= spent
-                for position, allocation in covers
-            )
-        ):
-            unresolved = True
     if audited != [row.id for row in revisions]:
         raise AuthError(409, "execution_history_unverified")
+    if current is not None:
+        spent = sum(amounts.get(task_id, 0) for task_id in current_task_ids)
+        unresolved = spent > allocations[current]
     return pending, unresolved
 
 

@@ -238,6 +238,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
   }
   const emptyList = { ...declarations }
   let submissionAttempts = 0
+  const cancellationWrites = []
   const fetch = vi.fn((url, options = {}) => {
     const path = String(url)
     if (path.includes('/funding-requests'))
@@ -301,13 +302,42 @@ test('Agent submits a zero-spending declaration without financial requests', asy
             submitter_id: 'agent',
             submitted_at: '2026-11-03T10:00:00Z',
             decisions: [],
-            allowed_actions: ['read'],
+            cancellation: null,
+            allowed_actions: ['read', 'cancel'],
           },
         ],
       }
       return Promise.resolve(
         new Response(
           JSON.stringify({ ...declarations.data[0], activity_version: 8 }),
+        ),
+      )
+    }
+    if (
+      path.endsWith('/zero-spending-declarations/zero-1/cancellation/') &&
+      options.method === 'POST'
+    ) {
+      const body = JSON.parse(options.body)
+      cancellationWrites.push(body)
+      declarations = {
+        ...declarations,
+        data: [
+          {
+            ...declarations.data[0],
+            state: 'cancelled',
+            cancellation: {
+              actor_id: 'agent',
+              occurred_at: '2026-11-03T10:05:00Z',
+              reason: body.reason,
+            },
+            allowed_actions: ['read'],
+          },
+        ],
+      }
+      current = { ...current, version: 9 }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ ...declarations.data[0], activity_version: 9 }),
         ),
       )
     }
@@ -386,6 +416,35 @@ test('Agent submits a zero-spending declaration without financial requests', asy
       }),
     }),
   )
+
+  const requests = await screen.findByRole('region', {
+    name: 'Demandes financières',
+  })
+  await user.click(await within(requests).findByRole('button', { name: 'Consulter' }))
+  const cancellationDialog = await screen.findByRole('dialog', {
+    name: 'Déclaration sans dépense',
+  })
+  await user.type(
+    within(cancellationDialog).getByLabelText('Motif d’annulation *'),
+    'Une dépense doit être corrigée.',
+  )
+  await user.click(
+    within(cancellationDialog).getByRole('button', {
+      name: 'Annuler la déclaration',
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(cancellationWrites).toEqual([
+    {
+      expected_version: 8,
+      reason: 'Une dépense doit être corrigée.',
+    },
+  ])
+
+  await openFinancialDrawer(user)
+  expect(
+    screen.getByLabelText('Motif de l’absence de dépense *'),
+  ).toBeVisible()
 })
 
 test('historical zero-spending page points to the active declaration', async () => {
@@ -1596,6 +1655,78 @@ test('a funding review can cancel and keeps a rejected return reason for retry',
   )
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(writes).toHaveLength(2)
+})
+
+test('a genuine overrun without an approved budget increase exposes the revision route', async () => {
+  const current = {
+    ...detail({ started: true, completed: true }),
+    spending_total: '110000',
+    execution_paused: true,
+    pause_reason: 'funding_required',
+    mutation_unavailable_reason: 'funding_required',
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/auth/session'))
+        return new Response(
+          JSON.stringify({
+            state: 'verified',
+            csrf: 'csrf',
+            user: {
+              id: 'agent',
+              email: 'agent@example.test',
+              role: 'AGENT_SAISIE',
+            },
+            expires_at: new Date(Date.now() + 60000).toISOString(),
+          }),
+        )
+      if (path.endsWith('/funding-requests/'))
+        return new Response(
+          JSON.stringify({
+            object: 'list',
+            count: 0,
+            data: [],
+            next: null,
+            previous: null,
+            pending: [],
+            allowed_actions: [],
+            activity_version: current.version,
+            approved_revision_id: current.approved_revision_id,
+          }),
+        )
+      if (path.endsWith('/activities/activity-1/execution/'))
+        return new Response(JSON.stringify(current))
+      return new Response(
+        JSON.stringify({
+          object: 'list',
+          count: 0,
+          data: [],
+          next: null,
+          previous: null,
+        }),
+      )
+    }),
+  )
+  render(
+    <App
+      router={makeExecutionRouter(
+        createMemoryHistory({
+          initialEntries: ['/execution/activities/activity-1#realization'],
+        }),
+      )}
+    />,
+  )
+
+  expect(
+    await screen.findByText(
+      'Le total des dépenses dépasse le budget approuvé. Corrigez une erreur de saisie ou révisez le budget de l’activité.',
+    ),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: 'Réviser le budget' }),
+  ).toHaveAttribute('href', '/execution/activities/activity-1')
 })
 
 test.each(['disbursement', 'virement', 'zero-spending'])(

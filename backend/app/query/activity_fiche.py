@@ -105,6 +105,7 @@ AUDIT_ACTION_LABELS = {
     "zero_spending.prevalidated": "Dépense nulle prévalidée",
     "zero_spending.returned": "Déclaration sans dépense retournée",
     "zero_spending.approved": "Dépense nulle validée",
+    "zero_spending.cancel": "Déclaration sans dépense annulée",
     "funding.submit": "Demande de financement complémentaire soumise",
     "funding.prevalidated": "Financement complémentaire prévalidé",
     "funding.returned": "Financement complémentaire retourné",
@@ -299,6 +300,7 @@ def projection(
     activity_linked_actions = {
         *EXECUTION_ACTION_LABELS,
         "zero_spending.submit",
+        "zero_spending.cancel",
         "activity.amendment_open",
         "activity.amendment_cancel",
         *(
@@ -633,6 +635,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
         "virement.submit",
         "virement.cancel",
         "zero_spending.submit",
+        "zero_spending.cancel",
         "virement_confirmation.declared",
         "virement_confirmation.corrected",
         "reversement.declared",

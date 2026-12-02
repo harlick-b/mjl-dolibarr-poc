@@ -270,12 +270,46 @@ export function TaskEditor({
   const draftBasis = useRef(null)
   const [submissionError, setSubmissionError] = useState('')
   const [amount, setAmount] = useState(target.actual_spent ?? '')
+  const [overrunConfirmed, setOverrunConfirmed] = useState(false)
   const [progress, setProgress] = useState(target.progress ?? '')
   const [completed, setCompleted] = useState(target.execution_completed)
   const [observation, setObservation] = useState(
     target.execution_observation ?? '',
   )
   const correction = Boolean(target.execution_started_at)
+  const enteredAmount = BigInt(normalizeNumericValue(amount) || '0')
+  const plannedTargetAmount = BigInt(target.approved_allocation)
+  const projectedTaskAmount = isSubtask
+    ? (task.subtasks ?? []).reduce(
+        (total, child) =>
+          total +
+          (child.id === target.id
+            ? enteredAmount
+            : BigInt(child.actual_spent ?? '0')),
+        0n,
+      )
+    : enteredAmount
+  const projectedActivityAmount = (activity.tasks ?? []).reduce(
+    (total, activityTask) => {
+      if (activityTask.id === task.id) return total + projectedTaskAmount
+      if (activityTask.subtasks?.length)
+        return (
+          total +
+          activityTask.subtasks.reduce(
+            (subtotal, child) => subtotal + BigInt(child.actual_spent ?? '0'),
+            0n,
+          )
+        )
+      return total + BigInt(activityTask.actual_spent ?? '0')
+    },
+    0n,
+  )
+  const targetOverrun = enteredAmount > plannedTargetAmount
+  const taskOverrun =
+    isSubtask && projectedTaskAmount > BigInt(task.approved_allocation)
+  const activityOverrun =
+    projectedActivityAmount > BigInt(activity.approved_allocation)
+  const overrun = targetOverrun || taskOverrun || activityOverrun
   const weightedTask = !isSubtask && target.weight != null
   const changedExisting =
     correction &&
@@ -382,11 +416,37 @@ export function TaskEditor({
             <ExactNumberInput
               name="actual_spent"
               value={amount}
-              onChange={setAmount}
+              onChange={(value) => {
+                setAmount(value)
+                setOverrunConfirmed(false)
+              }}
               suffix="F CFA"
               aria-label={strings.recordedExpense}
             />
           </label>
+          {overrun && (
+            <div
+              role="alert"
+              className="col-span-full grid gap-3 border-l-4 border-l-warning bg-warning-soft p-4 text-sm text-warning"
+            >
+              <strong>Vérifiez le montant saisi.</strong>
+              <p>
+                {activityOverrun
+                  ? 'Le total des dépenses dépasserait le budget approuvé de l’activité. Si ce dépassement est réel, une modification du budget devra être validée avant de poursuivre.'
+                  : `Cette dépense dépasse le montant prévu pour ${isSubtask ? 'cette sous-tâche' : 'cette tâche'}, mais le total de l’activité reste dans son budget approuvé.`}
+              </p>
+              <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
+                <input
+                  type="checkbox"
+                  checked={overrunConfirmed}
+                  onChange={(event) =>
+                    setOverrunConfirmed(event.target.checked)
+                  }
+                />
+                Je confirme que ce montant est correct.
+              </label>
+            </div>
+          )}
           <label className="col-span-full">
             Observation
             <textarea
@@ -416,7 +476,12 @@ export function TaskEditor({
             >
               {strings.cancelEntry}
             </Button>
-            <Button type="submit" disabled={pending || !navigator.onLine}>
+            <Button
+              type="submit"
+              disabled={
+                pending || !navigator.onLine || (overrun && !overrunConfirmed)
+              }
+            >
               Enregistrer
             </Button>
           </div>

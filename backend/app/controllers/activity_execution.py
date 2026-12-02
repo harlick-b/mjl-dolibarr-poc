@@ -106,7 +106,7 @@ def record_task_execution(
 
         assert_disbursement_unfrozen(db, item.id)
         project = db.get(Project, item.request_project_id, with_for_update=True)
-        reason = pause_reason(db, item, project)
+        reason = pause_reason(db, item, project, allow_amendment_draft=True)
         if reason and reason != "funding_required":
             raise AuthError(409, reason)
         revision, operations = approved_operations(db, item, lock=True)
@@ -257,7 +257,7 @@ def record_subtask_execution(
 
         assert_disbursement_unfrozen(db, item.id)
         project = db.get(Project, item.request_project_id, with_for_update=True)
-        reason = pause_reason(db, item, project)
+        reason = pause_reason(db, item, project, allow_amendment_draft=True)
         if reason and reason != "funding_required":
             raise AuthError(409, reason)
         revision, tasks = approved_operations(db, item, lock=True)

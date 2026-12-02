@@ -469,7 +469,9 @@ def activity_item(
         "withdrawal": withdrawal,
         "transfer": transfer,
         "placement_year": item.placement_year,
-        "execution_paused": item.amendment_id is not None
+        "execution_paused": (
+            item.amendment_id is not None and item.state != "amendment_draft"
+        )
         or (item.withdrawal_id is not None and item.state != "withdrawn")
         or item.transfer_id is not None,
         "correction": correction,

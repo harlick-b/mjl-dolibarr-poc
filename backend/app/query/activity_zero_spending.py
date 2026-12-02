@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ZeroSpendingDeclaration
-from app.planning.core.service import Cursor, get_activity, principal
+from app.planning.core.service import Cursor, get_activity, is_assigned_agent, principal
 from app.planning.finance.zero_spending import exact_declaration, output
 
 
@@ -22,7 +22,10 @@ def get_activity_zero_spending(
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=True)
         declaration = exact_declaration(db, item.id, declaration_id)
-        return output(db, declaration, actor.role, actor.id)
+        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
+            db, item.id, actor.id
+        )
+        return output(db, declaration, actor.role, actor.id, assigned=assigned)
 
 
 def list_activity_zero_spending(
@@ -35,6 +38,9 @@ def list_activity_zero_spending(
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=True)
+        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
+            db, item.id, actor.id
+        )
         cursor = Cursor(auth, "zero-spending-declarations", item.id, limit)
         marker, direction = cursor.decode(token)
         conditions = [ZeroSpendingDeclaration.activity_id == item.id]
@@ -99,7 +105,9 @@ def list_activity_zero_spending(
         return {
             "object": "list",
             "count": total,
-            "data": [output(db, row, actor.role, actor.id) for row in rows],
+            "data": [
+                output(db, row, actor.role, actor.id, assigned=assigned) for row in rows
+            ],
             "next": link(rows[-1], "next")
             if rows and ((direction == "next" and more) or direction == "previous")
             else None,

@@ -35,6 +35,22 @@ class ZeroSpendingDecision(ZeroSpendingInput):
         return (value.strip() or None) if isinstance(value, str) else value
 
 
+class ZeroSpendingCancellation(ZeroSpendingInput):
+    expected_version: int = Field(gt=0, strict=True)
+    reason: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def reason_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class ZeroSpendingCancellationRead(ZeroSpendingInput):
+    actor_id: str
+    occurred_at: str
+    reason: str
+
+
 class ZeroSpendingDecisionRead(ZeroSpendingInput):
     id: str
     stage: str
@@ -56,6 +72,7 @@ class ZeroSpendingDeclarationRead(ZeroSpendingInput):
     submitter_id: str
     submitted_at: str
     decisions: list[ZeroSpendingDecisionRead]
+    cancellation: ZeroSpendingCancellationRead | None
     allowed_actions: list[str]
 
 

@@ -15,4 +15,11 @@
   an Activity; Subtask weights total 100% inside their Task at submission.
 - **Brief creator**: a Supervisor or Validator who creates an Activity shell and
   assigns its Agents. Brief creation alone is setup work, not content authorship.
+- **Current budget overrun**: the current recorded spending total is above the
+  Activity's current approved budget. A corrected input may clear this condition
+  without erasing the original audit history; a genuine overrun requires reviewed
+  budget modification and separate complementary-funding approval.
+- **Amendment Draft**: proposed old/new planning values that an assigned Agent is
+  still preparing. The approved baseline remains authoritative for execution
+  until the Agent submits the Draft for review.
 

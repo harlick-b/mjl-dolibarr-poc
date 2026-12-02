@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ZeroSpendingDecision, ZeroSpendingDeclaration
-from app.planning.core.service import CONTEXT
+from app.planning.core.service import CONTEXT, is_assigned_agent
 from app.planning.finance import actor_display_names
 
 
@@ -15,7 +15,7 @@ def current_declaration(
 ) -> ZeroSpendingDeclaration | None:
     statement = select(ZeroSpendingDeclaration).where(
         ZeroSpendingDeclaration.activity_id == activity_id,
-        ZeroSpendingDeclaration.state != "returned",
+        ZeroSpendingDeclaration.state.not_in(("returned", "cancelled")),
     )
     if lock:
         statement = statement.with_for_update()
@@ -37,8 +37,16 @@ def allowed_actions(
     actor_id: str,
     declaration: ZeroSpendingDeclaration,
     rows: list[ZeroSpendingDecision],
+    *,
+    assigned: bool = False,
 ) -> list[str]:
     result = ["read"]
+    if (
+        role == "AGENT_SAISIE"
+        and assigned
+        and declaration.state in {"submitted", "prevalidated"}
+    ):
+        result.append("cancel")
     excluded = set(
         cast(list[str], declaration.snapshot.get("excluded_reviewer_ids", []))
     )
@@ -54,8 +62,17 @@ def allowed_actions(
 
 
 def output(
-    db: Session, declaration: ZeroSpendingDeclaration, role: str, actor_id: str
+    db: Session,
+    declaration: ZeroSpendingDeclaration,
+    role: str,
+    actor_id: str,
+    *,
+    assigned: bool | None = None,
 ) -> dict[str, Any]:
+    if assigned is None:
+        assigned = role == "AGENT_SAISIE" and is_assigned_agent(
+            db, declaration.activity_id, actor_id
+        )
     rows = decisions(db, declaration.id)
     actors = actor_display_names(db, (row.actor_id for row in rows))
     return {
@@ -80,7 +97,18 @@ def output(
             }
             for row in rows
         ],
-        "allowed_actions": allowed_actions(role, actor_id, declaration, rows),
+        "cancellation": (
+            {
+                "actor_id": declaration.cancelled_by_id,
+                "occurred_at": declaration.cancelled_at.isoformat(),
+                "reason": declaration.cancellation_reason,
+            }
+            if declaration.state == "cancelled" and declaration.cancelled_at
+            else None
+        ),
+        "allowed_actions": allowed_actions(
+            role, actor_id, declaration, rows, assigned=assigned
+        ),
     }
 
 
@@ -100,6 +128,8 @@ def audit(
                 ZeroSpendingDecision.outcome == "returned",
             )
         )
+    if declaration.state == "cancelled":
+        reason = declaration.cancellation_reason
     auth.business_audit(
         db,
         action,

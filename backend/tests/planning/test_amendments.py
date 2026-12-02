@@ -182,7 +182,7 @@ def test_m02_opening_preserves_effective_approval_and_blocks_second_candidate(pl
     assert opened.status_code == 201, opened.text
     candidate = opened.json()
     assert candidate["state"] == "amendment_draft"
-    assert candidate["execution_paused"] is True
+    assert candidate["execution_paused"] is False
     assert candidate["approved"]["allocation"] == "300000"
     assert candidate["candidate"]["allocation"] == "300000"
     assert candidate["amendment"]["reason"] == "Adapter le calendrier et le budget."

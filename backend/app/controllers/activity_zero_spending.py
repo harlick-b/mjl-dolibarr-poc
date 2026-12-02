@@ -34,6 +34,7 @@ from app.planning.notifications.financial_notifications import (
 )
 from app.planning.operations.execution import pause_reason
 from app.serializers.activity_zero_spending import (
+    ZeroSpendingCancellation,
     ZeroSpendingDecision,
     ZeroSpendingSubmit,
 )
@@ -43,6 +44,50 @@ from app.serializers.activity_zero_spending import (
 class ActivityZeroSpendingResult:
     payload: dict[str, Any]
     notification_ids: tuple[str, ...] = ()
+
+
+def cancel_activity_zero_spending(
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    declaration_id: str,
+    body: ZeroSpendingCancellation,
+) -> ActivityZeroSpendingResult:
+    with Session(auth.engine) as db, db.begin():
+        locked_mutation(db)
+        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
+        item = get_activity_for_command(db, identifier, actor)
+        if item.version != body.expected_version:
+            raise AuthError(409, "activity_stale")
+        declaration = exact_declaration(db, item.id, declaration_id, lock=True)
+        if "cancel" not in allowed_actions(
+            actor.role,
+            actor.id,
+            declaration,
+            decisions(db, declaration.id),
+            assigned=True,
+        ):
+            raise AuthError(409, "cancellation_ineligible")
+        before = declaration.state
+        now = auth.now(db)
+        declaration.state = "cancelled"
+        declaration.cancelled_by_id = actor.id
+        declaration.cancelled_at = now
+        declaration.cancellation_reason = body.reason
+        mark_review_handled(
+            db,
+            "zero_spending",
+            declaration.id,
+            "validator" if before == "prevalidated" else "supervisor",
+            now,
+        )
+        item.version += 1
+        item.updated_at = now
+        db.flush()
+        audit(auth, db, "zero_spending.cancel", actor.id, declaration, before)
+        result = output(db, declaration, actor.role, actor.id, assigned=True)
+        result["activity_version"] = item.version
+        return ActivityZeroSpendingResult(result)
 
 
 def submit_activity_zero_spending(

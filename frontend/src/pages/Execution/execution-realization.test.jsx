@@ -141,6 +141,70 @@ test.each([
   },
 )
 
+test('a Task overrun inside the Activity budget warns and requires confirmation', async () => {
+  const user = userEvent.setup()
+  const mutate = vi.fn().mockResolvedValue({})
+  const activity = detail()
+  const task = {
+    ...activity.tasks[0],
+    approved_allocation: '50000',
+  }
+  activity.tasks = [
+    task,
+    {
+      ...task,
+      id: '44444444-4444-4444-8444-444444444444',
+      actual_spent: '40000',
+    },
+  ]
+  render(
+    <TaskEditor
+      activity={activity}
+      task={task}
+      target={task}
+      isSubtask={false}
+      pending={false}
+      mutate={mutate}
+      onCancel={() => {}}
+    />,
+  )
+
+  await user.type(screen.getByLabelText('Dépense enregistrée (F CFA)'), '60000')
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'le total de l’activité reste dans son budget approuvé',
+  )
+  expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+  await user.click(
+    screen.getByLabelText('Je confirme que ce montant est correct.'),
+  )
+  expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled()
+})
+
+test('an Activity budget overrun explains the required reviewed modification', async () => {
+  const user = userEvent.setup()
+  const activity = detail()
+  const task = activity.tasks[0]
+  render(
+    <TaskEditor
+      activity={activity}
+      task={task}
+      target={task}
+      isSubtask={false}
+      pending={false}
+      mutate={vi.fn()}
+      onCancel={() => {}}
+    />,
+  )
+
+  await user.type(
+    screen.getByLabelText('Dépense enregistrée (F CFA)'),
+    '110000',
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'une modification du budget devra être validée avant de poursuivre',
+  )
+})
+
 test('equivalent progress formatting does not require a correction reason', async () => {
   const user = userEvent.setup()
   const activity = detail({ started: true })
@@ -994,6 +1058,9 @@ test('an execution correction keeps its version across refresh and closing resto
   await user.type(
     await screen.findByLabelText('Motif de la correction *'),
     'Corriger la dépense.',
+  )
+  await user.click(
+    screen.getByLabelText('Je confirme que ce montant est correct.'),
   )
   current = {
     ...current,

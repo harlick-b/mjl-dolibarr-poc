@@ -95,6 +95,8 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/`,
   activityZeroSpendingDecisions: (activityId, declarationId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/${encodeURIComponent(declarationId)}/decisions/`,
+  activityZeroSpendingCancellation: (activityId, declarationId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/zero-spending-declarations/${encodeURIComponent(declarationId)}/cancellation/`,
   activityDocuments: (activityId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/documents/`,
   activityDocument: (activityId, documentId) =>

@@ -286,8 +286,7 @@ def test_repeated_increases_and_later_decrease_do_not_erase_obligations(planning
     assert not execution(planning, activity)["execution_paused"]
 
 
-@pytest.mark.parametrize("corrected", [195000, 205000])
-def test_actual_shortfall_correction_history_and_finance_gate(planning, corrected):
+def test_mistaken_shortfall_correction_within_budget_releases_finance(planning):
     from tests.execution.test_disbursement import collection, finish_activity
     from tests.execution.test_execution import execution_path
 
@@ -298,7 +297,8 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
         "action": "record",
         "expected_version": current["version"],
         "expected_approved_revision_id": current["approved_revision_id"],
-        "actual_spent": str(corrected),
+        "actual_spent": "195000",
+        "progress": "100.00",
         "execution_completed": True,
         "execution_observation": "Montant réel rectifié.",
         "correction_reason": "Erreur de saisie.",
@@ -306,7 +306,42 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
     response = patch(planning["agent"], execution_path(current, operation), body)
     assert response.status_code == 200, response.text
     current = response.json()
-    assert current["tasks"][1]["actual_spent"] == str(corrected)
+    assert current["tasks"][1]["actual_spent"] == "195000"
+    assert current["pause_reason"] is None
+    submitted = post(
+        planning["agent"],
+        collection(current),
+        {
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "amount": "295000",
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+
+
+def test_genuine_shortfall_correction_stays_blocked_until_funded(planning):
+    from tests.execution.test_disbursement import collection, finish_activity
+    from tests.execution.test_execution import execution_path
+
+    current = finish_activity(planning, amounts=(100000, 210000))
+    operation = current["tasks"][1]
+    response = patch(
+        planning["agent"],
+        execution_path(current, operation),
+        {
+            "action": "record",
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "actual_spent": "205000",
+            "progress": "100.00",
+            "execution_completed": True,
+            "execution_observation": "Montant réel rectifié.",
+            "correction_reason": "Erreur de saisie.",
+        },
+    )
+    assert response.status_code == 200, response.text
+    current = response.json()
     assert current["pause_reason"] == "funding_required"
     denied = post(
         planning["agent"],
@@ -314,7 +349,7 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
         {
             "expected_version": current["version"],
             "expected_approved_revision_id": current["approved_revision_id"],
-            "amount": str(current.get("spending_total") or 1),
+            "amount": "305000",
         },
     )
     assert denied.status_code == 409
@@ -332,7 +367,7 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
         },
     )
     assert submitted.status_code == 201, submitted.text
-    assert submitted.json()["amount"] == str(100000 + corrected)
+    assert submitted.json()["amount"] == "305000"
     assert (
         post(
             planning["agent"],

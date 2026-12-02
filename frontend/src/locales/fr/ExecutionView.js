@@ -117,7 +117,10 @@ export const strings = new LocalizedStrings({
     recordReversement: 'Renseigner le reversement',
     exactReversement: 'Montant exact à reverser',
     fundingCorrection:
-      'Pendant la suspension, seule une correction motivée du montant déjà saisi, sans l’augmenter, est possible. Elle ne lève pas la suspension.',
+      'Corrigez une erreur de saisie ou faites valider une modification du budget avant de poursuivre.',
+    budgetRevisionRequired:
+      'Le total des dépenses dépasse le budget approuvé. Corrigez une erreur de saisie ou révisez le budget de l’activité.',
+    reviseBudget: 'Réviser le budget',
     fundingTitle: 'Financement complémentaire',
     fundingExplanation:
       'La modification du budget et cette autorisation distincte sont nécessaires avant de poursuivre les travaux. Le décaissement reste fondé sur les dépenses finales.',
@@ -254,6 +257,7 @@ export const strings = new LocalizedStrings({
       prevalidated: 'Prévalidée, en attente du Validateur',
       returned: 'Retournée pour correction',
       approved: 'Validée',
+      cancelled: 'Annulée par l’Agent',
     },
     closureWithoutSpending: 'Clôture sans dépense',
     zeroSpendingExplanation:

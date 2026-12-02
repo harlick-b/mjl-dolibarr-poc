@@ -86,7 +86,12 @@ def approved_operations(
 
 
 def pause_reason(
-    db: Session, item: Activity, project: Project | None, *, funding: bool = True
+    db: Session,
+    item: Activity,
+    project: Project | None,
+    *,
+    funding: bool = True,
+    allow_amendment_draft: bool = False,
 ) -> str | None:
     if not project or project.state != "active":
         return "project_inactive"
@@ -94,13 +99,17 @@ def pause_reason(
         return "activity_withdrawn"
     if item.state == "closed":
         return "activity_closed"
-    if item.amendment_id:
+    if item.amendment_id and not (
+        allow_amendment_draft and item.state == "amendment_draft"
+    ):
         return "amendment_pending"
     if item.withdrawal_id:
         return "withdrawal_pending"
     if item.transfer_id:
         return "transfer_pending"
-    if item.state != "approved":
+    if item.state != "approved" and not (
+        allow_amendment_draft and item.state == "amendment_draft"
+    ):
         return "activity_not_approved"
     if funding:
         from app.planning.finance.funding_basis import funding_reason
@@ -244,7 +253,7 @@ def execution_detail(
     )
     revision, operations = approved_operations(db, item)
     project = db.get(Project, item.request_project_id)
-    planning_reason = pause_reason(db, item, project)
+    planning_reason = pause_reason(db, item, project, allow_amendment_draft=True)
     reason = planning_reason
     nonterminal_disbursements = list(
         db.scalars(
@@ -270,7 +279,7 @@ def execution_detail(
     zero_declaration = db.scalar(
         select(ZeroSpendingDeclaration).where(
             ZeroSpendingDeclaration.activity_id == item.id,
-            ZeroSpendingDeclaration.state != "returned",
+            ZeroSpendingDeclaration.state.not_in(("returned", "cancelled")),
         )
     )
     approved_disbursements = [

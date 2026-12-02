@@ -97,6 +97,10 @@ export function ExecutionDetail({
     recordedAmount !== null && recordedAmount > plannedAmount
       ? recordedAmount - plannedAmount
       : null
+  const needsBudgetRevision =
+    role === 'AGENT_SAISIE' &&
+    detail.pause_reason === 'funding_required' &&
+    !funding?.pending?.length
   const unusedBalance =
     acceptedAmount !== null && acceptedAmount <= plannedAmount
       ? plannedAmount - acceptedAmount
@@ -187,7 +191,9 @@ export function ExecutionDetail({
     role === 'AGENT_SAISIE' &&
     detail.works_completed &&
     detail.spending_total === '0' &&
-    !zeroSpending?.count
+    !zeroSpending?.data?.some(
+      (request) => !['returned', 'cancelled'].includes(request.state),
+    )
       ? 'zero'
       : role === 'AGENT_SAISIE' && detail.virement_context?.can_submit
         ? 'virement'
@@ -236,6 +242,19 @@ export function ExecutionDetail({
         <p role="alert" className="border-l-4 border-l-danger p-3 bg-white">
           {error}
         </p>
+      )}
+      {needsBudgetRevision && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-warning bg-warning-soft p-4 text-sm text-warning"
+        >
+          <p>{strings.budgetRevisionRequired}</p>
+          <Button asChild variant="outline">
+            <Link {...activityLocation(detail, 'programming')}>
+              {strings.reviseBudget}
+            </Link>
+          </Button>
+        </div>
       )}
       {!detail.execution_paused &&
         detail.mutation_unavailable_reason &&

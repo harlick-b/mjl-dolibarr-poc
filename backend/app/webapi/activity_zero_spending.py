@@ -6,6 +6,7 @@ from starlette.responses import Response
 
 from app.controllers.activity_zero_spending import (
     ActivityZeroSpendingResult,
+    cancel_activity_zero_spending,
     decide_activity_zero_spending,
     submit_activity_zero_spending,
 )
@@ -19,6 +20,7 @@ from app.query.activity_zero_spending import (
     list_activity_zero_spending,
 )
 from app.serializers.activity_zero_spending import (
+    ZeroSpendingCancellation,
     ZeroSpendingDecision,
     ZeroSpendingDeclarationRead,
     ZeroSpendingList,
@@ -136,6 +138,31 @@ def decide(
         auth,
         background_tasks,
         decide_activity_zero_spending(
+            auth, evidence(request, auth), identifier, declaration_id, body
+        ),
+    )
+
+
+@router.post(
+    "/{declaration_id}/cancellation/",
+    status_code=201,
+    response_model=ZeroSpendingMutationRead,
+    responses=CREATED_RESPONSE,
+    openapi_extra=MUTATION_HEADERS,
+)
+def cancel(
+    identifier: str,
+    declaration_id: str,
+    body: ZeroSpendingCancellation,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    auth: Auth,
+) -> Response:
+    return mutation_response(
+        request,
+        auth,
+        background_tasks,
+        cancel_activity_zero_spending(
             auth, evidence(request, auth), identifier, declaration_id, body
         ),
     )
