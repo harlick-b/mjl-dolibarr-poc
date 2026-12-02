@@ -2087,3 +2087,45 @@ This slice is frontend-only. The current audit response does not contain a safe
 financial-request destination, nor every example date or reference shown in the
 visual prototype. Those unavailable facts and **Ouvrir la demande** are omitted
 instead of being reconstructed or invented.
+
+### Activity workflow recovery — progress, 2026-12-02
+
+Outcome: an Agent can recover from a mistaken over-budget realization entry,
+prepare precise planning changes without pausing execution, see the required next
+step for a genuine Activity overrun, and cancel a pending zero-spending declaration
+without deleting its history. Post-virement/post-closure corrections and Activity
+detail payload cleanup remain excluded.
+
+The server now distinguishes immutable historical evidence from the current
+funding condition. A reasoned correction under the approved Activity budget clears
+the accidental shortfall pause; a current overrun still needs the reviewed budget
+amendment followed by separate funding approval. Task/Subtask local overruns warn
+and require confirmation but do not create an Activity-level funding obligation
+when the Activity total remains within budget. Amendment Draft realization uses
+the approved baseline until submission, when the existing review pause begins.
+
+The existing finance drawer owns pending zero-spending cancellation. The assigned
+Agent supplies a mandatory reason; the API records actor/time/reason, closes the
+pending reviewer notice, retains the declaration and decisions, and makes a new
+declaration available. Migration `0043_zero_spending_cancellation` adds the
+terminal state and facts, updates the active-record uniqueness rule and preserves
+database transition validation.
+
+Verification on the candidate:
+
+- the two affected frontend files pass 49 interaction tests;
+- the seven changed PostgreSQL workflow and migration scenarios pass;
+- the complete funding/zero-spending run passes 39 scenarios and reproduces three
+  existing gaps (two irreversible `0041` downgrade expectations and one intermittent
+  advisory-lock observation);
+- Ruff, Ruff formatting, mypy, canonical zero-spending OpenAPI, Prettier and
+  `git diff --check` pass.
+
+Independent review found and the implementation corrected two workflow gaps: a
+cancelled declaration can no longer leave a queued reviewer email deliverable,
+and the Programming test contract now states that an Amendment Draft does not
+pause execution. The new labels also follow the existing localization contract
+and distinguish cancelled from returned declarations. The same reviewer cleared
+the corrected candidate. Dedicated prevalidated-cancellation and Subtask-to-Task
+aggregate-warning tests remain non-blocking coverage opportunities; the reviewer
+inspected both branches and found no concrete defect.

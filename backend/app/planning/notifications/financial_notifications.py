@@ -240,6 +240,10 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             or item.email_completed_at is not None
         ):
             return None
+        if item.kind == "financial_review" and item.handled_at is not None:
+            item.email_completed_at = auth.now(db)
+            item.email_status = "skipped"
+            return "skipped"
         recipient = db.get(User, item.recipient_id)
         activity = db.get(Activity, item.activity_id)
         model = REQUEST_MODELS.get(item.request_kind)

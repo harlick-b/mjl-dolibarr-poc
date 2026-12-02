@@ -1118,6 +1118,9 @@ test('an execution correction keeps its version across refresh and closing resto
     'Compléter.',
   )
   await user.click(
+    screen.getByLabelText('Je confirme que ce montant est correct.'),
+  )
+  await user.click(
     screen.getByRole('button', { name: 'Enregistrer', exact: true }),
   )
   await waitFor(() =>

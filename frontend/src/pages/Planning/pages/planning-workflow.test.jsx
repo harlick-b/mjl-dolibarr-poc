@@ -160,9 +160,10 @@ test('an amendment request refreshes the Activity into amendment preparation', a
   )
   await user.click(screen.getByRole('button', { name: 'Confirmer' }))
 
+  await screen.findByRole('region', { name: 'Modification en préparation' })
   expect(
-    await screen.findByText(/exécution de cette activité est suspendue/i),
-  ).toBeVisible()
+    screen.queryByText(/exécution de cette activité est suspendue/i),
+  ).not.toBeInTheDocument()
   expect(
     screen.getByRole('region', { name: 'Modification en préparation' }),
   ).toBeVisible()

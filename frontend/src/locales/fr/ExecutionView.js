@@ -230,7 +230,17 @@ export const strings = new LocalizedStrings({
     activityClosure: 'Clôture de l’activité',
     zeroSpendingTitle: 'Déclaration de dépense nulle',
     noPendingZeroSpending: 'Aucune déclaration sans dépense n’est en attente.',
-    returnedDeclarations: 'Déclarations retournées',
+    returnedDeclarations: 'Déclarations retournées ou annulées',
+    cancellationReasonLabel: 'Motif d’annulation *',
+    cancelDeclaration: 'Annuler la déclaration',
+    expenseAmountWarningTitle: 'Vérifiez le montant saisi.',
+    activityExpenseOverrunWarning:
+      'Le total des dépenses dépasserait le budget approuvé de l’activité. Si ce dépassement est réel, une modification du budget devra être validée avant de poursuivre.',
+    operationExpenseOverrunWarning:
+      'Cette dépense dépasse le montant prévu pour {operation}, mais le total de l’activité reste dans son budget approuvé.',
+    taskReference: 'cette tâche',
+    subtaskReference: 'cette sous-tâche',
+    confirmExpenseAmount: 'Je confirme que ce montant est correct.',
     closedOn: 'Clôturée le',
     closedBy: 'Clôturée par',
     authorizationHelp: 'Consultez l’état et l’historique de l’autorisation.',

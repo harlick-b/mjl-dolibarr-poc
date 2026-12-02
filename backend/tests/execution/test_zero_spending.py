@@ -11,12 +11,17 @@ from app.planning.core.models import (
     Activity,
     ActivityContributor,
     DisbursementRequest,
+    FinancialWorkflowNotification,
     ReversementDeclaration,
     VirementConfirmation,
     VirementRequest,
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
+from app.planning.notifications.financial_notifications import (
+    deliver_financial_notification,
+)
+from tests.auth.test_auth import messages
 from tests.execution.test_disbursement import finish_activity
 from tests.execution.test_execution import execution_path
 from tests.planning.test_planning import (
@@ -283,6 +288,17 @@ def test_agent_cancels_pending_zero_declaration_and_can_submit_fresh(planning):
         },
     ).json()
     assert "cancel" in submitted["allowed_actions"]
+    review_notice = next(
+        row
+        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
+        if row["kind"] == "financial_review" and row["request_id"] == submitted["id"]
+    )
+    delivered_mail_count = len(messages(planning["auth"].mail.directory))
+    with Session(planning["auth"].engine) as db, db.begin():
+        queued_notice = db.get(FinancialWorkflowNotification, review_notice["id"])
+        assert queued_notice is not None
+        queued_notice.email_status = "unconfirmed"
+        queued_notice.email_completed_at = None
 
     cancelled = post(
         planning["agent"],
@@ -299,6 +315,11 @@ def test_agent_cancels_pending_zero_declaration_and_can_submit_fresh(planning):
     assert cancelled.headers["location"].endswith(
         f"/zero-spending-declarations/{submitted['id']}/"
     )
+    assert (
+        deliver_financial_notification(planning["auth"], review_notice["id"])
+        == "skipped"
+    )
+    assert len(messages(planning["auth"].mail.directory)) == delivered_mail_count
 
     fresh = post(
         planning["agent"],

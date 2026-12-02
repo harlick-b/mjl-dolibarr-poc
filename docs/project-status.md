@@ -6,6 +6,42 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity workflow recovery — 2026-12-02
+
+An Activity no longer remains blocked by an accidental spending overrun after the
+Agent records a reasoned correction that brings the current total back within the
+approved Activity budget. The original value and correction remain in immutable
+history. A genuine current overrun still requires an approved budget amendment
+and then the separate complementary-funding review. The realization screen names
+that next step and links the Agent back to Programming.
+
+Task and Subtask amounts above their local planned amount now show the applicable
+warning and require explicit confirmation. A local variance inside the Activity
+budget is only a warning; an Activity-total overrun explains the reviewed budget
+modification requirement. Amendment Drafts remain executable against the approved
+baseline and pause execution only when submitted for review.
+
+Assigned Agents may cancel a submitted or prevalidated zero-spending declaration
+with a reason. The terminal declaration, completed decisions and cancellation
+facts remain visible and auditable, while the UI and partial unique index permit a
+fresh declaration. Migration `0043_zero_spending_cancellation` enforces allowed
+states, immutable transition facts and fail-closed downgrade behavior. Approved
+declarations remain immutable and post-virement/post-closure correction is outside
+this slice.
+
+Focused frontend evidence covers 49 realization/finance interactions. Focused
+PostgreSQL evidence covers the seven changed workflow/migration scenarios, and the
+complete funding plus zero-spending files report 39 passed with three pre-existing
+gaps: two older funding downgrade tests stop at irreversible migration `0041`, and
+one advisory-lock observation is intermittent. Ruff, backend formatting, mypy,
+the canonical OpenAPI contract, Prettier and diff checks pass. Independent review
+found and the implementation corrected stale reviewer-email delivery after
+cancellation, an obsolete Amendment Draft pause expectation, localization gaps
+and an inaccurate terminal-history label. The same reviewer cleared the corrected
+candidate; details and non-blocking coverage opportunities are recorded in the
+Activity UX plan. These checks are implementation evidence, not user acceptance
+or production readiness.
+
 ## SIGRE application rebranding — 2026-12-02
 
 The product is now presented as **SIGRE — Système Informatique de Gestion des

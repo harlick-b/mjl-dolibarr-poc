@@ -429,11 +429,18 @@ export function TaskEditor({
               role="alert"
               className="col-span-full grid gap-3 border-l-4 border-l-warning bg-warning-soft p-4 text-sm text-warning"
             >
-              <strong>Vérifiez le montant saisi.</strong>
+              <strong>{strings.expenseAmountWarningTitle}</strong>
               <p>
                 {activityOverrun
-                  ? 'Le total des dépenses dépasserait le budget approuvé de l’activité. Si ce dépassement est réel, une modification du budget devra être validée avant de poursuivre.'
-                  : `Cette dépense dépasse le montant prévu pour ${isSubtask ? 'cette sous-tâche' : 'cette tâche'}, mais le total de l’activité reste dans son budget approuvé.`}
+                  ? strings.activityExpenseOverrunWarning
+                  : strings.formatString(
+                      strings.operationExpenseOverrunWarning,
+                      {
+                        operation: isSubtask
+                          ? strings.subtaskReference
+                          : strings.taskReference,
+                      },
+                    )}
               </p>
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
                 <input
@@ -443,7 +450,7 @@ export function TaskEditor({
                     setOverrunConfirmed(event.target.checked)
                   }
                 />
-                Je confirme que ce montant est correct.
+                {strings.confirmExpenseAmount}
               </label>
             </div>
           )}

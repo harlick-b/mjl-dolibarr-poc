@@ -3918,3 +3918,21 @@ A real provider mailbox render, deployed `EMAIL_FROM` values and installed-PWA
 upgrade appearance remain external/manual checks. No production or provider
 configuration was changed, and these results are implementation evidence rather
 than user acceptance or production readiness.
+
+### Activity workflow-recovery adaptation — 2026-12-02
+
+The zero-spending resource keeps its existing canonical collection, detail and
+decision routes and adds one subordinate command:
+`POST /api/v1/activities/{activity_id}/zero-spending-declarations/{id}/cancellation/`.
+It follows the current cancellation contract: exact scoped identifier, CSRF and
+cookie protections, strict expected Activity version, mandatory trimmed reason,
+transaction-owned state/audit/notification handling, `201` plus canonical detail
+`Location`, and response serialization through the resource schema.
+
+The Execution page retains Router navigation, Query server state and the existing
+page-owned mutation orchestration. Overrun confirmation is temporary form state;
+the genuine-overrun link uses the canonical Activity Programming location. No new
+client store, workflow abstraction or duplicate request component was introduced.
+The schema manifest and migration head advance to
+`0043_zero_spending_cancellation`; downgrade fails closed when terminal cancellation
+facts would be lost.

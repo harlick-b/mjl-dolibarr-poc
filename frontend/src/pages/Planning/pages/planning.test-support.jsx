@@ -205,7 +205,7 @@ export function renderActivityWorkflowPage(action) {
         version: 5,
         amendment: { id: 'amendment-1', reason: 'Adapter.' },
         candidate: approved,
-        execution_paused: true,
+        execution_paused: false,
         allowed_actions: ['read', 'edit', 'submit', 'cancel_amendment'],
       }
       return new Response(JSON.stringify(activity), { status: 201 })

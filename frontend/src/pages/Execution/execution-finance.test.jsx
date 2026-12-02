@@ -565,7 +565,7 @@ test('historical zero-spending page points to the active declaration', async () 
   expect(
     screen.queryByRole('button', { name: 'Soumettre la déclaration' }),
   ).toBeNull()
-  await user.click(screen.getByText('Déclarations retournées'))
+  await user.click(screen.getByText('Déclarations retournées ou annulées'))
   expect(
     screen.getByText('Retournée pour correction · Ancienne déclaration.'),
   ).toBeVisible()

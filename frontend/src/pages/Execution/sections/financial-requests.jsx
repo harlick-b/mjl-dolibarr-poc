@@ -468,7 +468,7 @@ export function ZeroSpendingSection({
               }}
             >
               <label>
-                Motif d’annulation *
+                {strings.cancellationReasonLabel}
                 <textarea
                   name="cancellation_reason"
                   required
@@ -480,7 +480,7 @@ export function ZeroSpendingSection({
                 variant="outline"
                 disabled={pending || !navigator.onLine}
               >
-                Annuler la déclaration
+                {strings.cancelDeclaration}
               </Button>
             </BusinessForm>
           )}
