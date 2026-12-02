@@ -420,7 +420,9 @@ test('Agent submits a zero-spending declaration without financial requests', asy
   const requests = await screen.findByRole('region', {
     name: 'Demandes financières',
   })
-  await user.click(await within(requests).findByRole('button', { name: 'Consulter' }))
+  await user.click(
+    await within(requests).findByRole('button', { name: 'Consulter' }),
+  )
   const cancellationDialog = await screen.findByRole('dialog', {
     name: 'Déclaration sans dépense',
   })
@@ -442,9 +444,7 @@ test('Agent submits a zero-spending declaration without financial requests', asy
   ])
 
   await openFinancialDrawer(user)
-  expect(
-    screen.getByLabelText('Motif de l’absence de dépense *'),
-  ).toBeVisible()
+  expect(screen.getByLabelText('Motif de l’absence de dépense *')).toBeVisible()
 })
 
 test('historical zero-spending page points to the active declaration', async () => {

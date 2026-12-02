@@ -814,9 +814,9 @@ def test_amendment_draft_allows_execution_and_submission_pauses(planning):
         },
     )
     assert submitted.status_code == 201, submitted.text
-    paused = planning["agent"].get(
-        f"/api/v1/activities/{activity['id']}/execution"
-    ).json()
+    paused = (
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
+    )
     assert paused["execution_paused"] is True
     assert paused["pause_reason"] == "amendment_pending"
 
