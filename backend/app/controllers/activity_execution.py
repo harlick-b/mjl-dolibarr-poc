@@ -16,6 +16,7 @@ from app.planning.core.service import (
 from app.planning.core.task_hierarchy import manual_task_progress, percentage
 from app.planning.operations.execution import (
     approved_operations,
+    approved_planned_start,
     closure_blockers,
     execution_detail,
     execution_facts,
@@ -116,6 +117,7 @@ def record_task_execution(
                 select(Operation.id)
                 .where(
                     Operation.activity_id == item.id,
+                    Operation.id.in_(approved_ids),
                     Operation.removed_at.is_(None),
                 )
                 .order_by(Operation.id)
@@ -176,9 +178,7 @@ def record_task_execution(
                 and not body.execution_observation.strip()
             ):
                 raise AuthError(422, "execution_progress_required")
-            if item.planned_start is None:
-                raise AuthError(409, "activity_incomplete")
-            if now.astimezone(PORTO_NOVO).date() < item.planned_start:
+            if now.astimezone(PORTO_NOVO).date() < approved_planned_start(revision):
                 raise AuthError(409, "execution_too_early")
             operation.execution_started_at = now
         actual = int(body.actual_spent) if body.actual_spent is not None else None
@@ -201,12 +201,7 @@ def record_task_execution(
         after_values = execution_facts(operation)
         if before == after_values:
             raise AuthError(409, "execution_unchanged")
-        aggregate = sum(
-            row.actual_spent or 0
-            for row in db.scalars(
-                select(Operation).where(Operation.activity_id == item.id)
-            )
-        )
+        aggregate = sum(row.actual_spent or 0 for row, _fact in operations)
         if aggregate > MAX_XOF:
             raise AuthError(422, "amount_overflow")
         action = (
@@ -289,7 +284,9 @@ def record_subtask_execution(
                 .with_for_update()
             )
         )
-        if {row.id for row in children} != set(approved_children):
+        if {row.id for row in children if row.id in approved_children} != set(
+            approved_children
+        ):
             raise AuthError(409, "execution_ineligible")
         child = next(row for row in children if row.id == subtask_id)
         assert body.execution_completed is not None
@@ -325,9 +322,7 @@ def record_subtask_execution(
                 and not body.execution_observation.strip()
             ):
                 raise AuthError(422, "execution_progress_required")
-            if item.planned_start is None:
-                raise AuthError(409, "activity_incomplete")
-            if now.astimezone(PORTO_NOVO).date() < item.planned_start:
+            if now.astimezone(PORTO_NOVO).date() < approved_planned_start(revision):
                 raise AuthError(409, "execution_too_early")
             child.execution_started_at = now
         actual = int(body.actual_spent) if body.actual_spent is not None else None
@@ -349,7 +344,10 @@ def record_subtask_execution(
         child.execution_observation = body.execution_observation
         if before == execution_facts(child):
             raise AuthError(409, "execution_unchanged")
-        known = [row.actual_spent for row in children]
+        approved_children_rows = [
+            row for row in children if row.id in approved_children
+        ]
+        known = [row.actual_spent for row in approved_children_rows]
         task_spending = (
             sum(cast(int, value) for value in known)
             if all(value is not None for value in known)
@@ -358,17 +356,16 @@ def record_subtask_execution(
         if task_spending is not None and task_spending > MAX_XOF:
             raise AuthError(422, "amount_overflow")
         task.actual_spent = task_spending
-        task.execution_completed = all(row.execution_completed for row in children)
+        task.execution_completed = all(
+            row.execution_completed for row in approved_children_rows
+        )
         starts = [
-            row.execution_started_at for row in children if row.execution_started_at
+            row.execution_started_at
+            for row in approved_children_rows
+            if row.execution_started_at
         ]
         task.execution_started_at = min(starts) if starts else None
-        aggregate = sum(
-            row.actual_spent or 0
-            for row in db.scalars(
-                select(Operation).where(Operation.activity_id == item.id)
-            )
-        )
+        aggregate = sum(row.actual_spent or 0 for row, _fact in tasks)
         if aggregate > MAX_XOF:
             raise AuthError(422, "amount_overflow")
         item.version += 1

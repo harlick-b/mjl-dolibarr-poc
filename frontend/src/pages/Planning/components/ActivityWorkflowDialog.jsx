@@ -8,6 +8,7 @@ import { formatDate, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/PlanningView'
 import { strings as ptaStrings } from '@/locales/fr/PTAModal'
 import { buildActivityWorkflowRequest } from '../lib/activity-workflow-request'
+import { ExpenseCorrectionSummary } from './ExpenseCorrectionSummary'
 
 const reviewedActions = ['prevalidate', 'approve']
 const reasonActions = [
@@ -41,6 +42,20 @@ export function ActivityWorkflowDialog({
   const [transferEnd, setTransferEnd] = useState('')
   const [transferTasks, setTransferTasks] = useState([])
   const [requestedAmount, setRequestedAmount] = useState('')
+  const [expenseRows, setExpenseRows] = useState(
+    item.expense_correction_context?.items || [],
+  )
+  const correctingExpense =
+    action === 'open_amendment' && Boolean(item.expense_correction_context)
+  const expenseValid = expenseRows.every((row) => /^\d+$/.test(row.new_amount))
+  const expenseTotal = expenseValid
+    ? expenseRows
+        .reduce((sum, row) => sum + BigInt(row.new_amount), 0n)
+        .toString()
+    : null
+  const expenseChanged = expenseRows.some(
+    (row) => row.new_amount !== row.old_amount,
+  )
   const transferDatesValid = validTransferDates(
     transferTasks,
     transferStart,
@@ -59,6 +74,15 @@ export function ActivityWorkflowDialog({
         plannedStart: data.get('planned_start'),
         plannedEnd: data.get('planned_end'),
         transferTasks,
+        expenseChanges: correctingExpense
+          ? expenseRows
+              .filter((row) => row.new_amount !== row.old_amount)
+              .map((row) => ({
+                task_id: row.task_id,
+                subtask_id: row.subtask_id,
+                amount: row.new_amount,
+              }))
+          : undefined,
       }),
     )
     onClose()
@@ -78,6 +102,35 @@ export function ActivityWorkflowDialog({
       >
         {!reviewedActions.includes(action) && (
           <p>{strings.workflowExactRevision}</p>
+        )}
+        {item.amendment?.expense_items?.length > 0 && (
+          <ExpenseCorrectionSummary amendment={item.amendment} />
+        )}
+        {(correctingExpense ||
+          (action === 'submit' &&
+            item.amendment?.expense_items?.length > 0)) && (
+          <>
+            <p>{strings.expenseDraftHelp}</p>
+            {item.expense_correction_context?.disbursement_pending && (
+              <p role="status">{strings.expensePendingDisbursement}</p>
+            )}
+            {item.expense_correction_context?.payments?.length > 0 && (
+              <div>
+                <h3>{strings.expensePayments}</h3>
+                <ul>
+                  {item.expense_correction_context.payments.map((payment) => (
+                    <li key={payment.id}>
+                      {strings.formatString(
+                        strings.expensePayment,
+                        formatXof(payment.amount),
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p>{strings.expensePaymentImpact}</p>
+          </>
         )}
         {reviewedActions.includes(action) && (
           <>
@@ -103,6 +156,39 @@ export function ActivityWorkflowDialog({
               {reasonLabel(action)} *
               <textarea name="reason" required maxLength="4000" autoFocus />
             </label>
+            {correctingExpense && (
+              <>
+                {expenseRows.map((row, index) => (
+                  <label key={row.subtask_id || row.task_id}>
+                    {strings.formatString(strings.correctionAmount, row.name)} *
+                    <span className="block text-sm text-muted-foreground">
+                      {strings.expenseCurrent} : {formatXof(row.old_amount)}
+                    </span>
+                    <ExactNumberInput
+                      required
+                      aria-label={`${strings.formatString(strings.correctionAmount, row.name)} *`}
+                      value={row.new_amount}
+                      onChange={(value) =>
+                        setExpenseRows(
+                          expenseRows.map((current, position) =>
+                            position === index
+                              ? { ...current, new_amount: value }
+                              : current,
+                          ),
+                        )
+                      }
+                      suffix="F CFA"
+                    />
+                  </label>
+                ))}
+                <p>
+                  {strings.formatString(
+                    strings.expenseTotals,
+                    formatXof(expenseTotal),
+                  )}
+                </p>
+              </>
+            )}
             {action === 'request_transfer' && (
               <TransferFields
                 item={item}
@@ -123,7 +209,8 @@ export function ActivityWorkflowDialog({
             {action === 'return' &&
               user.role === 'VALIDATEUR_DEFINITIF' &&
               !item.withdrawal &&
-              !item.transfer && (
+              !item.transfer &&
+              !item.amendment?.expense_items?.length && (
                 <label>
                   {strings.requestedAmount}
                   <ExactNumberInput
@@ -144,6 +231,9 @@ export function ActivityWorkflowDialog({
             type="submit"
             disabled={
               blocked ||
+              (action === 'submit' &&
+                item.expense_correction_context?.disbursement_pending) ||
+              (correctingExpense && (!expenseValid || !expenseChanged)) ||
               (action === 'request_transfer' &&
                 (!transferStart ||
                   !transferEnd ||
@@ -151,11 +241,13 @@ export function ActivityWorkflowDialog({
                   !transferDatesValid))
             }
           >
-            {action === 'prevalidate'
-              ? strings.prevalidateAndSend
-              : action === 'approve'
-                ? strings.approveActivity
-                : strings.confirm}
+            {correctingExpense
+              ? strings.expenseDraft
+              : action === 'prevalidate'
+                ? strings.prevalidateAndSend
+                : action === 'approve'
+                  ? strings.approveActivity
+                  : strings.confirm}
           </Button>
         </footer>
       </BusinessForm>

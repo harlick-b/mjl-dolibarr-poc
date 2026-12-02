@@ -4317,3 +4317,17 @@ authorizes first, bounds the complete envelope before parsing, documents the
 multipart schema explicitly and delegates synchronous processing to the thread
 pool. PostgreSQL image storage follows the existing protected-file adaptation;
 ordinary Partner queries defer image bytes.
+
+### Reviewed expense corrections — 2026-12-02 candidate
+
+Reuse Activity amendment/submission/decision routes and locked use-case transactions.
+Proposal input contains exact integer-XOF leaf changes; the server computes totals
+and freezes before/after facts plus financial reviewer exclusions. Submitted
+revisions and financial approvals stay immutable; current execution is a projection
+of their reviewed correction history. No parallel workflow framework was introduced.
+The detail response adds correction context only where relevant, and virement
+cancellation exposes its immutable correction revision link. React controls local
+amount inputs; existing RestClient/Query mutation/refetch and shared dialog/number
+controls own transport and presentation. French copy explains pending décaissement
+recovery. Migration guards and the schema manifest are updated together; final
+focused checks and independent review are recorded in `activity-ux-plan.md`.

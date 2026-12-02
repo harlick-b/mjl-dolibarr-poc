@@ -285,6 +285,23 @@ becomes available only after those totals reconcile. Closure rechecks every appr
 request and confirmation without dropping a remainder, independently of whether the
 required Reversement has already been recorded.
 
+Before any actual virement, an assigned Agent may propose a reviewed correction
+of financially frozen expenses. The proposal records exact old/new Task or Subtask
+amounts and a reason, separately from planning. Individual allocations remain
+warnings rather than strict expense limits; this correction cannot increase the
+Activity's total spending. Drafting leaves the approved financial basis usable.
+Submission requires any pending décaissement to be cancelled or reviewed first,
+then pauses competing processing and explicitly cancels untransferred virements,
+including approved requests, preserving their decisions and a correction link.
+Supervisor and Validator reviews exclude the proposal's financial contributors
+and execution authors. Approval updates current expenses and effective payable
+authority, never prior approval evidence. Historical partial authorizations count
+once and are capped at corrected spending. A new virement requires fresh reviews.
+A returned/cancelled correction keeps previous expenses but never revives cancelled
+payments. A validated correction to zero permits closure without a positive
+payment. Corrections after actual transfer or closure are excluded. Ordinary
+unfrozen input errors retain the existing reasoned execution-correction flow.
+
 The submitted amount, observation and attachment are immutable review facts.
 Pending financial requests freeze their basis. Supervisor/Validator return ends
 that request and permits correction and fresh submission without cancellation.

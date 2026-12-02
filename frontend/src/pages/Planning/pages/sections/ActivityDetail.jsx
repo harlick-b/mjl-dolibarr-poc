@@ -1,4 +1,5 @@
 import { Breadcrumbs } from '@/components/shared/Breadcrumbs'
+import { ExpenseCorrectionSummary } from '../../components/ExpenseCorrectionSummary'
 import { CorrectionNotice } from '@/components/shared/CorrectionNotice'
 import { EmptyContent } from '@/components/shared/EmptyContent'
 import { LoadingPlaceholder } from '@/components/shared/PageLoading'
@@ -447,18 +448,24 @@ export function ActivityDetail({
           </p>
         </div>
       )}
-      {item.amendment && item.approved && item.candidate && (
-        <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_18rem),_1fr))] gap-4 my-5">
-          <PlanningVersion
-            title={strings.approvedVersion}
-            value={item.approved}
-          />
-          <PlanningVersion
-            title={strings.candidateVersion}
-            value={item.candidate}
-          />
-        </div>
+      {item.amendment?.expense_items?.length > 0 && (
+        <ExpenseCorrectionSummary amendment={item.amendment} />
       )}
+      {item.amendment &&
+        !item.amendment.expense_items?.length &&
+        item.approved &&
+        item.candidate && (
+          <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_18rem),_1fr))] gap-4 my-5">
+            <PlanningVersion
+              title={strings.approvedVersion}
+              value={item.approved}
+            />
+            <PlanningVersion
+              title={strings.candidateVersion}
+              value={item.candidate}
+            />
+          </div>
+        )}
       <nav
         aria-label={strings.activitySections}
         className="flex flex-wrap gap-5 border-b border-border text-sm"
@@ -667,6 +674,15 @@ export function ActivityDetail({
       {section === 'realization' && (
         <ExecutionView screen="detail" embedded section="realization" />
       )}
+      {['realization', 'finance'].includes(section) &&
+        (item.expense_correction_context ||
+          item.amendment?.expense_items?.length > 0) && (
+          <Panel className="mt-6 gap-0 p-0">
+            {workflowActions.reviewActions}
+            {workflowActions.administrativeActions}
+            {workflowActions.submissionAction}
+          </Panel>
+        )}
       {section === 'finance' && (
         <ExecutionView screen="detail" embedded section="finance" />
       )}

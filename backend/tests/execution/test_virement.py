@@ -38,8 +38,16 @@ def approved_disbursement(
     amounts=(100_000, 200_000),
     allocations=None,
     requested_amount=None,
+    with_subtasks=False,
+    actor="agent",
 ):
-    activity = finish_activity(clients, amounts=amounts, allocations=allocations)
+    activity = finish_activity(
+        clients,
+        amounts=amounts,
+        allocations=allocations,
+        with_subtasks=with_subtasks,
+        actor=actor,
+    )
     submitted = post(
         clients["agent"],
         disbursement_collection(activity),

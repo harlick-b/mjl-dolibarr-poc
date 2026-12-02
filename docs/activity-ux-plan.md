@@ -2088,7 +2088,10 @@ financial-request destination, nor every example date or reference shown in the
 visual prototype. Those unavailable facts and **Ouvrir la demande** are omitted
 instead of being reconstructed or invented.
 
-### Activity workflow recovery — progress, 2026-12-02
+### Activity workflow recovery — initial implementation, 2026-12-02
+
+Status: incomplete. The subsequent scope review below supersedes the initial
+clearance and completion claims in this historical progress entry.
 
 Outcome: an Agent can recover from a mistaken over-budget realization entry,
 prepare precise planning changes without pausing execution, see the required next
@@ -2129,3 +2132,278 @@ and distinguish cancelled from returned declarations. The same reviewer cleared
 the corrected candidate. Dedicated prevalidated-cancellation and Subtask-to-Task
 aggregate-warning tests remain non-blocking coverage opportunities; the reviewer
 inspected both branches and found no concrete defect.
+
+### Activity workflow recovery — revised fix plan
+
+Status: implementation in progress. This revision incorporates the scope review of
+`d77cd768..4e894994` and the user's subsequent decisions about corrections before
+actual virement. Work targets `main`; merging to staging and deployment are
+separate actions. Reconcile with the current branch before implementation because
+other changes may have landed since the reviewed candidate.
+
+#### Outcome and approved boundaries
+
+An Agent must be able to correct a mistaken expense and see how to continue.
+Preparing changes must not change the approved execution rules. After a
+décaissement approval, corrections require their own precise proposal and normal
+Supervisor/Validator review, preserving the original approval in history.
+
+- Drafting does not pause execution. Submission pauses the affected processing.
+- Reviewers approve actual proposed values, not permission to edit later.
+- Approved dates and Task/Subtask membership remain authoritative until approval.
+- Local Task/Subtask overspending requires a warning and confirmation, not a
+  separate funding review while the Activity stays within its approved budget.
+- Genuine Activity overruns retain both budget and complementary-funding reviews.
+- A reasoned correction within the approved budget clears an accidental overrun;
+  it cannot erase outstanding approved budget increments requiring funding.
+- Agents may cancel submitted or prevalidated zero-spending declarations with a
+  reason; approved declarations remain immutable.
+- Approving an expense correction also updates the effective amount authorized
+  for payment. Example: 80,000 F CFA approved, corrected to 70,000 before transfer:
+  the approved correction makes 70,000 the effective authority and retains the
+  original 80,000 approval as history, not an additional payable amount.
+- A pending or approved virement request does not prevent proposing correction
+  when no money has actually been transferred. The old request must be cancelled;
+  after correction approval the Agent creates a new request using the newly
+  validated amount and the usual Supervisor/Validator reviews.
+- No correction after an actual virement or Activity closure is included. This
+  excludes partial actual transfers as well; no repayment/recovery calculation
+  or reopening workflow is introduced.
+- Activity-detail payload cleanup remains outside this plan.
+
+The user's decisions above supersede the older blanket financial-freeze rule
+only through the reviewed correction process. Ordinary direct edits must not
+bypass approved financial facts. Update the corresponding business-rule passages
+with the implementation; documentation must distinguish requirements from shipped
+capabilities throughout.
+
+#### Findings and implementation slices
+
+| Finding | User-visible consequence | Slice |
+| --- | --- | --- |
+| Candidate dates govern execution | Proposed dates can block work, allow an early start, or break the execution view when blank | 1 |
+| Candidate IDs must match approved IDs | Adding a proposed Task/Subtask blocks existing approved work | 1 |
+| Drafts advertise unavailable financial actions | Agent can open a décaissement request that the server rejects | 1 |
+| Reviewed correction after approved décaissement is missing | Agent cannot correct an expense before transfer despite the agreed process | 2 |
+
+#### Slice 1 — preserve the approved execution baseline
+
+Outcome: editing dates or adding Tasks/Subtasks in an amendment draft leaves the
+approved work executable. Only submission starts the review pause.
+
+Implementation:
+
+1. In `backend/app/planning/operations/execution.py` and
+   `backend/app/controllers/activity_execution.py`, use the approved revision for
+   start eligibility, approved membership and execution aggregation. Candidate
+   dates, including blank dates, must not control execution.
+2. Replace comparisons against every active draft Task/Subtask with checks scoped
+   to the approved hierarchy. Proposed additions remain non-executable. Preserve
+   exact membership checks and prevent candidate-only amounts entering totals.
+3. Check amendment submission and approval against execution recorded while the
+   draft was open. An incompatible proposed hierarchy must produce a recoverable
+   validation error before approval, not corrupt existing execution evidence.
+4. Separate execution eligibility from financial eligibility in projections.
+   Keep financial actions consistent with their server commands; during an open
+   planning amendment, explain the prerequisite to finish or cancel it.
+5. Reuse existing Programming, Réalisation and Finance sections and localized
+   notices. Retain draft forms on recoverable failures and refresh affected
+   projections after successful changes.
+
+No new persistence model is expected for this slice. Follow the existing
+[engineering guide](engineering.md) and [security rules](security.md).
+
+Focused verification:
+
+- Earlier, later and blank candidate start dates leave approved start rules intact.
+- Adding a draft Task or Subtask does not block approved work; executing a
+  candidate-only item remains rejected.
+- Approved totals and progress exclude proposed additions; execution recorded
+  during drafting survives amendment cancellation and valid approval.
+- Submission pauses work; return/cancellation expose the supported next step.
+- A completed Activity with a planning amendment does not offer a financial
+  submission that the server rejects for that same amendment.
+- Preserve the original mistaken-overrun recovery and separate funding reviews.
+
+End this slice with a separate review-only agent inspecting requirements, the
+actual diff, adjacent workflows and recorded checks. Fix blocking findings and
+return the candidate to that same reviewer before marking the slice complete.
+
+#### Slice 2 — reviewed expense correction before transfer
+
+Outcome: an assigned Agent can propose exact expense changes after décaissement
+approval, obtain both reviews, and request payment against the corrected amount.
+
+Required integrity rules:
+
+- Keep the original spending evidence, requests, approvals and decisions immutable.
+  Persist proposed old/new Task/Subtask amounts, reason, author and the exact
+  approved basis separately. Final approval activates a linked correction; it
+  must not overwrite an old approval or count old and new authority twice.
+- Preserve exact integer XOF, assignment/resource isolation and financial
+  no-self-review/contributor exclusions. Both review stages remain mandatory.
+- Drafts have no financial effect. Submission freezes the affected basis and
+  prevents competing payment processing until the correction is resolved.
+- Cancel affected old virement requests explicitly within the controlled
+  correction workflow, including approved but untransferred requests. Preserve
+  their approvals and cancellation links/reasons. This is a narrow extension to
+  approved-request cancellation, not a general right to erase approvals.
+- Resolve cancellation and payment eligibility under the same transaction/locking
+  rules as transfer confirmation. If an actual transfer has occurred, reject the
+  correction; a stale browser must not bypass that boundary.
+- Return or cancellation of the correction leaves the original approved amounts
+  effective. Already cancelled virement requests never silently reactivate; show
+  how to submit a fresh request against the effective approved amount.
+- Final approval atomically records the corrected spending and effective payment
+  authority. New virement requests use that validated basis and undergo fresh
+  reviews. Genuine budget overruns still require the separate budget/funding steps.
+- Support existing partial décaissement records without duplicating authorization;
+  distinguish historical approvals from the effective payable balance in every
+  affected calculation. A corrected zero total must not offer a positive payment.
+
+UI adaptation:
+
+- Add “Demander une modification” to the existing Activity workspace when eligible.
+  Explain why it is unavailable after transfer or closure.
+- Extend the existing correction presentation with separate current and proposed
+  expense fields, a required reason and a computed total/payment-authority impact.
+  Do not mix recorded expense with planned budget fields.
+- Before submission, show affected virement requests and the explicit cancellation
+  consequence. Draft save and submission must be distinct actions.
+- Reuse the review screens to show exact before/after values, reason, requester
+  and the old approvals. State who must act next during each review stage.
+- After approval, show the corrected amount and a clear action to create the new
+  virement request. History distinguishes original approval, cancellation,
+  correction approval and replacement request.
+
+API/data seams to resolve in the implementation contract:
+
+- Extend the existing Activity correction/review ownership with a durable proposed
+  expense basis and explicit draft, submission, decision and cancellation commands.
+  Select the smallest schema/routes needed after inspecting the current code;
+  no generic workflow engine or duplicate finance implementation.
+- Adapt `activity_planning.py`, `activity_execution.py`, financial freeze helpers,
+  décaissement/virement commands and effective-amount projections together. Do not
+  simply remove `assert_disbursement_unfrozen`.
+- Update database constraints and schema verification for linked corrections and
+  controlled cancellation of approved untransferred requests. Preserve existing
+  records on migration and fail closed on destructive downgrade.
+- Trace every consumer of spending/payment authority: request eligibility,
+  settlement, closure, reversement availability, Activity history, notifications,
+  Fiche and reports. Keep original facts and current effective facts distinct.
+- Reuse canonical API conventions, CSRF protections, shared RestClient/Query,
+  localized feedback and existing design components. Record necessary adaptations
+  in [the adoption plan](engineering-standards-adoption-plan.md).
+
+Focused verification:
+
+- Approved 80,000 corrected to 70,000: draft has no effect; both reviews are
+  required; final approval makes 70,000 effective while retaining the old approval.
+- Pending and approved untransferred virements are cancelled explicitly; the old
+  request cannot be confirmed or reused; a fresh request uses the corrected basis.
+- Returned/cancelled corrections expose recovery without reviving old requests.
+- Concurrent correction submission/approval and transfer confirmation cannot both
+  succeed against incompatible bases. Use disposable PostgreSQL for this evidence.
+- Reject unassigned, wrong-role, self-review, stale-basis, post-transfer and closed
+  Activity mutations; verify mandatory reasons and immutable submitted proposals.
+- Check partial approvals, corrected zero and genuine Activity overruns against
+  the existing finance/closure rules rather than introducing repayment behavior.
+- UI interactions demonstrate precise proposed values, review status, recoverable
+  errors and the new-request action after approval.
+- Verify migration compatibility and affected reports/notifications against the
+  same candidate; record actual commands, results, skips and known failures.
+
+End this slice with a separate review-only agent who did not implement it. The
+reviewer checks requirements, actual diff, adjacent workflows and evidence. Resolve
+blocking findings and obtain re-review from the same reviewer before completion.
+
+#### Progress and completion record
+
+- [x] Scope findings consolidated; the previous completion claim is superseded.
+- [x] User approved corrected payment authority and cancellation/replacement of
+  existing untransferred virement requests.
+- [x] Slice 1 implemented. Runtime collection is unblocked in an isolated venv;
+  the shared environment was preserved.
+- [x] Slice 2 concrete API/data contract recorded and initial backend/UI seams
+  implemented: correction amount is proposed separately, approved correction
+  activates an effective payable amount, and untransferred virement requests are
+  cancelled before the new request. Independent runtime review remains required.
+- [x] Slice 2 focused workflow verification and independent re-review completed;
+  unrelated type-check and adjacent visual limitations are recorded below.
+- [x] Exact Task/Subtask facts, separate expense fields/summary, current execution
+  application, History/Fiche projections and structured virement supersession
+  implemented. Approved old records remain immutable. API proposal input is
+  `expense_changes`, not an independently editable scalar total.
+- [x] Corrected closure/reversement, historical partial authorization accounting,
+  database cancellation/amount guards and schema verification implemented through
+  `0054_expense_integrity`. All migrations remain undeployed.
+- [x] Independent reviews found and prompted fixes for legacy-plan submission,
+  premature draft payment freeze and pending-décaissement interleaving. Expense
+  submission preserves the exact approved plan; draft financial processing stays
+  available; pending décaissement must be resolved first, with an explicit UI hint.
+- [x] Business rules and project status reconciled with the candidate, not acceptance.
+
+No further business question is currently pending. Exact schema and route choices
+remain implementation work, not a claim that the missing correction flow exists.
+If a material conflict with the approved rules is discovered, document the concrete
+conflict before changing behavior. Update this same plan after each slice with
+progress, unresolved work and lessons that change the next steps.
+
+Verification record for the current fix is being finalized below. Earlier test
+runs and earlier review clearance do not establish completion of these two slices.
+
+#### Findings fix verification — 2026-12-02
+
+Candidate: main working tree based on `d2373335`; concurrent Partner changes are
+outside this slice. Disposable PostgreSQL16 and `/tmp/mjl-correction-venv` only.
+Fresh migrations produce schema digest
+`0c3f09e4cb112badd24879d13afbed4a9d016bdc70defc29540197bbadac8036`.
+Focused checks cover cancellation recovery, original/current evidence, corrected
+payment/closure/reversement, legacy dates/weights, repeated Subtask corrections,
+partial old/new sources, zero, reviewer exclusions and transfer ordering.
+Source manifest SHA-256 (sorted `sha256sum` of modified/untracked backend/frontend
+files, excluding directories):
+`1cb92d4c829631a860d94ae9f08eb7e0535de862fd3cede894f5e45f82e2426d`.
+
+Final results:
+
+- `pytest tests/execution/test_expense_correction.py
+  tests/execution/test_execution.py::test_amendment_draft_uses_approved_dates_and_hierarchy_for_execution
+  tests/execution/test_execution.py::test_amendment_draft_allows_execution_and_submission_pauses
+  tests/execution/test_disbursement.py::test_agent_submits_and_distinct_reviewers_authorize_disbursement
+  tests/execution/test_virement.py::test_agent_declares_exact_external_transfer_and_corrects_with_history
+  tests/execution/test_closure.py::test_agent_closes_complete_activity_atomically
+  tests/execution/test_reversement.py::test_agent_declares_exact_reversement_and_corrects_history
+  -q --tb=short --show-capture=no` — **17 passed**, 163.91s. Each test database
+  migrates afresh and is torn down. Includes both actual PostgreSQL lock orderings.
+- Earlier focused runs caught fixture date/weight/revision-ID mistakes and one
+  migration setup statement timeout; the final combined run above supersedes them
+  for these selected cases only. Starlette TestClient deprecation warning remains.
+- `npm run test:unit -- src/pages/Planning/components/ActivityWorkflowDialog.test.jsx
+  src/pages/Planning/lib/activity-workflow-request.test.js
+  src/pages/Planning/pages/planning-activity-detail.test.jsx` — **55 passed**.
+- `npm run build` — passed, existing large-chunk warning.
+- `MJL_PLAYWRIGHT_PORT=4188 npx playwright test
+  e2e/execution/activity-detail.spec.js -g 'expense correction draft' --reporter=line`
+  — **1 passed**, 3.5s, intercepted synthetic API. Checks saving exact proposed
+  values, refetched summary, reachable submission, keyboard activation and modal
+  width; mobile390/desktop1440 screenshots inspected. Not a connected browser run.
+- Ruff check of every modified/untracked backend Python file passed; formatting
+  check of changed Python plus new correction/guard files passed. Focused ESLint,
+  Prettier and `git diff --check` passed.
+- `mypy app` — **21 existing errors in 5 Partner/logo-related files**, including
+  the Partner audit block in authentication; no correction-code errors reported.
+  Full-repository type checking is therefore not green.
+
+Independent reviewers `slice_spec_recheck` and `slice_standards_recheck` inspected
+the actual candidate and cleared their blocking findings after fixes. They did
+not independently execute runtime suites. No remaining concrete workflow/security
+blocker was reported. Review is not user acceptance or deployment authorization.
+
+Adjacent visual debt: the unchanged realization table contributes root-document
+overflow at390px while the body and correction modal fit. A temporary success
+toast can overlap the bottom next-step button; keyboard activation remains usable.
+The failed whole-page width check is retained as a limitation, not described as
+a full mobile-page pass. The reviewer classified these as nonblocking for this
+workflow slice. No broad layout rewrite, API payload cleanup, post-transfer
+regularization or production/staging mutation was performed.

@@ -65,6 +65,7 @@ class DecisionRead(Input):
 
 
 class CancellationRead(Input):
+    correction_revision_id: str | None = None
     actor_id: str
     occurred_at: str
     reason: str

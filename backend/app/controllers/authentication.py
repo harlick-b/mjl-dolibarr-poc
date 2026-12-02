@@ -158,9 +158,10 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0047_partner_logo"]:
+        if revisions != ["0054_expense_integrity"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
+            "reviewed_expense_consistent",
             "ownership_context_singleton",
             "project_one_active_per_partner",
             "pta_project_year",
@@ -170,6 +171,9 @@ class AuthService:
             "activity_state_allowed",
             "activity_revision_pointer_state",
             "activity_amendment_state",
+            "activity_amendment_correction_nonnegative",
+            "activity_amendment_original_spending_nonnegative",
+            "activity_effective_spending_nonnegative",
             "activity_withdrawal_state",
             "activity_transfer_state",
             "activity_closure_facts",
@@ -305,6 +309,7 @@ class AuthService:
                      'pta_preserve_activity_request',
                      'pta_preserve_operation_execution',
                      'auth_audit_immutable',
+                     'pta_validate_reviewed_expense',
                      'pta_preserve_funding',
                      'pta_validate_funding_state',
                      'pta_preserve_disbursement',
@@ -328,7 +333,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "1435b093610b08559ff6fb421118d53a40238a2326f028e2c6cc6b7f2a643baa"
+            "0c3f09e4cb112badd24879d13afbed4a9d016bdc70defc29540197bbadac8036"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -1425,10 +1430,16 @@ class AuthService:
             fields = {"id", "reason", "base_approved_revision_id"}
             if opened:
                 fields |= {"opened_by_id", "opened_at"}
+            optional = {"correction_amount", "old_amount"}
             return (
-                set(value) == fields
+                set(value).issubset(fields | optional)
+                and fields.issubset(value)
                 and all(isinstance(value.get(key), str) for key in fields)
                 and 1 <= len(value["reason"]) <= 4000
+                and all(
+                    key not in value or isinstance(value.get(key), str)
+                    for key in optional
+                )
             )
 
         def valid_candidate(value: object) -> bool:

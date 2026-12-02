@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any, Literal, cast
 
 from sqlalchemy import select, text
@@ -82,6 +83,16 @@ def approved_operations(
     return revision, result
 
 
+def approved_planned_start(revision: ActivityRevision) -> date:
+    raw_start = revision.snapshot.get("planned_start")
+    if not isinstance(raw_start, str):
+        raise AuthError(409, "execution_ineligible")
+    try:
+        return date.fromisoformat(raw_start)
+    except ValueError:
+        raise AuthError(409, "execution_ineligible") from None
+
+
 def pause_reason(
     db: Session,
     item: Activity,
@@ -133,6 +144,8 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         blockers.append(error.code)
         return list(dict.fromkeys(blockers))
     if spent == 0:
+        if item.effective_spending_amount == 0:
+            return list(dict.fromkeys(blockers))
         zero_statement = select(ZeroSpendingDeclaration).where(
             ZeroSpendingDeclaration.activity_id == item.id,
             ZeroSpendingDeclaration.state == "approved",
@@ -150,9 +163,12 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         return list(dict.fromkeys(blockers))
     source_statement = select(DisbursementRequest).where(
         DisbursementRequest.activity_id == item.id,
-        DisbursementRequest.approved_revision_id == item.approved_revision_id,
         DisbursementRequest.state == "approved",
     )
+    if item.effective_spending_amount is None:
+        source_statement = source_statement.where(
+            DisbursementRequest.approved_revision_id == item.approved_revision_id
+        )
     pending_source_statement = select(DisbursementRequest).where(
         DisbursementRequest.activity_id == item.id,
         DisbursementRequest.state.in_(("submitted", "prevalidated")),
@@ -176,13 +192,18 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
     pending_virement = db.scalar(pending_virement_statement)
     source_ids = {source.id for source in sources}
     source_total = sum(source.amount for source in sources)
-    if pending_source is not None or not sources or source_total != spent:
+    effective_source_total = (
+        min(spent, source_total)
+        if item.effective_spending_amount is not None
+        else source_total
+    )
+    if pending_source is not None or not sources or effective_source_total != spent:
         blockers.append("disbursement_not_settled")
     if (
         pending_virement is not None
         or not virements
         or any(row.disbursement_request_id not in source_ids for row in virements)
-        or sum(row.amount for row in virements) != source_total
+        or sum(row.amount for row in virements) != effective_source_total
     ):
         blockers.append("virement_not_settled")
         return list(dict.fromkeys(blockers))
@@ -380,6 +401,9 @@ def execution_detail(
     revision, operations = approved_operations(db, item)
     project = db.get(Project, item.request_project_id)
     planning_reason = pause_reason(db, item, project, allow_amendment_draft=True)
+    financial_reason = pause_reason(
+        db, item, project, allow_amendment_draft=bool(item.amendment_expense_facts)
+    )
     reason = planning_reason
     nonterminal_disbursements = list(
         db.scalars(
@@ -480,6 +504,12 @@ def execution_detail(
     approved_virement_total = sum(
         row.amount for row in nonterminal_virements if row.state == "approved"
     )
+    if item.effective_spending_amount is not None:
+        effective_remaining = max(
+            0, item.effective_spending_amount - approved_virement_total
+        )
+        available_virement_amount = min(available_virement_amount, effective_remaining)
+        available_source = available_source if available_virement_amount > 0 else None
     all_virements_confirmed = True
     latest_confirmation_ids: dict[str, str] = {}
     for row in nonterminal_virements:
@@ -513,7 +543,7 @@ def execution_detail(
         select(text("(clock_timestamp() AT TIME ZONE 'Africa/Porto-Novo')::date"))
     )
     can_mutate = can_work and reason is None
-    can_start = today is not None and today >= item.planned_start
+    can_start = today is not None and today >= approved_planned_start(revision)
     unavailable_reason = (
         "activity_assignment_required"
         if role == "AGENT_SAISIE" and not can_work
@@ -653,6 +683,9 @@ def execution_detail(
                 "subtasks": children,
             }
         )
+    if all_known and item.effective_spending_amount is not None:
+        known_total = item.effective_spending_amount
+        approved_disbursement_total = min(approved_disbursement_total, known_total)
     blockers = closure_blockers(db, item)
     return_status = precomputed_reversement_status
     if return_status is None and not blockers:
@@ -665,7 +698,7 @@ def execution_detail(
         )
     approved_zero = (
         zero_declaration is not None and zero_declaration.state == "approved"
-    )
+    ) or item.effective_spending_amount == 0
     realization_validated = approved_zero or (
         all_known and known_total > 0 and approved_disbursement_total == known_total
     )
@@ -789,7 +822,7 @@ def execution_detail(
             row.state in {"submitted", "prevalidated"}
             for row in nonterminal_disbursements
         )
-        and planning_reason is None,
+        and financial_reason is None,
         "balance": str(balance) if balance is not None else None,
         "required_reversement": (
             str(required_reversement) if required_reversement is not None else None
@@ -816,14 +849,14 @@ def execution_detail(
             "can_submit": can_work
             and available_source is not None
             and pending_virement is None
-            and planning_reason is None,
+            and financial_reason is None,
             "unavailable_reason": (
                 "disbursement_required"
                 if available_source is None
                 else "virement_exists"
                 if pending_virement is not None
-                else planning_reason
-                if planning_reason is not None
+                else financial_reason
+                if financial_reason is not None
                 else "reviewer_read_only"
                 if role != "AGENT_SAISIE"
                 else None

@@ -264,6 +264,10 @@ class Activity(Base):
     approved_revision_id: Mapped[str | None] = mapped_column(String(36))
     amendment_id: Mapped[str | None] = mapped_column(String(36))
     amendment_reason: Mapped[str | None] = mapped_column(String(4000))
+    amendment_correction_amount: Mapped[int | None] = mapped_column(BigInteger)
+    amendment_original_spending_amount: Mapped[int | None] = mapped_column(BigInteger)
+    amendment_expense_facts: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    effective_spending_amount: Mapped[int | None] = mapped_column(BigInteger)
     withdrawal_id: Mapped[str | None] = mapped_column(String(36))
     transfer_id: Mapped[str | None] = mapped_column(String(36))
     placement_year: Mapped[int] = mapped_column(Integer)
@@ -1082,6 +1086,11 @@ class VirementRequest(Base):
     __tablename__ = "pta_virement_request"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["activity_id", "cancelled_by_revision_id"],
+            ["pta_activity_revision.activity_id", "pta_activity_revision.id"],
+            name="virement_correction_revision",
+        ),
+        ForeignKeyConstraint(
             ["context_id", "activity_id"],
             ["pta_activity.context_id", "pta_activity.id"],
         ),
@@ -1128,6 +1137,7 @@ class VirementRequest(Base):
     context_id: Mapped[str] = mapped_column(String(3))
     activity_id: Mapped[str] = mapped_column(String(36))
     disbursement_request_id: Mapped[str] = mapped_column(String(36))
+    cancelled_by_revision_id: Mapped[str | None] = mapped_column(String(36))
     amount: Mapped[int] = mapped_column(BigInteger)
     observation: Mapped[str | None] = mapped_column(String(4000))
     attachment_name: Mapped[str | None] = mapped_column(String(200))

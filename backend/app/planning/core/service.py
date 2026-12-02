@@ -473,10 +473,24 @@ def activity_item(
             for action in actions
             if action not in {"request_withdrawal", "request_transfer"}
         ]
-    from app.planning.finance.disbursement import financial_freeze_reason
+    from app.planning.finance.disbursement import (
+        expense_correction_available,
+        financial_freeze_reason,
+    )
 
     if financial_freeze_reason(db, item.id):
-        actions = [action for action in actions if action != "open_amendment"]
+        if not expense_correction_available(db, item):
+            actions = [action for action in actions if action != "open_amendment"]
+    if item.amendment_expense_facts:
+        actions = [action for action in actions if action != "edit"]
+        if actor_id in cast(
+            list[str], item.amendment_expense_facts.get("excluded_reviewer_ids", [])
+        ):
+            actions = [
+                action
+                for action in actions
+                if action not in {"prevalidate", "approve", "return"}
+            ]
     result = {
         "id": item.id,
         "pta_id": item.pta_id,
@@ -499,7 +513,21 @@ def activity_item(
         "approved": approved_projection,
         "candidate": candidate_projection,
         "amendment": (
-            {"id": item.amendment_id, "reason": item.amendment_reason}
+            {
+                "id": item.amendment_id,
+                "reason": item.amendment_reason,
+                "expense_items": (item.amendment_expense_facts or {}).get("items", []),
+                "original_spending_amount": (
+                    str(item.amendment_original_spending_amount)
+                    if item.amendment_original_spending_amount is not None
+                    else None
+                ),
+                "correction_amount": (
+                    str(item.amendment_correction_amount)
+                    if item.amendment_correction_amount is not None
+                    else None
+                ),
+            }
             if item.amendment_id
             else None
         ),
@@ -560,6 +588,9 @@ def activity_item(
         ),
     }
     if presentation:
+        from app.planning.finance.expense_correction import correction_context
+
+        result["expense_correction_context"] = correction_context(db, item)
         agents = list(
             db.execute(
                 select(User.id, User.email, User.full_name)
@@ -879,6 +910,8 @@ def build_revision_snapshot(
                 "base_approved_revision_id": item.approved_revision_id,
             }
         )
+        if item.amendment_correction_amount is not None:
+            result["expense_correction"] = item.amendment_expense_facts
     return result
 
 

@@ -49,6 +49,22 @@ def active_request(
     return db.scalar(statement)
 
 
+def approved_sources(
+    db: Session, item: Activity, *, lock: bool = False
+) -> list[DisbursementRequest]:
+    statement = select(DisbursementRequest).where(
+        DisbursementRequest.activity_id == item.id,
+        DisbursementRequest.state == "approved",
+    )
+    if item.effective_spending_amount is None:
+        statement = statement.where(
+            DisbursementRequest.approved_revision_id == item.approved_revision_id
+        )
+    if lock:
+        statement = statement.with_for_update()
+    return list(db.scalars(statement.order_by(DisbursementRequest.submitted_at)))
+
+
 def pending_request(
     db: Session, activity_id: str, *, lock: bool = False
 ) -> DisbursementRequest | None:
@@ -64,14 +80,10 @@ def pending_request(
 def approved_amount(
     db: Session, activity_id: str, approved_revision_id: str, *, lock: bool = False
 ) -> int:
-    statement = select(DisbursementRequest).where(
-        DisbursementRequest.activity_id == activity_id,
-        DisbursementRequest.approved_revision_id == approved_revision_id,
-        DisbursementRequest.state == "approved",
-    )
-    if lock:
-        statement = statement.with_for_update()
-    return sum(row.amount for row in db.scalars(statement))
+    item = db.get(Activity, activity_id)
+    if item is None or item.approved_revision_id != approved_revision_id:
+        raise AuthError(409, "financial_basis_stale")
+    return sum(row.amount for row in approved_sources(db, item, lock=lock))
 
 
 def financial_freeze_reason(
@@ -90,6 +102,27 @@ def assert_disbursement_unfrozen(db: Session, activity_id: str) -> None:
     reason = financial_freeze_reason(db, activity_id, lock=True)
     if reason:
         raise AuthError(409, reason)
+
+
+def expense_correction_available(db: Session, item: Activity) -> bool:
+    """Whether an approved, untransferred spending basis can be corrected."""
+    if (
+        item.state != "approved"
+        or item.closed_at
+        or item.amendment_id
+        or item.effective_spending_amount == 0
+    ):
+        return False
+    source = active_request(db, item.id)
+    if not source or source.state != "approved":
+        return False
+    from app.planning.core.models import VirementConfirmation, VirementRequest
+
+    return not db.scalar(
+        select(VirementConfirmation.id)
+        .join(VirementRequest, VirementRequest.id == VirementConfirmation.request_id)
+        .where(VirementRequest.activity_id == item.id)
+    )
 
 
 def decisions(db: Session, request_id: str) -> list[DisbursementDecision]:
@@ -445,6 +478,21 @@ def verified_financial_basis(
             revision_child_allocations = child_allocation_map
             revision_task_children = task_children
             revision_child_tasks = child_tasks
+            correction = cast(
+                dict[str, Any] | None,
+                approved_revision.snapshot.get("expense_correction"),
+            )
+            if correction:
+                for change in correction["items"]:
+                    states = child_carried if change["subtask_id"] else carried
+                    key = change["subtask_id"] or change["task_id"]
+                    if (
+                        key not in states
+                        or states[key]["actual_spent"] != change["old_amount"]
+                    ):
+                        raise AuthError(409, "execution_history_unverified")
+                    states[key] = {**states[key], "actual_spent": change["new_amount"]}
+                authors.add(approved_revision.submitter_id)
             child_carried = {
                 child_id: state
                 for child_id, state in child_carried.items()
@@ -469,6 +517,10 @@ def verified_financial_basis(
         or child_carried != persisted_children
     ):
         raise AuthError(409, "execution_history_unverified")
+    if item.effective_spending_amount is not None:
+        if item.effective_spending_amount != total:
+            raise AuthError(409, "financial_basis_stale")
+        total = item.effective_spending_amount
     return total, operations, authors
 
 

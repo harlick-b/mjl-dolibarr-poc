@@ -3954,6 +3954,28 @@ produce the same schema-integrity digest. Integration verification is recorded i
 improvements were not included in that integration; their subsequent implementation
 is recorded below.
 
+### Reviewed expense correction — 2026-12-02
+
+The main-branch candidate now accepts exact proposed Task/Subtask expense changes when an
+assigned Agent opens an amendment after an approved décaissement. The proposal is
+reviewed through the existing Supervisor then Validator flow; approval activates
+the corrected current expenses/payable amount without rewriting prior evidence. Any
+submitted, prevalidated or approved-but-untransferred virement is cancelled with
+an auditable reason so a fresh request can use the corrected authority. Corrections
+after an actual transfer remain rejected.
+
+The candidate also keeps amendment drafts on the approved execution baseline and
+does not advertise financial submission while a planning amendment is pending.
+Expense-correction drafts leave approved finance usable; submission requires pending
+décaissements to be resolved first. Legacy approved planning remains valid for an
+expense-only correction. Partial authorizations, corrected-zero closure, reports,
+History and database settlement guards now use the corrected effective basis.
+Focused runtime checks and independent re-review are tracked in
+`docs/activity-ux-plan.md`: 17 backend cases, 55 frontend unit cases and one
+synthetic-API browser flow pass; independent reviewers cleared workflow blockers.
+The existing Partner/logo type-check errors and adjacent mobile table/toast layout
+limitations remain recorded. No deployment or production acceptance is claimed.
+
 ### Partner logos and PTA year selection — 2026-12-02
 
 The candidate supports Validator-only PNG/JPEG logo upload, replacement and removal,

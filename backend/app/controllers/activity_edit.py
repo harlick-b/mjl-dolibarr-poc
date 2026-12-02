@@ -47,6 +47,8 @@ def edit_activity(
             raise AuthError(409, "withdrawal_pending")
         if item.transfer_id:
             raise AuthError(409, "transfer_pending")
+        if item.amendment_correction_amount is not None:
+            raise AuthError(409, "disbursement_frozen")
         if item.state not in {
             "draft",
             "amendment_draft",

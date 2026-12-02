@@ -167,7 +167,12 @@ def record_reversement(
             raise AuthError(409, "virement_confirmation_required")
         if not settlement_ready_for_reversement(db, item, lock=True):
             raise AuthError(409, "virement_not_settled")
-        amount = required_amount(source.snapshot, snapshot_spending(source))
+        amount = required_amount(
+            source.snapshot,
+            item.effective_spending_amount
+            if item.effective_spending_amount is not None
+            else snapshot_spending(source),
+        )
         if amount == 0:
             raise AuthError(409, "reversement_not_required")
         previous = current_reversement(db, financial.id, lock=True)

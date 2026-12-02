@@ -63,9 +63,32 @@ class AmendmentPlanningProjection(Output):
     tasks: list[AmendmentTaskOutput]
 
 
+class ExpenseCorrectionItem(Output):
+    task_id: str
+    subtask_id: str | None
+    name: str
+    old_amount: str
+    new_amount: str
+
+
 class AmendmentOutput(Output):
     id: str
     reason: str
+    correction_amount: str | None = None
+    expense_items: list[ExpenseCorrectionItem] = Field(default_factory=list)
+    original_spending_amount: str | None = None
+
+
+class ExpenseCorrectionPayment(Output):
+    id: str
+    amount: str
+    state: str
+
+
+class ExpenseCorrectionContext(Output):
+    items: list[ExpenseCorrectionItem]
+    payments: list[ExpenseCorrectionPayment]
+    disbursement_pending: bool
 
 
 class WithdrawalOutput(Output):
@@ -131,6 +154,7 @@ class ActivityOutput(Output):
 
 
 class ActivityDetailOutput(ActivityOutput):
+    expense_correction_context: ExpenseCorrectionContext | None = None
     agents: list[AgentOutput]
     creator: AgentOutput
     current_revision_number: int | None

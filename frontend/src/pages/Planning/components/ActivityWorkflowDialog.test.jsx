@@ -42,6 +42,54 @@ afterEach(() => {
   delete HTMLDialogElement.prototype.close
 })
 
+test('shows exact expense changes and saves a separate correction draft', async () => {
+  const user = userEvent.setup()
+  const submit = vi.fn().mockResolvedValue({})
+  render(
+    <ActivityWorkflowDialog
+      action="open_amendment"
+      item={{
+        ...item,
+        expense_correction_context: {
+          items: [
+            {
+              task_id: 'task-1',
+              subtask_id: null,
+              name: 'Préparer',
+              old_amount: '80000',
+              new_amount: '80000',
+            },
+          ],
+          payments: [],
+        },
+      }}
+      user={{ role: 'AGENT_SAISIE' }}
+      onSubmit={submit}
+      onClose={() => {}}
+    />,
+  )
+  const amount = screen.getByLabelText('Dépense proposée — Préparer *')
+  await user.clear(amount)
+  await user.type(amount, '70000')
+  await user.type(
+    screen.getByRole('textbox', { name: /Motif/ }),
+    'Erreur de saisie',
+  )
+  expect(screen.getByText(/70\s000 F CFA/)).toBeVisible()
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer le brouillon' }),
+  )
+  expect(submit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.objectContaining({
+        expense_changes: [
+          { task_id: 'task-1', subtask_id: null, amount: '70000' },
+        ],
+      }),
+    }),
+  )
+})
+
 function FocusHarness() {
   const [action, setAction] = useState('')
   const opener = useRef(null)

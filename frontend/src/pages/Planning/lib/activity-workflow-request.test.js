@@ -68,6 +68,21 @@ describe('activity workflow requests', () => {
         '/api/v1/activities/activity-1/amendments/amendment-1/cancellation/',
       body: { expected_approved_revision_id: 'approved-1' },
     })
+    expect(
+      buildActivityWorkflowRequest({
+        action: 'open_amendment',
+        item,
+        reason: 'Corriger la dépense',
+        expenseChanges: [{ task_id: 'task-1', amount: '70000' }],
+      }),
+    ).toMatchObject({
+      body: {
+        expected_version: 7,
+        expected_approved_revision_id: 'approved-1',
+        reason: 'Corriger la dépense',
+        expense_changes: [{ task_id: 'task-1', amount: '70000' }],
+      },
+    })
   })
 
   test('builds withdrawal lifecycle requests', () => {

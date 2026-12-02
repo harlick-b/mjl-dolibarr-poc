@@ -40,6 +40,7 @@ def approved_execution_activity(
     allocations=None,
     weights=None,
     assigned_agents=("agent", "agent2"),
+    with_subtasks=False,
 ):
     _partner, operation_type, project = references(clients)
     today = datetime.now(ZoneInfo("Africa/Porto-Novo")).date()
@@ -77,11 +78,24 @@ def approved_execution_activity(
         clients[name].get("/api/v1/auth/session").json()["user"]["id"]
         for name in assigned_agents
     ]
+    body = plan(operation_type, **plan_changes)
+    if with_subtasks:
+        task = body["tasks"][0]
+        task["subtasks"] = [
+            {
+                "name": "Dépense détaillée",
+                "description": "",
+                "allocation": task["allocation"],
+                "weight": "100",
+                "planned_start": task["planned_start"],
+                "planned_end": task["planned_end"],
+            }
+        ]
     created_response = post(
         clients["agent"],
         f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/",
         {
-            **plan(operation_type, **plan_changes),
+            **body,
             "request_key": str(uuid4()),
         },
     )
@@ -825,6 +839,8 @@ def test_amendment_draft_allows_execution_and_submission_pauses(planning):
         },
     )
     assert recorded.status_code == 200, recorded.text
+    drafting = planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution")
+    assert drafting.json()["disbursement_can_submit"] is False
     submitted = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/submissions/",
@@ -838,6 +854,66 @@ def test_amendment_draft_allows_execution_and_submission_pauses(planning):
     )
     assert paused["execution_paused"] is True
     assert paused["pause_reason"] == "amendment_pending"
+
+
+@pytest.mark.parametrize("candidate_dates", ["future", "blank"])
+def test_amendment_draft_uses_approved_dates_and_hierarchy_for_execution(
+    planning, candidate_dates
+):
+    activity = approved_execution_activity(planning)
+    operation = activity["tasks"][0]
+    amended = open_amendment(planning, activity)
+    tomorrow = datetime.now(ZoneInfo("Africa/Porto-Novo")).date() + timedelta(days=1)
+    candidate_start = tomorrow.isoformat() if candidate_dates == "future" else None
+    candidate_end = (
+        (tomorrow + timedelta(days=30)).isoformat()
+        if candidate_dates == "future"
+        else None
+    )
+    edited = patch(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}",
+        plan(
+            {"id": amended["tasks"][0]["type_id"]},
+            name=amended["name"],
+            description=amended["description"],
+            planned_start=candidate_start,
+            planned_end=candidate_end,
+            allocation=amended["allocation"],
+            tasks=[
+                {**task, "planned_start": candidate_start, "planned_end": candidate_end}
+                for task in amended["tasks"]
+            ]
+            + [
+                {
+                    "type_id": amended["tasks"][0]["type_id"],
+                    "name": "Tâche proposée",
+                    "allocation": "0",
+                    "weight": "0",
+                }
+            ],
+            expected_version=amended["version"],
+        ),
+    )
+    assert edited.status_code == 200, edited.text
+    draft = edited.json()
+    execution = planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution")
+    assert execution.status_code == 200, execution.text
+    assert execution.json()["execution_paused"] is False
+    recorded = patch(
+        planning["agent"],
+        execution_path(activity, operation),
+        {
+            "action": "record",
+            "expected_version": draft["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "actual_spent": None,
+            "progress": "25",
+            "execution_completed": False,
+            "execution_observation": "Poursuite pendant la préparation.",
+        },
+    )
+    assert recorded.status_code == 200, recorded.text
 
 
 @pytest.mark.parametrize("future_start", [False, True])

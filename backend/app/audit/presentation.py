@@ -396,6 +396,23 @@ def projected_rows(
         else {}
     )
     data = []
+    revision_ids = {
+        facts["revision"]["id"]
+        for row in rows
+        if isinstance(facts := row.business, dict)
+        and isinstance(facts.get("revision"), dict)
+        and isinstance(facts["revision"].get("id"), str)
+    }
+    expense_revisions = {
+        revision.id: revision.snapshot
+        for revision in db.scalars(
+            select(ActivityRevision).where(
+                ActivityRevision.id.in_(revision_ids),
+                ActivityRevision.activity_id.in_(activity_ids),
+            )
+        )
+        if isinstance(revision.snapshot.get("expense_correction"), dict)
+    }
     for row in rows:
         user = users.get(row.actor)
         activity = activities.get(activity_identifier(row) or "")
@@ -404,6 +421,18 @@ def projected_rows(
         revision = revision if isinstance(revision, dict) else {}
         amendment = facts.get("amendment")
         amendment = amendment if isinstance(amendment, dict) else {}
+        expense_snapshot = expense_revisions.get(str(revision.get("id", "")), {})
+        expense_facts = expense_snapshot.get("expense_correction")
+        expense_changes = []
+        if isinstance(expense_facts, dict):
+            expense_changes = [
+                {
+                    "field": f"Dépense — {change['name']}",
+                    "before": display_value(change["old_amount"], "actual_spent"),
+                    "after": display_value(change["new_amount"], "actual_spent"),
+                }
+                for change in expense_facts["items"]
+            ]
         data.append(
             {
                 "id": row.id,
@@ -431,11 +460,13 @@ def projected_rows(
                     operation_type_labels,
                     human_activity=include_actor_role,
                 )
+                + expense_changes
                 if not (include_actor_role and row.action == "activity.create")
                 else [],
                 "amendment_id": amendment.get("id"),
                 "reason": event_reason(row)
-                or withdrawal_reasons.get(str(revision.get("id", ""))),
+                or withdrawal_reasons.get(str(revision.get("id", "")))
+                or expense_snapshot.get("amendment_reason"),
                 "facts": event_facts(row),
                 "milestone": row.action
                 not in {

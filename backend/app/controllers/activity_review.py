@@ -17,9 +17,12 @@ from app.planning.core.models import (
     ActivityRevision,
     ActivityRevisionDecision,
     AnnualPTA,
+    DisbursementRequest,
     Operation,
     Project,
     Subtask,
+    VirementConfirmation,
+    VirementRequest,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -36,6 +39,11 @@ from app.planning.core.service import (
     structural_content,
     validate_plan,
     xof,
+)
+from app.planning.finance.reviewer_eligibility import financial_review_exclusions
+from app.planning.finance.virement import audit as audit_virement
+from app.planning.notifications.financial_notifications import (
+    mark_review_handled as mark_financial_review_handled,
 )
 from app.planning.notifications.workflow_notifications import (
     mark_review_handled,
@@ -85,18 +93,24 @@ def submit_activity(
         }:
             raise AuthError(409, "activity_not_submittable")
         before = activity_item(db, item, actor.role, actor.id)
-        previous = (
-            db.get(ActivityRevision, item.current_revision_id)
-            if item.current_revision_id
-            else None
+        baseline_id = (
+            item.approved_revision_id
+            if item.amendment_expense_facts
+            else item.current_revision_id
         )
+        previous = db.get(ActivityRevision, baseline_id) if baseline_id else None
         current_structure = structural_content(db, item)
-        try:
-            _, normalized = validate_plan(current_structure, item.placement_year)
-            assert_types(db, normalized)
-        except AuthError:
-            raise AuthError(409, "activity_incomplete") from None
-        if item.state == "amendment_draft" and previous:
+        if not item.amendment_expense_facts:
+            try:
+                _, normalized = validate_plan(current_structure, item.placement_year)
+                assert_types(db, normalized)
+            except AuthError:
+                raise AuthError(409, "activity_incomplete") from None
+        elif previous is None:
+            raise AuthError(409, "financial_basis_stale")
+        if previous and (
+            item.state == "amendment_draft" or item.amendment_expense_facts
+        ):
             previous_operations = cast(
                 list[dict[str, str | int]], previous.snapshot["operations"]
             )
@@ -125,9 +139,39 @@ def submit_activity(
                 }
                 for row in previous_operations
             ]
-            if current_structure == previous_structure:
+            correction_changed = bool(item.amendment_expense_facts)
+            if correction_changed and current_structure != previous_structure:
+                raise AuthError(409, "financial_basis_stale")
+            if current_structure == previous_structure and not correction_changed:
                 raise AuthError(409, "correction_unchanged")
         now = auth.now(db)
+        cancelled_payments = []
+        if item.amendment_correction_amount is not None:
+            from app.planning.finance.disbursement import pending_request
+
+            if pending_request(db, item.id, lock=True):
+                raise AuthError(409, "disbursement_exists")
+            if db.scalar(
+                select(VirementConfirmation.id)
+                .join(
+                    VirementRequest,
+                    VirementRequest.id == VirementConfirmation.request_id,
+                )
+                .where(VirementRequest.activity_id == item.id)
+            ):
+                raise AuthError(409, "correction_after_transfer")
+            cancelled_payments = list(
+                db.scalars(
+                    select(VirementRequest)
+                    .where(
+                        VirementRequest.activity_id == item.id,
+                        VirementRequest.state.in_(
+                            ("submitted", "prevalidated", "approved")
+                        ),
+                    )
+                    .with_for_update()
+                )
+            )
         if not db.scalar(
             select(ActivityContributor.id).where(
                 ActivityContributor.activity_id == item.id,
@@ -144,6 +188,19 @@ def submit_activity(
                 )
             )
             db.flush()
+        if item.amendment_expense_facts:
+            item.amendment_expense_facts = {
+                **item.amendment_expense_facts,
+                "excluded_reviewer_ids": sorted(
+                    set(
+                        cast(
+                            list[str],
+                            item.amendment_expense_facts["excluded_reviewer_ids"],
+                        )
+                    )
+                    | financial_review_exclusions(db, item.id, actor.id)
+                ),
+            }
         snapshot = build_revision_snapshot(db, item, actor, now)
         content_fingerprint = fingerprint(current_structure)
         snapshot["content_fingerprint"] = content_fingerprint
@@ -171,6 +228,26 @@ def submit_activity(
         )
         db.add(revision)
         db.flush()
+        for request in cancelled_payments:
+            previous_state = request.state
+            request.state = "cancelled"
+            request.cancelled_by_id = actor.id
+            request.cancelled_at = now
+            request.cancelled_by_revision_id = revision.id
+            request.cancellation_reason = item.amendment_reason
+            source = db.get(DisbursementRequest, request.disbursement_request_id)
+            if source:
+                audit_virement(
+                    auth,
+                    db,
+                    "virement.cancel",
+                    actor.id,
+                    request,
+                    source,
+                    before=previous_state,
+                )
+            for stage in ("supervisor", "validator"):
+                mark_financial_review_handled(db, "virement", request.id, stage, now)
         item.current_revision_id = revision.id
         item.state = "submitted"
         item.version += 1
@@ -181,7 +258,16 @@ def submit_activity(
             auth, db, "activity.submit", actor, item, before, after, revision
         )
         notification_ids = record_review_notifications(
-            db, auth, item, revision, "supervisor"
+            db,
+            auth,
+            item,
+            revision,
+            "supervisor",
+            exclude_user_ids=(
+                financial_review_exclusions(db, item.id, actor.id)
+                if item.amendment_correction_amount is not None
+                else None
+            ),
         )
         payload = revision_item(db, revision)
         payload["activity_version"] = item.version
@@ -295,6 +381,10 @@ def decide_activity(
             )
         ):
             raise AuthError(409, "reviewer_contributed")
+        if item.amendment_correction_amount is not None:
+            excluded = set(snapshot["expense_correction"]["excluded_reviewer_ids"])
+            if actor.id in excluded:
+                raise AuthError(409, "reviewer_contributed")
         if decision_value == "return" and not reason:
             raise AuthError(422, "reason_required")
         if reason is not None and not reason.strip():
@@ -401,10 +491,22 @@ def decide_activity(
                     item.approved_revision_id = revision.id
                     item.transfer_id = None
                 else:
+                    if item.amendment_correction_amount is not None:
+                        from app.planning.finance.expense_correction import (
+                            apply_approved,
+                        )
+
+                        apply_approved(db, snapshot["expense_correction"])
+                        item.effective_spending_amount = (
+                            item.amendment_correction_amount
+                        )
                     item.state = "approved"
                     item.approved_revision_id = revision.id
                     item.amendment_id = None
                     item.amendment_reason = None
+                    item.amendment_correction_amount = None
+                    item.amendment_original_spending_amount = None
+                    item.amendment_expense_facts = None
                     recalculate_hierarchical_task_facts(
                         db,
                         cast(list[dict[str, Any]], snapshot["operations"]),
@@ -454,6 +556,11 @@ def decide_activity(
                 revision,
                 "validator",
                 exclude_user_id=actor.id,
+                exclude_user_ids=(
+                    set(snapshot["expense_correction"]["excluded_reviewer_ids"])
+                    if item.amendment_correction_amount is not None
+                    else None
+                ),
             )
         elif outcome == "returned":
             notification_ids = record_agent_notifications(

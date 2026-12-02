@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.serializers.activity_detail import (
     AmendmentPlanningProjection,
+    ExpenseCorrectionItem,
     TaskOutput,
     TransferSourceOutput,
 )
@@ -80,6 +81,15 @@ class TransferRevisionFacts(Input):
     target_year: int = Field(ge=2000, le=2200)
 
 
+class ExpenseCorrectionFacts(Input):
+    old_amount: str = Field(pattern=r"^(?:0|[1-9][0-9]*)$")
+    new_amount: str = Field(pattern=r"^(?:0|[1-9][0-9]*)$")
+    items: list[ExpenseCorrectionItem]
+    operations_before: list[dict[str, str | bool]]
+    operations_after: list[dict[str, str | bool]]
+    excluded_reviewer_ids: list[str]
+
+
 class RevisionSnapshot(Input):
     context_id: Literal["MJL"]
     partner: SnapshotPartner
@@ -103,6 +113,7 @@ class RevisionSnapshot(Input):
     withdrawal: WithdrawalRevisionFacts | None = None
     transfer: TransferRevisionFacts | None = None
     content_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expense_correction: ExpenseCorrectionFacts | None = None
 
     @model_validator(mode="after")
     def transfer_pta_identity(self) -> "RevisionSnapshot":

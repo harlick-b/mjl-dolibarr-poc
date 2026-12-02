@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Any, cast
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthError, AuthService
@@ -12,6 +13,7 @@ from app.planning.core.service import (
     locked_mutation,
     principal,
 )
+from app.planning.finance.disbursement import verified_financial_basis
 from app.planning.finance.request_attachments import (
     RequestAttachment,
     attachment_values,
@@ -19,7 +21,6 @@ from app.planning.finance.request_attachments import (
 from app.planning.finance.reviewer_eligibility import financial_review_exclusions
 from app.planning.finance.virement import (
     allowed_actions,
-    approved_amount_for_source,
     audit,
     exact_request,
     output,
@@ -64,10 +65,31 @@ def submit_activity_virement(
             db, item, body.expected_disbursement_request_id, lock=True
         )
         amount = int(body.amount)
-        remaining = source.amount - approved_amount_for_source(db, source.id, lock=True)
+        effective_total, _operations, _authors = verified_financial_basis(
+            db, item, lock=True
+        )
+        approved_total = (
+            db.scalar(
+                select(func.coalesce(func.sum(VirementRequest.amount), 0)).where(
+                    VirementRequest.activity_id == item.id,
+                    VirementRequest.state == "approved",
+                )
+            )
+            or 0
+        )
+        remaining = effective_total - int(approved_total)
         if remaining <= 0:
             raise AuthError(409, "virement_fully_authorized")
-        if amount > remaining:
+        source_remaining = source.amount - int(
+            db.scalar(
+                select(func.coalesce(func.sum(VirementRequest.amount), 0)).where(
+                    VirementRequest.disbursement_request_id == source.id,
+                    VirementRequest.state == "approved",
+                )
+            )
+            or 0
+        )
+        if amount > min(remaining, source_remaining):
             raise AuthError(422, "virement_amount_exceeds_authorized")
         excluded = set(
             cast(list[str], source.snapshot.get("excluded_reviewer_ids", []))

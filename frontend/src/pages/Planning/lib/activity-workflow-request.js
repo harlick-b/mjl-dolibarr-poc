@@ -8,6 +8,7 @@ export function buildActivityWorkflowRequest({
   plannedStart,
   plannedEnd,
   transferTasks = [],
+  expenseChanges,
 }) {
   const baseRequest = {
     method: 'POST',
@@ -27,6 +28,7 @@ export function buildActivityWorkflowRequest({
         ApiUrls.activityAmendments(item.id),
         item,
         reason,
+        expenseChanges ? { expense_changes: expenseChanges } : {},
       )
     case 'cancel_amendment':
       return lifecycleRequest(

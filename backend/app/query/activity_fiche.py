@@ -473,18 +473,29 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
         else None
     )
     authorized = int(str(snapshot.get("allocation", "0")))
-    approved_zero = any(row.state == "approved" for row in data["zero_declarations"])
+    approved_zero = (
+        any(row.state == "approved" for row in data["zero_declarations"])
+        or activity.effective_spending_amount == 0
+    )
     approved_disbursements = {
         row.id: row
         for row in data["disbursements"]
         if row.state == "approved"
-        and row.approved_revision_id == activity.approved_revision_id
+        and (
+            row.approved_revision_id == activity.approved_revision_id
+            or activity.effective_spending_amount is not None
+        )
     }
     disbursement_validated = (
         spending_known
         and spent is not None
         and spent > 0
-        and sum(row.amount for row in approved_disbursements.values()) == spent
+        and (
+            min(sum(row.amount for row in approved_disbursements.values()), spent)
+            if activity.effective_spending_amount is not None
+            else sum(row.amount for row in approved_disbursements.values())
+        )
+        == spent
     )
     all_completed = bool(operation_rows) and all(
         row is not None and row.execution_completed for row in operation_rows
@@ -582,6 +593,17 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             )
             if decision.reason:
                 detail += f" · Motif : {decision.reason}"
+            correction = decided_revision.snapshot.get("expense_correction")
+            if isinstance(correction, dict):
+                detail += (
+                    f" · Dépenses corrigées : {xof(correction['old_amount'])}"
+                    f" → {xof(correction['new_amount'])}"
+                )
+                for change in correction["items"]:
+                    detail += (
+                        f" · {change['name']} : {xof(change['old_amount'])}"
+                        f" → {xof(change['new_amount'])}"
+                    )
             if decision.requested_amount is not None:
                 detail += f" · Montant demandé : {xof(decision.requested_amount)}"
             events.append(
@@ -769,9 +791,26 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             if decision.outcome != "approved" or request is None:
                 continue
             approved_total += request.amount
-            if approved_total == spent:
+            if approved_total >= spent:
                 validation = decision
                 break
+    if activity.effective_spending_amount is not None and (
+        approved_zero or disbursement_validated
+    ):
+        corrected_validation = next(
+            (
+                row
+                for row in data["decisions"]
+                if row.revision_id == activity.approved_revision_id
+                and row.outcome == "approved"
+            ),
+            None,
+        )
+        if corrected_validation and (
+            validation is None
+            or corrected_validation.decided_at > validation.decided_at
+        ):
+            validation = corrected_validation
     if validation:
         events.append(
             {

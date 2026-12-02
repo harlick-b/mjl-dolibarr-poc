@@ -84,9 +84,9 @@ export function useActivityWorkflowActions({
       </div>
     ) : null,
     submissionAction:
-      !executionContext &&
+      (!executionContext || item.amendment?.expense_items?.length > 0) &&
       item.allowed_actions.includes('submit') &&
-      !programmingIncomplete ? (
+      (!programmingIncomplete || item.amendment?.expense_items?.length > 0) ? (
         <div className="mt-8 flex justify-end">
           <Button disabled={blocked} onClick={(event) => open(event, 'submit')}>
             {strings.submitReview}

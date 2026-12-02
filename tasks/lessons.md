@@ -268,3 +268,7 @@ implementation boundaries; [README](../README.md) owns setup.
   current value may clear a blocker while the original input remains append-only
   history; making every historical exception permanently blocking can strand a
   valid workflow.
+- When a reviewed correction changes effective spending, trace every consumer
+  through settlement, closure, reports and deferred database guards—not only the
+  request command. Keeping drafts operational also requires checking pending
+  financial requests again under the submission lock.

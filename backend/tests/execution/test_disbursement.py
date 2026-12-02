@@ -39,9 +39,10 @@ def finish_activity(
     actor="agent",
     allocations=None,
     weights=None,
+    with_subtasks=False,
 ):
     activity = approved_execution_activity(
-        clients, allocations=allocations, weights=weights
+        clients, allocations=allocations, weights=weights, with_subtasks=with_subtasks
     )
     detail = (
         clients["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
@@ -49,7 +50,11 @@ def finish_activity(
     for operation, amount in zip(detail["tasks"], amounts, strict=True):
         recorded = patch(
             clients[actor],
-            execution_path(detail, operation),
+            (
+                f"/api/v1/activities/{detail['id']}/tasks/{operation['id']}/subtasks/{operation['subtasks'][0]['id']}/execution/"
+                if operation.get("subtasks")
+                else execution_path(detail, operation)
+            ),
             {
                 "action": "record",
                 "expected_version": detail["version"],

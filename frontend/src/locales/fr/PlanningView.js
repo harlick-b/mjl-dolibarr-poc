@@ -331,6 +331,24 @@ export const strings = new LocalizedStrings({
     openAmendment: 'Demander une modification',
     cancelAmendment: 'Annuler la modification',
     amendmentReason: 'Motif de la modification',
+    correctionAmount: 'Dépense proposée — {0}',
+    expenseCorrectionTitle: 'Correction des dépenses',
+    expenseCurrent: 'Dépense actuelle',
+    expenseProposed: 'Dépense proposée',
+    expenseTotals: 'Total proposé : {0}',
+    expenseDraft: 'Enregistrer le brouillon',
+    expenseDraftHelp:
+      'Ce brouillon ne change pas les dépenses validées. Soumettez-le ensuite au Superviseur puis au Validateur.',
+    expensePendingDisbursement:
+      'Une demande de décaissement est encore en cours. Dans l’onglet Finances, annulez cette demande avec un motif ou attendez sa décision avant de soumettre la correction.',
+    expensePayments: 'Virements annulés à la soumission',
+    expensePayment: 'Demande de {0}',
+    expensePaymentImpact:
+      'Après validation, une nouvelle demande de virement sera nécessaire, avec les deux validations. Les anciennes décisions restent dans l’historique.',
+    correctionAmountHelp:
+      'Renseignez-le uniquement pour corriger une dépense déjà approuvée, avant le virement.',
+    correctionAmountImpact:
+      'À la soumission, les demandes de virement non transférées seront annulées. Après les deux validations, vous pourrez créer une nouvelle demande avec ce montant.',
     cancellationReason: 'Motif de l’annulation',
     approvedVersion: 'Informations approuvées',
     candidateVersion: 'Modification en préparation',

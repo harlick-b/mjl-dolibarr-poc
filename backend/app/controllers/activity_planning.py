@@ -18,6 +18,8 @@ from app.planning.core.models import (
     Operation,
     Project,
     Subtask,
+    VirementConfirmation,
+    VirementRequest,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -591,9 +593,33 @@ def open_amendment(
         item = get_activity_for_command(db, identifier, actor)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
-        from app.planning.finance.disbursement import assert_disbursement_unfrozen
+        from app.planning.finance.disbursement import (
+            active_request,
+            assert_disbursement_unfrozen,
+        )
 
-        assert_disbursement_unfrozen(db, item.id)
+        correction_amount = None
+        expense_facts = None
+        if body.expense_changes is None:
+            assert_disbursement_unfrozen(db, item.id)
+        else:
+            if item.state == "closed" or db.scalar(
+                select(VirementConfirmation.id)
+                .join(
+                    VirementRequest,
+                    VirementRequest.id == VirementConfirmation.request_id,
+                )
+                .where(VirementRequest.activity_id == item.id)
+            ):
+                raise AuthError(409, "correction_after_transfer")
+            source = active_request(db, item.id, lock=True)
+            if not source or source.state != "approved":
+                raise AuthError(409, "correction_requires_approved_disbursement")
+            from app.planning.finance.expense_correction import proposal
+
+            expense_facts = proposal(db, item, body.expense_changes, actor.id)
+            total = int(expense_facts["old_amount"])
+            correction_amount = int(expense_facts["new_amount"])
         if (
             item.state != "approved"
             or item.amendment_id
@@ -607,6 +633,11 @@ def open_amendment(
         amendment_id = str(uuid4())
         item.amendment_id = amendment_id
         item.amendment_reason = body.reason
+        item.amendment_correction_amount = correction_amount
+        item.amendment_expense_facts = expense_facts
+        item.amendment_original_spending_amount = (
+            total if correction_amount is not None else None
+        )
         item.state = "amendment_draft"
         item.version += 1
         item.updated_at = now
@@ -627,6 +658,14 @@ def open_amendment(
                     "base_approved_revision_id": item.approved_revision_id,
                     "opened_by_id": actor.id,
                     "opened_at": now.isoformat(),
+                    **(
+                        {
+                            "correction_amount": str(correction_amount),
+                            "old_amount": str(item.amendment_original_spending_amount),
+                        }
+                        if correction_amount is not None
+                        else {}
+                    ),
                 },
             },
         )
@@ -806,6 +845,9 @@ def cancel_amendment(
         item.state = "approved"
         item.amendment_id = None
         item.amendment_reason = None
+        item.amendment_correction_amount = None
+        item.amendment_original_spending_amount = None
+        item.amendment_expense_facts = None
         item.version += 1
         item.updated_at = now
         db.flush()

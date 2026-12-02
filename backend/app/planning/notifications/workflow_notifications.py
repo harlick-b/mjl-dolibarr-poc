@@ -74,11 +74,14 @@ def record_review_notifications(
     stage: str,
     *,
     exclude_user_id: str | None = None,
+    exclude_user_ids: set[str] | None = None,
 ) -> list[str]:
     role = "AGENT_VERIFICATEUR" if stage == "supervisor" else "VALIDATEUR_DEFINITIF"
     conditions = [User.role == role, User.state == "active"]
     if exclude_user_id:
         conditions.append(User.id != exclude_user_id)
+    if exclude_user_ids:
+        conditions.append(~User.id.in_(exclude_user_ids))
     conditions.append(
         ~select(ActivityContributor.id)
         .where(
