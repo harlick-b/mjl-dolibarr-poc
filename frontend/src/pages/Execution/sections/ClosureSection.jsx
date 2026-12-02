@@ -2,7 +2,7 @@ import { BusinessForm } from '@/components/shared/BusinessForm'
 import { Button } from '@/components/ui/button'
 import { ApiUrls } from '@/data/ApiUrls'
 import { activityLocation } from '@/helpers/activity-navigation'
-import { formatDateTime } from '@/helpers/format'
+import { formatDateTime, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/ExecutionView'
 import { Link } from '@tanstack/react-router'
 import { CheckCircle2 } from 'lucide-react'
@@ -12,8 +12,7 @@ import { closureBlockerLabel } from './closure-utils'
 export function ClosureSection({ detail, pending, mutate, onCancel }) {
   const blockers = detail.closure_blockers || []
   return (
-    <section aria-labelledby="closure-title" className="grid gap-5">
-      <h2 id="closure-title">{strings.activityClosure}</h2>
+    <section aria-label={strings.activityClosure} className="grid gap-5">
       {detail.closure ? (
         <>
           <p className="border-l-4 border-l-primary bg-background py-3 px-4">
@@ -41,10 +40,21 @@ export function ClosureSection({ detail, pending, mutate, onCancel }) {
         </>
       ) : (
         <>
-          <p>
-            La clôture confirme que les travaux et le règlement applicable sont
-            terminés.
-          </p>
+          <div className="grid gap-3 text-sm">
+            <p className="font-medium text-navy">{detail.name}</p>
+            <p>
+              {strings.finalSpending} :{' '}
+              <strong>{formatXof(detail.spending_total)}</strong>
+            </p>
+            <p>{strings.closureHistoryPreserved}</p>
+            {detail.reversement_status === 'required' && (
+              <p>
+                {strings.formatString(strings.reversementAfterClosure, {
+                  amount: formatXof(detail.required_reversement),
+                })}
+              </p>
+            )}
+          </div>
           {blockers.length > 0 && (
             <ul>
               {blockers.map((blocker) => (
@@ -64,7 +74,8 @@ export function ClosureSection({ detail, pending, mutate, onCancel }) {
             >
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
                 <input type="checkbox" required /> Je confirme que l’Activité
-                est entièrement réalisée et réglée. *
+                est entièrement réalisée et que les virements externes sont
+                confirmés. *
               </label>
               <div data-ui="modal-actions">
                 <Button type="button" variant="outline" onClick={onCancel}>

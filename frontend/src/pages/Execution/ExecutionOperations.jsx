@@ -4,7 +4,7 @@ import { BusinessForm } from '@/components/shared/BusinessForm'
 import { Modal } from '@/components/shared/BusinessModal'
 import { Button } from '@/components/ui/button'
 import { ExactNumberInput } from '@/components/shared/ExactNumberInput'
-import { formatDate, formatExactPercentage, formatXof } from '@/helpers/format'
+import { formatDate, formatPhysicalProgress, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/ExecutionView'
 
 function canRecord(item) {
@@ -17,6 +17,12 @@ function normalizeNumericValue(value, scale = 0) {
   if (!match || match[2]?.length > scale) return source
   const fraction = (match[2] || '').padEnd(scale, '0')
   return `${BigInt(match[1]) * 10n ** BigInt(scale) + BigInt(fraction || '0')}`
+}
+
+function editableWholePercentage(value) {
+  const source = String(value ?? '')
+  const match = /^(\d+)\.0{1,2}$/.exec(source)
+  return match ? match[1] : source
 }
 
 function stateLabel(item) {
@@ -155,7 +161,7 @@ export function ExecutionTasks({
                     <strong>
                       {task.progress === null
                         ? '—'
-                        : formatExactPercentage(task.progress)}
+                        : formatPhysicalProgress(task.progress)}
                     </strong>
                     <small className="mt-1 block text-muted-foreground">
                       {stateLabel(task)}
@@ -219,9 +225,10 @@ export function ExecutionTasks({
                       </small>
                     </td>
                     <td className="p-3">
-                      <strong>
-                        {child.execution_completed ? 'Terminée' : 'À réaliser'}
-                      </strong>
+                      <strong>{formatPhysicalProgress(child.progress)}</strong>
+                      <small className="mt-1 block text-muted-foreground">
+                        {stateLabel(child)}
+                      </small>
                     </td>
                     <td className="p-3 text-right">
                       {formatXof(child.approved_allocation)}
@@ -271,7 +278,9 @@ export function TaskEditor({
   const [submissionError, setSubmissionError] = useState('')
   const [amount, setAmount] = useState(target.actual_spent ?? '')
   const [overrunConfirmed, setOverrunConfirmed] = useState(false)
-  const [progress, setProgress] = useState(target.progress ?? '')
+  const [progress, setProgress] = useState(() =>
+    editableWholePercentage(target.progress),
+  )
   const [completed, setCompleted] = useState(target.execution_completed)
   const [observation, setObservation] = useState(
     target.execution_observation ?? '',
@@ -310,7 +319,7 @@ export function TaskEditor({
   const activityOverrun =
     projectedActivityAmount > BigInt(activity.approved_allocation)
   const overrun = targetOverrun || taskOverrun || activityOverrun
-  const weightedTask = !isSubtask && target.weight != null
+  const numericProgress = isSubtask || (!isSubtask && target.weight != null)
   const changedExisting =
     correction &&
     (normalizeNumericValue(amount) !==
@@ -319,7 +328,9 @@ export function TaskEditor({
         normalizeNumericValue(target.progress, 2) ||
       completed !== target.execution_completed ||
       observation.trim() !== (target.execution_observation ?? '').trim())
-  const completesExecution = weightedTask ? Number(progress) === 100 : completed
+  const completesExecution = numericProgress
+    ? Number(progress) === 100
+    : completed
   const period =
     target.planned_start && target.planned_end
       ? target.planned_start === target.planned_end
@@ -365,6 +376,13 @@ export function TaskEditor({
               setSubmissionError(strings.progressRequired)
               return false
             }
+            if (
+              numericProgress &&
+              !/^(?:100|[1-9]?\d)$/.test(String(progress))
+            ) {
+              setSubmissionError(strings.wholeProgressRequired)
+              return false
+            }
             const body = {
               action: 'record',
               expected_version: draftBasis.current?.version ?? activity.version,
@@ -373,7 +391,7 @@ export function TaskEditor({
               actual_spent: amount || null,
               execution_completed: executionCompleted,
               execution_observation: observation.trim(),
-              ...(weightedTask ? { progress: progress || '0.00' } : {}),
+              ...(numericProgress ? { progress } : {}),
             }
             const reason = String(data.get('correction_reason') || '')
             if (reason) body.correction_reason = reason
@@ -386,19 +404,21 @@ export function TaskEditor({
             return result
           }}
         >
-          {weightedTask && (
+          {numericProgress && (
             <label>
               {strings.physicalProgress}
               <ExactNumberInput
                 value={progress}
                 onChange={setProgress}
-                scale={2}
+                min="0"
+                max="100"
+                step="1"
                 suffix="%"
                 aria-label={strings.physicalProgress}
               />
             </label>
           )}
-          {!weightedTask && (
+          {!numericProgress && (
             <label className="grid grid-cols-[auto_1fr] items-center self-end min-h-10 [&_input]:size-5">
               <input
                 name="execution_completed"

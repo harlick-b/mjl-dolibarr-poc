@@ -4,7 +4,19 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
-from app.planning.reports.activity_fiche_pdf import render_activity_fiche
+from app.planning.reports.activity_fiche_pdf import (
+    render_activity_fiche,
+    task_fiche_label,
+)
+
+
+def test_fiche_progress_rounds_without_showing_incomplete_work_as_complete():
+    assert task_fiche_label({"name": "Préparation", "progress": "37.50"}) == (
+        "Préparation · Avancement : 38 %"
+    )
+    assert task_fiche_label({"name": "Finalisation", "progress": "99.99"}) == (
+        "Finalisation · Avancement : 99 %"
+    )
 
 
 def test_shared_fiche_template_continues_dynamic_content_and_numbers_pages():

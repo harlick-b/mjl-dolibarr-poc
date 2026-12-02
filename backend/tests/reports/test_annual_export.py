@@ -148,23 +148,23 @@ def approve_in_project(clients, project_id, operation_type, name):
 
 def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning):
     activity, request, version = settled_activity(planning)
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": version},
+    )
+    assert closed.status_code == 200, closed.text
     corrected = post(
         planning["agent"],
         reversement_path(activity, request) + "corrections/",
         {
-            "expected_version": version,
+            "expected_version": closed.json()["version"],
             "return_date": "2026-10-29",
             "note": "REVERSEMENT-CLOTURE-CORRIGE",
             "reason": "Correction synthétique de la date.",
         },
     )
     assert corrected.status_code == 201, corrected.text
-    closed = post(
-        planning["agent"],
-        close_path(activity),
-        {"expected_version": corrected.json()["activity_version"]},
-    )
-    assert closed.status_code == 200, closed.text
 
     response = export(planning["validator"], activity["pta_id"])
     assert response.status_code == 200, response.text

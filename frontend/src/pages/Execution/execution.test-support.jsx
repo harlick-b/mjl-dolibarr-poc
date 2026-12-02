@@ -141,6 +141,7 @@ export function detail({ started = false, completed = false } = {}) {
     disbursement_can_submit: completed,
     balance: completed ? '0' : null,
     required_reversement: null,
+    reversement_status: null,
     realization_status: completed
       ? 'completed_pending_validation'
       : started

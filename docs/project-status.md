@@ -194,7 +194,8 @@ owners. The Execution page builds the affected paths through `ApiUrls`.
 Business behavior and visible design are unchanged. Every approved operation
 must be complete with an explicit zero spend; the two reviewers remain distinct
 and excluded contributors cannot review. A returned declaration stays terminal
-in history and allows a fresh declaration. There is no cancellation. Audit,
+in history and allows a fresh declaration. The later workflow reconciliation below
+adds reasoned cancellation before final approval. Audit,
 notifications, locking, assignment checks and exact approved-revision evidence
 remain atomic and server-enforced.
 
@@ -3873,3 +3874,81 @@ Independent specification review found no finding. Standards review found no
 implementation defect and required the adoption plan to record the exact final
 commands and outcomes; that evidence was added, returned to the same reviewer and
 cleared with no remaining finding.
+
+### Zero-XOF planning and whole-number physical progress — 2026-12-02
+
+Activities, Tasks and Subtasks may now carry an explicit planned amount of zero
+XOF through draft, submission and approval. Missing values stay distinct from
+zero, positive financial-request rules stay unchanged, and all existing hierarchy
+totals, roles and workflow decisions continue to apply.
+
+New or edited planning weights and manual physical-progress entries are whole
+numbers. Subtasks now accept partial progress through the same numeric control as
+direct Tasks; the server derives completion at exactly 100%. Existing stored
+fractional history remains unchanged and visible, but an edited plan must correct
+fractional weights before it can be saved. Current progress summaries round to a
+whole percentage for display without allowing incomplete work to appear complete.
+
+Database migrations `0043_zero_planned_amounts` and `0044_subtask_progress`
+provide the nonnegative planning constraints and nullable Subtask progress while
+blocking destructive downgrades. Final verification and independent-review
+results are tracked in `docs/zero-planned-amounts-plan.md`.
+
+### Reversement and closure dialog alignment — 2026-12-02
+
+The Reversement dialog now follows the approved administrative composition: it
+identifies the Activity and external declaration, emphasizes the single exact
+amount, and groups recorded evidence and history clearly. The closure dialog now
+identifies the Activity, final spending and the preserved chronology before the
+existing confirmation. Business calculations, evidence, correction, closure
+blockers, permissions and API behavior are unchanged.
+
+The dialog audit found that all current application dialogs already use the shared
+`BusinessModal`; no second legacy modal component remains. Focused verification and
+independent review corrected the read-only Reversement title and shared status-badge
+usage. Browser verification also found and corrected a calendar navigation layer
+that intercepted the month selector. Seven focused unit checks, the production
+build, and the closure and administrative-settlement browser journeys passed; the
+browser checks covered desktop and 390 px dialog containment, calendar selection,
+dismissal and focus restoration. These checks are implementation evidence, not
+human visual acceptance.
+
+### Reversement after Activity closure — 2026-12-02
+
+Activity closure now remains available once physical work, spending approvals,
+cumulative financial requests and external virement confirmations are complete,
+even when an exact Reversement is still required. The closed Activity keeps the
+combined status **Clôturée - reversement requis** in the Closed and Reversement
+views and in its responsible Agents' dashboard attention. Project closure remains
+available and does not erase the obligation.
+
+Agents assigned at the exact closure time retain the narrow right to declare the
+Reversement, append reasoned date/note corrections and add its optional supporting
+document. Agents removed earlier, inactive accounts and unrelated roles do not gain
+that right. Other execution, planning, confirmation and document changes remain
+blocked after closure. Migration `0045_post_closure_reversement` preserves exact
+XOF validation, append-only history and the earlier database closure checks while
+refusing an incompatible downgrade.
+
+Execution detail/list projections, Agent filters, dashboard attention, internal
+Fiche chronology and the closure/Reversement dialogs now present the separated
+closure and outstanding-return facts. Existing historical records and files are
+unchanged. Exact verification evidence and the independent-review outcome are
+recorded in `docs/engineering-standards-adoption-plan.md`; these checks remain
+implementation evidence rather than production acceptance.
+
+### Activity workflow integration — 2026-12-02
+
+The integration combines zero planned XOF, whole-number progress and post-closure
+Reversement with the independently developed execution workflow changes:
+reasoned correction may clear an accidental current budget overrun; preparing an
+amendment Draft permits execution against the approved baseline until submission;
+assigned Agents may cancel pending zero-spending declarations with a reason.
+Final approvals and cancellation history remain immutable. The execution editor
+retains both whole-number Subtask progress and explicit overrun confirmation.
+
+Migration `0046_merge_activity_workflows` joins the two existing migration histories
+without renaming previously recorded revisions. Upgrades from both prior heads
+produce the same schema-integrity digest. Integration verification is recorded in
+`docs/engineering-standards-adoption-plan.md`. Partner logos and PTA year-selector
+improvements remain proposals and are not included in this integration.

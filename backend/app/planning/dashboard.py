@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -27,6 +27,10 @@ from app.planning.core.models import (
     ZeroSpendingDeclaration,
 )
 from app.planning.core.service import allowed
+from app.planning.operations.execution import (
+    closed_reversement_statuses,
+    reversement_status,
+)
 
 
 def dashboard_finance_data(
@@ -135,25 +139,52 @@ def dashboard_finance_data(
 def dashboard_attention_data(
     db: Session, pta: AnnualPTA, actor: User
 ) -> dict[str, Any]:
+    activity_conditions = [
+        Activity.pta_id == pta.id,
+        Activity.state != "withdrawn",
+    ]
+    if actor.role != "AGENT_SAISIE":
+        activity_conditions.append(Activity.state != "closed")
+    else:
+        activity_conditions.append(
+            select(ActivityAssignment.id)
+            .where(
+                ActivityAssignment.activity_id == Activity.id,
+                ActivityAssignment.agent_id == actor.id,
+                or_(
+                    ActivityAssignment.ended_at.is_(None),
+                    and_(
+                        Activity.state == "closed",
+                        Activity.closed_at.is_not(None),
+                        ActivityAssignment.ended_at == Activity.closed_at,
+                    ),
+                ),
+            )
+            .exists()
+        )
     activities = {
         item.id: item
-        for item in db.scalars(
-            select(Activity).where(
-                Activity.pta_id == pta.id,
-                Activity.state.not_in(("withdrawn", "closed")),
-            )
-        )
+        for item in db.scalars(select(Activity).where(*activity_conditions))
     }
     if not activities:
         return {"count": 0, "items": []}
     activity_ids = set(activities)
     assigned = set(
         db.scalars(
-            select(ActivityAssignment.activity_id).where(
+            select(ActivityAssignment.activity_id)
+            .where(
                 ActivityAssignment.activity_id.in_(activity_ids),
                 ActivityAssignment.agent_id == actor.id,
-                ActivityAssignment.ended_at.is_(None),
+                or_(
+                    ActivityAssignment.ended_at.is_(None),
+                    and_(
+                        Activity.state == "closed",
+                        Activity.closed_at.is_not(None),
+                        ActivityAssignment.ended_at == Activity.closed_at,
+                    ),
+                ),
             )
+            .join(Activity, Activity.id == ActivityAssignment.activity_id)
         )
     )
     ranked: list[tuple[int, date, str, dict[str, str]]] = []
@@ -358,15 +389,33 @@ def _add_reversement_attention(
     candidates = {
         item.id: item
         for item in activities.values()
-        if item.id in assigned and item.state == "approved"
+        if item.id in assigned and item.state in {"approved", "closed"}
     }
     if not candidates:
+        return
+    closed_statuses = closed_reversement_statuses(
+        db, [item for item in candidates.values() if item.state == "closed"]
+    )
+    for activity_id, status in closed_statuses.items():
+        if status == "required":
+            add(
+                candidates[activity_id],
+                priority=2,
+                reason="reversement_required",
+                action="declare_reversement",
+            )
+    open_candidates = {
+        activity_id: item
+        for activity_id, item in candidates.items()
+        if item.state != "closed"
+    }
+    if not open_candidates:
         return
     confirmations = {
         row.activity_id: row
         for row in db.scalars(
             select(VirementConfirmation)
-            .where(VirementConfirmation.activity_id.in_(candidates))
+            .where(VirementConfirmation.activity_id.in_(open_candidates))
             .ext(distinct_on(VirementConfirmation.activity_id))
             .order_by(
                 VirementConfirmation.activity_id,
@@ -388,10 +437,8 @@ def _add_reversement_attention(
             )
         )
     }
-    from app.planning.operations.execution import closure_blockers
-
     for activity_id, confirmation in confirmations.items():
-        item = candidates[activity_id]
+        item = open_candidates[activity_id]
         if item.allocation is None or item.allocation <= confirmation.amount:
             continue
         declaration = declarations.get(activity_id)
@@ -401,7 +448,7 @@ def _add_reversement_attention(
             and declaration.amount == item.allocation - confirmation.amount
         ):
             continue
-        if closure_blockers(db, item) == ["reversement_not_settled"]:
+        if reversement_status(db, item) == "required":
             add(
                 item,
                 priority=2,

@@ -21,6 +21,7 @@ class PTAExecutionRead(BaseModel):
     state: str
     closure: ClosureOutput | None
     closure_blockers: list[str]
+    reversement_status: Literal["not_required", "required", "declared"] | None
     execution_paused: bool
     pause_reason: str | None
     completed_tasks: int

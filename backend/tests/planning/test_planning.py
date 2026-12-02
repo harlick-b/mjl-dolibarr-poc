@@ -243,11 +243,11 @@ def plan(operation_type, **changes):
     for index, row in enumerate(rows):
         weight = row.get("weight")
         if weight is None:
-            basis_points = (
-                10000 - allocated_weight if index == count - 1 else 10000 // count
+            whole_percent = (
+                100 - allocated_weight if index == count - 1 else 100 // count
             )
-            weight = f"{basis_points // 100}.{basis_points % 100:02d}"
-            allocated_weight += basis_points
+            weight = str(whole_percent)
+            allocated_weight += whole_percent
         normalized.append(
             {
                 key: value
@@ -301,6 +301,90 @@ def test_draft_preserves_manual_activity_total_and_a_task_without_category(plann
     assert activity["allocation"] == "500000"
     assert activity["tasks"][0]["type_id"] is None
     assert "submit" not in activity["allowed_actions"]
+
+
+def test_zero_cost_activity_can_be_created_submitted_and_approved(planning, auth_env):
+    _partner, operation_type, project = references(planning)
+    created = post(
+        planning["agent"],
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
+        {
+            **plan(
+                operation_type,
+                allocation="0",
+                tasks=[
+                    {
+                        "type_id": operation_type["id"],
+                        "name": "Mobilisation bénévole",
+                        "allocation": "0",
+                        "weight": "100",
+                        "subtasks": [
+                            {
+                                "name": "Préparation",
+                                "description": "",
+                                "allocation": "0",
+                                "weight": "100",
+                                "planned_start": "2027-11-30",
+                                "planned_end": "2028-02-29",
+                            }
+                        ],
+                    }
+                ],
+            ),
+            "request_key": str(uuid4()),
+        },
+    )
+    assert created.status_code == 201, created.text
+    activity = created.json()
+    assert activity["allocation"] == "0"
+    assert activity["tasks"][0]["allocation"] == "0"
+    assert activity["tasks"][0]["subtasks"][0]["allocation"] == "0"
+
+    submitted = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/submissions/",
+        {"expected_version": activity["version"]},
+    )
+    assert submitted.status_code == 201, submitted.text
+    revision = submitted.json()
+    assert revision["snapshot"]["allocation"] == "0"
+
+    prevalidated = post(
+        planning["supervisor"],
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
+        {
+            "expected_version": revision["activity_version"],
+            "decision": "prevalidate",
+        },
+    )
+    assert prevalidated.status_code == 201, prevalidated.text
+    approved = post(
+        planning["validator"],
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
+        {
+            "expected_version": prevalidated.json()["activity_version"],
+            "decision": "approve",
+        },
+    )
+    assert approved.status_code == 201, approved.text
+
+    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
+    assert detail["state"] == "approved"
+    assert detail["approved_allocation"] == "0"
+
+    planning["auth"].engine.dispose()
+    with pytest.raises(
+        Exception, match="Refusing to discard valid zero planned amounts"
+    ):
+        command.downgrade(Config("alembic.ini"), "0042_zero_spending_closure")
+    with create_engine(auth_env.url).connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "0046_merge_activity_workflows"
+        )
+        assert (
+            db.scalar(text("SELECT count(*) FROM pta_activity WHERE allocation=0")) == 1
+        )
+    command.upgrade(Config("alembic.ini"), "head")
 
 
 def test_category_migration_refuses_to_discard_an_incomplete_draft(
@@ -632,6 +716,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "return",
             "reason": "Réviser le budget proposé.",
+            "requested_amount": "0",
         },
     )
     assert validator_return.status_code == 201, validator_return.text
@@ -702,7 +787,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
         for row in second_evidence["decisions"]
     ] == [
         ("supervisor", "prevalidated", None, None),
-        ("validator", "returned", "Réviser le budget proposé.", None),
+        ("validator", "returned", "Réviser le budget proposé.", "0"),
     ]
     assert [(row["stage"], row["outcome"]) for row in third_evidence["decisions"]] == [
         ("supervisor", "prevalidated"),

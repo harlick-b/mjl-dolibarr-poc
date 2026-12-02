@@ -33,7 +33,7 @@ record that scope change here before implementation.
 | 4     | Authentication and account administration | Session/login/OTP/logout, invitation acceptance, password recovery, user/invitation administration and the shared `UserProvider`/`useGetUser` role ownership.                                | Preserve invitation-only access, mandatory OTP, password policy, revocation, cookies, CSRF and abuse limits.                                                                                                      | Complete |
 | 5     | Providers and operational commands        | Move mail/provider adapters to `xlib` and actual operational/background commands to `tasks`, updating their existing callers.                                                                | No queue, automatic retry, webhook, provider change or production operation.                                                                                                                                      | Complete |
 | 6     | Final ownership and verification          | Remaining frontend owner moves, removal of unused compatibility code, final caller/import inventory, documentation reconciliation and repository-wide regression plus independent review.    | No new product capability or visual redesign. Completion is implementation evidence, not user acceptance or production readiness.                                                                                 | Complete |
-| 7     | Planning and Execution page decomposition | Split the two largest route views and their unit suites by existing workflow responsibility, retaining their current orchestration and public exports.                                      | No route, API, query, markup, styling, state, permission or business-rule change. Complete after focused/broad checks and independent review of the actual diff.                                                    | Complete  |
+| 7     | Planning and Execution page decomposition | Split the two largest route views and their unit suites by existing workflow responsibility, retaining their current orchestration and public exports.                                       | No route, API, query, markup, styling, state, permission or business-rule change. Complete after focused/broad checks and independent review of the actual diff.                                                  | Complete |
 
 When a slice is committed, mark it **Complete**, record its evidence in its
 contract section, and change exactly one following row to **Next**; local Git
@@ -3919,6 +3919,295 @@ upgrade appearance remain external/manual checks. No production or provider
 configuration was changed, and these results are implementation evidence rather
 than user acceptance or production readiness.
 
+### Zero-XOF planning and integer physical-progress adaptation — 2026-12-02
+
+Planning keeps exact integer-XOF storage and now accepts an explicit zero for an
+Activity, Task or Subtask. Blank remains distinct from zero, positive financial
+requests retain their existing minimums, and hierarchy totals, authorization,
+approval and audit rules are unchanged. Migrations `0043_zero_planned_amounts`
+and `0044_subtask_progress` change only the relevant constraints and add nullable
+Subtask progress. Both downgrades refuse to discard data newly valid at their
+respective heads.
+
+Planning writes require semantically whole Task and Subtask weights, while exact
+historical fractional values remain readable. Existing `.00` API representations
+are accepted as whole values so an unchanged current response can round-trip;
+true fractions require manual correction in an edited plan. Direct Task and
+Subtask physical-progress writes use integer values from 0 through 100. Subtask
+completion is derived from 100%, and legacy rows without numeric progress retain
+their established Boolean 0/100 interpretation. Calculation continues at the
+existing basis-point precision; only current UI and generated-report summaries
+round half up for display and cap incomplete work below 100%.
+
+The implementation reuses the Planning hierarchy parser, execution projections,
+shared exact-number input and existing audit facts. It does not add a new state
+owner, change routes, rewrite historical rows or alter permissions and financial
+workflows. Focused backend/frontend checks and the required Playwright journeys
+passed. Independent specification and engineering reviewers cleared the corrected
+candidate after the Fiche chronology, exact downgrade constraint and browser
+evidence findings were resolved. Exact evidence and explicitly retained broader
+test gaps are recorded in `docs/zero-planned-amounts-plan.md`.
+
+### Reversement and closure dialog presentation — 2026-12-02
+
+The Execution Reversement and Activity-closure dialogs now use the approved
+administrative-dialog composition inside the existing shared `BusinessModal`.
+Reversement presents the Activity, the exact amount once, the external-declaration
+context and any recorded evidence in a structured summary. Closure presents the
+Activity, final spending and the preserved-record consequence before confirmation.
+Existing calculations, evidence upload, correction history, blockers, permissions
+and mutations are unchanged.
+
+A repository-wide dialog audit found no remaining native or alternate modal
+implementation: current application dialogs import `BusinessModal`. Other dialog
+bodies already use their applicable current composition, so this slice does not
+introduce a modal abstraction or broaden unrelated workflows. The implementation
+was compared with `docs/inspiration/pta/reversement-modal.png`, its calendar state,
+and `docs/inspiration/activities/details/activity-cloture-modal.png`; exact derived
+amounts and retained evidence/history follow the authoritative business rules where
+the references are illustrative.
+
+Independent review corrected the read-only Reversement title, routed the recorded
+state through the shared success-badge variant and required browser evidence. The
+browser run then exposed and corrected the shared calendar navigation layer that
+intercepted the month selector; only the navigation buttons now accept pointer
+events. The corrected candidate passed 7 focused unit checks across Reversement,
+closure and DatePicker, the production build, and the two focused Playwright
+journeys for closure and administrative settlement. Those journeys reach both
+dialogs at desktop and 390 px widths, verify containment and focus restoration,
+and exercise Reversement calendar selection. ESLint, Prettier and final diff checks
+are recorded with the completion candidate.
+
+### Reversement independent of Activity closure — implementation plan, 2026-12-02
+
+Status: implemented candidate; independent review pending.
+This section records the user's approved change to the existing financial order.
+It supersedes the earlier reversement-before-closure assumption. Existing modal
+changes and unrelated working-tree changes remain intact.
+
+#### Approved outcome and invariants
+
+- A required Reversement does not prevent Activity closure. All other closure
+  prerequisites remain enforced, including physical completion, final spending,
+  approvals, reconciled cumulative financial requests and external confirmations.
+- Agents assigned at the moment of closure retain responsibility for Reversement.
+  They must still have an active account and the Agent role. Former assignees whose
+  assignments ended before closure gain no rights. Active assignments still end
+  at closure; planning/execution and reassignment do not reopen.
+- Responsible Agents may declare the exact full Reversement, append reasoned
+  date/note corrections, and add its optional supporting document after closure.
+  This exception does not enable unrelated document or financial mutations.
+- Existing Project closure eligibility remains unchanged. Closing the parent
+  Project must not prevent the remaining Reversement work.
+- Show **Clôturée - reversement requis** when a closed Activity still owes its
+  Reversement. It belongs in both the Closed and Reversement-required filters and
+  in the responsible Agents' work queue. Once declared, the pending indication
+  disappears and the closed state remains. Open Activities retain their pending
+  Reversement indication independently of closure eligibility.
+- Preserve exact integer XOF, the existing full-amount formula and zero-spending
+  exception, one Activity-level Reversement, immutable revisions, date checks,
+  correction reasons, role/resource isolation and atomic audit. No partial
+  Reversement, reopening, new approval chain or historical-record rewrite.
+- Closure actor/date and approval/execution facts remain fixed. Current reports
+  and Fiches include later Reversement evidence chronologically; existing exports
+  and uploaded documents are not rewritten.
+
+#### Ordered implementation steps
+
+1. **Resolve the modal review's verification findings.** Restore the closure
+   offline/no-mutation check and backward Reversement-history pagination coverage.
+   Require canonical trailing-slash paths in the touched browser fixtures. Record
+   exact commands, results, warnings and tested candidate in the preceding modal
+   section. Keep this preparatory correction separate from the new business rule.
+2. **Align the authoritative contract.** Update `business-rules.md`, relevant
+   security wording and the existing domain glossary for the approved closure and
+   Reversement separation. Retain existing engineering/design standards and
+   approval requirements for all adjacent workflows.
+3. **Implement database and command permissions together.** Add a migration that
+   removes only the Reversement prerequisite from the current closure trigger and
+   permits append-only Reversement declarations/corrections on closed Activities.
+   Preserve the zero-spending branch, cumulative reconciliation, confirmation
+   freeze and immutable evidence guards. Review any closed-Activity row guard
+   against the version/update timestamp needed by a later Reversement. Refresh
+   the schema eligibility manifest from the actual migrated candidate. A downgrade
+   must refuse incompatible new records rather than discard or rewrite them.
+   Use the preserved assignment history at closure for this specific permission;
+   do not broaden the shared active-assignment check for other commands. Apply the
+   same eligibility in command authorization and returned allowed actions, including
+   a closed parent Project. Retain locking, version conflicts and atomic audit.
+4. **Support the optional evidence upload.** Reuse document storage, validation,
+   protected delivery and audit. Give post-closure uploads a server-verified
+   Reversement context and the same responsible-Agent check; a browser flag alone
+   cannot authorize general uploads. Preserve existing document withdrawal/sharing
+   rules. Keep the declaration successful if its separate upload fails, and retain
+   the existing uncertain-upload recovery without resubmitting the declaration.
+5. **Separate pending status from closure blockers.** Reuse the financial
+   projection to expose the outstanding Reversement state in detail and list
+   responses. Update the list badge, detail/closure explanation, existing filters,
+   Agent filter choices and work queue. Closed Activities must remain discoverable
+   by their responsible Agents. Do not infer an outstanding obligation solely
+   from a positive required amount after that amount has already been declared.
+6. **Check read models and outputs.** Verify internal and Partner views, Fiche,
+   annual exports and chronology before and after the later declaration/correction.
+   Preserve existing Partner visibility rules and distinguish required from
+   recorded amounts; closure alone must not imply the Reversement was recorded.
+7. **Verify the complete workflow.** Use focused existing PostgreSQL and frontend
+   suites, adding meaningful cases for: closing with a pending Reversement;
+   declaration/correction/evidence after Activity and Project closure; current role
+   and account checks; exclusion of previously removed/unrelated Agents; unchanged
+   rejection of other closed-Activity writes; exact amounts, zero spending and
+   cumulative requests; immutable history; filters/queue/status transitions;
+   report chronology; closure/declaration races in both orders and upload races.
+   Exercise direct database guards and predecessor-to-candidate migration, including
+   refusal of an incompatible downgrade. Run the affected browser journeys and
+   relevant static/build checks. Record exact commands/results and candidate,
+   explicitly separating final runs from skips or interrupted broader runs.
+8. **Independent review and completion.** A separate review-only agent must inspect
+   the approved requirements, actual diff, surrounding authorization/database code
+   and verification evidence. Resolve blocking findings and return corrections to
+   the same reviewer. Update this plan and `project-status.md` with actual progress
+   and remaining limits. Stop after this scope; review is not production acceptance.
+
+#### Progress and dependencies
+
+- Business choices are resolved by the user; no outstanding product question.
+- Steps 1–8 are complete. Migration `0045_post_closure_reversement` preserves
+  all earlier closure checks while separating the outstanding Reversement status;
+  closure-time Agent responsibility is reused by commands, read models, Agent
+  filters, dashboard attention and the narrow evidence-upload context.
+- The modal verification gaps are resolved: closure offline/no-mutation behavior,
+  canonical trailing-slash fixtures and both directions of Reversement-history
+  pagination are covered. Closed Activities display the combined status and retain
+  declaration/correction controls without reopening other mutations.
+- Authoritative business/security/domain guides now describe the separated facts.
+  Internal Fiche coverage records a declaration and correction after closure.
+- Closed-Activity Reversement status is projected from the immutable settlement
+  facts in two batched reads. Execution filtering no longer repeats full financial
+  verification for every closed historical row, and the Agent dashboard first
+  limits Activities to active or closure-time assignments.
+- Independent specification/security and standards/code-quality re-reviews
+  reproduced the candidate digest and cleared the corrected UI wording, batched
+  closed-history reads, lock-preserving mutation path and final evidence with no
+  remaining blocking, medium or low finding. The incomplete broader document
+  module remains the nonblocking verification limit recorded below.
+- Reuse existing controllers, finance projections, document owners, serializers
+  and UI components. No new workflow framework or replacement financial model.
+- Preserve unrelated Partner-Fiche work and untracked documentation. Coordinate
+  any necessary overlap in report files without reverting their existing changes.
+
+#### Verification evidence for the candidate
+
+- Final runtime evidence is bound to Git base `5c7ac6893377` and changed
+  source/test archive SHA-256
+  `c2670d8efd15f7229b6709263fc09cdbc91a8bccfbf9a7af2ab39192b931d8a2`.
+  The reproducible command is `git ls-files --modified --others
+  --exclude-standard -- backend/app backend/migrations backend/tests frontend/src
+  frontend/e2e | LC_ALL=C sort | tar --create --file=- --files-from=- --sort=name
+  --mtime=@0 --owner=0 --group=0 --numeric-owner | sha256sum`; it includes the
+  untracked `0045` migration.
+- `.venv/bin/ruff check app tests migrations && .venv/bin/mypy app` — passed;
+  Ruff reported no findings and mypy checked 191 source files successfully.
+- `./node_modules/.bin/prettier --check ... && ./node_modules/.bin/eslint ...`
+  over the touched frontend files — passed.
+- `./node_modules/.bin/vitest run src/pages/Execution/execution-reversement.test.jsx
+  src/pages/Execution/execution-closure.test.jsx
+  src/pages/Execution/lib/administrative-status.test.js
+  src/components/shared/DatePicker.test.jsx` — 19 tests passed.
+- `npm run build` — passed; Vite retained its existing warning for a JavaScript
+  chunk larger than 500 kB.
+- `./node_modules/.bin/playwright test e2e/execution/execution.spec.js --grep
+  'PTA-3F eligible Agent closes|PTA-3B through PTA-3E administrative settlement'`
+  — both journeys passed after the restored backward-pagination fixture was fixed.
+- `pytest -q tests/execution/test_closure.py` in the isolated PostgreSQL candidate
+  — 38 passed with one Starlette deprecation warning in 358.96 seconds. This final
+  run includes the two-query closed-history projection check with one and two
+  pending closed Activities.
+- `pytest -q tests/execution/test_reversement.py` in the same candidate — 20
+  passed with the same warning in 175.19 seconds.
+- Focused PostgreSQL workflow runs passed the post-closure Project-closure,
+  current-account, removed-Agent, evidence-upload, dashboard, internal-Fiche,
+  race and downgrade-refusal cases. The Partner portal and annual CSV checks for
+  a correction recorded after closure passed together: 2 passed with the same
+  warning in 29.31 seconds.
+- After preserving explicit row locks in the batched projection's mutation path,
+  the focused closed-history and post-closure evidence-upload checks passed
+  together: 2 passed with the same warning in 26.76 seconds. The complete closure
+  result above is the later run over that lock-preserving candidate.
+- After the final closure-description correction,
+  `vitest run src/pages/Execution/execution-closure.test.jsx` passed 3 tests.
+- `git diff --check` — passed.
+
+The first host `uv run` attempt could not initialize its read-only global cache;
+direct project-virtual-environment static checks were used. One larger Docker test
+batch was interrupted when the host Docker filesystem filled and PostgreSQL exited
+with SQLSTATE 53100; its cascading failures are not counted as test results. Final
+database reruns use an isolated in-memory PostgreSQL instance and disable pytest's
+disk cache. The first unprivileged Playwright attempt could not bind its preview
+server; the same journeys ran successfully with local-server permission.
+
+The complete Activity-document module was also attempted: 17 tests passed and 15
+failed in pre-existing draft-visibility, Partner-Fiche overlap and irreversible
+older-migration expectations outside this slice. Its focused post-closure evidence
+case passed; the incomplete module result is not reported as a pass and did not
+replace the final closure, Reversement or output runs above.
+
+### Activity workflow reconciliation — 2026-12-02
+
+The user authorized preserving existing `main` work, resolving conflicts, testing
+and independently reviewing the combined result before squash-merging the
+zero-amount/integer-progress and post-closure Reversement branch. Existing main
+work is preserved in `d9346c5f`; the source feature candidate is `91a6ac98`.
+Integration is prepared in `/tmp/mjl-activity-integration` against these commits.
+
+The three textual conflicts were in schema eligibility, the Task/Subtask editor
+and migration-head assertions. Both overrun confirmation and integer progress
+input are retained. Pending zero-spending cancellation remains terminal evidence,
+amendment Draft execution uses the approved baseline until submission, and
+post-closure Reversement remains permitted for the closure Agent cohort.
+
+Migration `0046_merge_activity_workflows` joins
+`0043_zero_spending_cancellation` and `0045_post_closure_reversement`; neither
+existing revision is renamed. Their database functions are disjoint. The schema
+integrity digest was calculated from the migrated PostgreSQL database, never
+bypassed. A fresh upgrade and separate upgrades from both existing heads produce
+`dc5a5041b1ded978b153d96a321f5b88e71e222411120c0430aacb2dde747101`.
+The isolated check script `/tmp/sigre-merge-paths.py` creates and drops a separate
+`mjl_test_merge_*` database for each previous head and asserts final version and
+the complete schema manifest digest. Only synthetic PostgreSQL was used.
+
+Verification commands (integration worktree; backend uses the existing project
+virtual environment and a disposable PostgreSQL 17 container):
+
+- `alembic upgrade head` — passed from a fresh database.
+- `TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:32773/mjl_test_base
+  python /tmp/sigre-merge-paths.py` — both previous-head upgrades and manifest
+  comparisons passed.
+- `npm run test:unit -- src/pages/Execution/execution-realization.test.jsx
+  src/pages/Execution/execution-finance.test.jsx
+  src/pages/Execution/execution-closure.test.jsx
+  src/pages/Execution/execution-reversement.test.jsx` — initially 55 passed,
+  1 failed because an existing correction test omitted the second overrun
+  confirmation. The test now verifies Save remains disabled until confirmation.
+- A first realization rerun hit two 5-second test timeouts under concurrent host
+  load. `npm run test:unit -- src/pages/Execution/execution-realization.test.jsx
+  --testTimeout=15000` then passed all 16 tests. The other three files passed all
+  40 tests in the initial run; they are not represented as a later full rerun.
+- `npm run test:unit --
+  src/pages/Planning/lib/activity-submission-validation.test.js
+  src/components/shared/ExactNumberInput.test.jsx src/helpers/format.test.js
+  --testTimeout=15000` — 13 passed.
+- `npm run lint` — passed with the existing AccessProvider cleanup-ref warning;
+  `npm run build` — production and PWA build passed with the existing chunk-size
+  warning.
+- Ruff lint passed. Ruff format found six touched files and they were formatted;
+  the final format check is recorded with the final database results below.
+
+Two independent review-only agents inspected the actual combined diff against
+both source commits and the common base. Neither found a blocking semantic or
+migration-composition issue; final verification evidence remains a required gate.
+The unrelated Partner-Fiche work and untracked documentation in the original
+feature worktree are excluded. Partner logos and year-selector changes remain
+proposals rather than implementation in this merge.
 ### Activity workflow-recovery adaptation — 2026-12-02
 
 The zero-spending resource keeps its existing canonical collection, detail and
@@ -3936,3 +4225,91 @@ client store, workflow abstraction or duplicate request component was introduced
 The schema manifest and migration head advance to
 `0043_zero_spending_cancellation`; downgrade fails closed when terminal cancellation
 facts would be lost.
+
+#### Integration verification follow-up
+
+Main's subsequent commits `105d0b6d` and `4e894994` were incorporated into the
+isolated candidate. The latter adds handled-notification suppression, localized
+expense warnings and related tests/documentation. Its appended documentation is
+preserved alongside this integration record. No original-worktree Partner-Fiche
+or untracked-document changes are included.
+
+The initial broad command selected 185 tests across `test_zero_spending.py`,
+`test_closure.py`, `test_weighted_tasks.py`, `test_reversement.py`,
+`test_execution.py`, `test_funding.py`, `test_amendments.py` and
+`tests/webapi/activity_zero_spending`. It was deliberately interrupted after
+**137 passed, 42 failed, 6 unexecuted** in 1623.76 seconds. This is not a passing
+suite. Failure groups and follow-up:
+
+- One weighted-execution assertion still expected an erroneous overrun to remain
+  blocking after its reasoned correction. It now verifies resumed execution; its
+  focused PostgreSQL test passed.
+- Twenty execution cases needed current integer-progress/transfer request shapes,
+  a real fixture PTA, complete amendment Task fields, the approved Draft-pause
+  rule, or separation of synthetic authentication bursts. Two additional old
+  execution downgrade tests encounter the existing irreversible migration chain;
+  those were excluded from the final execution rerun, not weakened.
+- Two funding cases used old decimal-form execution inputs. The financing race
+  omitted the required disbursement amount, so validation prevented reaching the
+  transaction lock. These requests were corrected. Two other funding failures
+  are legacy downgrade expectations.
+- Fourteen amendment failures concern old fixture/authorization or predecessor
+  migration expectations. This merge does not alter that test module. A direct
+  baseline run on main `4e894994` reproduced
+  `test_m03_m04_m05_amendment_edits_are_isolated_and_submit_frozen_base` failing
+  with `activity_assignment_required`, and
+  `test_migration_roundtrip_preserves_predecessor_and_refuses_frozen_increases`
+  failing at irreversible migration `0041`. This demonstrates representative
+  baseline causes; it is not a claim that all failing tests were rerun on main.
+
+An intermediate execution rerun was interrupted at 12 passed / 7 failed while
+fixtures were corrected. A subsequent ten-case focused run passed nine; the
+remaining test hit `429 endpoint_limited`. Advancing only that disposable test's
+clock separates its synthetic authentication bursts. The first clock adjustment
+had a `None` callback error, corrected before the final execution rerun.
+
+The new main cancellation-notification test, two corrected spending scenarios and
+canonical zero-spending resource contract passed together (4 passed); their fifth
+selected execution case was the clock-error failure above. The funding concurrency
+rerun passed amendment/execution cases; its finance case passed separately after
+adding the required amount. The six unexecuted broad-run cases include the
+zero-spending resource contract now passed; the other five are unchanged amendment
+cancellation/reviewer-read cases, not represented as completed verification.
+
+After incorporating `4e894994`, realization/finance tests reported 49 passed and
+one failed: both branches had independently added the same confirmation click,
+so the merged test toggled it twice. Removing that duplicate yielded 16/16
+realization passes; the 34 finance cases passed in the preceding run. Earlier
+closure/Reversement and numeric checks remain as recorded above.
+
+Independent reviewers inspected the actual fixture corrections, new main changes,
+proposal document and baseline failure evidence. No blocking code finding was
+reported; final checks and branch identity still gate the squash merge.
+
+Final candidate checks after integrating `4e894994`:
+
+- `pytest -q tests/execution/test_execution.py -k 'not
+  clean_predecessor_round_trip and not execution_evidence_refuses_destructive_downgrade'
+  --tb=short --show-capture=no` — **29 passed, 2 deselected**, 222.69 seconds.
+  Both exclusions are the historical downgrade tests described above.
+- `pytest -q
+  'tests/execution/test_funding.py::test_funding_approval_serializes_against_other_work[finance]'
+  --tb=short --show-capture=no` — **1 passed**, 9.73 seconds, after the required
+  amount correction. The other two concurrency parameters passed in the prior run.
+- `npm run test:unit -- src/pages/Execution/execution-realization.test.jsx
+  --testTimeout=15000` — **16 passed**. Finance's **34 passed** result belongs to
+  the preceding two-file run, not a new combined run.
+- `ruff check app tests migrations/versions/0046_merge_activity_workflows.py` —
+  passed; corresponding `ruff format --check` — **346 files already formatted**.
+- `mypy app` — passed, **191 source files**.
+- `npm run lint` — no errors, existing AccessProvider cleanup-ref warning.
+  `npm run build` — production/PWA build passed, existing chunk-size warning.
+- `git diff --check` — passed. Migration files and schema manifest are unchanged
+  since the successful fresh/both-head upgrade checks above.
+
+Remaining legacy-suite debt is explicitly retained rather than rewriting old
+migration tests or changing Agent authorization to satisfy outdated fixtures.
+There is no assertion of a green full backend suite or production acceptance.
+The Partner-logo/year-selector proposal is in
+[its reviewed plan](partner-logo-and-pta-year-selector-plan.md); implementation is
+not part of this candidate.

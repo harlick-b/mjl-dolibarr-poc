@@ -42,3 +42,18 @@ test('accepts a French decimal separator for percentages', async () => {
   expect(input).toHaveValue('33,33')
   expect(document.querySelector('input[name="amount"]')).toHaveValue('33.33')
 })
+
+test('keeps a legacy fractional value visible in an integer field until corrected', async () => {
+  const user = userEvent.setup()
+  render(<Harness initial="37.50" />)
+  const input = screen.getByRole('textbox', { name: 'Montant' })
+  expect(input).toHaveValue('37,50')
+
+  await user.click(input)
+  expect(input).toHaveValue('37.50')
+  await user.clear(input)
+  await user.type(input, '38')
+  await user.tab()
+  expect(input).toHaveValue('38')
+  expect(document.querySelector('input[name="amount"]')).toHaveValue('38')
+})

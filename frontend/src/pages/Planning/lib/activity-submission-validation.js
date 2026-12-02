@@ -1,9 +1,9 @@
 import { strings } from '@/locales/fr/PlanningView'
 import { formatXof } from '@/helpers/format'
 
-export const positiveAmount = (value) => /^[1-9]\d*$/.test(String(value || ''))
-export const percentagePattern =
-  /^(?:100(?:\.0{1,2})?|(?:[1-9]?\d)(?:\.\d{1,2})?)$/
+export const nonnegativeAmount = (value) =>
+  /^(?:0|[1-9]\d*)$/.test(String(value ?? ''))
+export const percentagePattern = /^(?:100|[1-9]?\d)$/
 export const positivePercentage = (value) =>
   percentagePattern.test(String(value || '')) && Number(value) > 0
 export const percentagePoints = (value) =>
@@ -12,7 +12,7 @@ export const percentagePoints = (value) =>
 export function sumAmounts(rows) {
   return rows.reduce(
     (sum, row) =>
-      sum + (positiveAmount(row.allocation) ? BigInt(row.allocation) : 0n),
+      sum + (nonnegativeAmount(row.allocation) ? BigInt(row.allocation) : 0n),
     0n,
   )
 }
@@ -28,9 +28,10 @@ export function activitySubmissionProblems({
   if (!String(name || '').trim()) problems.push(strings.submissionActivityName)
   if (!start || !end || end < start)
     problems.push(strings.submissionActivityPeriod)
-  if (!positiveAmount(amount)) problems.push(strings.submissionActivityAmount)
+  if (!nonnegativeAmount(amount))
+    problems.push(strings.submissionActivityAmount)
   if (!tasks.length) problems.push(strings.submissionTaskRequired)
-  if (positiveAmount(amount) && sumAmounts(tasks) !== BigInt(amount))
+  if (nonnegativeAmount(amount) && sumAmounts(tasks) !== BigInt(amount))
     problems.push(
       strings.formatString(
         strings.submissionTaskAmountMismatch,
@@ -51,11 +52,11 @@ export function activitySubmissionProblems({
       hasTaskName ? task.name : strings.submissionUntitled,
     )
     if (!hasTaskName) problems.push(`${label} : ${strings.submissionTaskName}`)
-    if (!positiveAmount(task.allocation))
-      problems.push(`${label} : ${strings.submissionPositiveAmount}`)
+    if (!nonnegativeAmount(task.allocation))
+      problems.push(`${label} : ${strings.submissionNonnegativeAmount}`)
     if (!task.type_id) problems.push(`${label} : ${strings.submissionCategory}`)
     if (!positivePercentage(task.weight))
-      problems.push(`${label} : ${strings.submissionPositiveWeight}`)
+      problems.push(`${label} : ${strings.submissionWholePositiveWeight}`)
     if (!task.planned_start || !task.planned_end)
       problems.push(`${label} : ${strings.submissionPlannedDates}`)
     else if (
@@ -67,7 +68,7 @@ export function activitySubmissionProblems({
     const children = task.subtasks || []
     if (!children.length) return
     if (
-      positiveAmount(task.allocation) &&
+      nonnegativeAmount(task.allocation) &&
       sumAmounts(children) !== BigInt(task.allocation)
     )
       problems.push(`${label} : ${strings.submissionSubtaskAmount}`)
@@ -88,10 +89,12 @@ export function activitySubmissionProblems({
       )
       if (!hasChildName)
         problems.push(`${childLabel} : ${strings.submissionSubtaskName}`)
-      if (!positiveAmount(child.allocation))
-        problems.push(`${childLabel} : ${strings.submissionPositiveAmount}`)
+      if (!nonnegativeAmount(child.allocation))
+        problems.push(`${childLabel} : ${strings.submissionNonnegativeAmount}`)
       if (!positivePercentage(child.weight))
-        problems.push(`${childLabel} : ${strings.submissionPositiveWeight}`)
+        problems.push(
+          `${childLabel} : ${strings.submissionWholePositiveWeight}`,
+        )
       if (!child.planned_start || !child.planned_end)
         problems.push(`${childLabel} : ${strings.submissionPlannedDates}`)
       else if (

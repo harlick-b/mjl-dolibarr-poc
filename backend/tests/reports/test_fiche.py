@@ -520,13 +520,19 @@ def test_fiche_explains_external_declaration_corrections(planning):
         },
     )
     assert cleared_confirmation.status_code == 201, cleared_confirmation.text
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": cleared_confirmation.json()["activity_version"]},
+    )
+    assert closed.status_code == 200, closed.text
 
     path = reversement_path(activity, request)
     declared = post(
         planning["agent"],
         path,
         {
-            "expected_version": cleared_confirmation.json()["activity_version"],
+            "expected_version": closed.json()["version"],
             "return_date": "2026-10-29",
             "note": "Reversement initial",
         },

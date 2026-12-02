@@ -17,6 +17,14 @@ describe('executionAdministrativeStatus', () => {
   test.each([
     ['closed', 'success', { closure: { closed_at: '2026-11-23T10:00:00Z' } }],
     [
+      'closedReversement',
+      'warning',
+      {
+        closure: { closed_at: '2026-11-23T10:00:00Z' },
+        reversement_status: 'required',
+      },
+    ],
+    [
       'funding',
       'warning',
       {
@@ -76,7 +84,8 @@ describe('executionAdministrativeStatus', () => {
       'warning',
       {
         works_completed: true,
-        closure_blockers: ['reversement_not_settled'],
+        reversement_status: 'required',
+        closure_blockers: [],
       },
     ],
     ['ready', 'success', { works_completed: true, closure_blockers: [] }],

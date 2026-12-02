@@ -228,7 +228,7 @@ class Activity(Base):
             "(state<>'closed' AND closed_at IS NULL AND closed_by_id IS NULL)",
             name="activity_closure_facts",
         ),
-        CheckConstraint("allocation > 0", name="activity_allocation_positive"),
+        CheckConstraint("allocation >= 0", name="activity_allocation_nonnegative"),
         CheckConstraint(
             "(state = 'draft' AND current_revision_id IS NULL "
             "AND approved_revision_id IS NULL) OR "
@@ -296,7 +296,7 @@ class Operation(Base):
             unique=True,
             postgresql_where=text("removed_at IS NULL"),
         ),
-        CheckConstraint("allocation > 0", name="operation_allocation_positive"),
+        CheckConstraint("allocation >= 0", name="operation_allocation_nonnegative"),
         CheckConstraint("position > 0", name="operation_position_positive"),
         CheckConstraint(
             "actual_spent IS NULL OR actual_spent >= 0",
@@ -372,11 +372,21 @@ class Subtask(Base):
             unique=True,
             postgresql_where=text("removed_at IS NULL"),
         ),
-        CheckConstraint("allocation > 0", name="subtask_allocation_positive"),
+        CheckConstraint("allocation >= 0", name="subtask_allocation_nonnegative"),
         CheckConstraint("position > 0", name="subtask_position_positive"),
         CheckConstraint(
             "weight_basis_points IS NULL OR weight_basis_points BETWEEN 0 AND 10000",
             name="subtask_weight_allowed",
+        ),
+        CheckConstraint(
+            "manual_progress_basis_points IS NULL OR "
+            "manual_progress_basis_points BETWEEN 0 AND 10000",
+            name="subtask_progress_allowed",
+        ),
+        CheckConstraint(
+            "manual_progress_basis_points IS NULL OR "
+            "execution_completed = (manual_progress_basis_points = 10000)",
+            name="subtask_progress_completion_consistent",
         ),
         CheckConstraint(
             "planned_end IS NULL OR planned_start IS NULL OR "
@@ -402,6 +412,7 @@ class Subtask(Base):
     description: Mapped[str] = mapped_column(String(4000), default="")
     allocation: Mapped[int] = mapped_column(BigInteger)
     weight_basis_points: Mapped[int | None] = mapped_column(Integer)
+    manual_progress_basis_points: Mapped[int | None] = mapped_column(Integer)
     planned_start: Mapped[date | None] = mapped_column(Date)
     planned_end: Mapped[date | None] = mapped_column(Date)
     position: Mapped[int] = mapped_column(Integer)
@@ -792,8 +803,8 @@ class ActivityRevisionDecision(Base):
             name="decision_reason_required",
         ),
         CheckConstraint(
-            "requested_amount IS NULL OR requested_amount > 0",
-            name="decision_requested_amount_positive",
+            "requested_amount IS NULL OR requested_amount >= 0",
+            name="decision_requested_amount_nonnegative",
         ),
         CheckConstraint(
             "(stage = 'validator' AND outcome = 'returned') "

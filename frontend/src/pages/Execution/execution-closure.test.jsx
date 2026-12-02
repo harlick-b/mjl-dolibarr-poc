@@ -19,6 +19,8 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
     ...detail({ started: true, completed: true }),
     version: 11,
     closure_blockers: [],
+    required_reversement: '20000',
+    reversement_status: 'required',
     allowed_actions: ['read', 'close'],
   }
   const emptyList = {
@@ -98,8 +100,25 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
   })
   const closureStep = button.closest('section')
   expect(closureStep).toHaveAttribute('data-administrative-state', 'pending')
+  expect(closureStep).toHaveTextContent(
+    'Les travaux sont terminés et les virements externes sont confirmés. Le reversement reste à enregistrer.',
+  )
   await user.click(button)
-  const dialog = screen.getByRole('dialog', { name: 'Clôture de l’activité' })
+  const dialog = screen.getByRole('dialog', { name: 'Clôturer l’activité' })
+  expect(
+    within(dialog).getByText('Former les équipes', { exact: true }),
+  ).toBeVisible()
+  expect(within(dialog).getByText('Dépenses finales :')).toHaveTextContent(
+    '100 000 F CFA',
+  )
+  expect(
+    within(dialog).getByText('Le bilan et la chronologie seront conservés.'),
+  ).toBeVisible()
+  expect(
+    within(dialog).getByText(
+      'Le reversement de 20 000 F CFA pourra être enregistré après la clôture.',
+    ),
+  ).toBeVisible()
   const confirmation = within(dialog).getByLabelText(
     /Je confirme que l’Activité est entièrement réalisée/,
   )
@@ -119,6 +138,9 @@ test('Agent confirms eligible Activity closure and sees terminal evidence', asyn
   expect(completedClosureStep).toHaveAttribute(
     'data-administrative-state',
     'complete',
+  )
+  expect(completedClosureStep).toHaveTextContent(
+    'Les travaux sont terminés et les virements externes sont confirmés. Le reversement reste à enregistrer.',
   )
   expect(within(completedClosureStep).queryByRole('button')).toBeNull()
   expect(fetch).toHaveBeenCalledWith(

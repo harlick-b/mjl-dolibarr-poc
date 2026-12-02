@@ -46,7 +46,7 @@ test.each([
   [null, '—'],
   [{ realization_status: 'not_started', progress: null }, 'Non démarrée'],
   [{ realization_status: 'in_progress', progress: '0.00' }, 'En cours'],
-  [{ realization_status: 'in_progress', progress: '37.50' }, '37,5 %'],
+  [{ realization_status: 'in_progress', progress: '37.50' }, '38 %'],
   [
     {
       realization_status: 'completed_pending_validation',
@@ -903,13 +903,13 @@ test('Draft validation reports entered Task and Subtask bounds before saving', a
 
   const alert = screen.getByRole('alert')
   expect(alert).toHaveTextContent(
-    'Tâche 1 « Préparation » : la pondération saisie doit être comprise entre 0 et 100 %',
+    'Tâche 1 « Préparation » : la pondération saisie doit être un nombre entier compris entre 0 et 100 %.',
   )
   expect(alert).toHaveTextContent(
     'Tâche 1 « Préparation » : les dates doivent rester dans la période de l’activité.',
   )
   expect(alert).toHaveTextContent(
-    'sous-tâche 1 « Supports » : la pondération saisie doit être comprise entre 0 et 100 %',
+    'sous-tâche 1 « Supports » : la pondération saisie doit être un nombre entier compris entre 0 et 100 %.',
   )
   expect(alert).toHaveTextContent(
     'sous-tâche 1 « Supports » : les dates doivent rester dans la période de la tâche.',

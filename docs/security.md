@@ -67,8 +67,11 @@ not from a superseded mistaken amount; clearing the current blocker never delete
 or rewrites the earlier audit fact. Pending zero-spending cancellation is likewise
 a terminal, actor/time/reason audit event rather than deletion.
 Drafts are not universally immutable. The business rules define current
-finalization, financial returns, zero spending and additional funding; late
-settlement exceptions and accounting entries require separate scope.
+finalization, financial returns, zero spending and additional funding. The only
+approved post-closure settlement exception is append-only Reversement declaration,
+reasoned correction and its optional evidence by an active Agent who was assigned
+at closure; accounting entries and other late settlement changes require separate
+scope.
 Unspent allocations require administrative reversement of
 `max(0, approved allocation - final spending)`, never redistribution to another
 Activity. Approved amendments pause only affected execution; distinct financial

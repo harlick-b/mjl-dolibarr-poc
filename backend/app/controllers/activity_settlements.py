@@ -13,6 +13,8 @@ from app.planning.core.models import (
 )
 from app.planning.core.service import (
     CONTEXT,
+    can_manage_reversement,
+    get_activity,
     get_activity_for_command,
     locked_mutation,
     principal,
@@ -142,11 +144,22 @@ def record_reversement(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        item = get_activity(db, identifier, actor=actor)
+        db.refresh(item, with_for_update=True)
+        if not can_manage_reversement(db, item, actor.role, actor.id, lock=True):
+            raise AuthError(403, "activity_assignment_required")
+        if item.state not in {"approved", "closed"}:
+            raise AuthError(409, "activity_not_approved")
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)
-        source = verified_source(db, item, financial.disbursement_request_id, lock=True)
+        source = verified_source(
+            db,
+            item,
+            financial.disbursement_request_id,
+            lock=True,
+            allow_closed=True,
+        )
         if financial.state != "approved":
             raise AuthError(409, "virement_not_approved")
         confirmation = current_confirmation(db, financial.id, lock=True)

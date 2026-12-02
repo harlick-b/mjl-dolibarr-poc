@@ -53,7 +53,7 @@ def test_weighted_legacy_completion_preserves_only_established_full_progress():
 
 
 def test_draft_allows_incomplete_weights_but_submission_requires_exact_totals():
-    rows = [task("Préparation", "100", "20.00")]
+    rows = [task("Préparation", "100", "20")]
 
     normalized = normalize_tasks(
         rows,
@@ -74,7 +74,7 @@ def test_draft_allows_incomplete_weights_but_submission_requires_exact_totals():
 
 
 def test_draft_allows_a_missing_category_until_submission():
-    rows = [task("Préparation", "100", "20.00")]
+    rows = [task("Préparation", "100", "20")]
     rows[0]["type_id"] = None
 
     normalized = normalize_tasks(
@@ -100,11 +100,11 @@ def test_submission_requires_balanced_positive_subtasks_inside_parent_dates():
         task(
             "Formation",
             "2000000",
-            "100.00",
+            "100",
             subtasks=[
-                subtask("Salle", "500000", "25.00"),
-                subtask("Restauration", "1000000", "50.00"),
-                subtask("Documentation", "500000", "25.00"),
+                subtask("Salle", "500000", "25"),
+                subtask("Restauration", "1000000", "50"),
+                subtask("Documentation", "500000", "25"),
             ],
         )
     ]
@@ -176,6 +176,53 @@ def test_draft_rejects_subtask_weights_above_100_percent():
             submitting=False,
         )
     assert problem.value.code == "subtask_weights_exceeded"
+
+
+def test_submitted_zero_cost_hierarchy_keeps_work_weights():
+    rows = [
+        task(
+            "Formation bénévole",
+            "0",
+            "100",
+            subtasks=[subtask("Préparation", "0", "100")],
+        )
+    ]
+
+    normalized = normalize_tasks(
+        rows,
+        activity_start=date(2027, 1, 1),
+        activity_end=date(2027, 12, 31),
+        submitting=True,
+    )
+
+    assert normalized[0]["allocation"] == 0
+    assert normalized[0]["subtasks"][0]["allocation"] == 0
+    assert normalized[0]["weight_basis_points"] == 10000
+
+
+def test_planning_save_rejects_fractional_weights_even_in_draft():
+    rows = [task("Préparation", "0", "99.5")]
+
+    with pytest.raises(AuthError) as problem:
+        normalize_tasks(
+            rows,
+            activity_start=None,
+            activity_end=None,
+            submitting=False,
+        )
+
+    assert problem.value.code == "input_invalid"
+
+
+def test_planning_save_accepts_decimal_wire_format_for_whole_weights():
+    normalized = normalize_tasks(
+        [task("Préparation", "0", "100.00")],
+        activity_start=None,
+        activity_end=None,
+        submitting=False,
+    )
+
+    assert normalized[0]["weight_basis_points"] == 10000
 
 
 def test_draft_rejects_task_amounts_above_the_activity_budget():

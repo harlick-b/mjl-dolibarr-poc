@@ -29,7 +29,7 @@ import {
   activitySubmissionProblems,
   percentagePattern,
   percentagePoints,
-  positiveAmount,
+  nonnegativeAmount,
   positivePercentage,
   sumAmounts,
 } from '../lib/activity-submission-validation'
@@ -39,6 +39,12 @@ function subtaskCountLabel(count) {
     count > 1 ? strings.subtaskCountPlural : strings.subtaskCount,
     count,
   )
+}
+
+function editableWholePercentage(value) {
+  const source = String(value ?? '')
+  const match = /^(\d+)\.0{1,2}$/.exec(source)
+  return match ? match[1] : source
 }
 
 function emptyTask() {
@@ -93,7 +99,7 @@ function draftProblems({ name, start, end, amount, tasks }) {
   const problems = []
   if (!name.trim()) problems.push(strings.submissionActivityName)
   if (start && end && end < start) problems.push(strings.draftActivityPeriod)
-  if (positiveAmount(amount) && sumAmounts(tasks) > BigInt(amount))
+  if (nonnegativeAmount(amount) && sumAmounts(tasks) > BigInt(amount))
     problems.push(strings.draftTaskAmountExceeded)
   if (
     tasks.reduce((sum, task) => sum + percentagePoints(task.weight), 0) > 10000
@@ -120,7 +126,7 @@ function draftProblems({ name, start, end, amount, tasks }) {
     )
       problems.push(`${label} : ${strings.submissionTaskDates}`)
     if (
-      positiveAmount(task.allocation) &&
+      nonnegativeAmount(task.allocation) &&
       sumAmounts(children) > BigInt(task.allocation)
     )
       problems.push(`${label} : ${strings.draftSubtaskAmountExceeded}`)
@@ -186,9 +192,9 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
   const [attemptedSave, setAttemptedSave] = useState(false)
   const update = (changes) =>
     setDraft((current) => ({ ...current, ...changes }))
-  const valid = draft.name.trim() && positiveAmount(draft.allocation)
+  const valid = draft.name.trim() && nonnegativeAmount(draft.allocation)
   const missingName = attemptedSave && !draft.name.trim()
-  const missingAmount = attemptedSave && !positiveAmount(draft.allocation)
+  const missingAmount = attemptedSave && !nonnegativeAmount(draft.allocation)
   const missingWeight = submissionAttempted && !positivePercentage(draft.weight)
   const missingStart = submissionAttempted && !draft.planned_start
   const missingEnd = submissionAttempted && !draft.planned_end
@@ -257,10 +263,9 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
             <label>
               {strings.subtaskWeightPercent} *
               <ExactNumberInput
-                scale={2}
                 min="0"
                 max="100"
-                step="0.01"
+                step="1"
                 aria-label={strings.subtaskWeightPercent}
                 aria-required="true"
                 {...missingRequiredFieldProps(
@@ -379,12 +384,12 @@ function TaskEditor({
       id: draft.type_id,
       label: draft.type_label || strings.existingCategory,
     })
-  const canSave = draft.name.trim() && positiveAmount(draft.allocation)
+  const canSave = draft.name.trim() && nonnegativeAmount(draft.allocation)
   const missingName = attemptedSave && !draft.name.trim()
   const missingCategory = submissionAttempted && !draft.type_id
   const missingStart = submissionAttempted && !draft.planned_start
   const missingEnd = submissionAttempted && !draft.planned_end
-  const missingAmount = attemptedSave && !positiveAmount(draft.allocation)
+  const missingAmount = attemptedSave && !nonnegativeAmount(draft.allocation)
   const missingWeight = submissionAttempted && !positivePercentage(draft.weight)
   return (
     <Panel
@@ -578,10 +583,9 @@ function TaskEditor({
           <label>
             {strings.taskWeightPercent} *
             <ExactNumberInput
-              scale={2}
               min="0"
               max="100"
-              step="0.01"
+              step="1"
               aria-label={strings.taskWeightPercent}
               aria-required="true"
               {...missingRequiredFieldProps(missingWeight, 'task-weight-error')}
@@ -741,9 +745,11 @@ export function ActivityForm({
   const [tasks, setTasks] = useState(() =>
     (initial?.tasks || []).map((task) => ({
       ...task,
+      weight: editableWholePercentage(task.weight),
       _key: task.id || crypto.randomUUID(),
       subtasks: (task.subtasks || []).map((child) => ({
         ...child,
+        weight: editableWholePercentage(child.weight),
         _key: child.id || crypto.randomUUID(),
       })),
     })),
@@ -782,7 +788,7 @@ export function ActivityForm({
   const missingName = (attemptedSubmission || attemptedDraft) && !name.trim()
   const missingStart = attemptedSubmission && !start
   const missingEnd = attemptedSubmission && !end
-  const missingAmount = attemptedSubmission && !positiveAmount(amount)
+  const missingAmount = attemptedSubmission && !nonnegativeAmount(amount)
   const restoreActivityEditorFocus = () =>
     setTimeout(() => taskSectionHeading.current?.focus(), 0)
 
@@ -1079,7 +1085,9 @@ export function ActivityForm({
           <div>
             <dt className="text-muted-foreground">{strings.budgetRemaining}</dt>
             <dd className="mt-1 font-semibold">
-              {positiveAmount(amount) ? formatXof(BigInt(amount) - total) : '—'}
+              {nonnegativeAmount(amount)
+                ? formatXof(BigInt(amount) - total)
+                : '—'}
             </dd>
           </div>
           <div>

@@ -1,8 +1,12 @@
 # ruff: noqa: F401, F811
+import os
+from uuid import uuid4
+
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
@@ -511,13 +515,19 @@ def test_reversement_schema_guard_and_destructive_downgrade(planning, auth_env):
     )
     assert declared.status_code == 201, declared.text
     planning["auth"].engine.dispose()
-    with pytest.raises(Exception, match="Refusing destructive PTA-3E downgrade"):
+    with pytest.raises(
+        Exception,
+        match=(
+            "Reviewer eligibility repair is irreversible|"
+            "Refusing destructive PTA-3E downgrade"
+        ),
+    ):
         command.downgrade(Config("alembic.ini"), "0013_pta3d")
     engine = create_engine(auth_env.url)
     try:
         with engine.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0027_pta_metadata"
+                "0046_merge_activity_workflows"
             )
     finally:
         engine.dispose()
@@ -697,75 +707,38 @@ def test_confirmation_correction_and_reversement_have_one_serial_winner(
     assert len(declarations) == (1 if first == "reversement" else 0)
 
 
-def test_exact_pta3d_predecessor_upgrades_without_rewriting_facts(
-    planning, auth_env, monkeypatch
+def test_clean_pta3d_predecessor_upgrades_to_current_reversement_schema(
+    auth_env, monkeypatch, alembic_head
 ):
-    activity, _source, request, confirmation, _ = confirmed_virement(planning)
-    tables = (
-        "pta_activity",
-        "pta_operation",
-        "pta_activity_revision",
-        "pta_disbursement_request",
-        "pta_disbursement_decision",
-        "pta_virement_request",
-        "pta_virement_decision",
-        "pta_virement_confirmation",
-        "auth_audit",
-    )
-
-    def fingerprints(engine):
-        with engine.connect() as db:
-            return {
-                table: db.scalar(
-                    text(
-                        "SELECT md5(COALESCE(jsonb_agg("
-                        + (
-                            "to_jsonb(source)-'closed_at'-'closed_by_id' "
-                            if table == "pta_activity"
-                            else "to_jsonb(source) "
-                        )
-                        + f"ORDER BY id)::text,'[]')) FROM {table} source"
-                    )
-                )
-                for table in tables
-            }
-
-    before = fingerprints(planning["auth"].engine)
-    planning["auth"].engine.dispose()
-    monkeypatch.setenv("DATABASE_URL", auth_env.url)
     config = Config("alembic.ini")
-    command.downgrade(config, "0013_pta3d")
-    predecessor = create_engine(auth_env.url)
+    base = make_url(os.environ["TEST_DATABASE_URL"])
+    database_name = "mjl_test_" + uuid4().hex
+    admin_engine = create_engine(base, isolation_level="AUTOCOMMIT")
+    with admin_engine.connect() as db:
+        db.execute(text(f"CREATE DATABASE {database_name}"))
+    database_url = base.set(database=database_name).render_as_string(
+        hide_password=False
+    )
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    command.upgrade(config, "0013_pta3d")
+    candidate = create_engine(database_url)
     try:
-        assert fingerprints(predecessor) == before
-        with predecessor.connect() as db:
+        with candidate.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
                 "0013_pta3d"
             )
             assert "pta_reversement_declaration" not in inspect(db).get_table_names()
-    finally:
-        predecessor.dispose()
-    command.upgrade(config, "head")
-    candidate = create_engine(auth_env.url)
-    try:
-        assert fingerprints(candidate) == before
+        command.upgrade(config, "head")
         with candidate.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0027_pta_metadata"
+                alembic_head
             )
             assert (
                 db.scalar(text("SELECT count(*) FROM pta_reversement_declaration")) == 0
             )
     finally:
         candidate.dispose()
-    declared = post(
-        planning["agent"],
-        reversement_path(activity, request),
-        {
-            "expected_version": confirmation["activity_version"],
-            "return_date": "2026-10-28",
-            "note": "Premier reversement après migration.",
-        },
-    )
-    assert declared.status_code == 201, declared.text
-    assert declared.json()["returned_amount"] == "100000"
+        with admin_engine.connect() as db:
+            db.execute(text(f"DROP DATABASE {database_name} WITH (FORCE)"))
+        admin_engine.dispose()
+        monkeypatch.setenv("DATABASE_URL", auth_env.url)

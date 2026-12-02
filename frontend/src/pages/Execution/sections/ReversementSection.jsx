@@ -2,6 +2,7 @@ import { BusinessForm } from '@/components/shared/BusinessForm'
 import { DatePicker } from '@/components/shared/DatePicker'
 import { FileSelection } from '@/components/shared/FileSelection'
 import { Pagination } from '@/components/shared/Pagination'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { ApiUrls } from '@/data/ApiUrls'
 import { formatDate, formatDateTime, formatXof } from '@/helpers/format'
@@ -35,6 +36,13 @@ export function ReversementStep({
   return (
     <AdministrativeStep
       title={strings.unusedFundsReturn}
+      modalLabel={
+        current.reversement.current_declaration
+          ? current.reversement.allowed_actions.includes('correct')
+            ? strings.editReversement
+            : strings.consultReversement
+          : strings.confirmReversement
+      }
       description={`${formatXof(current.reversement.required_amount)} · ${current.reversement.status === 'not_required' ? strings.noReturnRequired : strings.returnRequired}`}
       completed={
         Boolean(current.reversement.current_declaration) ||
@@ -54,7 +62,12 @@ export function ReversementStep({
     >
       {(close) => (
         <>
-          <h3 id="reversement-title">{strings.partnerReversement}</h3>
+          <div className="grid gap-1">
+            <h3 className="text-sm font-medium text-navy">{detail.name}</h3>
+            <p className="text-sm text-muted-foreground">
+              {strings.reversementDeclaration}
+            </p>
+          </div>
           {reversementUploadError && reversementFile && (
             <div
               role="alert"
@@ -96,21 +109,17 @@ export function ReversementStep({
               )}
             </div>
           )}
-          <p>
+          <p className="text-sm text-muted-foreground">
             {strings.formatString(strings.reversementBasis, {
               authorized: formatXof(detail.approved_allocation),
               spent: formatXof(detail.spending_total),
             })}
           </p>
-          <dl className="grid-cols-[repeat(auto-fit,_minmax(180px,_1fr))] [&_dd]:mt-1 [&_dd]:mr-0 [&_dd]:mb-0 [&_dd]:ml-0 [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:text-navy">
-            <div>
-              <dt>{strings.amountToReverse}</dt>
-              <dd>{formatXof(current.reversement.required_amount)}</dd>
-            </div>
-            <div>
-              <dt>{strings.declaredReversement}</dt>
-              <dd>{formatXof(current.reversement.declared_amount)}</dd>
-            </div>
+          <dl className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
+            <dt className="text-warning">{strings.amountToReverse}</dt>
+            <dd className="m-0 font-semibold text-warning">
+              {formatXof(current.reversement.required_amount)}
+            </dd>
           </dl>
           {current.reversement.status === 'not_required' && (
             <p className="border-l-4 border-l-primary bg-background py-3 px-4">
@@ -119,34 +128,44 @@ export function ReversementStep({
             </p>
           )}
           {current.reversement.current_declaration && (
-            <dl className="grid-cols-[repeat(auto-fit,_minmax(180px,_1fr))] [&_dd]:mt-1 [&_dd]:mr-0 [&_dd]:mb-0 [&_dd]:ml-0 [&_dd]:text-lg [&_dd]:font-semibold [&_dd]:text-navy">
-              <div>
-                <dt>{strings.reversementEffectiveDate}</dt>
-                <dd>
-                  {formatDate(
-                    current.reversement.current_declaration.return_date,
-                  )}
-                </dd>
+            <section
+              aria-label={strings.declaredReversement}
+              className="grid gap-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="font-semibold text-navy">
+                  {strings.declaredReversement}
+                </p>
+                <StatusBadge variant="success">{strings.recorded}</StatusBadge>
               </div>
-              <div>
-                <dt>{strings.referenceOrComment}</dt>
-                <dd>{current.reversement.current_declaration.note || '—'}</dd>
-              </div>
-              <div>
-                <dt>{strings.recordedOn}</dt>
-                <dd>
-                  <time
-                    dateTime={
-                      current.reversement.current_declaration.recorded_at
-                    }
-                  >
-                    {formatDateTime(
-                      current.reversement.current_declaration.recorded_at,
+              <dl className="grid gap-3 text-sm sm:grid-cols-2 [&_dd]:mt-1 [&_dd]:font-medium [&_dd]:text-navy [&_dt]:text-xs [&_dt]:text-muted-foreground">
+                <div className="rounded-card border border-border p-4">
+                  <dt>{strings.reversementEffectiveDate}</dt>
+                  <dd>
+                    {formatDate(
+                      current.reversement.current_declaration.return_date,
                     )}
-                  </time>
-                </dd>
-              </div>
-            </dl>
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-card border border-border p-4">
+                  <dt>{strings.referenceOrComment}</dt>
+                  <dd className="break-words">
+                    {current.reversement.current_declaration.note || '—'}
+                  </dd>
+                </div>
+              </dl>
+              <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+                {strings.recordedOn}{' '}
+                <time
+                  className="font-medium text-foreground"
+                  dateTime={current.reversement.current_declaration.recorded_at}
+                >
+                  {formatDateTime(
+                    current.reversement.current_declaration.recorded_at,
+                  )}
+                </time>
+              </p>
+            </section>
           )}
           {(current.reversement.allowed_actions.includes('declare') ||
             current.reversement.allowed_actions.includes('correct')) && (
@@ -205,12 +224,6 @@ export function ReversementStep({
                 close()
               }}
             >
-              <p className="border-l-4 border-l-primary bg-background py-3 px-4">
-                {strings.exactReversement} :{' '}
-                <strong>
-                  {formatXof(current.reversement.required_amount)}
-                </strong>
-              </p>
               <div className="grid gap-[6px] text-[0.8125rem] font-medium">
                 <span>{strings.reversementDateRequired}</span>
                 <DatePicker
@@ -275,13 +288,13 @@ export function ReversementStep({
             </BusinessForm>
           )}
           {reversementHistory?.data?.length > 0 && (
-            <details>
-              <summary>
+            <details className="rounded-card border border-border px-4 py-3">
+              <summary className="cursor-pointer font-medium text-navy">
                 {strings.formatString(strings.reversementHistory, {
                   count: reversementHistory.count,
                 })}
               </summary>
-              <ol className="border-l border-l-border grid gap-4 ml-2 pl-6 [&_li::marker]:text-primary [&_button]:text-primary [&_button]:font-semibold [&_button]:text-left [&_button]:underline">
+              <ol className="mt-4 ml-2 grid gap-4 border-l border-l-border pl-6 text-sm [&_li::marker]:text-primary">
                 {reversementHistory.data.map((entry) => (
                   <li key={entry.id}>
                     <strong>

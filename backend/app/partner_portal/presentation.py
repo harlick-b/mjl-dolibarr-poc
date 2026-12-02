@@ -77,9 +77,12 @@ def activity_detail_data(
             if not isinstance(child, dict):
                 raise AuthError(409, "portal_projection_unavailable")
             current_child = current_subtasks.get(str(child.get("id")))
-            child_progress = (
-                10000 if current_child and current_child.execution_completed else 0
+            child_progress = manual_task_progress(
+                current_child.manual_progress_basis_points if current_child else None,
+                completed=bool(current_child and current_child.execution_completed),
+                weighted=True,
             )
+            assert child_progress is not None
             child_weight = percentage(child.get("weight"), required=True)
             assert child_weight is not None
             child_weighted.append((child_weight, child_progress))

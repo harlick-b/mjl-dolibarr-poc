@@ -1,6 +1,7 @@
 from typing import Any, Literal, cast
 
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -44,11 +45,7 @@ def execution_facts(operation: Operation | Subtask) -> dict[str, object]:
             str(operation.actual_spent) if operation.actual_spent is not None else None
         ),
         "execution_observation": operation.execution_observation,
-        **(
-            {"progress": format_percentage(operation.manual_progress_basis_points)}
-            if isinstance(operation, Operation)
-            else {}
-        ),
+        "progress": format_percentage(operation.manual_progress_basis_points),
     }
 
 
@@ -208,35 +205,162 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
     required = item.allocation - spent
     if required < 0:
         blockers.append("financial_insufficiency_unresolved")
-    elif required > 0:
-        declaration_statement = (
-            select(ReversementDeclaration)
-            .where(ReversementDeclaration.request_id.in_(confirmations))
-            .order_by(
-                ReversementDeclaration.recorded_at.desc(),
-                ReversementDeclaration.id.desc(),
-            )
-            .limit(1)
+    return list(dict.fromkeys(blockers))
+
+
+def reversement_status(
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    blockers: list[str] | None = None,
+    spent: int | None = None,
+    confirmation_ids: dict[str, str] | None = None,
+) -> Literal["not_required", "required", "declared"] | None:
+    """Return the external-return state once every prerequisite is settled."""
+    if item.state == "closed":
+        return closed_reversement_statuses(db, [item], lock=lock)[item.id]
+    if closure_blockers(db, item, lock=lock) if blockers is None else blockers:
+        return None
+    if spent is None:
+        from app.planning.finance.disbursement import verified_financial_basis
+
+        spent, _operation_facts, _authors = verified_financial_basis(
+            db, item, lock=lock, allow_zero=True
+        )
+    if spent == 0:
+        return "not_required"
+    assert item.allocation is not None
+    required = item.allocation - spent
+    if required <= 0:
+        return "not_required"
+    if confirmation_ids is None:
+        virements_statement = select(VirementRequest).where(
+            VirementRequest.activity_id == item.id,
+            VirementRequest.state == "approved",
         )
         if lock:
-            declaration_statement = declaration_statement.with_for_update()
-        declaration = db.scalar(declaration_statement)
-        if (
-            not declaration
-            or declaration.confirmation_id != confirmations[declaration.request_id].id
-            or declaration.amount != required
-        ):
-            blockers.append("reversement_not_settled")
-    return list(dict.fromkeys(blockers))
+            virements_statement = virements_statement.with_for_update()
+        virements = list(db.scalars(virements_statement))
+        confirmation_ids = {}
+        for financial in virements:
+            statement = (
+                select(VirementConfirmation)
+                .where(VirementConfirmation.request_id == financial.id)
+                .order_by(VirementConfirmation.revision.desc())
+                .limit(1)
+            )
+            if lock:
+                statement = statement.with_for_update()
+            confirmation = db.scalar(statement)
+            if confirmation is not None:
+                confirmation_ids[financial.id] = confirmation.id
+    declaration_statement = (
+        select(ReversementDeclaration)
+        .where(ReversementDeclaration.activity_id == item.id)
+        .order_by(
+            ReversementDeclaration.recorded_at.desc(),
+            ReversementDeclaration.id.desc(),
+        )
+        .limit(1)
+    )
+    if lock:
+        declaration_statement = declaration_statement.with_for_update()
+    declaration = db.scalar(declaration_statement)
+    if (
+        declaration is not None
+        and confirmation_ids.get(declaration.request_id) == declaration.confirmation_id
+        and declaration.amount == required
+    ):
+        return "declared"
+    return "required"
+
+
+def closed_reversement_statuses(
+    db: Session, items: list[Activity], *, lock: bool = False
+) -> dict[str, Literal["not_required", "required", "declared"]]:
+    """Project immutable closed-Activity return states in bounded queries."""
+    closed = {item.id: item for item in items if item.state == "closed"}
+    if not closed:
+        return {}
+    confirmation_statement = (
+        select(VirementConfirmation)
+        .join(
+            VirementRequest,
+            VirementRequest.id == VirementConfirmation.request_id,
+        )
+        .where(
+            VirementConfirmation.activity_id.in_(closed),
+            VirementRequest.state == "approved",
+        )
+        .order_by(
+            VirementConfirmation.request_id,
+            VirementConfirmation.revision.desc(),
+        )
+    )
+    if lock:
+        confirmation_statement = confirmation_statement.with_for_update()
+    else:
+        confirmation_statement = confirmation_statement.ext(
+            distinct_on(VirementConfirmation.request_id)
+        )
+    confirmations = list(db.scalars(confirmation_statement))
+    declaration_statement = (
+        select(ReversementDeclaration)
+        .where(ReversementDeclaration.activity_id.in_(closed))
+        .order_by(
+            ReversementDeclaration.activity_id,
+            ReversementDeclaration.recorded_at.desc(),
+            ReversementDeclaration.id.desc(),
+        )
+    )
+    if lock:
+        declaration_statement = declaration_statement.with_for_update()
+    else:
+        declaration_statement = declaration_statement.ext(
+            distinct_on(ReversementDeclaration.activity_id)
+        )
+    declarations: dict[str, ReversementDeclaration] = {}
+    for row in db.scalars(declaration_statement):
+        declarations.setdefault(row.activity_id, row)
+    confirmed_totals: dict[str, int] = {}
+    confirmation_ids: dict[str, dict[str, str]] = {}
+    for confirmation in confirmations:
+        activity_confirmations = confirmation_ids.setdefault(
+            confirmation.activity_id, {}
+        )
+        if confirmation.request_id in activity_confirmations:
+            continue
+        confirmed_totals[confirmation.activity_id] = (
+            confirmed_totals.get(confirmation.activity_id, 0) + confirmation.amount
+        )
+        activity_confirmations[confirmation.request_id] = confirmation.id
+    result: dict[str, Literal["not_required", "required", "declared"]] = {}
+    for activity_id, item in closed.items():
+        confirmed = confirmed_totals.get(activity_id, 0)
+        assert item.allocation is not None
+        required = item.allocation - confirmed
+        if confirmed == 0 or required <= 0:
+            result[activity_id] = "not_required"
+            continue
+        declaration = declarations.get(activity_id)
+        result[activity_id] = (
+            "declared"
+            if declaration is not None
+            and confirmation_ids.get(activity_id, {}).get(declaration.request_id)
+            == declaration.confirmation_id
+            and declaration.amount == required
+            else "required"
+        )
+    return result
 
 
 def matches_verified_closure_state(
     db: Session, item: Activity, state: Literal["reversal", "ready"]
 ) -> bool:
-    blockers = closure_blockers(db, item)
     if state == "ready":
-        return not blockers
-    return blockers == ["reversement_not_settled"]
+        return not closure_blockers(db, item)
+    return reversement_status(db, item) == "required"
 
 
 def execution_detail(
@@ -247,6 +371,8 @@ def execution_detail(
     *,
     assigned: bool | None = None,
     include_context: bool = True,
+    precomputed_reversement_status: Literal["not_required", "required", "declared"]
+    | None = None,
 ) -> dict[str, Any]:
     can_work = role == "AGENT_SAISIE" and (
         is_assigned_agent(db, item.id, actor_id) if assigned is None else assigned
@@ -355,6 +481,7 @@ def execution_detail(
         row.amount for row in nonterminal_virements if row.state == "approved"
     )
     all_virements_confirmed = True
+    latest_confirmation_ids: dict[str, str] = {}
     for row in nonterminal_virements:
         if row.state != "approved":
             continue
@@ -367,6 +494,7 @@ def execution_detail(
         if not latest or latest.amount != row.amount:
             all_virements_confirmed = False
             break
+        latest_confirmation_ids[row.id] = latest.id
     current_confirmation = (
         db.scalar(
             select(VirementConfirmation)
@@ -447,9 +575,13 @@ def execution_detail(
                 child = subtask_rows[cast(str, child_fact["id"])]
                 child_weight = percentage(child_fact.get("weight"), required=True)
                 assert child_weight is not None
-                child_weighted.append(
-                    (child_weight, 10000 if child.execution_completed else 0)
+                child_progress = manual_task_progress(
+                    child.manual_progress_basis_points,
+                    completed=child.execution_completed,
+                    weighted=True,
                 )
+                assert child_progress is not None
+                child_weighted.append((child_weight, child_progress))
                 child_actions: list[str] = []
                 if can_mutate and (child.execution_started_at is not None or can_start):
                     child_actions.append("record")
@@ -472,6 +604,7 @@ def execution_detail(
                         "planned_start": cast(str, child_fact["planned_start"]),
                         "planned_end": cast(str, child_fact["planned_end"]),
                         **execution_facts(child),
+                        "progress": format_percentage(child_progress),
                         "allowed_actions": child_actions,
                     }
                 )
@@ -521,6 +654,15 @@ def execution_detail(
             }
         )
     blockers = closure_blockers(db, item)
+    return_status = precomputed_reversement_status
+    if return_status is None and not blockers:
+        return_status = reversement_status(
+            db,
+            item,
+            blockers=blockers,
+            spent=known_total,
+            confirmation_ids=latest_confirmation_ids,
+        )
     approved_zero = (
         zero_declaration is not None and zero_declaration.state == "approved"
     )
@@ -652,6 +794,7 @@ def execution_detail(
         "required_reversement": (
             str(required_reversement) if required_reversement is not None else None
         ),
+        "reversement_status": return_status,
         "realization_status": realization_status,
         "tasks": projected,
         "virement_context": {

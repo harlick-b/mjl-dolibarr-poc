@@ -231,7 +231,7 @@ def test_return_releases_correction_and_preserves_history(planning):
             "expected_version": submitted["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "1",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Correction.",
             "correction_reason": "Montant retrouvé.",
@@ -264,7 +264,7 @@ def test_return_releases_correction_and_preserves_history(planning):
             "expected_version": returned.json()["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "1",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Correction.",
             "correction_reason": "Montant retrouvé.",
@@ -382,7 +382,7 @@ def test_validator_return_commits_and_allows_fresh_declaration(planning):
             "expected_version": returned.json()["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "0",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Moyens propres documentés.",
             "correction_reason": "Précision demandée par le Validateur.",
@@ -507,10 +507,21 @@ def test_zero_spending_closure_migration_round_trip_when_empty(auth_env):
             )
         )
         assert "spent<=0" in function
+    command.upgrade(config, "0042_zero_spending_closure")
+    with create_engine(auth_env.url).connect() as db:
+        constraint = db.scalar(
+            text(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conname = 'decision_requested_amount_positive'"
+            )
+        )
+        assert constraint == (
+            "CHECK (((requested_amount IS NULL) OR (requested_amount > 0)))"
+        )
     command.upgrade(config, "head")
     with create_engine(auth_env.url).connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0043_zero_spending_cancellation"
+            "0046_merge_activity_workflows"
         )
         function = db.scalar(
             text(
@@ -610,7 +621,7 @@ def test_used_zero_spending_data_survives_blocked_downgrade(planning, auth_env):
         command.downgrade(Config("alembic.ini"), "0017_pta6a")
     with create_engine(auth_env.url).connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0043_zero_spending_cancellation"
+            "0046_merge_activity_workflows"
         )
         assert (
             db.scalar(text("SELECT count(*) FROM pta_zero_spending_declaration")) == 1
@@ -645,7 +656,7 @@ def test_cancelled_zero_spending_blocks_destructive_downgrade(planning, auth_env
         command.downgrade(Config("alembic.ini"), "0042_zero_spending_closure")
     with create_engine(auth_env.url).connect() as db:
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0043_zero_spending_cancellation"
+            "0046_merge_activity_workflows"
         )
 
 
@@ -674,7 +685,7 @@ def test_declaration_and_execution_correction_serialize(planning, first):
                 "expected_version": activity["version"],
                 "expected_approved_revision_id": activity["approved_revision_id"],
                 "actual_spent": "1",
-                "progress": "100.00",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Correction concurrente.",
                 "correction_reason": "Montant retrouvé.",

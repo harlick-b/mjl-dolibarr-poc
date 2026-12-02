@@ -584,23 +584,23 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
 
 def test_partner_closed_finance_uses_latest_definitive_facts(planning, auth_env):
     activity, request_row, version = settled_activity(planning)
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": version},
+    )
+    assert closed.status_code == 200, closed.text
     corrected = post(
         planning["agent"],
         reversement_path(activity, request_row) + "corrections/",
         {
-            "expected_version": version,
+            "expected_version": closed.json()["version"],
             "return_date": "2026-10-29",
             "note": "NOTE INTERNE PARTENAIRE MASQUÉE",
             "reason": "MOTIF INTERNE PARTENAIRE MASQUÉ",
         },
     )
     assert corrected.status_code == 201, corrected.text
-    closed = post(
-        planning["agent"],
-        close_path(activity),
-        {"expected_version": corrected.json()["activity_version"]},
-    )
-    assert closed.status_code == 200, closed.text
     partner_id = activity_partner(planning["auth"], activity["id"])
 
     with ExitStack() as stack:
@@ -652,7 +652,7 @@ def test_partner_closed_finance_uses_latest_definitive_facts(planning, auth_env)
             )
             assert audit and audit.details == {
                 "role": "PARTENAIRE",
-                "version": closed.json()["version"],
+                "version": corrected.json()["activity_version"],
             }
 
 

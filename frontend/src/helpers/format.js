@@ -73,6 +73,16 @@ export function formatExactPercentage(value) {
   return formatted === '—' ? formatted : `${formatted} %`
 }
 
+export function formatPhysicalProgress(value) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value ?? ''))
+  if (!match) return '—'
+  const basisPoints =
+    Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0') || '0')
+  let rounded = Math.floor((basisPoints + 50) / 100)
+  if (basisPoints < 10000 && rounded >= 100) rounded = 99
+  return `${rounded} %`
+}
+
 export function formatDateTime(value) {
   if (!value) return '—'
   const date = new Date(value)

@@ -22,7 +22,7 @@ class DecisionInput(Input):
     decision: Literal["prevalidate", "approve", "return"]
     reason: str | None = Field(default=None, max_length=4000)
     requested_amount: str | None = Field(
-        default=None, max_length=19, pattern=r"^[1-9][0-9]*$"
+        default=None, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$"
     )
 
     @field_validator("reason", mode="before")

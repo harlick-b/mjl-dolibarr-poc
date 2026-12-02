@@ -39,6 +39,7 @@ export const strings = new LocalizedStrings({
       disbursement: 'Décaissement à finaliser',
       virement: 'Virement à finaliser',
       reversement: 'Reversement requis',
+      closedReversement: 'Clôturée - reversement requis',
       ready: 'Clôture possible',
       closed: 'Clôturée',
       funding: 'Financement à régulariser',
@@ -61,6 +62,8 @@ export const strings = new LocalizedStrings({
     historyTab: 'Historique',
     filesTab: 'Pièces justificatives',
     physicalProgress: 'Avancement physique (%)',
+    wholeProgressRequired:
+      'Saisissez un avancement physique entier compris entre 0 et 100 %.',
     progressUnavailable:
       'Progression à définir lors de la prochaine modification',
     progressIndependent:
@@ -111,6 +114,11 @@ export const strings = new LocalizedStrings({
       'Terminez la réalisation et renseignez chaque dépense finale.',
     closeActivity: 'Clôturer l’activité',
     unusedFundsReturn: 'Reversement des fonds non utilisés',
+    confirmReversement: 'Confirmer le reversement effectué',
+    editReversement: 'Modifier le reversement effectué',
+    consultReversement: 'Consulter le reversement',
+    reversementDeclaration:
+      'Déclaration d’un reversement effectué hors de SIGRE.',
     noReturnRequired: 'aucun reversement requis',
     returnRequired: 'reversement requis',
     completedMasculine: 'Terminé',
@@ -262,6 +270,12 @@ export const strings = new LocalizedStrings({
     totalAmount: 'Montant total',
     closureConfirmation:
       'Confirmer que l’activité et son règlement sont terminés.',
+    closureWithReversementPending:
+      'Les travaux sont terminés et les virements externes sont confirmés. Le reversement reste à enregistrer.',
+    finalSpending: 'Dépenses finales',
+    closureHistoryPreserved: 'Le bilan et la chronologie seront conservés.',
+    reversementAfterClosure:
+      'Le reversement de {amount} pourra être enregistré après la clôture.',
     zeroSpendingStates: {
       submitted: 'Soumise au Superviseur',
       prevalidated: 'Prévalidée, en attente du Validateur',

@@ -170,9 +170,10 @@ export const strings = new LocalizedStrings({
     submissionUntitled: 'Sans intitulé',
     submissionTaskName: 'renseignez l’intitulé de la tâche.',
     submissionSubtaskName: 'renseignez l’intitulé de la sous-tâche.',
-    submissionPositiveAmount: 'renseignez un montant prévu positif.',
+    submissionNonnegativeAmount: 'renseignez un montant prévu nul ou positif.',
     submissionCategory: 'sélectionnez une catégorie.',
-    submissionPositiveWeight: 'renseignez une pondération positive.',
+    submissionWholePositiveWeight:
+      'renseignez une pondération entière positive.',
     submissionPlannedDates: 'renseignez les dates prévues.',
     submissionTaskDates:
       'les dates doivent rester dans la période de l’activité.',
@@ -188,12 +189,12 @@ export const strings = new LocalizedStrings({
       'Le total des tâches dépasse le budget de l’activité.',
     draftTaskWeightExceeded: 'La pondération totale des tâches dépasse 100 %.',
     draftTaskWeightInvalid:
-      'la pondération saisie doit être comprise entre 0 et 100 %, avec deux décimales au maximum.',
+      'la pondération saisie doit être un nombre entier compris entre 0 et 100 %.',
     draftSubtaskAmountExceeded:
       'le total des sous-tâches dépasse le montant de la tâche.',
     draftSubtaskWeightExceeded: 'la pondération des sous-tâches dépasse 100 %.',
     draftSubtaskWeightInvalid:
-      'la pondération saisie doit être comprise entre 0 et 100 %, avec deux décimales au maximum.',
+      'la pondération saisie doit être un nombre entier compris entre 0 et 100 %.',
     nextStep: 'Prochaine étape',
     nextStepDraft:
       'Un Agent responsable doit finaliser la programmation puis soumettre l’activité pour examen.',

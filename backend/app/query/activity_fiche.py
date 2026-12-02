@@ -36,6 +36,7 @@ from app.planning.core.models import (
 from app.planning.core.task_hierarchy import (
     activity_progress,
     format_percentage,
+    manual_task_progress,
     percentage,
 )
 from app.planning.reports.activity_fiche_pdf import (
@@ -155,6 +156,15 @@ def xof(value: object | None) -> str:
     except ValueError:
         return text(value)
     return f"{amount:,}".replace(",", " ") + " F CFA"
+
+
+def physical_progress(value: object | None) -> str:
+    if value is None:
+        return "—"
+    rendered = str(value)
+    if rendered.endswith(".00"):
+        rendered = rendered[:-3]
+    return f"{rendered} %"
 
 
 def rows(db: Session, model: type[Any], activity_id: str, order: Any) -> list[Any]:
@@ -424,9 +434,12 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
                 continue
             child = dict(raw_child)
             current_child = current_subtasks.get(str(child.get("id")))
-            child_progress = (
-                10000 if current_child and current_child.execution_completed else 0
+            child_progress = manual_task_progress(
+                current_child.manual_progress_basis_points if current_child else None,
+                completed=bool(current_child and current_child.execution_completed),
+                weighted=True,
             )
+            assert child_progress is not None
             child["progress"] = format_percentage(child_progress)
             child_weight = percentage(child.get("weight"), required=True)
             assert child_weight is not None
@@ -681,6 +694,14 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
                     f" → {xof(after.get('actual_spent'))}"
                     if before.get("actual_spent") is not None
                     else f" · Dépense finale : {xof(after.get('actual_spent'))}"
+                )
+            if ("progress" in before or "progress" in after) and before.get(
+                "progress"
+            ) != after.get("progress"):
+                detail += (
+                    " · Avancement physique : "
+                    f"{physical_progress(before.get('progress'))}"
+                    f" → {physical_progress(after.get('progress'))}"
                 )
             if before.get("execution_completed") != after.get("execution_completed"):
                 detail += (

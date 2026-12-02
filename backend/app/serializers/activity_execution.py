@@ -20,7 +20,9 @@ class ExecutionMutation(Input):
         default=None, max_length=19, pattern=r"^(0|[1-9][0-9]*)$"
     )
     execution_completed: bool | None = None
-    progress: str | None = Field(default=None, max_length=6)
+    progress: str | None = Field(
+        default=None, max_length=3, pattern=r"^(?:100|[1-9]?[0-9])$"
+    )
     execution_observation: str | None = Field(default=None, max_length=4000)
     correction_reason: str | None = Field(default=None, max_length=4000)
 
@@ -86,6 +88,7 @@ class ExecutionSubtaskOutput(Output):
     weight: str
     planned_start: str
     planned_end: str
+    progress: str
     execution_started_at: str | None
     execution_completed: bool
     actual_spent: str | None
@@ -159,6 +162,7 @@ class ExecutionDetailOutput(Output):
     disbursement_can_submit: bool
     balance: str | None
     required_reversement: str | None
+    reversement_status: Literal["not_required", "required", "declared"] | None
     realization_status: Literal[
         "not_started", "in_progress", "completed_pending_validation", "validated"
     ]

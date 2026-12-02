@@ -122,6 +122,38 @@ def is_assigned_agent(db: Session, activity_id: str, actor_id: str | None) -> bo
     )
 
 
+def is_closure_agent(
+    db: Session, item: Activity, actor_id: str | None, *, lock: bool = False
+) -> bool:
+    """Return whether the Agent held responsibility when the Activity closed."""
+    if actor_id is None or item.state != "closed" or item.closed_at is None:
+        return False
+    statement = (
+        select(ActivityAssignment.id)
+        .where(
+            ActivityAssignment.context_id == CONTEXT,
+            ActivityAssignment.activity_id == item.id,
+            ActivityAssignment.agent_id == actor_id,
+            ActivityAssignment.assigned_at <= item.closed_at,
+            ActivityAssignment.ended_at == item.closed_at,
+        )
+        .limit(1)
+    )
+    if lock:
+        statement = statement.with_for_update()
+    return db.scalar(statement) is not None
+
+
+def can_manage_reversement(
+    db: Session, item: Activity, role: str, actor_id: str | None, *, lock: bool = False
+) -> bool:
+    if role != "AGENT_SAISIE":
+        return False
+    return is_assigned_agent(db, item.id, actor_id) or is_closure_agent(
+        db, item, actor_id, lock=lock
+    )
+
+
 def visible_activity_condition(actor_id: str) -> Any:
     """Hide initial drafts from everyone except their creator and assignees."""
     assigned = (
@@ -162,7 +194,12 @@ def clean(value: str, maximum: int) -> str:
 
 
 def xof(value: str) -> int:
-    if not value or not value.isascii() or not value.isdecimal() or value[0] == "0":
+    if (
+        not value
+        or not value.isascii()
+        or not value.isdecimal()
+        or (len(value) > 1 and value[0] == "0")
+    ):
         raise AuthError(422, "input_invalid")
     result = int(value)
     if result > 9_223_372_036_854_775_807:
@@ -1052,6 +1089,7 @@ def validate_plan(
         activity_start=start,
         activity_end=end,
         submitting=True,
+        integer_weights=False,
     )
     total = sum(row["allocation"] for row in normalized)
     allocation = xof(payload.get("allocation", ""))

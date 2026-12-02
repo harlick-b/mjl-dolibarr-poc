@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatExactNumber,
   formatExactPercentage,
+  formatPhysicalProgress,
   formatXof,
 } from './format'
 
@@ -11,6 +12,12 @@ test('exact decimal formatting can be reused with or without a percent suffix', 
   expect(formatExactNumber('0.00')).toBe('0')
   expect(formatExactNumber('99.50')).toBe('99,5')
   expect(formatExactPercentage('99.50')).toBe('99,5 %')
+})
+
+test('physical progress rounds to a whole percent without completing early', () => {
+  expect(formatPhysicalProgress('37.50')).toBe('38 %')
+  expect(formatPhysicalProgress('99.99')).toBe('99 %')
+  expect(formatPhysicalProgress('100.00')).toBe('100 %')
 })
 
 test('date-only values keep their calendar day and invalid dates stay unknown', () => {

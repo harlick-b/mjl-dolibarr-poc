@@ -24,18 +24,27 @@ description, planned amount, exact weight and planned dates. An optional single
 level of Subtasks inherits the parent Category. Task weights must total exactly
 100% per Activity when submitted for prevalidation. When Subtasks exist, their
 positive weights and planned amounts must respectively total 100% and the Task
-planned amount. Initial Drafts, amendment Drafts and returned corrections may
+planned amount. A planned amount may be exactly zero XOF at Activity, Task and
+Subtask level; blank remains missing. Initial Drafts, amendment Drafts and
+returned corrections may
 keep missing Categories, dates and weights, and may keep incomplete Task/Subtask
 allocations. Draft Task and Subtask amount totals must not exceed their parent
 amount, and Draft weight totals must not exceed 100%. Saving a started Task or
-Subtask still requires its name and a positive planned amount. Submission requires
+Subtask still requires its name and an explicit nonnegative planned amount. Submission requires
 every Category, date and positive weight, exact 100% weight totals and exact
 Activity/Task amount totals.
 
 An assigned Agent enters progress for a Task without Subtasks. Subtask progress
-is binary, and the Task derives its progress from its Subtask weights. Activity
-progress derives from Task weights. Percentages support two decimal places and
-are calculated exactly. Physical progress is independent of expenditure and
+may be entered from 0 to 100, and the Task derives its progress from its Subtask
+weights. Activity progress derives from Task weights. New and edited Task and
+Subtask weights and manually entered physical progress must be whole numbers.
+Semantically whole API values such as `50.00` remain compatible; a fractional
+historical weight remains unchanged until the user edits the plan, when every
+supplied fractional weight must be adjusted manually before saving. Stored
+historical revisions and execution evidence are never rewritten. Calculations
+retain their exact basis-point precision. Current progress summaries round half
+up to a whole percentage for display and remain below 100% while required work
+is incomplete. Physical progress is independent of expenditure and
 administrative validation; 100% progress does not validate or close anything.
 
 The Task remains the financial authority. Spending is recorded directly on a
@@ -260,18 +269,21 @@ For positive final spending, after every approved Operation is physically comple
 4. Required reversement is max(0, approved allocation − final spending). If positive,
    Agent records the exact full external return once, with date and optional note.
    No split, alternative amount or reallocation to another Activity is supported.
-   An Activity supporting document may be added during this step. It remains
-   optional and never becomes a closure condition.
-5. Agent directly closes after all work and required settlement checks pass.
-   No additional closure approval, manual closure date or reopening is enabled.
+   This record may be made before or after Activity and Project closure. An optional
+   supporting document may be added with the Reversement; neither the declaration
+   nor its document is a closure condition.
+5. Agent directly closes after all work, approval, disbursement and confirmed
+   virement checks pass. A required Reversement does not block closure. No
+   additional closure approval, manual closure date or reopening is enabled.
 
 Décaissement and virement requests may be partial. Only one request of each type
 may be under review at a time; after approval, the Agent may submit another positive
 request up to the remaining available balance. Approved décaissements must cumulatively
 equal final recorded spending before settlement is complete. Approved and externally
 confirmed virements must cumulatively equal the approved décaissements. Reversement
-becomes available only after those totals reconcile, and closure rechecks every
-approved request and confirmation without dropping a remainder.
+becomes available only after those totals reconcile. Closure rechecks every approved
+request and confirmation without dropping a remainder, independently of whether the
+required Reversement has already been recorded.
 
 The submitted amount, observation and attachment are immutable review facts.
 Pending financial requests freeze their basis. Supervisor/Validator return ends
@@ -279,9 +291,9 @@ that request and permits correction and fresh submission without cancellation.
 Original facts/reasons remain; fresh requests need both approvals. Reasoned
 cancellation abandons a pending request. Approved décaissement remains frozen
 even after a virement return; approvals are not rewritten. Virement date/note
-corrections require a reason and stop at reversement/closure; reversement date/note
-corrections require a reason and stop at closure. Submitted request amounts never
-become editable.
+corrections require a reason and stop at Reversement or closure. Reversement
+date/note corrections require a reason and remain available after closure to the
+responsible Agents. Submitted request amounts never become editable.
 
 For zero spending, every Operation must be complete with explicit zero. Agent
 submits a reasoned declaration, Supervisor prevalidates and distinct Validator
@@ -297,10 +309,12 @@ The execution projection distinguishes the signed unused balance from required
 reversement and recorded reversement. Final décaissement approval or approved zero
 spending establishes validated realization; physical completion alone remains
 awaiting validation. Partners receive the expanded financial chronology only after
-Activity closure.
+Activity closure; later Reversement declarations and corrections appear in that
+chronology without rewriting the closure or earlier facts.
 
 Validator may close an empty Project or one containing only closed/withdrawn
-Activities. Every unfinished Activity blocks closure. Closed Projects do not reopen.
+Activities. Every unfinished Activity blocks closure. A required Reversement on an
+already closed Activity does not block Project closure. Closed Projects do not reopen.
 
 ## Evidence and Partner access
 
@@ -314,7 +328,9 @@ server authorization; JPEG/PNG also support protected inline preview, PDF does n
 Delivery is audited; no public storage URL or confidential browser cache.
 
 Agent may withdraw only their own file with a reason; Validator may withdraw any
-file and is the only role permitted after Activity closure. Withdrawal preserves
+file and is normally the only role permitted after Activity closure. As the narrow
+exception, an Agent responsible at closure may upload the optional Reversement
+supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
 

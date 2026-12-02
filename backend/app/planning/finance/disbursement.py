@@ -256,7 +256,9 @@ def verified_financial_basis(
         child_ids = revision_task_children.get(task_id, [])
         if not child_ids:
             return
-        states = [child_carried.get(child_id, empty_facts) for child_id in child_ids]
+        states = [
+            child_carried.get(child_id, empty_task_facts) for child_id in child_ids
+        ]
         starts = [
             cast(str, state["execution_started_at"])
             for state in states
@@ -343,17 +345,17 @@ def verified_financial_basis(
             after = facts.get("after")
             revision_id = facts.get("approved_revision_id")
             recorded_allocation = facts.get("approved_allocation")
-            expected_before = child_carried.get(cast(str, child_id), empty_facts)
+            expected_before = child_carried.get(cast(str, child_id), empty_task_facts)
+            normalized_before = normalized_task_facts(before)
+            normalized_after = normalized_task_facts(after)
             if (
                 not isinstance(task_id, str)
                 or not isinstance(child_id, str)
                 or revision_child_tasks.get(child_id) != task_id
-                or not isinstance(before, dict)
-                or not isinstance(after, dict)
-                or set(before) != set(empty_facts)
-                or set(after) != set(empty_facts)
-                or before != expected_before
-                or before == after
+                or normalized_before is None
+                or normalized_after is None
+                or normalized_before != expected_before
+                or normalized_before == normalized_after
                 or revision_id != historical_revision_id
                 or not isinstance(recorded_allocation, str)
                 or not recorded_allocation.isascii()
@@ -361,7 +363,7 @@ def verified_financial_basis(
                 or int(recorded_allocation) != revision_child_allocations.get(child_id)
             ):
                 raise AuthError(409, "execution_history_unverified")
-            raw_amount = after.get("actual_spent")
+            raw_amount = normalized_after.get("actual_spent")
             if raw_amount is not None and (
                 not isinstance(raw_amount, str)
                 or not raw_amount.isascii()
@@ -371,12 +373,12 @@ def verified_financial_basis(
             if child_id not in child_started_ids:
                 if (
                     event.action != "subtask.execution_recorded"
-                    or before != empty_facts
-                    or not isinstance(after.get("execution_started_at"), str)
+                    or normalized_before != empty_task_facts
+                    or not isinstance(normalized_after.get("execution_started_at"), str)
                 ):
                     raise AuthError(409, "execution_history_unverified")
                 child_started_ids.add(child_id)
-            child_carried[child_id] = cast(dict[str, object], after)
+            child_carried[child_id] = normalized_after
             aggregate_task(task_id)
             authors.add(event.actor)
         else:

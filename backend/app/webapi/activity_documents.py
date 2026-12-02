@@ -96,11 +96,18 @@ async def upload(
     request: Request,
     auth: Auth,
     x_file_name: Annotated[str, Header(alias="X-File-Name")],
+    x_document_purpose: Annotated[
+        str | None, Header(alias="X-Document-Purpose")
+    ] = None,
 ) -> Response:
     media_type = request.headers.get("content-type", "").split(";", 1)[0].lower()
     credentials = evidence(request, auth)
     await run_in_threadpool(
-        authorize_activity_document_upload, auth, credentials, activity_id
+        authorize_activity_document_upload,
+        auth,
+        credentials,
+        activity_id,
+        x_document_purpose,
     )
     name = document_service.filename(x_file_name)
     body = await document_service.bounded_content(request)
@@ -113,6 +120,7 @@ async def upload(
         name,
         media_type,
         body,
+        x_document_purpose,
     )
     return created(
         request,

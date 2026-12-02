@@ -9,12 +9,14 @@ from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
 from app.planning.core.service import (
     CONTEXT,
+    can_manage_reversement,
     is_assigned_agent,
     locked_mutation,
     locked_read,
     principal,
     require_agent_assignment,
 )
+from app.planning.operations.execution import reversement_status
 from app.query.activity_documents import (
     activity_parent,
     document_output,
@@ -41,10 +43,26 @@ class ActivityDocumentContent:
     name: str
 
 
+def _require_upload_access(
+    db: Session, parent: Any, actor: Any, purpose: str | None
+) -> None:
+    if purpose not in {None, "reversement"}:
+        raise AuthError(422, "document_purpose_invalid")
+    if actor.role != "AGENT_SAISIE" or is_assigned_agent(db, parent.id, actor.id):
+        return
+    if purpose != "reversement" or not can_manage_reversement(
+        db, parent, actor.role, actor.id, lock=True
+    ):
+        raise AuthError(403, "activity_assignment_required")
+    if reversement_status(db, parent, lock=True) != "declared":
+        raise AuthError(409, "reversement_required")
+
+
 def authorize_activity_document_upload(
     auth: AuthService,
     credentials: tuple[str | None, str | None],
     activity_id: str,
+    purpose: str | None = None,
 ) -> None:
     with Session(auth.engine) as db, db.begin():
         actor = principal(
@@ -54,8 +72,8 @@ def authorize_activity_document_upload(
             roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
             mutation=True,
         )
-        activity_parent(db, activity_id, actor)
-        require_agent_assignment(db, activity_id, actor)
+        parent = activity_parent(db, activity_id, actor)
+        _require_upload_access(db, parent, actor, purpose)
 
 
 def store_activity_document(
@@ -65,6 +83,7 @@ def store_activity_document(
     name: str,
     media_type: str,
     body: bytes,
+    purpose: str | None = None,
 ) -> StoredActivityDocument:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
@@ -76,7 +95,7 @@ def store_activity_document(
             mutation=True,
         )
         parent = activity_parent(db, activity_id, actor)
-        require_agent_assignment(db, activity_id, actor)
+        _require_upload_access(db, parent, actor, purpose)
         item = ActivityDocument(
             context_id=CONTEXT,
             activity_id=activity_id,

@@ -574,6 +574,7 @@ function ExecutionWorkspace({
                 headers: {
                   'Content-Type': file.type,
                   'X-File-Name': file.name,
+                  'X-Document-Purpose': 'reversement',
                 },
               })
             } catch (error) {

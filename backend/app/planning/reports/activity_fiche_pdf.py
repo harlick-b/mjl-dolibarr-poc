@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from html import escape
 from io import BytesIO
 from pathlib import Path
@@ -31,7 +32,7 @@ from app.core.branding import APP_NAME
 def task_fiche_label(task: dict[str, Any]) -> str:
     label = str(task.get("name") or "")
     if task.get("progress") is not None:
-        label += f" · Avancement : {task['progress']} %"
+        label += f" · Avancement : {_progress(task['progress'])} %"
     dates = [task.get("planned_start"), task.get("planned_end")]
     if all(dates):
         label += f" · {dates[0]} au {dates[1]}"
@@ -46,7 +47,7 @@ def task_fiche_label(task: dict[str, Any]) -> str:
         if child.get("weight") is not None:
             detail += f", {child['weight']} %"
         if child.get("progress") is not None:
-            detail += f", avancement {child['progress']} %"
+            detail += f", avancement {_progress(child['progress'])} %"
         if child.get("planned_start") and child.get("planned_end"):
             detail += f", {child['planned_start']} au {child['planned_end']}"
         if child.get("final_spending") is not None:
@@ -87,6 +88,17 @@ def _xof(value: object | None, *, suffix: bool = True) -> str:
         return "—"
     rendered = f"{int(str(value)):,}".replace(",", " ")
     return f"{rendered} F CFA" if suffix else rendered
+
+
+def _progress(value: object) -> str:
+    try:
+        exact = Decimal(str(value))
+    except InvalidOperation:
+        return str(value)
+    rounded = int(exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    if exact < 100 and rounded >= 100:
+        rounded = 99
+    return str(rounded)
 
 
 def _day(value: object | None) -> str:

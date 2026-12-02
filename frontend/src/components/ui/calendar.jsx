@@ -18,11 +18,11 @@ export function Calendar(props) {
         month_caption: 'flex h-10 items-center justify-center px-8',
         dropdowns: 'flex gap-1',
         caption_label: 'sr-only',
-        nav: 'absolute inset-x-0 top-1 flex justify-between',
+        nav: 'pointer-events-none absolute inset-x-0 top-1 flex justify-between',
         button_previous:
-          'z-10 flex size-8 items-center justify-center rounded-control hover:bg-selected disabled:opacity-40',
+          'pointer-events-auto z-10 flex size-8 items-center justify-center rounded-control hover:bg-selected disabled:opacity-40',
         button_next:
-          'z-10 flex size-8 items-center justify-center rounded-control hover:bg-selected disabled:opacity-40',
+          'pointer-events-auto z-10 flex size-8 items-center justify-center rounded-control hover:bg-selected disabled:opacity-40',
         month_grid: 'w-full border-collapse text-sm',
         weekdays: 'flex',
         weekday: 'w-9 text-center text-xs font-normal text-muted-foreground',

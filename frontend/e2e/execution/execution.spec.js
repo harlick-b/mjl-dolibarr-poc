@@ -124,10 +124,10 @@ test('PTA-7A Agent submits the zero-spending path without payment controls', asy
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return route.fulfill({ json: empty })
-    if (new URL(route.request().url()).pathname.endsWith('/funding-requests'))
+    if (path.endsWith('/funding-requests/'))
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
@@ -261,15 +261,40 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
       closed = true
       return route.fulfill({ json: detail() })
     }
-    if (path.endsWith('/activities/activity-close/execution'))
+    if (path.endsWith('/activities/activity-close/execution/'))
       return route.fulfill({ json: detail() })
+    if (path.endsWith('/activities/activity-close/'))
+      return route.fulfill({
+        json: {
+          ...detail(),
+          placement_year: 2026,
+          allocation: '100000',
+          current_revision_id: detail().approved_revision_id,
+          approved: {
+            planned_start: '2026-10-01',
+            planned_end: '2026-10-30',
+          },
+          candidate: null,
+          amendment: null,
+          withdrawal: null,
+          transfer: null,
+          correction: null,
+          tasks: [],
+          agent_ids: ['agent'],
+          creator: {
+            id: 'agent',
+            email: 'actor@example.test',
+            full_name: 'Agent de test',
+          },
+        },
+      })
     if (
       path.endsWith('/execution/history/') ||
       path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests')
+      path.endsWith('/virement-requests/')
     )
       return route.fulfill({ json: empty })
-    if (new URL(route.request().url()).pathname.endsWith('/funding-requests'))
+    if (path.endsWith('/funding-requests/'))
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
@@ -287,26 +312,52 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
   expect(closureMutations).toBe(0)
   await page.context().setOffline(false)
   await page.reload()
-  await expect(
-    page.getByRole('button', { name: 'Clôturer l’activité' }),
-  ).toBeVisible()
+  await page.getByRole('link', { name: 'Finance' }).click()
+  const closureOpener = page.getByRole('button', {
+    name: 'Clôturer l’activité',
+  })
+  await expect(closureOpener).toBeVisible()
   await page.waitForTimeout(100)
   expect(closureMutations).toBe(0)
-  await page
+  await closureOpener.click()
+  let closureDialog = page.getByRole('dialog', {
+    name: 'Clôturer l’activité',
+  })
+  await expect(
+    closureDialog.getByText('Activité prête à clôturer'),
+  ).toBeVisible()
+  await expect(closureDialog.getByText(/100.*000 F CFA/)).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const closureBox = await closureDialog.boundingBox()
+  expect(closureBox).not.toBeNull()
+  expect(closureBox.x).toBeGreaterThanOrEqual(0)
+  expect(closureBox.x + closureBox.width).toBeLessThanOrEqual(390)
+  await page.keyboard.press('Escape')
+  await expect(closureDialog).toBeHidden()
+  await expect(closureOpener).toBeFocused()
+  await closureOpener.click()
+  closureDialog = page.getByRole('dialog', { name: 'Clôturer l’activité' })
+  await closureDialog
     .getByLabel(/Je confirme que l’Activité est entièrement réalisée/)
     .check()
-  await page.getByRole('button', { name: 'Clôturer l’activité' }).click()
-  await expect(
-    page.getByText('Activité clôturée', { exact: true }),
-  ).toBeVisible()
+  await closureDialog
+    .getByRole('button', { name: 'Confirmer la clôture' })
+    .click()
+  const completedClosure = page
+    .locator('section[data-administrative-state="complete"]')
+    .filter({ hasText: 'Clôture de l’activité' })
+  await expect(completedClosure).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Clôturer l’activité' }),
   ).toHaveCount(0)
   expect(closureMutations).toBe(1)
   role = 'AGENT_VERIFICATEUR'
   await page.reload()
+  await page.getByRole('link', { name: 'Finance' }).click()
   await expect(
-    page.getByText('Activité clôturée', { exact: true }),
+    page
+      .locator('section[data-administrative-state="complete"]')
+      .filter({ hasText: 'Clôture de l’activité' }),
   ).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Clôturer l’activité' }),
@@ -443,7 +494,7 @@ test('PTA-3A start, spending, completion and correction browser journey', async 
       } else completed = true
       return route.fulfill({ json: detail() })
     }
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return route.fulfill({ json: detail() })
     if (new URL(route.request().url()).pathname.endsWith('/funding-requests'))
       return route.fulfill({ json: emptyFunding })
@@ -950,7 +1001,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       })
     if (path.endsWith('/activities/activity-1/'))
       return route.fulfill({ json: planningActivity() })
-    if (path.endsWith('/virement-requests') && incoming.method() === 'POST') {
+    if (path.endsWith('/virement-requests/') && incoming.method() === 'POST') {
       if (virement?.state === 'returned')
         returnedVirement = structuredClone(virementResult())
       version += 1
@@ -972,7 +1023,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     }
     if (
       path.includes('/virement-requests/') &&
-      path.endsWith('/decisions') &&
+      path.endsWith('/decisions/') &&
       incoming.method() === 'POST'
     ) {
       const body = incoming.postDataJSON()
@@ -1110,7 +1161,8 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       virement &&
       path.endsWith(`/virement-requests/${virement.id}/reversement/history/`)
     ) {
-      const older = new URL(incoming.url()).searchParams.has('cursor')
+      const older =
+        new URL(incoming.url()).searchParams.get('cursor') === 'older'
       return route.fulfill({
         json: {
           object: 'list',
@@ -1129,7 +1181,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     }
     if (
       path.includes('/virement-requests/') &&
-      path.endsWith('/cancellation') &&
+      path.endsWith('/cancellation/') &&
       incoming.method() === 'POST'
     ) {
       version += 1
@@ -1139,17 +1191,17 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     }
     if (
       virement &&
-      path.endsWith(`/virement-requests/${virement.id}`) &&
+      path.endsWith(`/virement-requests/${virement.id}/`) &&
       incoming.method() === 'GET'
     )
       return route.fulfill({ json: virementResult() })
     if (
       returnedVirement &&
-      path.endsWith(`/virement-requests/${returnedVirement.id}`) &&
+      path.endsWith(`/virement-requests/${returnedVirement.id}/`) &&
       incoming.method() === 'GET'
     )
       return route.fulfill({ json: returnedVirement })
-    if (path.endsWith('/virement-requests')) {
+    if (path.endsWith('/virement-requests/')) {
       const historical = new URL(incoming.url()).searchParams.has('cursor')
       return route.fulfill({
         json: {
@@ -1192,7 +1244,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       }
       return route.fulfill({ status: 201, json: financial() })
     }
-    if (path.endsWith('/decisions') && incoming.method() === 'POST') {
+    if (path.endsWith('/decisions/') && incoming.method() === 'POST') {
       const body = incoming.postDataJSON()
       version += 1
       if (body.decision === 'prevalidate') {
@@ -1222,7 +1274,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       }
       return route.fulfill({ status: 201, json: financial() })
     }
-    if (path.endsWith('/cancellation') && incoming.method() === 'POST') {
+    if (path.endsWith('/cancellation/') && incoming.method() === 'POST') {
       const body = incoming.postDataJSON()
       version += 1
       request.state = 'cancelled'
@@ -1255,7 +1307,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
           previous: null,
         },
       })
-    if (path.endsWith('/activities/activity-1/execution'))
+    if (path.endsWith('/activities/activity-1/execution/'))
       return route.fulfill({
         json: {
           id: 'activity-1',
@@ -1332,7 +1384,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
           ],
         },
       })
-    if (new URL(route.request().url()).pathname.endsWith('/funding-requests'))
+    if (path.endsWith('/funding-requests/'))
       return route.fulfill({ json: emptyFunding })
     if (
       new URL(route.request().url()).pathname.endsWith(
@@ -1499,10 +1551,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       name: /Date effective du virement : Choisir une date/,
     })
     .click()
-  await externalTransferDialog
-    .getByRole('grid')
-    .getByRole('button', { name: /mercredi 28 octobre 2026/i })
-    .click()
+  await externalTransferDialog.locator('input[type="date"]').fill('2026-10-28')
   await externalTransferDialog
     .getByLabel('Référence ou commentaire')
     .fill('BANQUE-001')
@@ -1531,10 +1580,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
       name: /Date effective du virement : 28 octobre 2026/,
     })
     .click()
-  await externalTransferDialog
-    .getByRole('grid')
-    .getByRole('button', { name: /mardi 27 octobre 2026/i })
-    .click()
+  await externalTransferDialog.locator('input[type="date"]').fill('2026-10-27')
   await externalTransferDialog
     .getByLabel('Référence ou commentaire')
     .fill('BANQUE-002')
@@ -1573,20 +1619,36 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
   await expect(
     reversementSection.getByText(/reversement requis/).first(),
   ).toBeVisible()
-  await reversementSection
-    .getByRole('button', { name: 'Enregistrer le reversement' })
-    .click()
-  const reversementDialog = page.getByRole('dialog', {
-    name: /reversement/i,
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const reversementOpener = reversementSection.getByRole('button', {
+    name: 'Enregistrer le reversement',
   })
+  await reversementOpener.click()
+  let reversementDialog = page.getByRole('dialog', {
+    name: 'Confirmer le reversement effectué',
+  })
+  await expect(reversementDialog.getByText('Former les équipes')).toBeVisible()
   await expect(
     reversementDialog.getByText('20 000 F CFA', { exact: true }).first(),
   ).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const reversementBox = await reversementDialog.boundingBox()
+  expect(reversementBox).not.toBeNull()
+  expect(reversementBox.x).toBeGreaterThanOrEqual(0)
+  expect(reversementBox.x + reversementBox.width).toBeLessThanOrEqual(390)
+  await page.keyboard.press('Escape')
+  await expect(reversementDialog).toBeHidden()
+  await expect(reversementOpener).toBeFocused()
+  await reversementOpener.click()
   await reversementDialog
     .getByRole('button', {
       name: /Date effective du reversement : Choisir une date/,
     })
     .click()
+  await reversementDialog
+    .getByRole('combobox', { name: 'Choisir le mois' })
+    .click()
+  await reversementDialog.getByRole('option', { name: 'octobre' }).click()
   await reversementDialog
     .getByRole('grid')
     .getByRole('button', { name: /mercredi 28 octobre 2026/i })
@@ -1598,11 +1660,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
   await reversementDialog
     .getByRole('button', { name: 'Enregistrer le reversement' })
     .click()
-  await expect(
-    reversementSection
-      .getByRole('definition')
-      .filter({ hasText: 'REVERSEMENT-001' }),
-  ).toBeVisible()
+  await expect(reversementDialog).toBeHidden()
   await expect(
     virementSection.getByRole('button', { name: 'Modifier le virement' }),
   ).toHaveCount(0)
@@ -1610,6 +1668,14 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
   await reversementSection
     .getByRole('button', { name: 'Modifier le reversement' })
     .click()
+  reversementDialog = page.getByRole('dialog', {
+    name: 'Modifier le reversement effectué',
+  })
+  await expect(
+    reversementDialog
+      .getByRole('definition')
+      .filter({ hasText: 'REVERSEMENT-001' }),
+  ).toBeVisible()
   await reversementDialog
     .getByRole('button', {
       name: /Date effective du reversement : 28 octobre 2026/,
@@ -1629,6 +1695,13 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
   await reversementDialog
     .getByRole('button', { name: 'Corriger le reversement' })
     .click()
+  await expect(reversementDialog).toBeHidden()
+  await reversementSection
+    .getByRole('button', { name: 'Modifier le reversement' })
+    .click()
+  reversementDialog = page.getByRole('dialog', {
+    name: 'Modifier le reversement effectué',
+  })
   await expect(
     reversementDialog
       .getByRole('definition')
@@ -1659,6 +1732,13 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
     .getByRole('button', { name: 'Précédent' })
     .click()
   await expect(page).toHaveURL(activityUrl)
+  await reversementSection
+    .getByRole('button', { name: 'Modifier le reversement' })
+    .click()
+  reversementDialog = page.getByRole('dialog', {
+    name: 'Modifier le reversement effectué',
+  })
+  await reversementDialog.getByText('Historique des reversements (2)').click()
   await expect(
     reversementDialog
       .getByRole('listitem')

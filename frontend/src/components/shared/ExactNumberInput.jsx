@@ -5,6 +5,8 @@ function format(value, scale) {
   if (!value) return ''
   const [whole, fraction] = value.split('.')
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
+  if (!scale && fraction && /[1-9]/.test(fraction))
+    return `${grouped},${fraction}`
   return scale && fraction !== undefined ? `${grouped},${fraction}` : grouped
 }
 

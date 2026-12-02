@@ -9,22 +9,29 @@ PERCENT_TOTAL = 10_000
 
 
 def percentage(
-    value: object, *, required: bool, allow_zero: bool = False
+    value: object,
+    *,
+    required: bool,
+    allow_zero: bool = False,
+    integer_only: bool = False,
 ) -> int | None:
     if value in (None, ""):
         if required:
             raise AuthError(422, "task_weights_incomplete")
         return None
     text = str(value)
-    whole, separator, fraction = text.partition(".")
+    whole_text, separator, fraction = text.partition(".")
     if (
-        not whole.isascii()
-        or not whole.isdecimal()
+        not whole_text.isascii()
+        or not whole_text.isdecimal()
         or (separator and (not fraction.isascii() or not fraction.isdecimal()))
         or len(fraction) > 2
+        or (
+            integer_only and bool(separator) and any(digit != "0" for digit in fraction)
+        )
     ):
         raise AuthError(422, "input_invalid")
-    basis_points = int(whole) * 100 + int(fraction.ljust(2, "0") or "0")
+    basis_points = int(whole_text) * 100 + int(fraction.ljust(2, "0") or "0")
     if basis_points > PERCENT_TOTAL or (
         required and basis_points == 0 and not allow_zero
     ):
@@ -66,11 +73,15 @@ def _text(row: dict[str, Any], key: str, maximum: int, *, required: bool) -> str
 
 
 def _amount(value: object) -> int:
-    text = str(value or "")
-    if not text.isascii() or not text.isdecimal() or text.startswith("0"):
+    text = str(value if value is not None else "")
+    if (
+        not text.isascii()
+        or not text.isdecimal()
+        or (len(text) > 1 and text.startswith("0"))
+    ):
         raise AuthError(422, "input_invalid")
     amount = int(text)
-    if amount <= 0 or amount > MAX_XOF:
+    if amount > MAX_XOF:
         raise AuthError(422, "input_invalid")
     return amount
 
@@ -101,6 +112,7 @@ def normalize_tasks(
     activity_start: date | None,
     activity_end: date | None,
     submitting: bool,
+    integer_weights: bool = True,
 ) -> list[dict[str, Any]]:
     if not isinstance(rows, list) or len(rows) > 100 or (submitting and not rows):
         raise AuthError(422, "input_invalid")
@@ -133,7 +145,11 @@ def normalize_tasks(
             raise AuthError(422, "task_dates_outside_activity")
         if end and activity_end and end > activity_end:
             raise AuthError(422, "task_dates_outside_activity")
-        weight = percentage(raw.get("weight"), required=submitting)
+        weight = percentage(
+            raw.get("weight"),
+            required=submitting,
+            integer_only=integer_weights,
+        )
         task_weight_total += weight or 0
         subtasks_raw = raw.get("subtasks", [])
         if not isinstance(subtasks_raw, list) or len(subtasks_raw) > 100:
@@ -159,7 +175,11 @@ def normalize_tasks(
                 raise AuthError(422, "subtask_dates_outside_task")
             if child_end and end and child_end > end:
                 raise AuthError(422, "subtask_dates_outside_task")
-            child_weight = percentage(child.get("weight"), required=submitting)
+            child_weight = percentage(
+                child.get("weight"),
+                required=submitting,
+                integer_only=integer_weights,
+            )
             child_amount = _amount(child.get("allocation"))
             subtask_weight_total += child_weight or 0
             subtask_amount_total += child_amount

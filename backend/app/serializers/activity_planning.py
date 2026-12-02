@@ -14,7 +14,7 @@ class SubtaskInput(Input):
     id: str | None = Field(default=None, max_length=36)
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
-    allocation: str = Field(min_length=1, max_length=19, pattern=r"^[1-9][0-9]*$")
+    allocation: str = Field(min_length=1, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$")
     weight: str | None = Field(default=None, max_length=6)
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -25,7 +25,7 @@ class TaskInput(Input):
     type_id: str | None = Field(default=None, max_length=36)
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
-    allocation: str = Field(min_length=1, max_length=19, pattern=r"^[1-9][0-9]*$")
+    allocation: str = Field(min_length=1, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$")
     weight: str | None = Field(default=None, max_length=6)
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -43,7 +43,7 @@ class PlanningInput(Input):
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     allocation: str | None = Field(
-        default=None, max_length=19, pattern=r"^[1-9][0-9]*$"
+        default=None, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$"
     )
     tasks: list[TaskInput] = Field(default_factory=list, max_length=100)
 

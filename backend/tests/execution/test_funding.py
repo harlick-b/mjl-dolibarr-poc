@@ -298,7 +298,7 @@ def test_mistaken_shortfall_correction_within_budget_releases_finance(planning):
         "expected_version": current["version"],
         "expected_approved_revision_id": current["approved_revision_id"],
         "actual_spent": "195000",
-        "progress": "100.00",
+        "progress": "100",
         "execution_completed": True,
         "execution_observation": "Montant réel rectifié.",
         "correction_reason": "Erreur de saisie.",
@@ -334,7 +334,7 @@ def test_genuine_shortfall_correction_stays_blocked_until_funded(planning):
             "expected_version": current["version"],
             "expected_approved_revision_id": current["approved_revision_id"],
             "actual_spent": "205000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Montant réel rectifié.",
             "correction_reason": "Erreur de saisie.",
@@ -507,6 +507,7 @@ def test_funding_approval_serializes_against_other_work(planning, other):
                     **body,
                     "action": "record",
                     "actual_spent": None,
+                    "progress": "0",
                     "execution_completed": False,
                     "execution_observation": "Progression initiale enregistrée.",
                 },
@@ -514,7 +515,7 @@ def test_funding_approval_serializes_against_other_work(planning, other):
         return post(
             planning["agent"],
             f"/api/v1/activities/{activity['id']}/disbursement-requests/",
-            body,
+            {**body, "amount": "100000"},
         )
 
     won, lost = ordered_advisory_race(

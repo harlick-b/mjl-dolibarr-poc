@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
 import { appTitle } from '@/data/Branding'
-import { formatDate, formatXof } from '@/helpers/format'
+import { formatDate, formatPhysicalProgress, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/PartnerPortalView'
 import { strings as common } from '@/locales/fr/common'
 import useAPI from '@/hooks/useAPI'
@@ -880,7 +880,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   <dd>
                     {detail.data.progress == null
                       ? strings.unavailable
-                      : `${detail.data.progress} %`}
+                      : formatPhysicalProgress(detail.data.progress)}
                   </dd>
                 </div>
               </dl>
@@ -900,7 +900,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
                             .map((subtask) =>
                               subtask.progress == null
                                 ? subtask.name
-                                : `${subtask.name} (${subtask.progress} %)`,
+                                : `${subtask.name} (${formatPhysicalProgress(subtask.progress)})`,
                             )
                             .join(' · ')}
                         </small>
@@ -912,7 +912,8 @@ export function PartnerPortalView({ screen = 'projects' }) {
                         : strings.formatString(strings.spentAmount, {
                             amount: formatXof(task.final_spending),
                           })}
-                      {task.progress != null && ` · ${task.progress} %`}
+                      {task.progress != null &&
+                        ` · ${formatPhysicalProgress(task.progress)}`}
                     </span>
                   </li>
                 ))}

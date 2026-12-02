@@ -25,6 +25,7 @@ from tests.planning.test_planning import (  # noqa: F401
     put,
     references,
 )
+from tests.planning.test_transfers import shifted_transfer_tasks
 
 
 def execution_path(activity, operation):
@@ -256,6 +257,7 @@ def test_empty_first_operation_submission_does_not_record_a_start(planning):
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "",
         },
@@ -274,6 +276,7 @@ def test_execution_is_role_date_revision_and_workflow_guarded(planning):
     body = {
         "action": "record",
         "actual_spent": None,
+        "progress": "0",
         "execution_completed": False,
         "execution_observation": "Progression initiale enregistrée.",
         "expected_version": activity["version"],
@@ -332,6 +335,7 @@ def test_execution_is_role_date_revision_and_workflow_guarded(planning):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": after_end["version"],
@@ -496,6 +500,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
     body = {
         "action": "record",
         "actual_spent": None,
+        "progress": "0",
         "execution_completed": False,
         "execution_observation": "Progression initiale enregistrée.",
         "expected_version": activity["version"],
@@ -517,7 +522,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
         == 403
     )
     _partner, operation_type, project = references(planning)
-    year = datetime.now(ZoneInfo("Africa/Porto-Novo")).year
+    year = 2027  # references() creates this PTA explicitly.
     unapproved = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/{year}/activities/",
@@ -563,6 +568,12 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
         == 401
     )
 
+    # Separate the synthetic authentication burst from the next workflow case.
+    previous_clock = planning["auth"].clock
+    planning["auth"].clock = lambda: (
+        (previous_clock() if previous_clock else datetime.now(UTC))
+        + timedelta(seconds=61)
+    )
     withdrawn = approved_execution_activity(planning, assigned_agents=("agent",))
     request = post(
         planning["agent"],
@@ -635,6 +646,7 @@ def test_zero_overspend_and_optional_observation_rules(planning):
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "0",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "",
         },
@@ -650,6 +662,7 @@ def test_zero_overspend_and_optional_observation_rules(planning):
             "expected_version": zero.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "9223372036854775808",
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "",
         },
@@ -663,6 +676,7 @@ def test_zero_overspend_and_optional_observation_rules(planning):
             "expected_version": zero.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "350000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Dépassement justifié.",
         },
@@ -682,6 +696,7 @@ def test_blank_initial_reason_and_bounded_unicode_observation_are_accepted(plann
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "100000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "🙂" * 4000,
             "correction_reason": "   ",
@@ -699,6 +714,7 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -724,6 +740,9 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
             "reason": "Transfert impossible après démarrage.",
             "planned_start": f"{int(activity['placement_year']) + 1}-01-01",
             "planned_end": f"{int(activity['placement_year']) + 1}-06-30",
+            "tasks": shifted_transfer_tasks(
+                activity, f"{int(activity['placement_year']) + 1}-01-01"
+            ),
         },
     )
     assert transfer.status_code == 409
@@ -761,7 +780,7 @@ def test_amendment_draft_allows_execution_and_submission_pauses(planning):
         {
             "action": "record",
             "actual_spent": None,
-            "progress": "25.00",
+            "progress": "25",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -799,7 +818,7 @@ def test_amendment_draft_allows_execution_and_submission_pauses(planning):
             "expected_version": amended["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "100000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Terminé.",
             "correction_reason": "Progression finalisée pendant la préparation.",
@@ -839,6 +858,7 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "110000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Dépassement initial justifié.",
         },
@@ -852,6 +872,11 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
             "allocation": "120000"
             if row["id"] == operation["id"]
             else row["allocation"],
+            "weight": row["weight"],
+            "planned_start": tomorrow.isoformat()
+            if future_start
+            else row["planned_start"],
+            "planned_end": row["planned_end"],
         }
         for row in opened["tasks"]
     ]
@@ -940,6 +965,7 @@ def test_execution_audit_failure_rolls_back_operation_and_activity(
             {
                 "action": "record",
                 "actual_spent": None,
+                "progress": "0",
                 "execution_completed": False,
                 "execution_observation": "Progression initiale enregistrée.",
                 "expected_version": activity["version"],
@@ -999,6 +1025,7 @@ def test_execution_constraint_or_commit_failure_rolls_back(
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1025,6 +1052,7 @@ def test_first_submission_and_amendment_race_serializes_without_lost_state(plann
     record_body = {
         "action": "record",
         "actual_spent": None,
+        "progress": "0",
         "execution_completed": False,
         "execution_observation": "Progression initiale enregistrée.",
         "expected_version": activity["version"],
@@ -1079,10 +1107,11 @@ def test_first_submission_and_amendment_race_serializes_without_lost_state(plann
     )
     assert opened.status_code == 201
     assert blocked_start.status_code == 409
+    assert blocked_start.json()["code"] == "activity_stale"
     paused = (
         planning["agent"].get(f"/api/v1/activities/{activity2['id']}/execution").json()
     )
-    assert paused["execution_paused"] is True
+    assert paused["execution_paused"] is False
     assert paused["tasks"][0]["execution_started_at"] is None
 
 
@@ -1099,6 +1128,7 @@ def test_first_submission_and_lifecycle_request_serialize(planning, kind, first)
             {
                 "action": "record",
                 "actual_spent": None,
+                "progress": "0",
                 "execution_completed": False,
                 "execution_observation": "Progression initiale enregistrée.",
                 "expected_version": activity["version"],
@@ -1117,6 +1147,7 @@ def test_first_submission_and_lifecycle_request_serialize(planning, kind, first)
             body.update(
                 planned_start=f"{target_year}-02-01",
                 planned_end=f"{target_year}-08-31",
+                tasks=shifted_transfer_tasks(activity, f"{target_year}-02-01"),
             )
         return post(
             planning["agent2"],
@@ -1153,6 +1184,7 @@ def test_concurrent_execution_edits_reject_stale_second_write(planning):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1169,6 +1201,7 @@ def test_concurrent_execution_edits_reject_stale_second_write(planning):
                 "expected_version": started["version"],
                 "expected_approved_revision_id": activity["approved_revision_id"],
                 "actual_spent": amount,
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Résultat concurrent justifié.",
                 "correction_reason": "Résultat final saisi après la progression.",
@@ -1394,6 +1427,7 @@ def test_execution_evidence_refuses_destructive_downgrade(planning, auth_env):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1487,6 +1521,7 @@ def test_database_rejects_reset_removal_and_deletion_of_started_operation(planni
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1527,6 +1562,7 @@ def test_execution_and_actor_deactivation_serialize(planning, first):
             {
                 "action": "record",
                 "actual_spent": None,
+                "progress": "0",
                 "execution_completed": False,
                 "execution_observation": "Progression initiale enregistrée.",
                 "expected_version": activity["version"],

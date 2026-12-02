@@ -136,11 +136,16 @@ def record_task_execution(
         assert body.execution_observation is not None
         weighted_task = approved_fact.get("weight") is not None
         manual_progress = percentage(
-            body.progress, required=weighted_task, allow_zero=True
+            body.progress,
+            required=weighted_task,
+            allow_zero=True,
+            integer_only=True,
         )
         completed = (
             manual_progress == 10000 if weighted_task else body.execution_completed
         )
+        if weighted_task and body.execution_completed != completed:
+            raise AuthError(422, "execution_progress_inconsistent")
         current_progress = manual_task_progress(
             operation.manual_progress_basis_points,
             completed=operation.execution_completed,
@@ -287,23 +292,36 @@ def record_subtask_execution(
         if {row.id for row in children} != set(approved_children):
             raise AuthError(409, "execution_ineligible")
         child = next(row for row in children if row.id == subtask_id)
+        assert body.execution_completed is not None
+        assert body.execution_observation is not None
+        manual_progress = percentage(
+            body.progress, required=True, allow_zero=True, integer_only=True
+        )
+        assert manual_progress is not None
+        completed = manual_progress == 10000
+        if body.execution_completed != completed:
+            raise AuthError(422, "execution_progress_inconsistent")
+        current_progress = manual_task_progress(
+            child.manual_progress_basis_points,
+            completed=child.execution_completed,
+            weighted=True,
+        )
+        assert current_progress is not None
         if reason == "funding_required" and not (
             body.correction_reason
             and child.actual_spent is not None
             and body.actual_spent is not None
             and int(body.actual_spent) <= child.actual_spent
-            and (not body.execution_completed or child.execution_completed)
+            and manual_progress <= current_progress
         ):
             raise AuthError(409, reason)
-        assert body.execution_completed is not None
-        assert body.execution_observation is not None
         before = execution_facts(child)
         now = auth.now(db)
         had_existing_execution = child.execution_started_at is not None
         if child.execution_started_at is None:
             if (
                 body.actual_spent is None
-                and not body.execution_completed
+                and manual_progress == 0
                 and not body.execution_observation.strip()
             ):
                 raise AuthError(422, "execution_progress_required")
@@ -318,14 +336,16 @@ def record_subtask_execution(
         changed_existing = had_existing_execution and (
             actual != child.actual_spent
             or body.execution_observation != child.execution_observation
-            or body.execution_completed != child.execution_completed
+            or completed != child.execution_completed
+            or manual_progress != child.manual_progress_basis_points
         )
         if changed_existing and not body.correction_reason:
             raise AuthError(422, "correction_reason_required")
         if body.correction_reason and not changed_existing:
             raise AuthError(422, "correction_reason_unexpected")
         child.actual_spent = actual
-        child.execution_completed = body.execution_completed
+        child.execution_completed = completed
+        child.manual_progress_basis_points = manual_progress
         child.execution_observation = body.execution_observation
         if before == execution_facts(child):
             raise AuthError(409, "execution_unchanged")

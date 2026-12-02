@@ -4,7 +4,7 @@ import { Panel } from '@/components/shared/layout'
 import { Pagination } from '@/components/shared/Pagination'
 import { Button } from '@/components/ui/button'
 import { activityLocation } from '@/helpers/activity-navigation'
-import { formatExactPercentage, formatXof } from '@/helpers/format'
+import { formatPhysicalProgress, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/ExecutionView'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -282,7 +282,7 @@ export function ExecutionDetail({
                 <dd className="mt-1 text-lg font-semibold text-navy">
                   {detail.progress === null
                     ? '—'
-                    : formatExactPercentage(detail.progress)}
+                    : formatPhysicalProgress(detail.progress)}
                 </dd>
               </div>
               <div>
@@ -788,14 +788,17 @@ export function ExecutionDetail({
             <AdministrativeStep
               key={`closure:${Boolean(detail.closure)}:${detail.allowed_actions?.includes('close')}`}
               title={strings.activityClosure}
+              modalLabel={strings.closeActivity}
               description={
-                detail.closure
-                  ? strings.closureConfirmation
-                  : detail.works_completed && detail.closure_blockers?.length
-                    ? closureBlockerLabel(detail.closure_blockers[0])
-                    : detail.works_completed
-                      ? strings.closureConfirmation
-                      : strings.finishRealization
+                detail.reversement_status === 'required'
+                  ? strings.closureWithReversementPending
+                  : detail.closure
+                    ? strings.closureConfirmation
+                    : detail.works_completed && detail.closure_blockers?.length
+                      ? closureBlockerLabel(detail.closure_blockers[0])
+                      : detail.works_completed
+                        ? strings.closureConfirmation
+                        : strings.finishRealization
               }
               completed={Boolean(detail.closure)}
               actionLabel={

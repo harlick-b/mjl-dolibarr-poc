@@ -158,7 +158,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0043_zero_spending_cancellation"]:
+        if revisions != ["0046_merge_activity_workflows"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "ownership_context_singleton",
@@ -184,8 +184,10 @@ class AuthService:
             "operation_progress_allowed",
             "operation_dates_ordered",
             "operation_activity_identity",
-            "subtask_allocation_positive",
+            "subtask_allocation_nonnegative",
             "subtask_weight_allowed",
+            "subtask_progress_allowed",
+            "subtask_progress_completion_consistent",
             "subtask_dates_ordered",
             "subtask_actual_spent_nonnegative",
             "subtask_execution_started_before_facts",
@@ -326,7 +328,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "ed030055428f6486d193e28ac97212debb199e65cedfa106d7cb7efd799a1f40"
+            "dc5a5041b1ded978b153d96a321f5b88e71e222411120c0430aacb2dde747101"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:

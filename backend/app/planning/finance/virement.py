@@ -14,7 +14,12 @@ from app.planning.core.models import (
     VirementDecision,
     VirementRequest,
 )
-from app.planning.core.service import CONTEXT, get_activity, is_assigned_agent
+from app.planning.core.service import (
+    CONTEXT,
+    can_manage_reversement,
+    get_activity,
+    is_assigned_agent,
+)
 from app.planning.finance import actor_display_names
 from app.planning.finance.disbursement import verified_financial_basis
 from app.planning.finance.request_attachments import attachment_output
@@ -154,11 +159,16 @@ def snapshot_spending(source: DisbursementRequest) -> int:
 
 
 def verified_source(
-    db: Session, item: Activity, request_id: str, *, lock: bool = False
+    db: Session,
+    item: Activity,
+    request_id: str,
+    *,
+    lock: bool = False,
+    allow_closed: bool = False,
 ) -> DisbursementRequest:
     project = db.get(Project, item.request_project_id, with_for_update=lock)
     reason = pause_reason(db, item, project)
-    if reason:
+    if reason and not (allow_closed and item.state == "closed"):
         raise AuthError(409, reason)
     source = source_request(db, item.id, request_id, lock=lock)
     if source.state != "approved":
@@ -298,6 +308,7 @@ def outputs(
     can_work = role == "AGENT_SAISIE" and (
         is_assigned_agent(db, activity_id, actor_id) if assigned is None else assigned
     )
+    can_reversement = can_manage_reversement(db, item, role, actor_id)
     settlement_ready: bool | None = None
     result: list[dict[str, Any]] = []
     for financial in financials:
@@ -333,7 +344,11 @@ def outputs(
             if required < 0:
                 raise AuthError(409, "financial_insufficiency_unresolved")
             reversement_actions = ["read"]
-            if can_work and required > 0 and settlement_allowed:
+            if (
+                can_reversement
+                and required > 0
+                and (settlement_allowed or item.state == "closed")
+            ):
                 if settlement_ready is None:
                     settlement_ready = settlement_ready_for_reversement(db, item)
                 if settlement_ready:

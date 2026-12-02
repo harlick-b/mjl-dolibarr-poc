@@ -385,3 +385,92 @@ test('Activity realization and finance follow the approved detail composition', 
     page.getByText('Le suivi de réalisation est temporairement indisponible.'),
   ).toBeVisible()
 })
+
+test('partial Subtask progress survives save and reload', async ({ page }) => {
+  let current = structuredClone(execution)
+  current.version = 6
+  current.tasks[1].subtasks[1] = {
+    ...current.tasks[1].subtasks[1],
+    progress: '0.00',
+    allowed_actions: ['record'],
+  }
+  current.tasks[1].subtasks[0] = {
+    ...current.tasks[1].subtasks[0],
+    progress: '0.00',
+  }
+  const writes = []
+  await page.route('**/api/v1/**', (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/api/v1/auth/session')
+      return route.fulfill({
+        json: {
+          state: 'verified',
+          csrf: 'csrf',
+          user: {
+            id: 'agent',
+            full_name: 'Aïcha HOUNKPATIN',
+            email: 'aicha@example.test',
+            role: 'AGENT_SAISIE',
+          },
+          expires_at: new Date(Date.now() + 60000).toISOString(),
+        },
+      })
+    if (
+      path ===
+        '/api/v1/activities/activity-1/tasks/task-2/subtasks/subtask-2/execution/' &&
+      request.method() === 'PATCH'
+    ) {
+      const body = request.postDataJSON()
+      writes.push(body)
+      current = structuredClone(current)
+      current.version += 1
+      current.tasks[1].subtasks[1] = {
+        ...current.tasks[1].subtasks[1],
+        progress: `${Number(body.progress).toFixed(2)}`,
+        execution_started_at: '2026-12-02T09:00:00Z',
+        execution_completed: body.execution_completed,
+        actual_spent: body.actual_spent,
+        execution_observation: body.execution_observation,
+      }
+      return route.fulfill({ json: current })
+    }
+    if (path === '/api/v1/activities/activity-1/execution/')
+      return route.fulfill({ json: current })
+    if (path === '/api/v1/activities/activity-1/')
+      return route.fulfill({ json: { ...activity, tasks: current.tasks } })
+    return route.fulfill({ json: empty })
+  })
+
+  await page.goto('/execution/activities/activity-1#realization')
+  await page.getByRole('button', { name: 'Développer' }).click()
+  await page
+    .getByRole('button', { name: 'Renseigner Compte rendu des missions' })
+    .click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Compte rendu des missions',
+  })
+  const progress = dialog.getByLabel('Avancement physique (%)')
+  await expect(progress).toHaveAttribute('step', '1')
+  await progress.fill('25')
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('25 %', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Développer' }).click()
+  await page
+    .getByRole('button', { name: 'Modifier Compte rendu des missions' })
+    .click()
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Compte rendu des missions' })
+      .getByLabel('Avancement physique (%)'),
+  ).toHaveValue('25')
+  expect(writes).toEqual([
+    expect.objectContaining({
+      progress: '25',
+      execution_completed: false,
+      actual_spent: null,
+    }),
+  ])
+})

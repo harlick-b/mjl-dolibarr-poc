@@ -1,5 +1,5 @@
 import { strings as executionStrings } from '@/locales/fr/ExecutionView'
-import { formatExactPercentage } from '@/helpers/format'
+import { formatPhysicalProgress } from '@/helpers/format'
 
 export function physicalExecutionLabel(execution) {
   if (!execution) return '—'
@@ -19,5 +19,5 @@ export function physicalExecutionLabel(execution) {
     Number(execution.progress) === 0
   )
     return state
-  return formatExactPercentage(execution.progress)
+  return formatPhysicalProgress(execution.progress)
 }

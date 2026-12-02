@@ -1,5 +1,7 @@
 export function executionAdministrativeStatus(row) {
   const blockers = row.closure_blockers || []
+  if (row.closure && row.reversement_status === 'required')
+    return { code: 'closedReversement', variant: 'warning' }
   if (row.closure) return { code: 'closed', variant: 'success' }
   if (
     row.pause_reason === 'funding_required' ||
@@ -22,7 +24,10 @@ export function executionAdministrativeStatus(row) {
     blockers.includes('virement_confirmation_required')
   )
     return { code: 'virement', variant: 'warning' }
-  if (blockers.includes('reversement_not_settled'))
+  if (
+    row.reversement_status === 'required' ||
+    blockers.includes('reversement_not_settled')
+  )
     return { code: 'reversement', variant: 'warning' }
   if (blockers.length) return { code: 'administrative', variant: 'warning' }
   return { code: 'ready', variant: 'success' }

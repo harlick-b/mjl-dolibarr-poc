@@ -364,7 +364,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
                 "expected_version": detail["version"],
                 "expected_approved_revision_id": detail["approved_revision_id"],
                 "actual_spent": operation["approved_allocation"],
-                "progress": "100.00",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Terminé",
             },

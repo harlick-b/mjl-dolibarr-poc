@@ -1,5 +1,6 @@
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -15,12 +16,18 @@ import {
   detail,
 } from './execution.test-support'
 
-test('Agent records the exact reversement and preserves reasoned corrections', async () => {
+test('closure Agent records the exact reversement and corrections after closure', async () => {
   const user = userEvent.setup()
   const requestId = '44444444-4444-4444-8444-444444444444'
   const execution = detail({ started: true, completed: true })
   execution.approved_allocation = '300000'
   execution.spending_total = '200000'
+  execution.reversement_status = 'required'
+  execution.closure = {
+    closed_by_id: 'agent',
+    closed_by_name: 'Yoann Agent',
+    closed_at: '2026-10-28T09:00:00Z',
+  }
   execution.virement_context = {
     disbursement_request_id: '33333333-3333-4333-8333-333333333333',
     amount: '200000',
@@ -206,6 +213,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
         reversement: {
           ...virement.reversement,
           current_declaration: corrected,
+          allowed_actions: ['read'],
         },
       }
       execution.version = 10
@@ -255,13 +263,20 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
     await openAdministrativeDrawer(
       user,
       'Enregistrer le reversement',
-      'Reversement des fonds non utilisés',
+      'Confirmer le reversement effectué',
     ),
   )
-  const title = await reversementDialog.findByRole('heading', {
-    name: 'Reversement au Partenaire',
-  })
-  const panel = within(title.closest('section'))
+  expect(
+    reversementDialog.getByText('Former les équipes', { exact: true }),
+  ).toBeVisible()
+  expect(
+    reversementDialog.getByText(
+      'Déclaration d’un reversement effectué hors de SIGRE.',
+    ),
+  ).toBeVisible()
+  const panel = within(
+    reversementDialog.getByText('Montant à reverser').parentElement,
+  )
   expect(
     within(panel.getByText('Montant à reverser').parentElement).getByText(
       '100 000 F CFA',
@@ -269,7 +284,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
     ),
   ).toBeVisible()
   const dialog = reversementDialog
-  expect(dialog.getAllByText('100 000 F CFA', { exact: true })).toHaveLength(2)
+  expect(dialog.getAllByText('100 000 F CFA', { exact: true })).toHaveLength(1)
   expect(dialog.getByText(/montant dépensé/i)).toHaveTextContent(
     '200 000 F CFA',
   )
@@ -279,10 +294,11 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
       name: /Date effective du reversement : Choisir une date/,
     }),
   )
-  await user.click(
-    within(dialog.getByRole('grid')).getByRole('button', {
-      name: /mercredi 28 octobre 2026/i,
+  fireEvent.change(
+    dialog.getByLabelText('Date effective du reversement', {
+      selector: 'input',
     }),
+    { target: { value: '2026-10-28' } },
   )
   await user.type(
     dialog.getByLabelText(/Référence ou commentaire du reversement/),
@@ -309,7 +325,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   )
   expect(
     screen.getByRole('dialog', {
-      name: 'Reversement des fonds non utilisés',
+      name: 'Confirmer le reversement effectué',
     }),
   ).toBeVisible()
   expect(
@@ -341,7 +357,13 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   )
   expect(fetch).toHaveBeenCalledWith(
     '/api/v1/activities/activity-1/documents/',
-    expect.objectContaining({ method: 'POST', body: evidence }),
+    expect.objectContaining({
+      method: 'POST',
+      body: evidence,
+      headers: expect.objectContaining({
+        'X-Document-Purpose': 'reversement',
+      }),
+    }),
   )
   expect(
     await screen.findByText(
@@ -376,7 +398,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', {
-        name: 'Reversement des fonds non utilisés',
+        name: 'Confirmer le reversement effectué',
       }),
     ).not.toBeInTheDocument(),
   )
@@ -385,7 +407,7 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   )
   const correctionDialog = within(
     screen.getByRole('dialog', {
-      name: 'Reversement des fonds non utilisés',
+      name: 'Modifier le reversement effectué',
     }),
   )
   await user.click(
@@ -393,10 +415,11 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
       name: /Date effective du reversement : 28 octobre 2026/,
     }),
   )
-  await user.click(
-    within(correctionDialog.getByRole('grid')).getByRole('button', {
-      name: /jeudi 29 octobre 2026/i,
+  fireEvent.change(
+    correctionDialog.getByLabelText('Date effective du reversement', {
+      selector: 'input',
     }),
+    { target: { value: '2026-10-29' } },
   )
   await user.type(
     correctionDialog.getByLabelText('Motif de la correction du reversement *'),
@@ -427,17 +450,20 @@ test('Agent records the exact reversement and preserves reasoned corrections', a
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', {
-        name: 'Reversement des fonds non utilisés',
+        name: 'Modifier le reversement effectué',
       }),
     ).not.toBeInTheDocument(),
   )
   const historyDialog = within(
     await openAdministrativeDrawer(
       user,
-      'Modifier le reversement',
-      'Reversement des fonds non utilisés',
+      'Consulter le reversement',
+      'Consulter le reversement',
     ),
   )
+  expect(
+    historyDialog.queryByRole('button', { name: 'Corriger le reversement' }),
+  ).not.toBeInTheDocument()
   await user.click(
     await historyDialog.findByText('Historique des reversements (2)'),
   )
@@ -575,7 +601,7 @@ test('a related virement uses the Activity reversement owner for history and cor
     await openAdministrativeDrawer(
       user,
       'Modifier le reversement',
-      'Reversement des fonds non utilisés',
+      'Modifier le reversement effectué',
     ),
   )
   expect(dialog.getByText(/montant dépensé/i)).toHaveTextContent(
@@ -602,7 +628,7 @@ test('a related virement uses the Activity reversement owner for history and cor
   await waitFor(() =>
     expect(
       screen.queryByRole('dialog', {
-        name: 'Reversement des fonds non utilisés',
+        name: 'Modifier le reversement effectué',
       }),
     ).not.toBeInTheDocument(),
   )

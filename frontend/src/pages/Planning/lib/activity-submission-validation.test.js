@@ -58,7 +58,33 @@ describe('Activity submission validation', () => {
     )
   })
 
-  it('reports missing Task and Subtask names and non-positive planned amounts', () => {
+  it('accepts explicit zero planned amounts for an all-zero hierarchy', () => {
+    expect(
+      activitySubmissionProblems({
+        name: 'Sensibilisation bénévole',
+        start: '2027-01-01',
+        end: '2027-01-31',
+        amount: '0',
+        tasks: [
+          {
+            ...completeTask,
+            allocation: '0',
+            subtasks: [
+              {
+                name: 'Préparation',
+                allocation: '0',
+                weight: '100',
+                planned_start: '2027-01-10',
+                planned_end: '2027-01-20',
+              },
+            ],
+          },
+        ],
+      }),
+    ).toEqual([])
+  })
+
+  it('reports missing Task and Subtask names while accepting zero planned amounts', () => {
     const problems = activitySubmissionProblems({
       name: 'Formation',
       start: '2027-01-01',
@@ -92,7 +118,23 @@ describe('Activity submission validation', () => {
       expect.arrayContaining([
         expect.stringContaining('intitulé de la tâche'),
         expect.stringContaining('intitulé de la sous-tâche'),
-        expect.stringContaining('montant prévu positif'),
+      ]),
+    )
+  })
+
+  it('requires whole-number planning weights', () => {
+    const problems = activitySubmissionProblems({
+      name: 'Formation',
+      start: '2027-01-01',
+      end: '2027-01-31',
+      amount: '100000',
+      tasks: [{ ...completeTask, weight: '99.5' }],
+    })
+
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('pondération entière'),
+        expect.stringContaining('100 %'),
       ]),
     )
   })

@@ -906,3 +906,79 @@ test('a failed editor attachment keeps the saved Draft and skips submission', as
     page.getByRole('heading', { name: 'Programmation' }),
   ).toBeVisible()
 })
+
+test('a zero-budget Activity survives save, reload and submission', async ({
+  page,
+}) => {
+  let current = {
+    ...activity,
+    allocation: '0',
+    planned_end: activity.planned_end,
+    tasks: [
+      {
+        ...activity.tasks[0],
+        allocation: '0',
+        weight: '100.00',
+        planned_start: activity.planned_start,
+        planned_end: activity.planned_end,
+        subtasks: [],
+      },
+    ],
+  }
+  const submissions = []
+  await setup(page, 'AGENT_SAISIE', current)
+  await page.route('**/api/v1/activities/activity-1/', (route) => {
+    if (route.request().method() === 'PATCH') {
+      current = {
+        ...current,
+        ...route.request().postDataJSON(),
+        version: current.version + 1,
+      }
+    }
+    return route.fulfill({ json: current })
+  })
+  await page.route('**/api/v1/activities/activity-1/submissions/', (route) => {
+    submissions.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        id: 'revision-zero',
+        activity_id: current.id,
+        state: 'submitted',
+      },
+    })
+  })
+
+  await page.goto('/planning/activities/activity-1')
+  await page
+    .getByRole('button', { name: 'Modifier la programmation', exact: true })
+    .click()
+  const amount = page.getByLabel('Montant prévu de l’activité (F CFA)')
+  await amount.fill('')
+  await amount.fill('0')
+  await page
+    .getByRole('button', { name: 'Enregistrer le brouillon', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Programmation' }),
+  ).toBeVisible()
+
+  await page.reload()
+  await page
+    .getByRole('button', { name: 'Modifier la programmation', exact: true })
+    .click()
+  await expect(amount).toHaveValue('0')
+  const submitted = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname ===
+        '/api/v1/activities/activity-1/submissions/',
+  )
+  await page
+    .getByRole('button', { name: 'Soumettre pour prévalidation' })
+    .click()
+  await submitted
+
+  expect(current.allocation).toBe('0')
+  expect(current.tasks[0].allocation).toBe('0')
+  await expect.poll(() => submissions).toHaveLength(1)
+})

@@ -230,6 +230,53 @@ test('equivalent progress formatting does not require a correction reason', asyn
   ).not.toBeInTheDocument()
 })
 
+test('a Subtask uses whole-number progress and derives completion at 100 percent', async () => {
+  const user = userEvent.setup()
+  const mutate = vi.fn().mockResolvedValue({})
+  const activity = detail({ started: true })
+  const task = activity.tasks[0]
+  const subtask = {
+    ...task,
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Réserver la salle',
+    progress: '25.00',
+    execution_completed: false,
+  }
+  render(
+    <TaskEditor
+      activity={activity}
+      task={task}
+      target={subtask}
+      isSubtask
+      pending={false}
+      mutate={mutate}
+      onCancel={() => {}}
+    />,
+  )
+
+  expect(
+    screen.queryByLabelText('Sous-tâche physiquement terminée'),
+  ).not.toBeInTheDocument()
+  const progress = screen.getByLabelText('Avancement physique (%)')
+  await user.clear(progress)
+  await user.type(progress, '100')
+  await user.type(
+    screen.getByLabelText('Motif de la correction *'),
+    'Travail achevé.',
+  )
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+  expect(mutate).toHaveBeenCalledWith(
+    task.id,
+    subtask.id,
+    expect.objectContaining({
+      progress: '100',
+      execution_completed: true,
+      correction_reason: 'Travail achevé.',
+    }),
+  )
+})
+
 test('execution Activity URLs discard obsolete query state', async () => {
   vi.stubGlobal(
     'fetch',
@@ -740,6 +787,7 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
             description: 'Confirmer la réservation.',
             weight: '50.00',
             approved_allocation: '50000',
+            progress: '0.00',
             execution_started_at: null,
             execution_completed: false,
             actual_spent: null,
@@ -752,6 +800,7 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
             description: '',
             weight: '50.00',
             approved_allocation: '50000',
+            progress: '0.00',
             execution_started_at: null,
             execution_completed: false,
             actual_spent: null,
@@ -807,6 +856,7 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
                 child.id === 'subtask-1'
                   ? {
                       ...child,
+                      progress: '100.00',
                       execution_started_at: '2026-11-13T09:00:00Z',
                       execution_completed: true,
                       actual_spent: '45000',
@@ -840,9 +890,9 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
   )
   const dialog = screen.getByRole('dialog', { name: 'Réserver la salle' })
   expect(dialog).toHaveTextContent('Former les équipes · Préparer la session')
-  await user.click(
-    within(dialog).getByLabelText('Sous-tâche physiquement terminée'),
-  )
+  const progress = within(dialog).getByLabelText('Avancement physique (%)')
+  await user.clear(progress)
+  await user.type(progress, '100')
   await user.type(
     within(dialog).getByLabelText('Dépense enregistrée (F CFA)'),
     '45000',
@@ -862,9 +912,7 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
   expect(screen.getByLabelText('Dépense enregistrée (F CFA)')).toHaveValue(
     '45 000',
   )
-  expect(
-    screen.getByLabelText('Sous-tâche physiquement terminée'),
-  ).toBeChecked()
+  expect(screen.getByLabelText('Avancement physique (%)')).toHaveValue('100')
   await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() =>
     expect(
@@ -1107,7 +1155,7 @@ test('an execution correction keeps its version across refresh and closing resto
   expect(screen.getByLabelText('Dépense enregistrée (F CFA)')).toHaveValue(
     '110 000',
   )
-  expect(screen.getByLabelText('Avancement physique (%)')).toHaveValue('0,00')
+  expect(screen.getByLabelText('Avancement physique (%)')).toHaveValue('0')
   await user.clear(screen.getByLabelText('Dépense enregistrée (F CFA)'))
   await user.type(
     screen.getByLabelText('Dépense enregistrée (F CFA)'),
@@ -1117,6 +1165,9 @@ test('an execution correction keeps its version across refresh and closing resto
     await screen.findByLabelText('Motif de la correction *'),
     'Compléter.',
   )
+  expect(
+    screen.getByRole('button', { name: 'Enregistrer', exact: true }),
+  ).toBeDisabled()
   await user.click(
     screen.getByLabelText('Je confirme que ce montant est correct.'),
   )

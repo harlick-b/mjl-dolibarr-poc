@@ -25,6 +25,7 @@ from tests.auth.test_access import admin as admin
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
 from tests.execution.test_execution import approved_execution_activity
+from tests.execution.test_reversement import confirmed_virement, reversement_path
 from tests.planning.test_planning import (
     assign_agents,
     ordered_advisory_race,
@@ -68,15 +69,25 @@ def pdf():
     return output.getvalue()
 
 
-def upload(client, identifier, content=None, name="preuve.png", media="image/png"):
+def upload(
+    client,
+    identifier,
+    content=None,
+    name="preuve.png",
+    media="image/png",
+    purpose=None,
+):
     content = png() if content is None else content
+    request_headers = {
+        **headers(client),
+        "Content-Type": media,
+        "X-File-Name": name,
+    }
+    if purpose:
+        request_headers["X-Document-Purpose"] = purpose
     return client.post(
         f"/api/v1/activities/{identifier}/documents/",
-        headers={
-            **headers(client),
-            "Content-Type": media,
-            "X-File-Name": name,
-        },
+        headers=request_headers,
         content=content,
     )
 
@@ -263,6 +274,36 @@ def test_only_validator_withdraws_after_activity_closure(planning):
     for document in (agent_document, validator_document):
         result = withdraw(planning["validator"], item["id"], document["id"])
         assert result.status_code == 201, result.text
+
+
+def test_closure_agent_uploads_reversement_evidence_after_declaration(planning):
+    item, _source, request, confirmation, _ = confirmed_virement(planning)
+    closed = post(
+        planning["agent"],
+        close_path(item),
+        {"expected_version": confirmation["activity_version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    ordinary = upload(planning["agent"], item["id"], name="hors-contexte.png")
+    assert ordinary.status_code == 403, ordinary.text
+    declared = post(
+        planning["agent"],
+        reversement_path(item, request),
+        {
+            "expected_version": closed.json()["version"],
+            "return_date": "2026-10-28",
+            "note": "Reversement avec preuve.",
+        },
+    )
+    assert declared.status_code == 201, declared.text
+    evidence = upload(
+        planning["agent"],
+        item["id"],
+        name="preuve-reversement.png",
+        purpose="reversement",
+    )
+    assert evidence.status_code == 201, evidence.text
+    assert evidence.json()["name"] == "preuve-reversement.png"
 
 
 def test_withdrawal_validates_reason_and_replacement_scope(planning):

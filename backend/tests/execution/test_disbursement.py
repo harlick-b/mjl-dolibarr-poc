@@ -55,7 +55,7 @@ def finish_activity(
                 "expected_version": detail["version"],
                 "expected_approved_revision_id": detail["approved_revision_id"],
                 "actual_spent": str(amount),
-                "progress": "100.00",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Travaux terminés.",
             },
@@ -191,7 +191,7 @@ def test_agent_can_submit_disbursement_with_optional_execution_observation(plann
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "",
         },
@@ -285,7 +285,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
             "expected_version": submitted["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Travaux terminés.",
             "correction_reason": "Erreur de saisie.",
@@ -334,7 +334,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
             "expected_version": cancelled.json()["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Travaux terminés.",
             "correction_reason": "Erreur de saisie.",
@@ -590,14 +590,19 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
                 "id": row["id"],
                 "type_id": row["type_id"],
                 "name": row["name"],
+                "description": row["description"],
                 "allocation": str(first_allocation)
                 if index == 0
                 else row["allocation"],
+                "weight": str(row["weight"]).removesuffix(".00"),
+                "planned_start": row["planned_start"],
+                "planned_end": row["planned_end"],
+                "subtasks": [],
             }
             for index, row in enumerate(opened["tasks"])
         ]
         allocation = sum(int(row["allocation"]) for row in operations)
-        changed = patch(
+        changed_response = patch(
             planning["agent2"],
             f"/api/v1/activities/{current['id']}",
             {
@@ -609,12 +614,16 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
                 "allocation": str(allocation),
                 "tasks": operations,
             },
-        ).json()
-        revision = post(
+        )
+        assert changed_response.status_code == 200, changed_response.text
+        changed = changed_response.json()
+        revision_response = post(
             planning["agent2"],
             f"/api/v1/activities/{current['id']}/submissions/",
             {"expected_version": changed["version"]},
-        ).json()
+        )
+        assert revision_response.status_code == 201, revision_response.text
+        revision = revision_response.json()
         prevalidated = post(
             planning["supervisor"],
             f"/api/v1/activities/{current['id']}/revisions/{revision['id']}/decisions/",
@@ -1071,6 +1080,7 @@ def test_submission_serializes_with_execution_correction_and_amendment(planning)
                 "action": "record",
                 **body,
                 "actual_spent": "90000",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Correction concurrente.",
                 "correction_reason": "Erreur synthétique.",
