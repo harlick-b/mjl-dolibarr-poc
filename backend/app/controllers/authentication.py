@@ -80,7 +80,8 @@ class AuthService:
         ):
             raise AuthError(409, "eligibility_unverified")
         # Hosted development/staging may share a database with provider metadata.
-        # MJL still owns the complete public schema; unknown schemas fail closed.
+        # The application still owns the complete public schema; unknown schemas
+        # fail closed.
         provider_schemas = (
             {
                 "auth",
@@ -375,7 +376,7 @@ class AuthService:
                 )
         except Exception:
             logger.warning(
-                "MJL ownership provisioning failed "
+                "Ownership-context provisioning failed "
                 "operator=%s occurred_at=%s reason=%s",
                 operator,
                 datetime.now(UTC).isoformat(),

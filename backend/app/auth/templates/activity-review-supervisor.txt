@@ -9,3 +9,5 @@ Projet : {{ project_name }}
 PTA : {{ pta_name }}
 
 Consulter la demande : {{ action_url }}
+
+Message automatique envoyé par {{ app_name }}. Merci de ne pas y répondre.

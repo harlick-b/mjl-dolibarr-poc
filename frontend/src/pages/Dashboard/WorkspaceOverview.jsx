@@ -7,6 +7,7 @@ import { EmptyContent } from '@/components/shared/EmptyContent'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { ArrowRight } from 'lucide-react'
 import { useAccess } from '@/context/AccessProvider'
 import useAPI from '@/hooks/useAPI'
@@ -72,7 +73,7 @@ export function WorkspaceOverview({ screen = 'dashboard' }) {
   return (
     <section className="grid gap-6">
       <Helmet>
-        <title>{`${title} - MJL`}</title>
+        <title>{appTitle(title)}</title>
       </Helmet>
       {!policy.can('accounts') && screen !== 'planning' && (
         <h1 className="text-2xl font-semibold text-navy">{title}</h1>

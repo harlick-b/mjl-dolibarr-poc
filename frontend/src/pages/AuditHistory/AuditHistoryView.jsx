@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { toast } from 'sonner'
 import { cursorFrom } from '@/helpers/pagination'
 import { deliverBlobDownload } from '@/helpers/download'
@@ -114,7 +115,7 @@ function History({ session, onDenied }) {
   return (
     <section className="grid gap-6" aria-busy={result.isFetching}>
       <Helmet>
-        <title>Historique - MJL</title>
+        <title>{appTitle('Historique')}</title>
       </Helmet>
       <div
         className="flex justify-between items-center gap-5 flex-wrap [&_h1]:text-navy [&_h1]:font-semibold [&_h1]:text-2xl [&_nav]:flex [&_nav]:gap-5 max-[641px]:items-start"

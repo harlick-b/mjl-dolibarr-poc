@@ -26,6 +26,7 @@ import {
   useSearch,
 } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { toast } from 'sonner'
 import { strings } from '@/locales/fr/PlanningView'
 import { strings as common } from '@/locales/fr/common'
@@ -456,7 +457,7 @@ function Workspace({ screen, session, onDenied }) {
       aria-busy={loading}
     >
       <Helmet>
-        <title>{`${labels[screen]} - MJL`}</title>
+        <title>{appTitle(labels[screen])}</title>
       </Helmet>
       {failedQueries.length > 0 && (
         <RetryableError onRetry={retryFailed}>

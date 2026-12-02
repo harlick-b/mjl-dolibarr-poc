@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthError, AuthService
+from app.core.branding import APP_SLUG
 from app.partner_portal.access import partner_principal
 from app.partner_portal.export import artifact as partner_csv
 from app.partner_portal.visibility import visible_pta
@@ -72,5 +73,5 @@ def create_partner_pta_export(
         )
         return PartnerPTAExportArtifact(
             content=content,
-            filename=f"pta-partenaire-{pta.year}-{export_id}.csv",
+            filename=f"{APP_SLUG}-pta-partenaire-{pta.year}-{export_id}.csv",
         )

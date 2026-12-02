@@ -1,10 +1,29 @@
 # Project status
 
-Updated 2026-12-01. MJL is under development; implemented does not mean accepted
+Updated 2026-12-02. SIGRE is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## SIGRE application rebranding — 2026-12-02
+
+The product is now presented as **SIGRE — Système Informatique de Gestion des
+Ressources Extérieures**. The approved navy/white visual identity remains in
+place with updated SVG, favicon, Apple/PWA and maskable PNG assets. Browser
+titles, navigation, authentication, loading/error screens, email subjects and
+templates, generated PDF/XLSX/CSV branding, download names, application metadata
+and current product documentation use SIGRE. Shared frontend and backend
+branding constants own newly generated content so an existing business record
+also receives current SIGRE branding when it is exported again.
+
+This change does not rewrite stored records, audits or uploaded documents and
+does not rename routes, tables, database ownership contexts, cookies, browser
+storage channels, environment variables, deployment resources or package names.
+The stable `MJL-SEC-*` control identifiers and references to the Ministry of
+Justice and Legislation remain intentional. Deployed environments must set the
+external `EMAIL_FROM` display name to SIGRE; the repository examples now show
+the required value, but provider configuration remains an operational action.
 
 ## Planning and Execution page decomposition — 2026-12-01
 
@@ -80,7 +99,7 @@ candidate with no remaining blocking or medium finding.
 
 Mail rendering, the synthetic mailbox and the Resend transport now have the
 prescribed `app/xlib/mail.py` owner while continuing to use the authoritative
-templates in `app/auth/templates`. First-Admin bootstrap, MJL ownership-context
+templates in `app/auth/templates`. First-Admin bootstrap, application ownership-context
 provisioning and Activity reminder dispatch now use explicit `app/tasks` entry
 points. README commands, connected-browser preparation, tests and internal
 callers use those canonical paths without compatibility modules.
@@ -708,7 +727,7 @@ scoped query and serializer. The portal uses `ApiUrls`, `RestClient.list` and a
 Query hook for the collection and for copied-link selection across cursor pages.
 
 Business behavior and design are unchanged. Only a verified Partner account may
-read Projects permanently belonging to its active Partner in the current MJL
+read Projects permanently belonging to its active Partner in the current application
 context. Current and past Projects remain visible newest first with only their
 public ID, reference, name and state; internal roles and foreign Partner Projects
 remain excluded. A collection denial cancels sibling reads and clears retained
@@ -733,7 +752,7 @@ keeps the same authorization boundary for the profile and the remaining portal
 routes. The portal uses an `ApiUrls`/Query hook for this identity read.
 
 Behavior and design are unchanged. Only a verified Partner account permanently
-bound to the active Partner in the current MJL context may read the Partner ID and
+bound to the active Partner in the current application context may read the Partner ID and
 name; internal roles remain denied. A profile denial cancels in-flight dependent
 reads before clearing the cached identity and portal projections, and leaving
 Partner access removes that resource cache. Projects, PTAs, Activities, documents,
@@ -2334,7 +2353,7 @@ test:e2e -- e2e/auth/navigation-transitions.spec.js e2e/auth/recovery.spec.js
   internal annual CSV/Excel/PDF working reports and Partner-scoped PTA CSV.
 - Local real email accounts and five French HTML/plain-text messages via Resend.
 - Supabase PostgreSQL for local development, with encrypted connectivity and
-  provider metadata compatibility while retaining MJL schema integrity checks.
+  provider metadata compatibility while retaining application schema integrity checks.
   Setup is documented in README; production authentication remains excluded.
 - Installable PWA with online-only business operations and guarded update handling.
 
@@ -2818,7 +2837,7 @@ worker precaches public build assets only. API responses, authentication,
 documents, exports, private route fallbacks and business writes remain online-only
 and outside runtime caching.
 
-The approved MJL logo now replaces the previous placeholder on the existing
+The approved application logo replaced the previous placeholder on the existing
 authentication/sidebar, browser favicon, Apple-touch and PWA icon surfaces. The
 source SVG and 192/512 px PNG assets live with the frontend public assets; no new
 logo placement was introduced. The production PWA build and focused Chromium
@@ -2866,7 +2885,7 @@ The new `staging` authentication mode accepts only the `demo-staging` environmen
 an exact HTTPS origin, a 64-or-more-character lowercase hexadecimal key, real
 Resend settings and the literal `non-sensitive-demo-only` operator acknowledgment.
 It uses Secure host-only cookies and permits Supabase provider schemas while still
-requiring MJL's exact public schema and search-path guard. Local and isolated-test
+requiring the application's exact public schema and search-path guard. Local and isolated-test
 policies remain unchanged. A tracked placeholder environment file and README
 operator procedure contain no credentials.
 
@@ -3454,7 +3473,7 @@ content. The Task/Subtask execution modal is the approved compact centered form;
 variance observations and audit correction reasons appear only when required by
 the existing integrity rules. Activity and Task progress display human-readable
 percentages without stored decimal padding, and the execution sidebar matches the
-approved MJL mark and **Relances** wording.
+approved application mark and **Relances** wording.
 
 Financial request creation uses the centered dialog and request review uses the
 approved right drawer. Décaissement review shows the available Activity context,

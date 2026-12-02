@@ -43,7 +43,7 @@ def test_csv_export_is_sanitized_formula_safe_and_transactionally_audited(planni
     assert response.content.startswith(b"\xef\xbb\xbf")
     assert response.headers["content-type"].startswith("text/csv")
     assert response.headers["content-disposition"].startswith(
-        'attachment; filename="historique-audit-'
+        'attachment; filename="sigre-historique-audit-'
     )
     assert int(response.headers["content-length"]) == len(response.content)
     decoded = response.content.decode("utf-8-sig")

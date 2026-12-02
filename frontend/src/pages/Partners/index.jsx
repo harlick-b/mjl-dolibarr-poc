@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { toast } from 'sonner'
 import { ApiUrls } from '@/data/ApiUrls'
 import useAPI from '@/hooks/useAPI'
@@ -161,7 +162,7 @@ export function PartnersPage() {
   return (
     <section className="grid gap-6" aria-busy={partners.isFetching}>
       <Helmet>
-        <title>{`${strings.partners} - MJL`}</title>
+        <title>{appTitle(strings.partners)}</title>
       </Helmet>
       <div className="flex flex-wrap items-center justify-between gap-5">
         <h1

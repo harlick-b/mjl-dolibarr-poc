@@ -55,6 +55,7 @@ def test_shared_fiche_template_continues_dynamic_content_and_numbers_pages():
 
     document = render_activity_fiche(fiche)
     reader = PdfReader(BytesIO(document))
+    assert reader.metadata.author == "SIGRE"
     assert len(reader.pages) >= 4
     extracted = [page.extract_text() or "" for page in reader.pages]
     assert "01" in extracted[0]
@@ -69,6 +70,6 @@ def test_shared_fiche_template_continues_dynamic_content_and_numbers_pages():
     total = len(reader.pages)
     for number, page in enumerate(extracted, start=1):
         assert f"{number}/{total}" in page
-        assert "MJL / Fiche de suivi administratif et financier" in page
+        assert "SIGRE / Fiche de suivi administratif et financier" in page
         if number > 1:
             assert "ACT-2026-001 / INTERNE" in page

@@ -5,7 +5,7 @@ for behavior. [Security](security.md) owns protection and external acceptance;
 [design](design.md) owns presentation. Setup commands are in [README](../README.md).
 The accepted [API standard](engineering-standards-api.md) and
 [UI standard](engineering-standards-ui.md) govern new and substantially modified
-code. Their observed examples do not override MJL decisions. The staged
+code. Their observed examples do not override SIGRE decisions. The staged
 [adoption plan](engineering-standards-adoption-plan.md) records current deviations,
 approved adaptations and the migration sequence.
 
@@ -148,13 +148,13 @@ Local Supabase development uses the existing PostgreSQL driver and migrations.
 The database Data API must be disabled: FastAPI owns authorization. In local
 mode, schema verification permits metadata in `auth`, `extensions`, `graphql`,
 `graphql_public`, `realtime`, `storage` and `vault`; it still requires the exact
-MJL public relations, migration head and integrity manifest. `public` must be
+application-owned public relations, migration head and integrity manifest. `public` must be
 first in the effective explicit search path to prevent provider schemas from
 shadowing application relations. Synthetic test databases retain the strict
 whole-database check. This does not enable production authentication or hosting.
 
 Verify this compatibility with disposable PostgreSQL tests for allowed provider
-metadata, unknown relations, altered MJL definitions and search-path shadowing;
+metadata, unknown relations, altered application definitions and search-path shadowing;
 then check encrypted connectivity and migration/guard results on the configured
 empty development database. A separate reviewer inspects the diff and evidence;
 fix any blocking findings and return them for re-review before completion.
@@ -165,7 +165,7 @@ origin, real Resend configuration, a generated authentication key and the explic
 `non-sensitive-demo-only` operator acknowledgment. It does not authorize production
 or sensitive data. The Render staging image serves the immutable Vite build and
 FastAPI from one origin; local development keeps separate Vite/FastAPI processes.
-Migrations, MJL ownership provisioning and first-Admin bootstrap remain explicit
+Migrations, ownership-context provisioning and first-Admin bootstrap remain explicit
 operator actions and never run during application startup.
 
 Keep generic Uvicorn proxy-header trust disabled. Render staging derives abuse-

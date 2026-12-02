@@ -100,7 +100,7 @@ test('recovery request shows only the approved neutral confirmation', async () =
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Votre demande a été prise en compte. Consultez votre messagerie pour les instructions de réinitialisation du mot de passe et pensez à vérifier vos courriers indésirables.',
   )
-  expect(document.title).toBe('Mot de passe oublié')
+  expect(document.title).toBe('Mot de passe oublié — SIGRE')
   await userEvent.click(
     screen.getByRole('link', { name: 'Retour à la connexion' }),
   )
@@ -163,7 +163,7 @@ test('reset proof is scrubbed before inspection and success returns to login', a
   expect(
     screen.getByRole('link', { name: 'Retour à la connexion' }),
   ).toHaveAttribute('href', '/login')
-  expect(document.title).toBe('Réinitialiser le mot de passe')
+  expect(document.title).toBe('Réinitialiser le mot de passe — SIGRE')
   expect(fetch).toHaveBeenCalledWith(
     '/api/v1/auth/password-reset/complete',
     expect.objectContaining({

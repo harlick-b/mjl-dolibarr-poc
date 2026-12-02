@@ -43,7 +43,7 @@ def test_templates_render_escaped_personalized_html_and_plain_text():
         expiration_text="7 jours",
     )
 
-    assert message.subject == "Invitation à activer votre compte"
+    assert message.subject == "SIGRE — Invitation à activer votre compte"
     assert "Bonjour John &lt;Doe&gt;," in message.html
     assert (
         'href="http://localhost:5173/invitation#selector=a&amp;verifier=b"'
@@ -51,6 +51,8 @@ def test_templates_render_escaped_personalized_html_and_plain_text():
     )
     assert "Bonjour John <Doe>," in message.text
     for content in (message.html, message.text):
+        assert "SIGRE" in content
+        assert "MJL" not in content
         assert "Superviseur" in content
         assert "la plateforme de planification et de suivi administratif" in content
         assert "Si cette invitation ne vous est pas destinée" in content
@@ -124,7 +126,7 @@ def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
     )
     mailer = ResendMailer(
         "secret",
-        "MJL <mail@example.com>",
+        "SIGRE <mail@example.com>",
         "reply@example.com",
         Client(transport=MockTransport(accepted)),
     )
@@ -242,8 +244,11 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
         return Response(200, json={"id": "plain-text-message"})
 
     message = MailRenderer().render(kind, **context)
+    assert message.subject.startswith("SIGRE — ")
     assert message.html is not None
     for content in (message.html, message.text):
+        assert "SIGRE" in content
+        assert "MJL" not in content
         assert "ACT-000021" in content
         assert expected in content
     assert "request_reference" not in message.html
@@ -253,7 +258,7 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
         assert "Formation &lt;terrain&gt;" in message.html
     mailer = ResendMailer(
         "secret",
-        "MJL <mail@example.com>",
+        "SIGRE <mail@example.com>",
         None,
         Client(transport=MockTransport(accepted)),
     )

@@ -278,7 +278,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         assert fiche.status_code == 200, fiche.text
         assert fiche.headers["content-type"] == "application/pdf"
         assert fiche.headers["content-disposition"] == (
-            f'attachment; filename="fiche-partenaire-{activity["reference"]}.pdf"'
+            f'attachment; filename="sigre-fiche-partenaire-{activity["reference"]}.pdf"'
         )
         assert fiche.headers["content-length"] == str(len(fiche.content))
         assert fiche.headers["cache-control"] == "no-store"

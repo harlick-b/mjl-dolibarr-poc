@@ -1,1 +1,1 @@
-"""MJL technical foundation application."""
+"""SIGRE application package."""

@@ -82,7 +82,8 @@ const csv = () =>
   new Response('\ufeffNom;Budget\nActivité;100', {
     headers: {
       'Content-Type': 'text/csv',
-      'Content-Disposition': 'attachment; filename="pta-partenaire-2028.csv"',
+      'Content-Disposition':
+        'attachment; filename="sigre-pta-partenaire-2028.csv"',
     },
   })
 

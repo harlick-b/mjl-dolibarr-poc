@@ -48,7 +48,7 @@ def test_closed_activity_fiche_contains_authoritative_history_and_is_audited(pla
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"] == (
-        f'attachment; filename="fiche-{activity["reference"]}.pdf"'
+        f'attachment; filename="sigre-fiche-{activity["reference"]}.pdf"'
     )
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"

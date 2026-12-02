@@ -65,7 +65,7 @@ ACTION_LABELS = {
     "otp_prepare": "Code de vérification préparé",
     "otp_resend": "Code de vérification renvoyé",
     "otp_verify": "Code de vérification contrôlé",
-    "ownership_context.provisioned": "Contexte MJL vérifié",
+    "ownership_context.provisioned": "Contexte de propriété vérifié",
     "partner.create": "Partenaire créé",
     "partner.update": "Partenaire modifié",
     "project.update": "Projet modifié",

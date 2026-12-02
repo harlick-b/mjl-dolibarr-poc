@@ -5,6 +5,8 @@ from typing import Any
 
 from xlsxwriter import Workbook  # type: ignore[import-untyped]
 
+from app.core.branding import APP_NAME
+
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 COLUMNS = (
     ("Référence activité", "reference"),
@@ -27,7 +29,7 @@ def workbook_artifact(
         output,
         {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False},
     ) as workbook:
-        workbook.set_properties({"title": "Rapport de travail PTA", "author": "MJL"})
+        workbook.set_properties({"title": "Rapport de travail PTA", "author": APP_NAME})
         title = workbook.add_format(
             {"bold": True, "font_size": 14, "font_color": "#16324f"}
         )

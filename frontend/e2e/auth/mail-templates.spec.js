@@ -11,7 +11,7 @@ const template = readFileSync(
 
 function reminderHtml() {
   const values = {
-    app_name: 'MJL',
+    app_name: 'SIGRE',
     email_title: 'Rappel d’échéance',
     recipient_name: 'Aminata ' + 'Dossou '.repeat(32),
     activity_reference: 'ACT-2028-001',

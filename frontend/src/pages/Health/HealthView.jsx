@@ -6,6 +6,7 @@ import { Activity } from 'lucide-react'
 import { healthQuery } from './health'
 import { Button } from '@/components/ui/button'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 
 function subscribe(callback) {
   window.addEventListener('online', callback)
@@ -33,7 +34,7 @@ export function HealthView() {
   return (
     <>
       <Helmet>
-        <title>{strings.title}</title>
+        <title>{appTitle(strings.title)}</title>
       </Helmet>
       <section className="rounded-card border border-border bg-white p-8">
         <h1 className="flex items-center gap-3 text-2xl font-semibold text-navy">

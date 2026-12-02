@@ -266,7 +266,7 @@ export const strings = new LocalizedStrings({
     consultVirement: 'Consulter le virement',
     recordVirement: 'Enregistrer le virement',
     externalVirementDeclaration:
-      'Déclaration d’un virement effectué hors de MJL.',
+      'Déclaration d’un virement effectué hors de SIGRE.',
     declaredExternalVirement: 'Virement externe déclaré',
     recorded: 'Enregistré',
     noReference: 'Aucune référence',

@@ -1,6 +1,6 @@
 Bonjour{% if recipient_name %} {{ recipient_name }}{% endif %},
 
-{{ assigner_name }} vous a confié cette activité. Elle est disponible dans votre espace MJL.
+{{ assigner_name }} vous a confié cette activité. Elle est disponible dans votre espace {{ app_name }}.
 
 {{ activity_name }}
 Référence : {{ activity_reference }}

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthService
+from app.core.branding import APP_SLUG
 from app.partner_portal.access import partner_principal
 from app.partner_portal.fiche import render_partner_fiche
 from app.partner_portal.presentation import activity_detail_data
@@ -201,5 +202,5 @@ def create_partner_activity_fiche(
         reference = activity.reference
     return PartnerActivityFicheArtifact(
         content=document,
-        filename=f"fiche-partenaire-{reference}.pdf",
+        filename=f"{APP_SLUG}-fiche-partenaire-{reference}.pdf",
     )

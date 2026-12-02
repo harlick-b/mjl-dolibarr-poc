@@ -191,7 +191,7 @@ test('a Partner sees only the read-only portfolio projection', async () => {
               headers: {
                 'Content-Type': 'application/pdf',
                 'Content-Disposition':
-                  'attachment; filename="fiche-partenaire-ACT-001.pdf"',
+                  'attachment; filename="sigre-fiche-partenaire-ACT-001.pdf"',
               },
             }),
           )

@@ -17,6 +17,7 @@ from app.auth.client_address import client_address
 from app.auth.models import Context
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthError, AuthService, digest, request_id
+from app.core.branding import APP_NAME
 from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
@@ -45,7 +46,7 @@ def create_app(
             app.state.engine.dispose()
 
     app = FastAPI(
-        title="MJL Foundation",
+        title=APP_NAME,
         version="0.1.0",
         lifespan=lifespan,
         docs_url=None,

@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { Urls } from './src/data/Urls.js'
+import { APP_FULL_NAME, APP_NAME } from './src/data/Branding.js'
 
 export default defineConfig({
   plugins: [
@@ -13,10 +14,10 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['logo.svg', 'logo-192.png', 'logo-512.png'],
       manifest: {
-        name: 'MJL',
-        short_name: 'MJL',
+        name: APP_FULL_NAME,
+        short_name: APP_NAME,
         lang: 'fr',
-        description: 'Espace MJL',
+        description: `${APP_NAME} — ${APP_FULL_NAME}`,
         categories: ['business', 'productivity'],
         id: Urls.home,
         start_url: Urls.home,

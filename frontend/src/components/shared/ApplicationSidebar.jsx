@@ -13,6 +13,7 @@ import { authorization, pageForPath } from '@/helpers/userRoles'
 import { NotificationMenu } from '@/components/shared/notifications/NotificationMenu'
 import { AccountMenu } from './AccountMenu'
 import { strings } from '@/locales/fr/Navigation'
+import { APP_NAME } from '@/data/Branding'
 const icons = {
   dashboard: LayoutDashboard,
   planning: Folder,
@@ -38,7 +39,7 @@ export function ApplicationSidebar({ user }) {
         aria-label={
           policy.workspace === Urls.dashboard
             ? strings.brand
-            : `MJL — ${strings.accounts}`
+            : `${APP_NAME} — ${strings.accounts}`
         }
         className="flex h-24 shrink-0 items-center px-6"
       >

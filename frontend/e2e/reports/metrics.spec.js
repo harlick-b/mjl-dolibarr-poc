@@ -55,7 +55,7 @@ test('current annual metrics remain visible on desktop and mobile', async ({
               : format === 'pdf'
                 ? 'application/pdf'
                 : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'Content-Disposition': `attachment; filename="pta-2027-test.${format}"`,
+          'Content-Disposition': `attachment; filename="sigre-pta-2027-test.${format}"`,
         },
       })
     }

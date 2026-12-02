@@ -12,6 +12,7 @@ import { strings as filterText } from '@/locales/fr/ListFilters'
 import { strings } from '@/locales/fr/ExecutionView'
 import { Link } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 
 export function ExecutionList({
   result,
@@ -42,7 +43,7 @@ export function ExecutionList({
   return (
     <section className="grid gap-5">
       <Helmet>
-        <title>{`${strings.listTitle} - MJL`}</title>
+        <title>{appTitle(strings.listTitle)}</title>
       </Helmet>
       {!embedded && (
         <h1 className="text-2xl font-semibold text-navy">

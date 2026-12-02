@@ -49,7 +49,7 @@ test('validator browses the sanitized global history', async () => {
             headers: {
               'Content-Type': 'text/csv',
               'Content-Disposition':
-                'attachment; filename="historique-audit-test.csv"',
+                'attachment; filename="sigre-historique-audit-test.csv"',
             },
           }),
         )

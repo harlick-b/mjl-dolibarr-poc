@@ -8,6 +8,9 @@ from tests.planning.test_planning import admin, planning
 from tests.reports.test_annual_export import approve_named
 
 NS = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+CORE_NS = {
+    "dc": "http://purl.org/dc/elements/1.1/",
+}
 
 
 def workbook_cells(content):
@@ -39,6 +42,12 @@ def workbook_cells(content):
         return sheets
 
 
+def workbook_author(content):
+    with ZipFile(BytesIO(content)) as archive:
+        properties = ET.fromstring(archive.read("docProps/core.xml"))
+    return properties.findtext("dc:creator", namespaces=CORE_NS)
+
+
 def excel(client, pta_id):
     return client.post(
         f"/api/v1/ptas/{pta_id}/exports/",
@@ -54,8 +63,12 @@ def test_excel_report_contains_summary_and_approved_rows(planning):
     assert response.headers["content-type"].startswith(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="sigre-pta-'
+    )
     assert response.headers["content-disposition"].endswith('.xlsx"')
     assert response.headers["cache-control"] == "no-store"
+    assert workbook_author(response.content) == "SIGRE"
     summary, rows = workbook_cells(response.content)
     assert "Rapport de travail — non officiel" in summary.values()
     assert "300000" in summary.values()

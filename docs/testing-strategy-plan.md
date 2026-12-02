@@ -19,9 +19,9 @@ Use [business rules](business-rules.md) as the behavioral authority, the
 verification, and [security controls](security.md#normalized-controls) for
 protection. Tests are evidence, not product decisions or user acceptance.
 
-Research supports the following approach; its allocation to MJL is our proposal:
+Research supports the following approach; its allocation to SIGRE is our proposal:
 
-| Guidance                                                                                                                                                                                              | Application to MJL                                                                                                                                  |
+| Guidance                                                                                                                                                                                              | Application to SIGRE                                                                                                                                |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Testing Library principles](https://testing-library.com/docs/guiding-principles/) favor testing the software as people use it.                                                                       | Exercise forms, navigation and visible results with real components/providers.                                                                      |
 | [Playwright best practices](https://playwright.dev/docs/best-practices) recommend observable behavior, isolation, resilient locators and waiting for conditions.                                      | Keep browser scenarios independent; use roles/labels and observable completion instead of CSS structure or arbitrary delays.                        |
@@ -71,7 +71,7 @@ Research supports the following approach; its allocation to MJL is our proposal:
 | API workflow tests: pytest, real FastAPI and disposable PostgreSQL | Allowed transitions through real routes; persisted results; immutable approvals; role/resource/contributor isolation; atomic audit and replay/stale denial. | Real database/transaction behavior is mandatory where relevant; SQLite or mocked persistence cannot prove it.                              |
 | Frontend feature tests: Vitest, Testing Library, Router/Query      | User input, confirmation, outgoing contract, visible result after refresh, and preservation/recovery after relevant failures.                               | API responses may be controlled. These tests establish UI behavior, not backend authorization or persistence.                              |
 | Browser UI tests: Playwright with controlled API responses         | Real-browser focus, keyboard use, dialogs, navigation and responsive interaction.                                                                           | Report these as browser UI checks, not proof of the connected application.                                                                 |
-| Connected journeys: Playwright plus real API/PostgreSQL            | Selected critical paths work across browser, session/CSRF, transport, server and persisted state.                                                           | Provision isolated actors/data and exercise the target path without intercepting MJL business responses. External email remains synthetic. |
+| Connected journeys: Playwright plus real API/PostgreSQL            | Selected critical paths work across browser, session/CSRF, transport, server and persisted state.                                                           | Provision isolated actors/data and exercise the target path without intercepting SIGRE business responses. External email remains synthetic. |
 
 Security and infrastructure checks are useful even without a visible screen:
 migrations, safe export encoding, transactional audit, session revocation and
@@ -168,7 +168,7 @@ implementer, then the same reviewer. Blocking findings/gaps must be resolved
 before that slice is called complete.
 
 1. **Agree and consolidate the rules.** Integrate the durable
-   method into the engineering guide and record any MJL adaptations in the
+   method into the engineering guide and record any SIGRE adaptations in the
    existing standards adoption plan. Keep README as setup authority. Retain
    Vitest/Testing Library, Playwright and pytest/PostgreSQL. Follow staged BE-009
    and FE-011 adoption; no parallel test directory scheme or bulk file moves.
@@ -952,7 +952,7 @@ execution, not product evidence.
 
 Against the real proxy, the first Foundation run passed the installability/offline
 and service-worker-update journeys and failed only the public-route journey. That
-test still expected the removed anonymous “Espace MJL” home and a health link from
+test still expected the removed anonymous application home and a health link from
 it. The current contract redirects anonymous `/` to login, exposes `/health`
 directly and shows the not-found recovery for an unknown anonymous route; its
 return link opens login. The corrected journey proves those routes, the real

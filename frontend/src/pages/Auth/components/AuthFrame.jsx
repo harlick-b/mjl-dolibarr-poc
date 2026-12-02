@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { strings } from '@/locales/fr/AuthView'
 import { strings as common } from '@/locales/fr/common'
 import { authTitle } from '../auth-title'
+import { APP_NAME, appTitle } from '@/data/Branding'
 
 export function AuthFrame({ user, title, busy, children, loading = false }) {
   return (
@@ -20,7 +21,7 @@ export function AuthFrame({ user, title, busy, children, loading = false }) {
       data-ui={user ? 'access-layout' : 'auth-layout'}
     >
       <Helmet>
-        <title>{title}</title>
+        <title>{appTitle(title)}</title>
       </Helmet>
       {user ? (
         <ApplicationSidebar user={user} />
@@ -57,7 +58,7 @@ export function AuthFrame({ user, title, busy, children, loading = false }) {
             <img
               className="rounded-control"
               src="/logo-192.png"
-              alt="MJL"
+              alt={APP_NAME}
               width="36"
               height="36"
             />

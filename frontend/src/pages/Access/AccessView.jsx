@@ -29,6 +29,7 @@ import { toast } from 'sonner'
 import { Pagination as SharedPagination } from '@/components/shared/Pagination'
 import { requiredFieldFeedbackHandlers } from '@/components/ui/required-field-feedback'
 import { useScopedPagination } from '@/hooks/useScopedPagination'
+import { appTitle } from '@/data/Branding'
 
 const states = {
   pending: 'En attente',
@@ -62,7 +63,7 @@ export function AccessGate({ children }) {
   return (
     <AdminShell>
       <Helmet>
-        <title>{common.usersTitle}</title>
+        <title>{appTitle(common.usersTitle)}</title>
       </Helmet>
       <ApplicationSidebar user={user} />
       <div data-ui="access-workspace">
@@ -333,7 +334,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
       data-checking={checking || undefined}
     >
       <Helmet>
-        <title>{common.usersTitle}</title>
+        <title>{appTitle(common.usersTitle)}</title>
       </Helmet>
       <ApplicationSidebar user={session.user} />
       <div data-ui="access-workspace">

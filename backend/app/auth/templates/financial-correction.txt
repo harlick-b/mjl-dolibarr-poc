@@ -10,3 +10,5 @@ Référence de l’activité : {{ activity_reference }}
 Motif : {{ reason }}
 
 Consultez les observations, apportez les corrections nécessaires puis effectuez une nouvelle soumission : {{ action_url }}
+
+Message automatique envoyé par {{ app_name }}. Merci de ne pas y répondre.

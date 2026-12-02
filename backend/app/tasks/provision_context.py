@@ -1,4 +1,4 @@
-"""Provision the single synthetic MJL ownership context."""
+"""Provision the single synthetic ownership context."""
 
 import argparse
 import os
@@ -23,10 +23,10 @@ def main() -> None:
             f"os-uid:{os.getuid()}", args.reason
         )
     except (AuthError, ValueError, SQLAlchemyError):
-        parser.exit(1, "MJL ownership provisioning refused.\n")
+        parser.exit(1, "Ownership-context provisioning refused.\n")
     finally:
         engine.dispose()
-    print("Synthetic MJL ownership context verified.")
+    print("Synthetic ownership context verified.")
 
 
 if __name__ == "__main__":

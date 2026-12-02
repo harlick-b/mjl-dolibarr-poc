@@ -1,1 +1,1 @@
-"""MJL application composition and environment-backed settings."""
+"""SIGRE application composition and environment-backed settings."""

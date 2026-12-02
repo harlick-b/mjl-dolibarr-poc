@@ -99,7 +99,7 @@ rules do not change.
 The slice removes only compatibility owners proven unused by a final source and
 test import inventory. It reconciles the current engineering and project-status
 guides with the implemented API/UI ownership, while retaining PostgreSQL,
-SQLAlchemy, Alembic, Ruff/mypy, Vite/Vitest/Playwright and the accepted MJL
+SQLAlchemy, Alembic, Ruff/mypy, Vite/Vitest/Playwright and the accepted application
 contract adaptations. Existing domain-organized backend tests that were not
 touched by a resource migration remain in place; they are not rewritten solely
 for directory uniformity.
@@ -196,7 +196,7 @@ acceptance or production readiness.
 
 This structure-only slice moves the existing mail renderer plus Resend and
 synthetic-mailbox adapters to `app/xlib/mail.py`. The authoritative templates
-remain in `app/auth/templates`. The first-Admin bootstrap, MJL ownership-context
+remain in `app/auth/templates`. The first-Admin bootstrap, application ownership-context
 provisioning and Activity reminder dispatcher become explicit `app/tasks`
 modules. README commands, connected-browser setup, tests and internal imports
 move to those canonical owners without compatibility forwarding modules.
@@ -268,7 +268,7 @@ projection without copying session state; the access coordinator remains the
 sole owner of verification, replacement, expiry and logout transitions. Visible
 design and navigation behavior are unchanged.
 
-MJL keeps the established page-based Admin account table in this structure-only
+SIGRE keeps the established page-based Admin account table in this structure-only
 slice. Replacing its visible page navigation with a cursor interface would change
 the account-management workflow and is deferred unless separately authorized.
 Invitation-only access, mandatory email OTP, Unicode password rules, neutral
@@ -932,7 +932,7 @@ Preserve the [business rules](business-rules.md), [security requirements](securi
 and approved [design](design.md), including the ongoing
 [Activity editor work](activity-ux-plan.md#authoritative-activity-task-and-subtask-editor--2026-11-18).
 The standards' accepted rules govern adoption; embedded source observations and
-examples do not automatically become MJL requirements.
+examples do not automatically become SIGRE requirements.
 
 The user confirmed:
 
@@ -965,7 +965,7 @@ writes and atomic audit. Persistence helpers never commit independently.
 Authentication remains invitation-only, password plus mandatory email OTP, with
 the current Unicode password rules, session limits, cookie/CSRF protection and
 revocation behavior. AUTH-001's public registration, optional OTP and different
-password policy must not replace MJL's approved rules. No browser-stored bearer
+password policy must not replace SIGRE's approved rules. No browser-stored bearer
 credential or browser signing secret is introduced.
 
 Step 2 records adaptations with rule ID, scope, reason, owner decision, risks,
@@ -979,22 +979,22 @@ checks and review condition. The baseline inventory is:
 | BE-004   | Adopted resources separate read/write serializers, actor-scoped queries and transaction-owning controllers while retaining PostgreSQL-appropriate SQLAlchemy domain helpers.                                                                                                            | Reject server-owned input; preserve scoped reads, writes and atomic audit.                                                                                            | Resource ownership adoption complete; reusable domain logic remains under its feature package.                        |
 | BE-005   | FastAPI composition remains in `AppMain/asgi.py`; resource routers aggregate under `app/webapi/`.                                                                                                                                                                                       | Keep declared output, OpenAPI and all consumers aligned.                                                                                                              | Adopted resource routing complete.                                                                                    |
 | BE-006   | Mail/provider adapters and scheduled commands use `xlib/` and `tasks/` owners without adding queues or retries.                                                                                                                                                                         | Preserve one bounded mail attempt and keep network work outside transactions. Mock external work in ordinary tests.                                                   | Providers/commands slice complete.                                                                                    |
-| BE-007   | MJL auth enforces server credentials, authorization and scoped sessions through adopted serializer, controller, query and web-route owners. MJL invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                                  | Preserve revocation, abuse limits, cookies and CSRF through focused auth-flow coverage.                                                                               | Approved product adaptation; authentication/account slice complete.                                                   |
+| BE-007   | SIGRE auth enforces server credentials, authorization and scoped sessions through adopted serializer, controller, query and web-route owners. SIGRE invitation-only mandatory-OTP rules override AUTH-001 source behavior.                                                              | Preserve revocation, abuse limits, cookies and CSRF through focused auth-flow coverage.                                                                               | Approved product adaptation; authentication/account slice complete.                                                   |
 | BE-008   | Retain PostgreSQL/SQLAlchemy/Alembic, uv/pyproject, Ruff and mypy as explicitly approved. Do not install MongoDB, Beanie or sapx or copy source-project versions.                                                                                                                       | Verify locked dependencies and existing configured checks; no dependency-wide upgrade.                                                                                | Approved adaptation.                                                                                                  |
 | BE-009   | Migrated endpoint tests live under `tests/webapi/<resource>/`; untouched domain/integration tests retain their coherent feature owners and shared disposable PostgreSQL fixtures.                                                                                                       | Do not weaken assertions or rewrite untouched tests solely for uniformity.                                                                                            | Adopted for every migrated resource; retained domain groups are an explicit final-layout adaptation.                  |
 | FE-001   | Standards and staged adoption are now linked from onboarding. Existing deviations migrate deliberately.                                                                                                                                                                                 | Do not claim repository-wide compliance from a single pilot.                                                                                                          | Step 2 compliant.                                                                                                     |
 | FE-002   | Frontend source uses the accepted `App`, `pages`, `components`, `hooks`, `context`, `helpers`, `data`, `lib`, `locales` and `assets` owners. Route feature components, helpers and tests remain nested under their page.                                                                | Preserve CSS order, aliases, PWA entry and tests.                                                                                                                     | Final ownership move complete; no `src/features` or `src/shared` source files remain.                                 |
 | FE-003   | JavaScript/JSX naming and direct owner imports follow the accepted conventions; shadcn generation aliases point to `components/ui` and `lib/utils`.                                                                                                                                     | ESLint, build and stale-import inventory catch cycles and old paths.                                                                                                  | Complete for current source; lint/build pass.                                                                         |
 | FE-004   | Browser paths live in `data/Urls.js` and API resource paths in `data/ApiUrls.js`. Remaining `/api/v1` checks provide bounded compatibility normalization for catalog/full paths, local relative resource/action suffixes and server-provided links rather than naming another resource. | Preserve Router behavior and validate compatible paths before requests.                                                                                               | Resource catalog adoption complete.                                                                                   |
-| FE-005   | Tailwind/shadcn/Lucide and the approved MJL design are established. Existing structured forms use local accessible components rather than React Hook Form/Zod. Preserve current forms while moving them; use the standard default for genuinely new structured forms.                   | Compare populated/empty/error/dialog/narrow states; do not alter tokens or drop dirty input.                                                                          | Approved local pattern; ongoing design checks.                                                                        |
+| FE-005   | Tailwind/shadcn/Lucide and the approved SIGRE design are established. Existing structured forms use local accessible components rather than React Hook Form/Zod. Preserve current forms while moving them; use the standard default for genuinely new structured forms.                 | Compare populated/empty/error/dialog/narrow states; do not alter tokens or drop dirty input.                                                                          | Approved local pattern; ongoing design checks.                                                                        |
 | FE-006   | One RestClient/provider/useAPI seam with access-generation protection now uses Axios while preserving the current parsed-body caller contract. RestClient, its provider/context and `useAPI` now have their final standard owners.                                                      | Verify credentials, CSRF, cancellation, trusted URLs, blobs and expiry before migrating resources. No second generic client.                                          | Step 4 transport and shared ownership complete.                                                                       |
 | FE-007   | RestClient exposes the adopted Axios-backed parsed-body contract and every current resource caller uses it through the shared provider/hooks.                                                                                                                                           | Never leak credential-bearing Axios errors; keep compatibility bounded.                                                                                               | Resource-by-resource migration complete; no second client or legacy fetch owner remains.                              |
-| FE-008   | Query keys usually include user/resource/parameters. MJL's documented default is one-minute freshness and five-minute memory retention, with mount refetch; session/proof/blob queries use zero/specialized lifetimes. Treat these as data-specific project overrides.                  | Preserve access-scope purges, readiness gates, invalidation and stale-response rejection.                                                                             | Approved override; verify per slice.                                                                                  |
+| FE-008   | Query keys usually include user/resource/parameters. SIGRE's documented default is one-minute freshness and five-minute memory retention, with mount refetch; session/proof/blob queries use zero/specialized lifetimes. Treat these as data-specific project overrides.                | Preserve access-scope purges, readiness gates, invalidation and stale-response rejection.                                                                             | Approved override; verify per slice.                                                                                  |
 | FE-009   | Session Query and the access coordinator separate credentials, readiness and authorization; the Query observer now has the prescribed `UserProvider`/`useGetUser` owners without changing invitation, OTP, recovery or logout behavior.                                                 | Test network retry, account replacement, logout failure and late responses before/after the move.                                                                     | Authentication/account ownership complete.                                                                            |
 | FE-010   | Retain current npm/Vite/React 19/Query 5/Tailwind 4/Vitest/Playwright toolchain and lockfile. Source-project versions are observations, not downgrade targets.                                                                                                                          | Keep config and aliases aligned; run configured lint, CSS, unit, browser and build checks as applicable.                                                              | Approved adaptation.                                                                                                  |
 | FE-011   | Retain colocated Vitest/Testing Library tests and Playwright journeys instead of migrating to Jest. Tests already use synthetic isolated data. Coherent goals and focused rule/risk checks coexist; wording alone is not a test objective.                                              | Test observable refresh/error/scope behavior, not only requests, invalidation calls or internal mocks. Distinguish controlled-browser checks from connected journeys. | Approved adaptation; Activity-submission, financial-return, session-revocation and Partner lifecycle slices complete. |
 | FE-012   | `helpers/userRoles.js` centralizes the page catalog and `UserProvider`/`useGetUser` exposes its derived flags from the same session Query.                                                                                                                                              | No second permission store; server remains authoritative. Verify unknown roles and session/account changes.                                                           | Authentication/account ownership complete.                                                                            |
-| AUTH-001 | Public registration, optional OTP and its password examples conflict with MJL. The approved MJL contract is Admin invitation, mandatory email OTP, Unicode 8–128 password rules and reset without sign-in.                                                                              | Preserve complete auth flow and server enforcement; record this as product precedence, not partial compliance.                                                        | Approved product adaptation.                                                                                          |
+| AUTH-001 | Public registration, optional OTP and its password examples conflict with SIGRE. The approved SIGRE contract is Admin invitation, mandatory email OTP, Unicode 8–128 password rules and reset without sign-in.                                                                          | Preserve complete auth flow and server enforcement; record this as product precedence, not partial compliance.                                                        | Approved product adaptation.                                                                                          |
 
 FE-011 follow-up: the submission UI fixture represents an assigned Agent and
 requires a post-submission detail read. The connected journey now runs against a
@@ -1009,7 +1009,7 @@ files passed all 300 tests before and after configuration without increasing tes
 timeouts. This contains results consistent with scheduling contention without
 claiming whether resource pressure or cross-file interference is the root cause.
 Recurring affected tests require setup and interaction inspection before restoring
-parallelism; their timeouts should not be raised to mask the issue. This is an MJL
+parallelism; their timeouts should not be raised to mask the issue. This is a SIGRE
 runner-reliability adaptation, not a claim that test behavior or production
 performance improved.
 The financial-return follow-up keeps the complete settlement and closure proof in
@@ -1086,7 +1086,7 @@ operations.
 | List            | `GET /api/v1/partners`, optional `limit`/opaque `cursor`, 200 list envelope; reads allowed for Admin and the three internal business roles. | `api.list(ApiUrls.partners, params)` targets `GET /api/v1/partners/` and supplies the Query function. Preserve default 60/max 100, 422 invalid cursor/limit, newest-first ordering, exact authorized count and absolute next/previous links. Consume the standard list result without losing metadata. | Partners page, Project Partner selector, audit/Partner-portal setup and endpoint tests; verify both cursor directions and scope.   |
 | Create          | `POST /api/v1/partners`, `{name, description?}`, 201 plus `Location`; final Validator only; mutation and `partner.create` audit are atomic. | `api.create(ApiUrls.partners, payload)` targets `POST /api/v1/partners/` and returns the Axios response; caller reads `response.data`. Preserve normalization, bounds, output and `Location`.                                                                                                          | Creation dialog, visible Query refresh, denied roles, invalid input and rollback.                                                  |
 | Update          | `PATCH /api/v1/partners/{id}`, `{name, description?, expected:{name, description?}}`, 200; final Validator only; stale basis is 409.        | `api.update(ApiUrls.partners, payload, id)` targets `PUT /api/v1/partners/{id}/` and returns the Axios response. The payload remains the complete editable Partner representation plus its expected snapshot; relationship, active state and server fields remain unavailable.                         | Edit dialog, retained input on failure, stale refresh, 404 concealment, unchanged-save behavior and atomic `partner.update` audit. |
-| Errors/security | `{code, message, fields?}` with cookie session, CSRF/Origin on writes and resource/role checks inside the transaction.                      | Preserve the MJL error envelope and normalize Axios failures into the safe client error shape. A transport change does not change authorization or expose raw responses.                                                                                                                               | 401 access coordinator, local 403/404/409/422/429/503 handling, cancellation and late-response tests.                              |
+| Errors/security | `{code, message, fields?}` with cookie session, CSRF/Origin on writes and resource/role checks inside the transaction.                      | Preserve the SIGRE error envelope and normalize Axios failures into the safe client error shape. A transport change does not change authorization or expose raw responses.                                                                                                                             | 401 access coordinator, local 403/404/409/422/429/503 handling, cancellation and late-response tests.                              |
 
 The API and every caller move in the same pilot commit. A temporary RestClient
 adapter may support untouched resources, but the Partner contract has one active
@@ -3845,3 +3845,76 @@ Starlette's outer response for an otherwise unhandled server exception does not
 pass through the application middleware. Its baseline headers and any separate
 production frontend ingress remain deployment verification items rather than
 claims established by this combined demo-staging topology.
+
+### SIGRE application-branding adaptation — 2026-12-02
+
+The rebranding uses one small frontend branding module and one backend branding
+module for presentation text, email rendering and generated-document metadata.
+This follows the accepted `data/` and `core/` ownership seams without creating a
+generic configuration framework. Existing transport, persistence, authorization
+and workflow contracts remain unchanged.
+
+Compatibility identifiers keep their established values: `MJL_*` environment
+variables, `mjl_*` database/deployment/package names, session cookies, browser
+storage and broadcast-channel keys, the ownership-context literal, migrations
+and stable `MJL-SEC-*` control IDs. Institution references and historical
+business evidence are preserved. Newly rendered mail, reports and exports use
+SIGRE even when their source record predates the rebrand.
+
+The initial evidence below was run against the 2026-12-02 rebrand working-tree
+candidate. Review then corrected one stale Admin browser-title assertion. The
+two explicitly revision-bound reruns below use `a6e43d41`; the only subsequent
+change is this evidence record.
+
+- `npm run test:unit -- src/App/app.test.jsx src/pages/Auth/index.test.jsx
+src/App/pwa-update.test.jsx`: 36 passed. After the download-fixture correction,
+  `npm run test:unit -- src/pages/AuditHistory/audit-history.test.jsx
+src/pages/PartnerPortal/partner-export.test.jsx
+src/pages/PartnerPortal/partner-portal.test.jsx --reporter=dot`: 27 passed.
+- `npm run lint`: no errors and one existing `AccessProvider.jsx` hooks warning.
+  `npm run format:check` passed. `npm run build` passed and generated the SIGRE
+  manifest/service worker; it retained the existing large-chunk warning.
+- `.venv/bin/ruff check AppMain app`, `.venv/bin/ruff format --check AppMain app`
+  and `.venv/bin/mypy AppMain app` passed.
+  `.venv/bin/pytest -q tests/auth/test_mail_accounts.py
+tests/reports/test_activity_fiche_pdf.py
+tests/reports/test_annual_pdf.py::test_pdf_pagination_literal_text_exact_amounts_and_empty_plan
+tests/reports/test_annual_excel.py::test_workbook_exact_integers_literal_text_and_layout`
+  passed 26 tests.
+- From a detached clean worktree at `a6e43d41`, `docker compose --env-file
+/tmp/sigre-rebrand-test.env -p sigre-rebrand-verify -f compose.rebuild.yaml
+run --build --rm backend sh -lc
+'TEST_DATABASE_URL="$DATABASE_URL" .venv/bin/pytest -q
+tests/reports/test_annual_export.py::test_current_pta_csv_exports_metrics_and_definitive_financial_facts
+tests/reports/test_annual_pdf.py::test_pdf_contains_current_summary_and_approved_activity
+tests/reports/test_annual_excel.py::test_excel_report_contains_summary_and_approved_rows
+tests/partner_portal/test_partner_portal.py::test_partner_identity_reads_only_its_approved_portfolio
+tests/partner_portal/test_partner_export.py::test_partner_exports_only_public_approved_rows
+tests/webapi/audit_export/test_behavior.py::test_csv_export_is_sanitized_formula_safe_and_transactionally_audited'`
+  passed all 6 representative PostgreSQL-backed branding workflows with one
+  dependency deprecation warning. This clean rerun excludes the unrelated
+  Partner-Fiche projection change present in the original worktree.
+- `MJL_PLAYWRIGHT_PORT=4295 npm run test:e2e --
+e2e/partner-portal/partner-portal.spec.js e2e/audit/audit-history.spec.js
+e2e/reports/fiche.spec.js e2e/reports/metrics.spec.js
+e2e/auth/mail-templates.spec.js` passed 6 of 7 checks; the annual-metrics
+  case failed before download handling on its older `20 %` display expectation.
+  `MJL_PLAYWRIGHT_PORT=4294 npm run test:e2e --
+e2e/auth/empty-states.spec.js --grep 'project creation requires a partner and
+pages have a browser title'` passed 1 test.
+- At `a6e43d41`, `MJL_PLAYWRIGHT_PORT=4296 npm run test:e2e --
+e2e/auth/admin-presentation.spec.js --grep 'Admin lands on a clean URL'`
+  passed 1 test after the assertion was aligned with the rendered
+  `Utilisateurs — SIGRE` title.
+- `MJL_PLAYWRIGHT_PORT=4293 npm run test:e2e --
+e2e/auth/empty-states.spec.js e2e/auth/mail-templates.spec.js` passed 21 and
+  failed 3. The failures were the Activity-creation, History-filter and
+  Execution-switch cases; the two mail-template cases passed.
+- `npm run test:unit -- --reporter=dot` completed with 410 passed, 12 failed and
+  4 skipped. The focused results above remain separate from this failed broad
+  run.
+
+A real provider mailbox render, deployed `EMAIL_FROM` values and installed-PWA
+upgrade appearance remain external/manual checks. No production or provider
+configuration was changed, and these results are implementation evidence rather
+than user acceptance or production readiness.

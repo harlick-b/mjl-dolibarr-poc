@@ -1,6 +1,6 @@
 # Loading and recovery screens
 
-This contract describes what a person sees while MJL waits for data and when a
+This contract describes what a person sees while SIGRE waits for data and when a
 read or screen cannot continue. A failed refresh must never imply that a
 successful invitation, approval or payment declaration failed.
 

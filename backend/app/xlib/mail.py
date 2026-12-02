@@ -9,6 +9,7 @@ import httpx
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 from app.auth.policy import normalize_email
+from app.core.branding import APP_NAME
 
 TEMPLATE_DIRECTORY = Path(__file__).resolve().parents[1] / "auth" / "templates"
 
@@ -76,7 +77,7 @@ class MailRenderer:
         except KeyError:
             raise ValueError("Unknown system email") from None
         values = {
-            "app_name": "MJL",
+            "app_name": APP_NAME,
             "email_title": title,
             "action_label": {
                 "invitation": "Activer mon compte",
@@ -92,7 +93,7 @@ class MailRenderer:
             or values.get("activity_reference")
             or text
         )
-        return RenderedEmail(title, html, text, legacy_value)
+        return RenderedEmail(f"{APP_NAME} — {title}", html, text, legacy_value)
 
 
 class TestMailbox:

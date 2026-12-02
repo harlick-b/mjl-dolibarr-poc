@@ -107,7 +107,7 @@ test.skip.each([
           headers: {
             'Content-Type':
               'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition': `attachment; filename="pta-2027-test.${format}"`,
+            'Content-Disposition': `attachment; filename="sigre-pta-2027-test.${format}"`,
           },
         }),
       ),
@@ -127,7 +127,7 @@ test.skip.each([
     expect(JSON.parse(request.body)).toEqual({ format })
     expect(request.headers['X-CSRF-Token']).toBe('csrf')
     expect(anchorClick.mock.instances.at(-1).download).toBe(
-      `pta-2027-test.${format}`,
+      `sigre-pta-2027-test.${format}`,
     )
   },
 )

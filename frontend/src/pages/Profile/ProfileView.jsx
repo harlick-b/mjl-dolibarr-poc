@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAccess } from '@/context/AccessProvider'
@@ -25,7 +26,7 @@ export function ProfileView() {
   return (
     <section className="mx-auto w-full max-w-180 grid gap-6">
       <Helmet>
-        <title>{`${strings.title} - MJL`}</title>
+        <title>{appTitle(strings.title)}</title>
       </Helmet>
       <h1 className="text-2xl font-semibold text-navy">{strings.title}</h1>
       {query.isPending ? (

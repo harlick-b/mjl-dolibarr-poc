@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { formatDate, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/PartnerPortalView'
 import { strings as common } from '@/locales/fr/common'
@@ -394,7 +395,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
     return (
       <section className="grid gap-6">
         <Helmet>
-          <title>{`${strings.exportsTitle} - MJL`}</title>
+          <title>{appTitle(strings.exportsTitle)}</title>
         </Helmet>
         <h1 className="text-2xl font-semibold text-navy">
           {strings.exportsTitle}
@@ -541,7 +542,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
   return (
     <section className="grid gap-6 [&_[data-ui~='planning-list']_li]:flex [&_[data-ui~='planning-list']_li]:justify-between [&_[data-ui~='planning-list']_li]:gap-6 [&_[data-ui~='planning-list']_div]:grid [&_[data-ui~='planning-list']_div]:gap-1 [&_[data-ui~='planning-list']_small]:text-muted-foreground [&_[data-ui~='planning-list']_span]:text-muted-foreground">
       <Helmet>
-        <title>{strings.pageTitle}</title>
+        <title>{appTitle(strings.pageTitle)}</title>
       </Helmet>
       <header
         className="flex justify-between items-center gap-5 flex-wrap [&_h1]:text-navy [&_h1]:font-semibold [&_h1]:text-[1.75rem] [&_nav]:flex [&_nav]:gap-5 max-[641px]:items-start"

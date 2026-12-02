@@ -213,7 +213,7 @@ test('Partner Exports loads only scoped selection data and uses protected CSV', 
     route.fulfill({
       headers: {
         'content-type': 'text/csv',
-        'content-disposition': 'attachment; filename="pta.csv"',
+        'content-disposition': 'attachment; filename="sigre-pta.csv"',
       },
       body: 'Activité;Budget\n',
     }),
@@ -226,7 +226,7 @@ test('Partner Exports loads only scoped selection data and uses protected CSV', 
   expect(requests.some((url) => url.includes('/activities'))).toBe(false)
   const downloaded = page.waitForEvent('download')
   await download.click()
-  expect((await downloaded).suggestedFilename()).toBe('pta.csv')
+  expect((await downloaded).suggestedFilename()).toBe('sigre-pta.csv')
   await page.screenshot({ path: '/tmp/mjl-partner-exports.png' })
 })
 
@@ -238,7 +238,7 @@ test('project creation requires a partner and pages have a browser title', async
   await expect(
     page.getByRole('heading', { name: 'Aucun projet', exact: true }),
   ).toBeVisible()
-  await expect(page).toHaveTitle('Projets - MJL')
+  await expect(page).toHaveTitle('Projets — SIGRE')
   await expect(
     page.getByRole('button', { name: 'Créer un projet', exact: true }),
   ).toBeDisabled()

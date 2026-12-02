@@ -171,7 +171,7 @@ def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning
     assert response.content.startswith(b"\xef\xbb\xbf")
     assert response.headers["content-type"].startswith("text/csv")
     assert response.headers["content-disposition"].startswith(
-        'attachment; filename="pta-'
+        'attachment; filename="sigre-pta-'
     )
     assert response.headers["content-disposition"].endswith('.csv"')
     assert int(response.headers["content-length"]) == len(response.content)

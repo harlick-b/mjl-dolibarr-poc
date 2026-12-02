@@ -25,6 +25,8 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
     TableStyle,
 )
 
+from app.core.branding import APP_NAME
+
 
 def task_fiche_label(task: dict[str, Any]) -> str:
     label = str(task.get("name") or "")
@@ -146,7 +148,9 @@ class _NumberedCanvas(canvas.Canvas):  # type: ignore[misc]
         self.line(LEFT, 48, PAGE_WIDTH - RIGHT, 48)
         self.setFont("DejaVuSans", 6.5)
         self.setFillColor(NAVY)
-        self.drawString(LEFT, 35, "MJL / Fiche de suivi administratif et financier")
+        self.drawString(
+            LEFT, 35, f"{APP_NAME} / Fiche de suivi administratif et financier"
+        )
         generated = self._fiche["generated_at"]
         if isinstance(generated, str):
             generated = datetime.fromisoformat(generated.replace("Z", "+00:00"))
@@ -258,7 +262,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
         canv.rect(0, PAGE_HEIGHT - 65, PAGE_WIDTH, 65, stroke=0, fill=1)
         canv.setFillColor(WHITE)
         canv.setFont("DejaVuSans-Bold", 19)
-        canv.drawString(LEFT, PAGE_HEIGHT - 40, "MJL")
+        canv.drawString(LEFT, PAGE_HEIGHT - 40, APP_NAME)
         if doc.page == 1:
             canv.setFont("DejaVuSans-Bold", 8)
             canv.drawRightString(
@@ -291,7 +295,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
         topMargin=76,
         bottomMargin=50,
         title=f"Fiche de suivi {fiche['reference']}",
-        author="MJL",
+        author=APP_NAME,
         subject="Fiche de suivi administratif et financier de l’activité",
     )
     document.addPageTemplates(PageTemplate(id="fiche", frames=[frame], onPage=header))

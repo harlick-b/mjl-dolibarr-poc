@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthService
+from app.core.branding import APP_SLUG
 from app.planning.core.service import (
     BUSINESS_ROLES,
     locked_read,
@@ -73,5 +74,5 @@ def build_annual_pta_export(
         return AnnualPTAExportArtifact(
             content,
             media_type,
-            f"pta-{pta.year}-{export_id}.{body.format}",
+            f"{APP_SLUG}-pta-{pta.year}-{export_id}.{body.format}",
         )

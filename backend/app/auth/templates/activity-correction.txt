@@ -11,3 +11,5 @@ PTA : {{ pta_name }}
 Motif : {{ reason }}
 
 Consulter les corrections : {{ action_url }}
+
+Message automatique envoyé par {{ app_name }}. Merci de ne pas y répondre.

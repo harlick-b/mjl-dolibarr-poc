@@ -21,10 +21,15 @@ def test_pdf_contains_current_summary_and_approved_activity(planning):
     response = pdf(planning["agent"], activity["pta_id"])
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="sigre-pta-'
+    )
     assert response.headers["content-disposition"].endswith('.pdf"')
     assert response.headers["cache-control"] == "no-store"
     document = PdfReader(BytesIO(response.content))
+    assert document.metadata.author == "SIGRE"
     content = "\n".join(page.extract_text() for page in document.pages)
+    assert "SIGRE · Rapport de travail — non officiel" in content
     assert "Rapport de travail" in content
     assert "non officiel" in content
     assert "École <b>publique</b> & santé" in content

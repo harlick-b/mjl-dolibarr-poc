@@ -1,4 +1,4 @@
-# MJL — Email templates (French)
+# SIGRE — Email templates (French)
 
 Eleven email designs are consolidated for backend integration. Each `.html` file is a **standalone email document** with a consistent visual shell (600px content width, table layout, inline CSS and responsive enhancements). Keep the common shell in sync if a template changes.
 
@@ -6,7 +6,7 @@ Eleven email designs are consolidated for backend integration. Each `.html` file
 
 | Variable | Value / use |
 | --- | --- |
-| `{{app_name}}` | `MJL`; rendered in header and relevant prose |
+| `{{app_name}}` | `SIGRE`; rendered in header and relevant prose |
 | `{{email_title}}` | Per-message heading; HTML-escaped before rendering |
 | `{{recipient_email}}` | Recipient address, transport context only; not displayed |
 | `{{app_url}}` | Application URL from `APP_BASE_URL`, transport context only; not displayed |
@@ -17,7 +17,7 @@ Eleven email designs are consolidated for backend integration. Each `.html` file
 
 | File | `email_title` | Additional variables |
 | --- | --- | --- |
-| `invitation.html` | `Invitation à rejoindre MJL` | `recipient_name`, `action_url`, `action_label` = `Activer mon compte`, `expiration_text` |
+| `invitation.html` | `Invitation à rejoindre SIGRE` | `recipient_name`, `action_url`, `action_label` = `Activer mon compte`, `expiration_text` |
 | `login-code.html` | `Code de vérification` | `otp_code` (six digits), `expiration_text` |
 | `password-recovery.html` | `Réinitialisation du mot de passe` | `recipient_name`, `action_url`, `action_label` = `Réinitialiser mon mot de passe`, `expiration_text` |
 | `password-change-notice.html` | `Mot de passe modifié` | `recipient_name`. No CTA. |
@@ -45,7 +45,7 @@ For the reminder, `activity_end_date` is already formatted in French (for exampl
 
 ## Visual baseline
 
-MJL v3: navy `#16324f`, action blue `#164f7a`, strong text `#202529`, secondary `#34414a`, muted `#5c6870`, subtle surface `#f5f7f8`, subtle border `#c8d0d5`, and Inter with Arial/Helvetica fallbacks. No remote fonts, external images or CSS frameworks.
+SIGRE v3: navy `#16324f`, action blue `#164f7a`, strong text `#202529`, secondary `#34414a`, muted `#5c6870`, subtle surface `#f5f7f8`, subtle border `#c8d0d5`, and Inter with Arial/Helvetica fallbacks. No remote fonts, external images or CSS frameworks.
 
 ## Status
 

@@ -1,6 +1,7 @@
-# MJL
+# SIGRE
 
-MJL manages annual activity plans, approvals, execution, financial requests and
+**SIGRE — Système Informatique de Gestion des Ressources Extérieures** manages
+annual activity plans, approvals, execution, financial requests and
 supporting documents. Internal teams plan and track work; partner organizations
 have a separate read-only view of their approved activities and shared documents.
 The interface is French-first, with amounts in XOF (F CFA).
@@ -15,7 +16,7 @@ features and remaining limits.
 Accepted backend and frontend rules live in the
 [API engineering standard](docs/engineering-standards-api.md) and
 [UI engineering standard](docs/engineering-standards-ui.md). New and substantially
-modified code follows their accepted sections, with MJL product decisions and
+modified code follows their accepted sections, with SIGRE product decisions and
 recorded adaptations taking precedence over source-project examples. The
 [adoption plan](docs/engineering-standards-adoption-plan.md) records the staged
 migration, evidence and remaining work.
@@ -110,7 +111,7 @@ settings. This enables local development, not production hosting.
 
 Run `./scripts/dev.sh` from the repository root. The Docker stack is not needed
 for this mode; stop its services first if they already use the configured ports.
-If this is a new empty database, initialize the single MJL ownership record once
+If this is a new empty database, initialize the single ownership-context record once
 with `uv run python -m app.tasks.provision_context --reason 'Initialize local
 development'` from `backend/` after loading `.env`. This does not create sample
 business data. For the first Admin invitation, load `.env` and run `uv run python
@@ -197,7 +198,7 @@ Apply pending migrations explicitly before deploying code that requires them:
 (cd backend && .venv/bin/alembic upgrade head)
 ```
 
-Keep the existing MJL ownership record and administrator. The following commands
+Keep the existing ownership-context record and administrator. The following commands
 are only for a database missing its ownership record or, for bootstrap, an empty
 identity store; skip them when already initialized:
 

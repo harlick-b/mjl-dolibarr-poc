@@ -3,6 +3,7 @@ import { LoaderCircle } from 'lucide-react'
 import { Helmet } from 'react-helmet-async'
 import { strings } from '@/locales/fr/PageLoading'
 import { strings as common } from '@/locales/fr/common'
+import { appTitle } from '@/data/Branding'
 
 export function LoadingPlaceholder({ label, variant = 'table' }) {
   return (
@@ -51,7 +52,7 @@ export function PageLoading({ title, className, label = common.dataLoading }) {
       aria-busy="true"
     >
       <Helmet>
-        <title>{`${title} - MJL`}</title>
+        <title>{appTitle(title)}</title>
       </Helmet>
       <LoaderCircle
         className="text-primary animate-spin [animation-duration:0.8s]"

@@ -13,9 +13,9 @@ def test_staging_http_surface_serves_frontend_routes_without_capturing_api(
     assets = frontend / "assets"
     assets.mkdir(parents=True)
     (frontend / "index.html").write_text(
-        '<!doctype html><main id="staging-shell">MJL</main>'
+        '<!doctype html><main id="staging-shell">SIGRE</main>'
     )
-    (assets / "app-demo.js").write_text("window.MJL = true")
+    (assets / "app-demo.js").write_text("window.SIGRE = true")
     monkeypatch.setenv("MJL_AUTH_MODE", "off")
     monkeypatch.setenv("MJL_FRONTEND_DIRECTORY", str(frontend))
 
@@ -66,7 +66,7 @@ def test_staging_http_surface_serves_frontend_routes_without_capturing_api(
     assert "strict-transport-security" not in root.headers
     assert deep_link.status_code == 200
     assert 'id="staging-shell"' in deep_link.text
-    assert asset.text == "window.MJL = true"
+    assert asset.text == "window.SIGRE = true"
     assert asset_head.status_code == 200
     assert asset_head.content == b""
     assert asset_head.headers["content-length"] == asset.headers["content-length"]
@@ -93,14 +93,14 @@ def test_https_staging_adds_transport_security_to_frontend_and_api(
 ):
     frontend = tmp_path / "dist"
     frontend.mkdir()
-    (frontend / "index.html").write_text('<main id="staging-shell">MJL</main>')
+    (frontend / "index.html").write_text('<main id="staging-shell">SIGRE</main>')
     monkeypatch.setenv("MJL_AUTH_MODE", "staging")
     monkeypatch.setenv("MJL_ENVIRONMENT", "demo-staging")
     monkeypatch.setenv("MJL_STAGING_ACK", "non-sensitive-demo-only")
     monkeypatch.setenv("MJL_AUTH_KEY", "b" * 64)
     monkeypatch.setenv("APP_BASE_URL", "https://mjl-demo.example.com")
     monkeypatch.setenv("RESEND_API_KEY", "resend-staging-secret")
-    monkeypatch.setenv("EMAIL_FROM", "MJL Demo <demo@example.com>")
+    monkeypatch.setenv("EMAIL_FROM", "SIGRE Demo <demo@example.com>")
     monkeypatch.setenv("MJL_FRONTEND_DIRECTORY", str(frontend))
 
     app = create_app(

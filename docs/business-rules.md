@@ -242,7 +242,7 @@ For positive final spending, after every approved Operation is physically comple
    an optional observation and one optional PDF, JPEG or PNG attachment. A
    fresh Supervisor/Validator approval chain applies.
 3. Agent confirms the external virement for the exact approved amount, effective
-   date and optional note. MJL records the declaration; it never executes banking.
+   date and optional note. SIGRE records the declaration; it never executes banking.
 4. Required reversement is max(0, approved allocation − final spending). If positive,
    Agent records the exact full external return once, with date and optional note.
    No split, alternative amount or reallocation to another Activity is supported.

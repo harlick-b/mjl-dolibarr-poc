@@ -16,6 +16,7 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
     TableStyle,
 )
 
+from app.core.branding import APP_NAME
 from app.planning.reports.annual_report import COLUMNS
 
 
@@ -116,7 +117,7 @@ def pdf_artifact(
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(navy)
-        canvas.drawString(30, 18, "MJL · Rapport de travail — non officiel")
+        canvas.drawString(30, 18, f"{APP_NAME} · Rapport de travail — non officiel")
         canvas.drawRightString(landscape(A4)[0] - 30, 18, f"Page {document.page}")
         canvas.restoreState()
 
@@ -128,7 +129,7 @@ def pdf_artifact(
         topMargin=28,
         bottomMargin=36,
         title="Rapport annuel de travail PTA",
-        author="MJL",
+        author=APP_NAME,
     )
     document.build(story, onFirstPage=footer, onLaterPages=footer)
     return output.getvalue()
