@@ -59,12 +59,17 @@ async function parseErrorPayload(data) {
 }
 
 async function headerAwareAdapter(config) {
+  const headers =
+    typeof config.headers?.toJSON === 'function'
+      ? config.headers.toJSON()
+      : { ...(config.headers || {}) }
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete headers['Content-Type']
+    delete headers['content-type']
+  }
   const response = await fetch(config.url, {
     method: config.method?.toUpperCase(),
-    headers:
-      typeof config.headers?.toJSON === 'function'
-        ? config.headers.toJSON()
-        : config.headers,
+    headers,
     body: config.data,
     signal: config.signal,
     credentials: config.withCredentials ? 'include' : 'same-origin',
@@ -160,7 +165,9 @@ export class RestClient {
                 ? {}
                 : { 'X-CSRF-Token': csrf }
               : {
-                  'Content-Type': 'application/json',
+                  ...(typeof FormData !== 'undefined' && body instanceof FormData
+                    ? {}
+                    : { 'Content-Type': 'application/json' }),
                   'X-CSRF-Token': csrf,
                 }),
           },

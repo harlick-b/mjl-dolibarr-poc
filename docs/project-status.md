@@ -3951,4 +3951,17 @@ Migration `0046_merge_activity_workflows` joins the two existing migration histo
 without renaming previously recorded revisions. Upgrades from both prior heads
 produce the same schema-integrity digest. Integration verification is recorded in
 `docs/engineering-standards-adoption-plan.md`. Partner logos and PTA year-selector
-improvements remain proposals and are not included in this integration.
+improvements were not included in that integration; their subsequent implementation
+is recorded below.
+
+### Partner logos and PTA year selection — 2026-12-02
+
+The candidate supports Validator-only PNG/JPEG logo upload, replacement and removal,
+protected delivery, version conflicts and duplicate-free creation/upload retry.
+Planning and Realization use complete authorized year choices with predictable
+calendar defaults and Project switching. PTA creation requires an explicit unused
+year when the current year already exists and permits retrying failed year reads.
+Focused verification and independent review are recorded in
+`docs/partner-logo-and-pta-year-selector-plan.md`. The isolated candidate uses
+migration `0047_partner_logo`; concurrent Activity migrations are excluded and
+require their own verification.

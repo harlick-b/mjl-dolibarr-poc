@@ -141,7 +141,9 @@ test('reviewer creates a named PTA in a modal and arrives at its detail', async 
   ).toHaveTextContent(String(new Date().getFullYear()))
   await user.click(within(dialog).getByRole('combobox', { name: 'Année *' }))
   const years = await screen.findAllByRole('option')
-  expect(years.map((option) => Number(option.textContent))).toEqual(
+  expect(
+    years.map((option) => Number(option.textContent)).filter(Number.isFinite),
+  ).toEqual(
     Array.from(
       { length: 13 },
       (_, index) => new Date().getFullYear() - 2 + index,
@@ -158,7 +160,7 @@ test('reviewer creates a named PTA in a modal and arrives at its detail', async 
     target: { value: 'Priorités de terrain' },
   })
   await user.click(within(dialog).getByRole('button', { name: 'Créer le PTA' }))
-  await screen.findByRole('heading', { name: 'Plan annuel', level: 1 })
+  await screen.findByRole('heading', { name: project.name, level: 1 })
   expect(router.state.location.pathname).toBe(
     `/projects/project-1/ptas/${new Date().getFullYear()}`,
   )
@@ -325,10 +327,9 @@ test('a lost write response is reconciled against the saved PTA instead of repor
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   )
-  expect(
-    await screen.findByRole('heading', { name: 'Nom enregistré', level: 1 }),
-  ).toBeVisible()
   expect(await screen.findByText('PTA modifié.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Modifier le PTA' }))
+  expect(screen.getByLabelText('Nom du PTA *')).toHaveValue('Nom enregistré')
 })
 
 test.each([403, 404])(
@@ -410,10 +411,10 @@ test('dismissing a submitted PTA edit lets it settle and refreshes the owning pa
       ),
     ),
   )
-  expect(
-    await screen.findByRole('heading', {
-      name: 'Enregistré après fermeture',
-      level: 1,
-    }),
-  ).toBeVisible()
+  await user.click(
+    await screen.findByRole('button', { name: 'Modifier le PTA' }),
+  )
+  expect(screen.getByLabelText('Nom du PTA *')).toHaveValue(
+    'Enregistré après fermeture',
+  )
 })

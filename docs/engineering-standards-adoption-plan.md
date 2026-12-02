@@ -4310,6 +4310,10 @@ Final candidate checks after integrating `4e894994`:
 Remaining legacy-suite debt is explicitly retained rather than rewriting old
 migration tests or changing Agent authorization to satisfy outdated fixtures.
 There is no assertion of a green full backend suite or production acceptance.
-The Partner-logo/year-selector proposal is in
-[its reviewed plan](partner-logo-and-pta-year-selector-plan.md); implementation is
-not part of this candidate.
+The Partner-logo/year-selector slice is tracked in
+[its reviewed plan](partner-logo-and-pta-year-selector-plan.md). Logo writes retain
+multipart/FormData with a required logo-specific expected version. The route
+authorizes first, bounds the complete envelope before parsing, documents the
+multipart schema explicitly and delegates synchronous processing to the thread
+pool. PostgreSQL image storage follows the existing protected-file adaptation;
+ordinary Partner queries defer image bytes.

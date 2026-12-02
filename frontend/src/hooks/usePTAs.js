@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiUrls } from '@/data/ApiUrls'
 import useAPI from '@/hooks/useAPI'
+import { cursorFrom } from '@/helpers/pagination'
 
 export const ptaCollectionUrl = (projectId) =>
   projectId
@@ -10,20 +11,43 @@ export const ptaCollectionUrl = (projectId) =>
 export const ptaContextUrl = (projectId, year) =>
   `${ptaCollectionUrl(projectId)}${encodeURIComponent(year)}/`
 
+export async function loadPTAChoices(api, projectId, signal) {
+  const rows = []
+  const visited = new Set()
+  let cursor = ''
+  do {
+    const page = await api.list(ptaCollectionUrl(projectId), {
+      ...(cursor ? { cursor } : {}),
+    })({ signal })
+    rows.push(...page)
+    if (!page.next) break
+    cursor = cursorFrom(
+      page.next,
+      ptaCollectionUrl(projectId).slice('/api/v1'.length),
+    )
+    if (!cursor || visited.has(cursor))
+      throw new Error('Liste des PTA incomplète.')
+    visited.add(cursor)
+  } while (cursor)
+  return rows.sort((a, b) => Number(b.year) - Number(a.year))
+}
+
 export function usePTAList({
   userId,
   projectId = '',
   cursor = '',
   enabled = true,
   onDenied = () => {},
+  all = false,
 }) {
   const { api } = useAPI()
   const client = useQueryClient()
-  const queryKey = [ApiUrls.ptas, userId, { projectId, cursor }]
+  const queryKey = [ApiUrls.ptas, userId, { projectId, cursor, all }]
   const query = useQuery({
     queryKey,
     queryFn: async (context) => {
       try {
+        if (all) return await loadPTAChoices(api, projectId, context.signal)
         return await api.list(ptaCollectionUrl(projectId), {
           ...(cursor ? { cursor } : {}),
         })(context)
@@ -41,6 +65,19 @@ export function usePTAList({
     retry: false,
   })
   return query
+}
+
+export function usePTAYears({ userId, projectId = '', enabled = true }) {
+  const { api } = useAPI()
+  return useQuery({
+    queryKey: [ApiUrls.ptas, userId, 'years', projectId],
+    enabled: Boolean(enabled && projectId),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const choices = await loadPTAChoices(api, projectId, signal)
+      return choices.map((item) => Number(item.year))
+    },
+  })
 }
 
 export function usePTAMutation({

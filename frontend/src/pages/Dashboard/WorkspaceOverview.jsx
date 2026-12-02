@@ -20,9 +20,10 @@ import { formatPercentage, formatXof } from '@/helpers/format'
 import { cursorFrom, findPaginatedItem } from '@/helpers/pagination'
 import { activityLocationForModule } from '@/helpers/activity-navigation'
 import { strings } from '@/locales/fr/WorkspaceOverview'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useScopedPagination } from '@/hooks/useScopedPagination'
 import { usePTAList } from '@/hooks/usePTAs'
+import { choosePTAYear } from '@/helpers/pta-years'
 import { usePTADashboard } from '@/hooks/usePTADashboard'
 
 async function findPlanningSelection({
@@ -191,6 +192,7 @@ function BusinessOverview({ screen, user }) {
   const navigate = useNavigate()
   const [projectCursor, setProjectCursor] = useState('')
   const [selectionDenied, setSelectionDenied] = useState(false)
+  const [destination, setDestination] = useState(null)
   const selectedProject = search.project || ''
   const selectedPta = search.pta || ''
   const projects = useQuery({
@@ -234,6 +236,7 @@ function BusinessOverview({ screen, user }) {
     userId: user.id,
     projectId: project?.id,
     cursor: ptaCursor,
+    all: screen === 'execution',
     enabled: Boolean(!selectionDenied && project),
     onDenied: () => setSelectionDenied(true),
   })
@@ -265,7 +268,43 @@ function BusinessOverview({ screen, user }) {
     ),
     retry: false,
   })
-  const pta = selectedPta ? ptaOnPage || selectedPtaQuery.data : ptas.data?.[0]
+  const defaultYear = choosePTAYear(ptas.data?.map((row) => row.year) ?? [])
+  const pta = selectedPta
+    ? ptaOnPage || selectedPtaQuery.data
+    : screen === 'execution'
+      ? ptas.data?.find((row) => Number(row.year) === defaultYear)
+      : ptas.data?.[0]
+  const destinationPTAs = usePTAList({
+    userId: user.id,
+    projectId: destination?.id,
+    all: true,
+    enabled: Boolean(destination && !selectionDenied),
+    onDenied: () => setSelectionDenied(true),
+  })
+  useEffect(() => {
+    if (!destination || !destinationPTAs.isSuccess) return
+    const year = choosePTAYear(
+      destinationPTAs.data.map((row) => row.year),
+      destination.year,
+    )
+    const next = destinationPTAs.data.find((row) => Number(row.year) === year)
+    void navigate({
+      to: Urls[screen],
+      search: {
+        ...search,
+        project: destination.id,
+        pta: next?.id || '',
+        agent: '',
+      },
+    }).then(() => setDestination(null))
+  }, [
+    destination,
+    destinationPTAs.data,
+    destinationPTAs.isSuccess,
+    navigate,
+    screen,
+    search,
+  ])
   const metrics = usePTADashboard({
     userId: user.id,
     ptaId: pta?.id,
@@ -358,7 +397,12 @@ function BusinessOverview({ screen, user }) {
           {strings.project}
           <Select
             value={project.id}
+            disabled={Boolean(destination)}
             onChange={(event) => {
+              if (screen === 'execution') {
+                setDestination({ id: event.target.value, year: pta?.year })
+                return
+              }
               change({
                 project: event.target.value,
                 ptaCursor: '',
@@ -382,13 +426,21 @@ function BusinessOverview({ screen, user }) {
         {screen === 'execution' && (
           <>
             {' '}
+            {destination && destinationPTAs.isPending && (
+              <p role="status">Chargement des PTA…</p>
+            )}
+            {destination && destinationPTAs.isError && (
+              <RetryableError onRetry={() => destinationPTAs.refetch()}>
+                {strings.unavailable}
+              </RetryableError>
+            )}
             <label className="max-w-40">
               {strings.pta}
               <Select
                 value={pta?.id || ''}
                 disabled={!pta}
                 onChange={(event) =>
-                  change({ pta: event.target.value, cursor: '' })
+                  change({ pta: event.target.value, cursor: '', agent: '' })
                 }
               >
                 {!pta && <option value="">{strings.selectPta}</option>}

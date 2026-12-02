@@ -158,7 +158,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0046_merge_activity_workflows"]:
+        if revisions != ["0047_partner_logo"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "ownership_context_singleton",
@@ -328,7 +328,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "dc5a5041b1ded978b153d96a321f5b88e71e222411120c0430aacb2dde747101"
+            "1435b093610b08559ff6fb421118d53a40238a2326f028e2c6cc6b7f2a643baa"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -992,6 +992,39 @@ class AuthService:
                         },
                         **({"content": content} if content is not None else {}),
                     }
+        if action in {"partner.logo.update", "partner.logo.delete"}:
+            required = {"context_id"}
+            if action == "partner.logo.update":
+                required |= {"media_type", "byte_size", "sha256"}
+            if (
+                set(business) != required
+                or business.get("context_id") != "MJL"
+                or (
+                    action == "partner.logo.update"
+                    and (
+                        business.get("media_type") not in {"image/png", "image/jpeg"}
+                        or type(business.get("byte_size")) is not int
+                        or not 0 < business["byte_size"] <= 5 * 1024 * 1024
+                        or not isinstance(business.get("sha256"), str)
+                        or len(business["sha256"]) != 64
+                        or any(c not in "0123456789abcdef" for c in business["sha256"])
+                    )
+                )
+            ):
+                raise ValueError("Invalid business audit facts")
+            db.add(
+                Audit(
+                    business=business,
+                    occurred_at=self.now(db),
+                    action=action,
+                    actor=actor,
+                    target=target,
+                    outcome="ok",
+                    request_id=request_id.get() or str(uuid4()),
+                )
+            )
+            db.flush()
+            return
         shapes = {
             "partner.create": "partner",
             "partner.update": "partner",

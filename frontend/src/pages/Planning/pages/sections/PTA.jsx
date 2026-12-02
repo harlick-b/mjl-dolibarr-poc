@@ -10,12 +10,14 @@ import { strings } from '@/locales/fr/PlanningView'
 import { strings as ptaStrings } from '@/locales/fr/PTAModal'
 import { Link, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityBriefModal } from '../../components/ActivityBriefModal'
 import { PlanningActivities } from '../../components/PlanningActivities'
 import { PlanningSummary } from '../../components/PlanningSummary'
 import { PTAModal } from '../../components/PTAModal'
 import { Pager } from './Pager'
+import { usePTAYears } from '@/hooks/usePTAs'
+import { choosePTAYear } from '@/helpers/pta-years'
 
 export function PTA({
   activityFilters,
@@ -34,9 +36,44 @@ export function PTA({
   const search = useSearch({ strict: false })
   const [editing, setEditing] = useState(false)
   const [creatingBrief, setCreatingBrief] = useState(null)
+  const [switchingProject, setSwitchingProject] = useState('')
   const editPtaOpener = useRef(null)
   const briefOpener = useRef(null)
   const reviewer = authorization(useGetUser().data).can('ptaManagement')
+  const user = useGetUser().data
+  const years = usePTAYears({
+    userId: user?.user?.id,
+    projectId: context?.project?.id,
+  })
+  const availableYears = years.data ?? []
+  const destinationYears = usePTAYears({
+    userId: user?.user?.id,
+    projectId: switchingProject,
+    enabled: Boolean(switchingProject),
+  })
+  useEffect(() => {
+    if (!switchingProject || !context) return
+    if (destinationYears.isError) return
+    if (!destinationYears.isSuccess) return
+    const destinationYear =
+      choosePTAYear(destinationYears.data, context.year) ??
+      new Date().getFullYear()
+    const projectId = switchingProject
+    void navigate({
+      to: Urls.pta,
+      params: {
+        projectId,
+        year: String(destinationYear),
+      },
+    }).then(() => setSwitchingProject(''))
+  }, [
+    destinationYears.data,
+    destinationYears.isError,
+    destinationYears.isSuccess,
+    context,
+    navigate,
+    switchingProject,
+  ])
   if (!context) return <PageLoading title={strings.annualPlan} />
   return (
     <div className="grid gap-6">
@@ -128,15 +165,8 @@ export function PTA({
           {strings.project}
           <Select
             value={context.project.id}
-            onChange={(event) =>
-              navigate({
-                to: Urls.pta,
-                params: {
-                  projectId: event.target.value,
-                  year: String(context.year),
-                },
-              })
-            }
+            onChange={(event) => setSwitchingProject(event.target.value)}
+            disabled={Boolean(switchingProject)}
           >
             {!projects.data?.some((row) => row.id === context.project.id) && (
               <option value={context.project.id}>{context.project.name}</option>
@@ -148,10 +178,21 @@ export function PTA({
             ))}
           </Select>
         </label>
+        {switchingProject && destinationYears.isPending && (
+          <p role="status" className="pb-2 text-sm text-muted-foreground">
+            Chargement des PTA du projet…
+          </p>
+        )}
+        {switchingProject && destinationYears.isError && (
+          <RetryableError onRetry={() => destinationYears.refetch()}>
+            {strings.unavailablePlanning}
+          </RetryableError>
+        )}
         <label className="max-w-40">
           {strings.year}
           <Select
             value={String(context.year)}
+            disabled={years.isPending || years.isError}
             onChange={(event) =>
               navigate({
                 to: Urls.pta,
@@ -162,13 +203,33 @@ export function PTA({
               })
             }
           >
-            {Array.from({ length: 201 }, (_, i) => 2000 + i).map((year) => (
+            {!availableYears.includes(Number(context.year)) && context.year && (
+              <option value={String(context.year)} key={context.year}>
+                {context.year}{' '}
+                {years.isPending
+                  ? '(vérification en cours)'
+                  : years.isError
+                    ? '(indisponible)'
+                    : `(${ptaStrings.required})`}
+              </option>
+            )}
+            {availableYears.map((year) => (
               <option key={year} value={String(year)}>
                 {year}
               </option>
             ))}
           </Select>
         </label>
+        {years.isPending && (
+          <p role="status" className="pb-2 text-sm text-muted-foreground">
+            Chargement des PTA…
+          </p>
+        )}
+        {years.isError && (
+          <RetryableError onRetry={() => years.refetch()}>
+            {strings.unavailablePlanning}
+          </RetryableError>
+        )}
         <p className="pb-2 text-[0.8125rem] text-primary">
           {context.project.partner_name}
         </p>

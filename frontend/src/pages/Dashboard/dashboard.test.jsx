@@ -9,6 +9,79 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { expect, test, vi } from 'vitest'
 import { App, makeRouter } from '@/App/router'
 import { ApiUrls } from '@/data/ApiUrls'
+import userEvent from '@testing-library/user-event'
+
+test('Realization loads all PTA years and preserves the year when switching Projects', async () => {
+  const year = new Date().getFullYear()
+  const list = (data, next = null) => ({
+    object: 'list',
+    count: data.length,
+    data,
+    next,
+    previous: null,
+  })
+  const fetcher = vi.fn(async (url) => {
+    const request = new URL(url, window.location.origin)
+    const path = request.pathname
+    let body = list([])
+    if (path.endsWith('/auth/session'))
+      body = {
+        state: 'verified',
+        csrf: 'fixture',
+        user: {
+          id: 'agent',
+          role: 'AGENT_SAISIE',
+          email: 'agent@example.test',
+        },
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      }
+    else if (path === '/api/v1/projects/')
+      body = list([
+        { id: 'one', name: 'Projet Un' },
+        { id: 'two', name: 'Projet Deux' },
+      ])
+    else if (path === '/api/v1/projects/one/ptas/')
+      body = request.searchParams.has('cursor')
+        ? list([
+            { id: 'now', year },
+            { id: 'past', year: year - 1 },
+          ])
+        : list(
+            [{ id: 'future', year: year + 2 }],
+            '/api/v1/projects/one/ptas/?cursor=more',
+          )
+    else if (path === '/api/v1/projects/two/ptas/')
+      body = list([
+        { id: 'two-future', year: year + 2 },
+        { id: 'two-now', year },
+      ])
+    return new Response(JSON.stringify(body))
+  })
+  vi.stubGlobal('fetch', fetcher)
+  const router = makeRouter(
+    createMemoryHistory({ initialEntries: ['/execution'] }),
+  )
+  render(<App router={router} />)
+  const user = userEvent.setup()
+  const select = await screen.findByRole('combobox', { name: 'PTA annuel' })
+  await waitFor(() => expect(select).toHaveTextContent(String(year)))
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(([url]) =>
+        String(url).includes('/ptas/now/execution/'),
+      ),
+    ).toBe(true),
+  )
+  await user.click(select)
+  expect(
+    screen.getAllByRole('option').map((option) => option.textContent),
+  ).toEqual([String(year + 2), String(year), String(year - 1)])
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('combobox', { name: 'Projet' }))
+  await user.click(screen.getByRole('option', { name: /Projet Deux/ }))
+  await waitFor(() => expect(router.state.location.search.pta).toBe('two-now'))
+  expect(router.state.location.search.project).toBe('two')
+})
 
 test('dashboard attention titles and actions link to their activity workflow', async () => {
   const list = (data) => ({

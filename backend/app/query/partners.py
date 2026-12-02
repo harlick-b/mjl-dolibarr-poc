@@ -32,7 +32,9 @@ def list_partners(
             limit,
             cursor,
             where=(Partner.context_id == CONTEXT,),
-            serializer=partner_item,
+            serializer=lambda item, role: partner_item(
+                item, role, include_logo_metadata=True
+            ),
         )
         rows = result["data"]
         assert isinstance(rows, list)

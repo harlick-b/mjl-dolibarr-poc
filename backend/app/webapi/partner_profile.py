@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import Response
 from fastapi.security import APIKeyCookie
 
+from app.controllers.partner_logo import read_own_partner_logo
 from app.query.partner_profile import retrieve_partner_profile
 from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_profile import PartnerProfileRead
@@ -26,3 +28,13 @@ router = APIRouter(
 @router.get("/", response_model=PartnerProfileRead)
 def retrieve(request: Request, auth: Auth) -> dict[str, str]:
     return retrieve_partner_profile(auth, evidence(request, auth)[0])
+
+
+@router.get("/logo/", response_class=Response)
+def logo(request: Request, auth: Auth) -> Response:
+    body, media_type = read_own_partner_logo(auth, evidence(request, auth)[0])
+    return Response(
+        body,
+        media_type=media_type,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )

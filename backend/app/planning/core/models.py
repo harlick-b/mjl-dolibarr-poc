@@ -17,7 +17,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.auth.models import Base
 
@@ -42,6 +42,15 @@ class Partner(Base):
     context_id: Mapped[str] = mapped_column(ForeignKey("mjl_ownership_context.id"))
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(String(4000), nullable=True)
+    logo_content: Mapped[bytes | None] = deferred(
+        mapped_column(LargeBinary, nullable=True)
+    )
+    logo_media_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    logo_byte_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    logo_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    logo_version: Mapped[int] = mapped_column(
+        Integer, default=1, server_default=text("1")
+    )
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     creator_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

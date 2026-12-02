@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import useAPI from '@/hooks/useAPI'
 import { ApiUrls } from '@/data/ApiUrls'
 import useGetUser from '@/hooks/useGetUser'
-import { ptaContextUrl, usePTAMutation } from '@/hooks/usePTAs'
+import { ptaContextUrl, usePTAMutation, usePTAYears } from '@/hooks/usePTAs'
 import { sessionKey } from '@/hooks/sessionQuery'
 import { Modal } from '@/components/shared/BusinessModal'
 import { BusinessForm } from '@/components/shared/BusinessForm'
@@ -68,6 +68,19 @@ export function PTAModal({
   // Keep the first visible choice stable if other records arrive during editing.
   if (!selected && options.length) setSelected(options[0])
   const current = selected
+  const ptaYears = usePTAYears({
+    userId: session.user.id,
+    projectId: current?.id,
+    enabled: !pta && Boolean(current?.id),
+  })
+  if (
+    !pta &&
+    year &&
+    ptaYears.isSuccess &&
+    ptaYears.data.includes(Number(year))
+  ) {
+    setYear('')
+  }
   const sameSession = () => {
     const currentSession = client.getQueryData(sessionKey)
     return (
@@ -260,16 +273,31 @@ export function PTAModal({
               <Select
                 value={year}
                 onChange={(event) => setYear(event.target.value)}
+                disabled={ptaYears.isPending || ptaYears.isError}
               >
+                <option value="">Sélectionnez une année</option>
                 {Array.from({ length: 13 }, (_, index) =>
                   String(new Date().getFullYear() - 2 + index),
                 ).map((value) => (
-                  <option key={value} value={value}>
+                  <option
+                    key={value}
+                    value={value}
+                    disabled={ptaYears.data?.includes(Number(value))}
+                  >
                     {value}
+                    {ptaYears.data?.includes(Number(value))
+                      ? ' (déjà créé)'
+                      : ''}
                   </option>
                 ))}
               </Select>
             </label>
+            {ptaYears.isFetching && <p role="status">Chargement des années…</p>}
+            {ptaYears.isError && (
+              <RetryableError onRetry={() => ptaYears.refetch()}>
+                Les années des PTA sont indisponibles. Réessayez.
+              </RetryableError>
+            )}
           </>
         )}
         <label className="gap-4">
@@ -316,6 +344,11 @@ export function PTAModal({
               mustReopen ||
               !name.trim() ||
               (!pta && (!current || projects.isError || projects.isPending)) ||
+              (!pta &&
+                (ptaYears.isPending ||
+                  !year ||
+                  ptaYears.isError ||
+                  ptaYears.data?.includes(Number(year)))) ||
               save.error?.code === 'pta_stale'
             }
           >
