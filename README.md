@@ -281,8 +281,10 @@ export COMPOSE_PROJECT_NAME=mjl-vm-auth-rehearsal
 export COMPOSE_ENV_FILES=.env.vm.local
 
 docker compose config --quiet
+docker compose up -d postgres --wait
+docker compose --profile operator run --rm migrate alembic upgrade head
+docker compose --profile operator run --rm database-provision
 docker compose up -d --build --wait
-docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend python -m app.planning.core.provision \
   --reason 'Initialize disposable VM rehearsal'
 docker compose exec -T backend python -m app.auth.bootstrap \
@@ -291,7 +293,13 @@ curl --fail --insecure https://127.0.0.1:8443/api/health/ready
 ```
 
 These initialization commands are deliberate operator actions and never run at
-container startup. The disposable mailbox stores invitation, email-code and
+container startup. Run `database-provision` after every migration. It creates or
+rotates a non-administrator database login for the running app, grants only its
+required table and sequence access, and keeps the migration-history table read-only.
+`migrate` retains the database owner credential for explicit schema changes;
+the backend container receives only the restricted runtime credential. Generate
+`MJL_DATABASE_RUNTIME_PASSWORD` independently from `POSTGRES_PASSWORD` and never
+reuse either value between preproduction and production. The disposable mailbox stores invitation, email-code and
 password-reset messages under `/tmp/mjl-vm-mail-rehearsal` inside the backend
 container. Remove the rehearsal when testing is complete.
 
@@ -302,6 +310,10 @@ assets, forces API responses to `no-store`, and accepts the application's 20 MiB
 file limit plus its bounded request metadata. Container JSON logs rotate after
 three 10 MiB files per service. PostgreSQL data remains in the project-specific
 named volume after `docker compose down`.
+
+The backend also joins a separate outbound network so it can reach the approved
+HTTPS email provider. This does not publish the backend or PostgreSQL on the host,
+and PostgreSQL remains attached only to its internal database network.
 
 Nginx replaces the VM visitor-address header with the address it observes before
 forwarding to FastAPI. FastAPI accepts that value only from Nginx's configured
@@ -470,7 +482,9 @@ The restore verifies the checksum and environment, rejects the live/system
 databases, refuses a populated target and uses one PostgreSQL transaction. After
 checking the restored migration version, accounts and documents, an operator may
 change `POSTGRES_DB` in the private Compose environment to the restored database
-and deliberately recreate the stack. Keep the original database unchanged until
+and rerun `database-provision` for that selected database before deliberately
+recreating the stack. This reapplies the restricted runtime grants and rotates its
+password without giving the backend the database-owner credential. Keep the original database unchanged until
 the recovered application is accepted. Rehearse and time these steps on the
 client VM; the agreed recovery target is four hours.
 

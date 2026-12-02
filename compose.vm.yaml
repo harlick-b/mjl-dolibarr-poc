@@ -48,7 +48,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile.vm
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mjl}:${POSTGRES_PASSWORD:?Set a generated POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mjl_foundation}
+      DATABASE_URL: postgresql+psycopg://${MJL_DATABASE_RUNTIME_USER:-mjl_app}:${MJL_DATABASE_RUNTIME_PASSWORD:?Set a generated MJL_DATABASE_RUNTIME_PASSWORD}@postgres:5432/${POSTGRES_DB:-mjl_foundation}
       MJL_AUTH_MODE: ${MJL_AUTH_MODE:-off}
       MJL_ENVIRONMENT: ${MJL_ENVIRONMENT:-vm-scaffold}
       MJL_VM_ACK: ${MJL_VM_ACK:-}
@@ -65,6 +65,7 @@ services:
     networks:
       - application
       - database
+      - outbound
     restart: unless-stopped
     logging: *bounded-logging
     healthcheck:
@@ -78,6 +79,59 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  migrate:
+    profiles: ["operator"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.vm
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mjl}:${POSTGRES_PASSWORD:?Set a generated POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mjl_foundation}
+      MJL_AUTH_MODE: off
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - database
+    restart: "no"
+    logging: *bounded-logging
+
+  database-provision:
+    profiles: ["operator"]
+    image: postgres:17-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-mjl}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set a generated POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-mjl_foundation}
+      POSTGRES_USER: ${POSTGRES_USER:-mjl}
+      POSTGRES_DB: ${POSTGRES_DB:-mjl_foundation}
+      MJL_DATABASE_RUNTIME_USER: ${MJL_DATABASE_RUNTIME_USER:-mjl_app}
+      MJL_DATABASE_RUNTIME_PASSWORD: ${MJL_DATABASE_RUNTIME_PASSWORD:?Set a generated MJL_DATABASE_RUNTIME_PASSWORD}
+    command:
+      - /bin/sh
+      - -ceu
+      - |
+        if [ "$$MJL_DATABASE_RUNTIME_USER" = "$$POSTGRES_USER" ] || \
+           [ "$$MJL_DATABASE_RUNTIME_PASSWORD" = "$$PGPASSWORD" ]; then
+          echo "Runtime and owner database credentials must be distinct." >&2
+          exit 1
+        fi
+        exec psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+          --set=owner_user="$$POSTGRES_USER" \
+          --set=database_name="$$POSTGRES_DB" \
+          --set=runtime_user="$$MJL_DATABASE_RUNTIME_USER" \
+          --set=runtime_password="$$MJL_DATABASE_RUNTIME_PASSWORD" \
+          --file=/usr/local/share/mjl/provision-runtime-role.sql
+    volumes:
+      - ./deploy/vm/provision-runtime-role.sql:/usr/local/share/mjl/provision-runtime-role.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - database
+    restart: "no"
+    logging: *bounded-logging
 
   postgres:
     image: postgres:17-alpine
@@ -110,6 +164,7 @@ networks:
         - subnet: ${MJL_VM_APPLICATION_SUBNET:-192.168.240.0/24}
   database:
     internal: true
+  outbound:
 
 volumes:
   postgres_data:

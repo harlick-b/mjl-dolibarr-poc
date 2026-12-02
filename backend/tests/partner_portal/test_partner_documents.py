@@ -312,8 +312,13 @@ def test_sharing_rollback_serialization_and_immutable_bytes(
 
         with monkeypatch.context() as patch:
             patch.setattr(auth, "audit", fail)
-            with pytest.raises(RuntimeError, match="audit unavailable"):
-                share(planning["validator"], activity["id"], document["id"])
+            failed = share(planning["validator"], activity["id"], document["id"])
+            assert failed.status_code == 500
+            assert failed.json() == {
+                "code": "service_unavailable",
+                "message": "Service indisponible.",
+            }
+            assert failed.headers["cache-control"] == "no-store"
         with Session(auth.engine) as db:
             item = db.get(ActivityDocument, document["id"])
             assert item.sharing_version == 0 and not item.partner_shared

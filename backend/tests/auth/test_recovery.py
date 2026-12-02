@@ -160,8 +160,10 @@ def test_recovery_policy_accepts_only_authorized_test_values(
 
 
 def test_a3_migration_preserves_existing_auth_evidence(auth_env, alembic_head):
+    from tests.conftest import reset_database_to_revision
+
     config = Config("alembic.ini")
-    command.downgrade(config, "0003_a21")
+    reset_database_to_revision(auth_env.url, "0003_a21")
     engine = create_engine(auth_env.url)
     try:
         with engine.begin() as db:
@@ -342,6 +344,52 @@ def test_valid_recovery_preserves_identity_and_requires_fresh_login(ordinary, au
             ).status_code
             == 202
         )
+
+
+@pytest.mark.parametrize("endpoint", ["login", "resend"])
+def test_otp_resend_limit_reports_the_counter_reset_deadline(ordinary, endpoint):
+    client, email, identifier = ordinary
+    assert (
+        client.post("/api/v1/auth/logout", headers=headers(client), json={}).status_code
+        == 204
+    )
+    auth = client.app.state.auth
+    with Session(auth.engine) as db, db.begin():
+        otp = db.get(OTP, identifier, with_for_update=True)
+        assert otp
+        otp.sent_at = auth.now(db) - timedelta(seconds=120)
+    login_headers = headers(client)
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            headers=login_headers,
+            json={"email": email, "password": PASSWORD},
+        ).status_code
+        == 202
+    )
+    pending_headers = headers(client)
+    with Session(auth.engine) as db, db.begin():
+        otp = db.get(OTP, identifier, with_for_update=True)
+        assert otp
+        context = db.get(Context, otp.context_id, with_for_update=True)
+        assert context
+        now = auth.now(db)
+        otp.resends = auth.policy.resend_max
+        otp.sent_at = now - timedelta(seconds=120)
+        context.expires_at = now + timedelta(seconds=30)
+
+    response = (
+        client.post(
+            "/api/v1/auth/login",
+            headers=pending_headers,
+            json={"email": email, "password": PASSWORD},
+        )
+        if endpoint == "login"
+        else client.post("/api/v1/auth/otp/resend", headers=pending_headers, json={})
+    )
+    assert response.status_code == 429
+    assert response.json()["code"] == "otp_resend_limit"
+    assert 778 <= int(response.headers["retry-after"]) <= 780
 
 
 def test_inspection_rejects_bad_and_expired_proofs_without_extension(
@@ -1126,6 +1174,43 @@ def test_direct_request_throttle_is_neutral_and_counts_unknown(
         assert db.get(Abuse, auth.keyed("recovery-ip:testclient")).count == 4
         assert (
             db.get(Abuse, auth.keyed("recovery-email:unknown@example.test")).count == 4
+        )
+
+
+def test_exhausted_recovery_ip_does_not_allocate_distinct_email_counters(
+    admin, monkeypatch
+):
+    enable_recovery(admin)
+    auth = admin.app.state.auth
+    auth.policy = auth.policy.model_copy(update={"recovery_ip_limit": 1})
+    scheduled = []
+    monkeypatch.setattr(
+        auth,
+        "request_recovery",
+        lambda email, correlation_id: scheduled.append(email),
+    )
+
+    first = request(admin, "first-unknown@example.test")
+    denied = request(admin, "distinct-unknown@example.test")
+
+    assert first.status_code == denied.status_code == 202
+    assert first.json() == denied.json() == {"state": "request_received"}
+    assert scheduled == ["first-unknown@example.test"]
+    with Session(auth.engine) as db:
+        assert db.get(Abuse, auth.keyed("recovery-email:first-unknown@example.test"))
+        assert not db.get(
+            Abuse, auth.keyed("recovery-email:distinct-unknown@example.test")
+        )
+
+    normalized, allowed = auth.recovery_request_allowed(
+        "endpoint-denied@example.test", "new-address", endpoint_allowed=False
+    )
+    assert normalized == "endpoint-denied@example.test"
+    assert not allowed
+    with Session(auth.engine) as db:
+        assert not db.get(Abuse, auth.keyed("recovery-ip:new-address"))
+        assert not db.get(
+            Abuse, auth.keyed("recovery-email:endpoint-denied@example.test")
         )
 
 

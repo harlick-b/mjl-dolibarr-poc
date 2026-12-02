@@ -42,7 +42,10 @@ assurance level. Actual delivery and security acceptance remain required.
 
 The FastAPI boundary uses opaque revocable server-side sessions and
 HttpOnly/Secure cookies, with the CSRF/origin and deployment routing contract
-in the engineering standard. Passwords use a maintained adaptive password hash,
+in the engineering standard. New and reset passwords require 12 to 128 characters,
+including an uppercase letter, lowercase letter, decimal digit and non-whitespace
+special character. Existing passwords remain usable until an ordinary password
+reset. Passwords use a maintained adaptive password hash,
 not an obsolete fast-hash example from an annex. No browser storage of bearer
 credentials. First Admin creation must be a guarded, one-time operator action
 without default credentials or sample users.

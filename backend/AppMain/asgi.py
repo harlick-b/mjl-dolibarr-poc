@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -5,13 +6,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
-from starlette.middleware.base import RequestResponseEndpoint
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth.access import router as access_router
 from app.auth.client_address import client_address
@@ -30,20 +31,141 @@ from app.planning.reports.annual_export import router as annual_export_router
 from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
+SENSITIVE_PREFIXES = (
+    "/api/v1/auth",
+    "/api/v1/access",
+    "/api/v1/partners",
+    "/api/v1/task-categories",
+    "/api/v1/projects",
+    "/api/v1/ptas",
+    "/api/v1/activities",
+    "/api/v1/assignment-agents",
+    "/api/v1/notifications",
+    "/api/v1/audit-events",
+    "/api/v1/reports",
+    "/api/v1/partner-portal",
+)
 
-def endpoint_limit(request: Request) -> bool:
+
+class SecurityHeadersMiddleware:
+    """Apply request limits and security headers without buffering responses."""
+
+    def __init__(self, app: ASGIApp, *, secure: bool) -> None:
+        self.app = app
+        self.secure = secure
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        token = request_id.set(str(uuid4()))
+        request = Request(scope, receive=receive)
+        sensitive = request.url.path.startswith(SENSITIVE_PREFIXES)
+        recovery_request = (
+            request.url.path == "/api/v1/auth/password-reset/requests"
+            and request.method == "POST"
+        )
+        if sensitive:
+            try:
+                allowed, retry_after = await asyncio.to_thread(endpoint_limit, request)
+            except SQLAlchemyError as error:
+                logging.getLogger(__name__).warning(
+                    "Database request failed: type=%s sqlstate=%s request_id=%s",
+                    type(error).__name__,
+                    getattr(getattr(error, "orig", None), "sqlstate", None),
+                    request_id.get(),
+                )
+                await self.error(scope, receive, send, 503, "service_unavailable")
+                request_id.reset(token)
+                return
+            if recovery_request and not allowed:
+                request.state.endpoint_limited = True
+            elif not allowed:
+                await self.error(
+                    scope,
+                    receive,
+                    send,
+                    429,
+                    "endpoint_limited",
+                    retry_after=retry_after,
+                )
+                request_id.reset(token)
+                return
+
+        started = False
+
+        async def tracked_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                headers = MutableHeaders(scope=message)
+                if sensitive:
+                    headers["Cache-Control"] = "no-store"
+                for name, value in security_headers(secure=self.secure).items():
+                    headers[name] = value
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracked_send)
+        except Exception as error:
+            if started:
+                raise
+            logging.getLogger(__name__).error(
+                "Unhandled request failure: type=%s request_id=%s",
+                type(error).__name__,
+                request_id.get(),
+            )
+            await self.error(scope, receive, send, 500, "service_unavailable")
+        finally:
+            request_id.reset(token)
+
+    async def error(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        status: int,
+        code: str,
+        *,
+        retry_after: int | None = None,
+    ) -> None:
+        response = JSONResponse(
+            {
+                "code": code,
+                "message": "Service indisponible."
+                if status >= 500
+                else "Vérification refusée. Vérifiez votre demande et réessayez.",
+            },
+            status_code=status,
+            headers=security_headers(secure=self.secure),
+        )
+        if str(scope.get("path", "")).startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        if retry_after is not None:
+            response.headers["Retry-After"] = str(retry_after)
+        await response(scope, receive, send)
+
+
+def endpoint_limit(request: Request) -> tuple[bool, int | None]:
     auth: AuthService | None = request.app.state.auth
     if not auth:
-        return True
+        return True, None
     address = client_address(
         request, auth.policy.fixture, auth.policy.vm_gateway_address
     )
     with Session(auth.engine) as db, db.begin():
-        return auth.limit(
+        key = "endpoint:" + address
+        allowed = auth.limit(
             db,
-            "endpoint:" + address,
+            key,
             auth.policy.ip_window_seconds,
             auth.policy.ip_limit,
+        )
+        return (
+            allowed,
+            None
+            if allowed
+            else auth.limit_retry_after(db, key, auth.policy.ip_window_seconds),
         )
 
 
@@ -105,16 +227,24 @@ def create_app(
             request_id.get(),
         )
 
-    def failure(request: Request, status: int, code: str) -> JSONResponse:
+    def failure(
+        request: Request,
+        status: int,
+        code: str,
+        *,
+        retry_after: int | None = None,
+    ) -> JSONResponse:
         response = JSONResponse(
             {
                 "code": code,
                 "message": "Service indisponible."
-                if status == 503
+                if status >= 500
                 else "Vérification refusée. Vérifiez votre demande et réessayez.",
             },
             status_code=status,
         )
+        if retry_after is not None:
+            response.headers["Retry-After"] = str(retry_after)
         if code == "session_expired" and policy:
             response.delete_cookie(
                 policy.cookie_name,
@@ -124,55 +254,6 @@ def create_app(
                 path="/",
             )
         return response
-
-    @app.middleware("http")
-    async def sensitive_headers(
-        request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
-        token = request_id.set(str(uuid4()))
-        try:
-            sensitive = request.url.path.startswith(
-                (
-                    "/api/v1/auth",
-                    "/api/v1/access",
-                    "/api/v1/partners",
-                    "/api/v1/task-categories",
-                    "/api/v1/projects",
-                    "/api/v1/ptas",
-                    "/api/v1/activities",
-                    "/api/v1/assignment-agents",
-                    "/api/v1/notifications",
-                    "/api/v1/audit-events",
-                    "/api/v1/reports",
-                    "/api/v1/partner-portal",
-                )
-            )
-            if sensitive:
-                try:
-                    allowed = await run_in_threadpool(endpoint_limit, request)
-                    recovery_request = (
-                        request.url.path == "/api/v1/auth/password-reset/requests"
-                        and request.method == "POST"
-                    )
-                    if recovery_request and not allowed:
-                        request.state.endpoint_limited = True
-                    response = (
-                        await call_next(request)
-                        if allowed or recovery_request
-                        else failure(request, 429, "endpoint_limited")
-                    )
-                except SQLAlchemyError as error:
-                    log_database_failure(error)
-                    response = failure(request, 503, "service_unavailable")
-                response.headers["Cache-Control"] = "no-store"
-            else:
-                response = await call_next(request)
-            response.headers.update(
-                security_headers(secure=bool(policy and policy.secure))
-            )
-            return response
-        finally:
-            request_id.reset(token)
 
     @app.exception_handler(AuthError)
     def auth_error(request: Request, error: AuthError) -> JSONResponse:
@@ -210,7 +291,12 @@ def create_app(
             except SQLAlchemyError as database_error:
                 log_database_failure(database_error)
                 return failure(request, 503, "service_unavailable")
-        return failure(request, error.status, error.code)
+        return failure(
+            request,
+            error.status,
+            error.code,
+            retry_after=error.retry_after,
+        )
 
     @app.exception_handler(RequestValidationError)
     def invalid_input(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -220,5 +306,7 @@ def create_app(
     def database_failure(request: Request, error: SQLAlchemyError) -> JSONResponse:
         log_database_failure(error)
         return failure(request, 503, "service_unavailable")
+
+    app.add_middleware(SecurityHeadersMiddleware, secure=bool(policy and policy.secure))
 
     return app

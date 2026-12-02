@@ -1023,6 +1023,50 @@ def test_pta3f_migration_upgrades_clean_predecessor(
         engine.dispose()
 
 
+def test_zero_spending_closure_migration_round_trips_clean_predecessor(
+    auth_env, monkeypatch
+):
+    from tests.conftest import reset_database_to_revision
+
+    config = Config("alembic.ini")
+    monkeypatch.setenv("DATABASE_URL", auth_env.url)
+    reset_database_to_revision(auth_env.url, "0041_reviewer_finance")
+
+    command.upgrade(config, "0042_zero_spending_closure")
+    engine = create_engine(auth_env.url)
+    try:
+        with engine.connect() as db:
+            function = db.scalar(
+                text(
+                    "SELECT pg_get_functiondef("
+                    "'pta_validate_activity_closure()'::regprocedure)"
+                )
+            )
+            assert "spent<0" in function.replace(" ", "")
+            assert "Invalid zero-spending closure" in function
+    finally:
+        engine.dispose()
+
+    command.downgrade(config, "0041_reviewer_finance")
+    engine = create_engine(auth_env.url)
+    try:
+        with engine.connect() as db:
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+                "0041_reviewer_finance"
+            )
+            function = db.scalar(
+                text(
+                    "SELECT pg_get_functiondef("
+                    "'pta_validate_activity_closure()'::regprocedure)"
+                )
+            )
+            assert "spent<=0" in function.replace(" ", "")
+            assert "Invalid zero-spending closure" not in function
+    finally:
+        engine.dispose()
+    command.upgrade(config, "head")
+
+
 def test_closure_evidence_refuses_destructive_downgrade(auth_env, monkeypatch):
     config = Config("alembic.ini")
     base = make_url(os.environ["TEST_DATABASE_URL"])

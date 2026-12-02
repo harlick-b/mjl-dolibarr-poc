@@ -145,6 +145,7 @@ test('reset proof is scrubbed before inspection and success returns to login', a
   expect(
     await screen.findByDisplayValue('ordinary@example.test'),
   ).toHaveAttribute('readonly')
+  expect(screen.getByText('○ 12 caractères minimum')).toBeInTheDocument()
   await userEvent.type(
     screen.getByLabelText('Nouveau mot de passe *'),
     'Recovered!94',

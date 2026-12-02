@@ -508,7 +508,7 @@ checks and review condition. The baseline inventory is:
 | FE-010   | Retain current npm/Vite/React 19/Query 5/Tailwind 4/Vitest/Playwright toolchain and lockfile. Source-project versions are observations, not downgrade targets.                                                                                                                                               | Keep config and aliases aligned; run configured lint, CSS, unit, browser and build checks as applicable.                                                              | Approved adaptation.                                                                                                                                         |
 | FE-011   | Retain colocated Vitest/Testing Library tests and Playwright journeys instead of migrating to Jest. Tests already use synthetic isolated data. Coherent goals and focused rule/risk checks coexist; wording alone is not a test objective.                                                                   | Test observable refresh/error/scope behavior, not only requests, invalidation calls or internal mocks. Distinguish controlled-browser checks from connected journeys. | Approved adaptation; Activity-submission, financial-return, session-revocation and Partner lifecycle slices complete.                                        |
 | FE-012   | `features/auth/session/authorization.js` centralizes the page catalog, but pages still repeat role strings. Move the pure role helper and expose derived flags through `UserProvider`/`useGetUser` backed by the same session Query.                                                                         | No second permission store; server remains authoritative. Verify unknown roles and session/account changes.                                                           | Steps 4–7 pending.                                                                                                                                           |
-| AUTH-001 | Public registration, optional OTP and its password examples conflict with MJL. The approved MJL contract is Admin invitation, mandatory email OTP, Unicode 8–128 password rules and reset without sign-in.                                                                                                   | Preserve complete auth flow and server enforcement; record this as product precedence, not partial compliance.                                                        | Approved product adaptation.                                                                                                                                 |
+| AUTH-001 | Public registration, optional OTP and its password examples conflict with MJL. The approved MJL contract is Admin invitation, mandatory email OTP, Unicode 12–128 password rules and reset without sign-in.                                                                                                  | Preserve complete auth flow and server enforcement; record this as product precedence, not partial compliance.                                                        | Approved product adaptation.                                                                                                                                 |
 
 FE-011 follow-up: the submission UI fixture represents an assigned Agent and
 requires a post-submission detail read. The connected journey now runs against a
@@ -3377,3 +3377,25 @@ an isolated Compose journey cover fail-closed configuration, existing policy
 regressions, two distinct edge clients, forged-header replacement and the full
 disposable authentication flow. Final commands, outcomes and independent review
 are recorded in project status.
+
+### Production security remediation adaptation — 2026-12-02
+
+The VM package now separates PostgreSQL ownership from the application's daily
+database access. Operators explicitly provision the restricted runtime role and
+run Alembic with the owner profile; application startup performs neither task.
+The owner supplies future table and sequence defaults, while the runtime role is
+limited to the DML needed by existing use cases and cannot perform DDL or TRUNCATE.
+
+A pure ASGI boundary owns request limiting, protected cache headers and sanitized
+unexpected failures without buffering downloads. It preserves the existing route
+and use-case transaction seams, specialized image-preview CSP and direct staging
+headers. Recovery remains neutral while rejected IP/endpoint requests stop before
+allocating per-address counters. The PDF validator adds bounded parsed-object
+inspection at the existing upload seam; it does not introduce sanitization or a
+second document store.
+
+Migration `0042_zero_spending_closure` aligns the database closure trigger with the
+existing approved no-spending workflow and updates the fail-closed schema
+fingerprint. Document report projection now includes withdrawal and replacement
+facts without loading stored file bytes. No API shape, navigation contract, role,
+exact-XOF rule, approval rule or staging configuration changed.

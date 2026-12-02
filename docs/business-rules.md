@@ -93,7 +93,7 @@ Eligible resend rotates proof; revocation is terminal and cannot be bypassed
 by recreating the same pending identity. Commit invitation/audit before sending;
 mark only the matching eligible generation delivered. Report failure truthfully.
 
-Passwords are 8–128 characters with matching confirmation, an uppercase letter,
+Passwords are 12–128 characters with matching confirmation, an uppercase letter,
 a lowercase letter, a decimal digit and a non-whitespace symbol; Unicode categories
 apply. Do not silently trim or normalize passwords. Invitations last seven days.
 OTP lasts ten minutes with five attempts, a

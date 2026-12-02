@@ -135,8 +135,9 @@ def request_password_reset(
     normalized, allowed = auth.recovery_request_allowed(
         body.email,
         client_address(request, auth.policy.fixture, auth.policy.vm_gateway_address),
+        endpoint_allowed=not getattr(request.state, "endpoint_limited", False),
     )
-    if allowed and not getattr(request.state, "endpoint_limited", False):
+    if allowed:
         background.add_task(
             auth.request_recovery, normalized, request_id.get() or "unavailable"
         )

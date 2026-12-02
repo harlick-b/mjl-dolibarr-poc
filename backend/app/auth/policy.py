@@ -116,7 +116,7 @@ def load_policy(url: str | URL) -> Policy | None:
                 raise ValueError
             return Policy(
                 fixture="local-v1" if local else "supabase-staging-v1",
-                password_min=8,
+                password_min=12,
                 invitation_seconds=604800,
                 otp_seconds=600,
                 otp_attempts=5,
@@ -210,7 +210,7 @@ def load_policy(url: str | URL) -> Policy | None:
                 raise ValueError
             return Policy(
                 fixture=fixture,
-                password_min=8,
+                password_min=12,
                 invitation_seconds=604800,
                 otp_seconds=600,
                 otp_attempts=5,

@@ -213,8 +213,8 @@ test('password criteria show when a rule is fulfilled', async ({ page }) => {
   await page.goto('/invitation#selector=test&verifier=fixture')
   await page
     .getByLabel('Nouveau mot de passe', { exact: true })
-    .fill('ValidPass1!')
-  const criterion = page.getByText('✓ 8 caractères minimum', { exact: true })
+    .fill('ValidPass12!')
+  const criterion = page.getByText('✓ 12 caractères minimum', { exact: true })
   await expect(criterion).toBeVisible()
   await page.screenshot({ path: '/tmp/mjl-password-criteria.png' })
 })

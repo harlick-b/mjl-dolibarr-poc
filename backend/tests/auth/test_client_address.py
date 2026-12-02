@@ -100,7 +100,12 @@ def test_vm_endpoint_limit_separates_gateway_visitors_and_rejects_private_forger
     monkeypatch.setattr(asgi, "Session", FakeSession)
     app = SimpleNamespace(
         state=SimpleNamespace(
-            auth=SimpleNamespace(engine=object(), policy=policy, limit=limit)
+            auth=SimpleNamespace(
+                engine=object(),
+                policy=policy,
+                limit=limit,
+                limit_retry_after=lambda db, key, window: window,
+            )
         )
     )
 
@@ -109,13 +114,13 @@ def test_vm_endpoint_limit_separates_gateway_visitors_and_rejects_private_forger
         ("198.51.100.20", "192.168.240.254"),
         ("203.0.113.99", "192.168.240.9"),
     ):
-        assert not asgi.endpoint_limit(
+        assert asgi.endpoint_limit(
             request(
                 [(b"x-mjl-client-ip", address.encode())],
                 client=socket_address,
                 app=app,
             )
-        )
+        ) == (False, 60)
 
     assert limited_keys == [
         "endpoint:203.0.113.42",

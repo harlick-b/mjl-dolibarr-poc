@@ -323,7 +323,7 @@ function AuthPage({ path }) {
     !transition && !revalidation && !session.isFetching && state === 'verified'
   const disabled = !online || busy || !session.data?.csrf
   const criteria = [
-    [password.length >= 8, '8 caractères minimum'],
+    [password.length >= 12, '12 caractères minimum'],
     [/\p{Lu}/u.test(password), 'Une majuscule'],
     [/\p{Ll}/u.test(password), 'Une minuscule'],
     [/\p{Nd}/u.test(password), 'Un chiffre'],

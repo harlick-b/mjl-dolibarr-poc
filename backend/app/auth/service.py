@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import math
 import secrets
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -19,14 +20,19 @@ logger = logging.getLogger(__name__)
 
 
 class AuthError(Exception):
-    def __init__(self, status: int, code: str):
+    def __init__(self, status: int, code: str, *, retry_after: int | None = None):
         self.status = status
         self.code = code
+        self.retry_after = retry_after
         super().__init__(code)
 
 
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def retry_seconds(until: datetime, now: datetime) -> int:
+    return max(1, math.ceil((until - now).total_seconds()))
 
 
 def duration_label(seconds: int) -> str:
@@ -157,7 +163,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0041_reviewer_finance"]:
+        if revisions != ["0042_zero_spending_closure"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "ownership_context_singleton",
@@ -324,7 +330,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "71e84530457b994a464ec6e0be4f6db821c27b73152f87c8a5ae511dc1c1dbec"
+            "7f03c5fed74b00fe8db6dc5bb1f9cc5c02e0dc3414d318745e3b8cb682f4d692"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -1870,12 +1876,16 @@ class AuthService:
         if not self.policy.recovery_enabled:
             raise AuthError(503, "recovery_unavailable")
 
-    def recovery_request_allowed(self, email: str, ip: str) -> tuple[str, bool]:
+    def recovery_request_allowed(
+        self, email: str, ip: str, *, endpoint_allowed: bool = True
+    ) -> tuple[str, bool]:
         self.require_recovery()
         try:
             normalized = normalize_email(email)
         except ValueError:
             raise AuthError(422, "input_invalid") from None
+        if not endpoint_allowed:
+            return normalized, False
         assert self.policy.recovery_ip_window_seconds
         assert self.policy.recovery_ip_limit
         assert self.policy.recovery_email_window_seconds
@@ -1887,6 +1897,8 @@ class AuthService:
                 self.policy.recovery_ip_window_seconds,
                 self.policy.recovery_ip_limit,
             )
+            if not network_ok:
+                return normalized, False
             account_ok = self.limit(
                 db,
                 "recovery-email:" + normalized,
@@ -2408,6 +2420,14 @@ class AuthService:
             self.audit(db, "abuse_limit", "anonymous", identifier, "limited")
         return counter.count <= maximum
 
+    def limit_retry_after(self, db: Session, key: str, window: int) -> int:
+        counter = db.get(Abuse, self.keyed(key))
+        if not counter:
+            return window
+        return retry_seconds(
+            counter.started_at + timedelta(seconds=window), self.now(db)
+        )
+
     def prepare_otp(
         self, db: Session, user: User, context: Context, otp: OTP | None
     ) -> tuple[str, str]:
@@ -2497,7 +2517,22 @@ class AuthService:
             except (VerificationError, InvalidHashError):
                 pass
             if not network_ok or not account_ok:
-                error = AuthError(429, "authentication_limited")
+                waits = []
+                if not network_ok:
+                    waits.append(
+                        self.limit_retry_after(
+                            db, "ip:" + ip, self.policy.ip_window_seconds
+                        )
+                    )
+                if not account_ok:
+                    waits.append(
+                        self.limit_retry_after(
+                            db,
+                            "login:" + normalized,
+                            self.policy.login_window_seconds,
+                        )
+                    )
+                error = AuthError(429, "authentication_limited", retry_after=max(waits))
             elif not valid or not user or user.state != "active":
                 error = AuthError(401, "credentials_invalid")
             else:
@@ -2511,19 +2546,38 @@ class AuthService:
                 ):
                     otp.attempts, otp.resends, otp.locked_until = 0, 0, None
                 if otp and otp.locked_until and otp.locked_until > now:
-                    error = AuthError(429, "otp_locked")
+                    error = AuthError(
+                        429,
+                        "otp_locked",
+                        retry_after=retry_seconds(otp.locked_until, now),
+                    )
                 elif (
                     otp
                     and otp.sent_at + timedelta(seconds=self.policy.resend_seconds)
                     > now
                 ):
-                    error = AuthError(429, "otp_cooldown")
+                    error = AuthError(
+                        429,
+                        "otp_cooldown",
+                        retry_after=retry_seconds(
+                            otp.sent_at + timedelta(seconds=self.policy.resend_seconds),
+                            now,
+                        ),
+                    )
                 elif (
                     otp
                     and otp.state != "consumed"
                     and otp.resends >= self.policy.resend_max
                 ):
-                    error = AuthError(429, "otp_resend_limit")
+                    error = AuthError(
+                        429,
+                        "otp_resend_limit",
+                        retry_after=retry_seconds(
+                            otp.sent_at
+                            + timedelta(seconds=self.policy.context_seconds),
+                            now,
+                        ),
+                    )
                 else:
                     if otp and otp.locked_until and otp.locked_until <= now:
                         otp.attempts, otp.locked_until = 0, None
@@ -2566,12 +2620,31 @@ class AuthService:
             elif otp.state == "consumed":
                 error = AuthError(409, "otp_consumed")
             elif otp.locked_until and otp.locked_until > now:
-                error = AuthError(429, "otp_locked")
+                error = AuthError(
+                    429,
+                    "otp_locked",
+                    retry_after=retry_seconds(otp.locked_until, now),
+                )
             elif code is None:
                 if otp.sent_at + timedelta(seconds=self.policy.resend_seconds) > now:
-                    error = AuthError(429, "otp_cooldown")
+                    error = AuthError(
+                        429,
+                        "otp_cooldown",
+                        retry_after=retry_seconds(
+                            otp.sent_at + timedelta(seconds=self.policy.resend_seconds),
+                            now,
+                        ),
+                    )
                 elif otp.resends >= self.policy.resend_max:
-                    error = AuthError(429, "otp_resend_limit")
+                    error = AuthError(
+                        429,
+                        "otp_resend_limit",
+                        retry_after=retry_seconds(
+                            otp.sent_at
+                            + timedelta(seconds=self.policy.context_seconds),
+                            now,
+                        ),
+                    )
                 else:
                     otp.resends += 1
                     if otp.locked_until and otp.locked_until <= now:

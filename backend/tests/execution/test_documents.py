@@ -47,6 +47,16 @@ def activity(planning):
     return response.json()
 
 
+def submit_activity(planning, item):
+    response = post(
+        planning["agent"],
+        f"/api/v1/activities/{item['id']}/submissions/",
+        {"expected_version": item["version"]},
+    )
+    assert response.status_code == 201, response.text
+    return {**item, "version": response.json()["activity_version"]}
+
+
 def png():
     output = BytesIO()
     Image.new("RGB", (2, 2), "white").save(output, "PNG")
@@ -66,6 +76,38 @@ def pdf():
     document.showPage()
     document.save()
     return output.getvalue()
+
+
+def encoded_active_pdf():
+    parts = [b"%PDF-1.4\n"]
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R /#4fpenAction "
+        b"<< /S /#4aavaScript /#4aS (noop) >> >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 72] /Resources <<>> >>",
+    ]
+    offsets = []
+    for identifier, item in enumerate(objects, 1):
+        offsets.append(sum(map(len, parts)))
+        parts.append(f"{identifier} 0 obj\n".encode() + item + b"\nendobj\n")
+    xref = sum(map(len, parts))
+    parts.append(
+        b"xref\n0 4\n0000000000 65535 f \n"
+        + b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets)
+    )
+    parts.append(
+        b"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n"
+        + str(xref).encode()
+        + b"\n%%EOF\n"
+    )
+    return b"".join(parts)
+
+
+def test_pdf_validation_rejects_encoded_active_actions():
+    with pytest.raises(AuthError, match="document_invalid"):
+        document_service.validate(
+            encoded_active_pdf(), "encoded.pdf", "application/pdf"
+        )
 
 
 def upload(client, identifier, content=None, name="preuve.png", media="image/png"):
@@ -92,7 +134,7 @@ def withdraw(
 
 
 def test_optional_attachment_upload_list_and_guarded_download(planning):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     created = upload(planning["agent"], item["id"])
     assert created.status_code == 201, created.text
     document = created.json()
@@ -216,7 +258,7 @@ def test_agent_withdraws_own_document_and_links_active_correction(planning):
 
 
 def test_withdrawal_roles_ownership_and_plain_history(planning):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     item = assign_agents(planning, item, planning["agent"], planning["agent2"])
     foreign = upload(planning["agent2"], item["id"]).json()
     for actor in ("agent", "supervisor", "admin"):
@@ -322,7 +364,7 @@ def test_activity_fiche_projects_current_and_withdrawn_documents(planning):
     assert response.status_code == 200, response.text
     assert len(statements) == 1
     assert "pta_activity_document.content" not in statements[0]
-    content = pdf_text(response)
+    content = " ".join(pdf_text(response).split())
     assert "preuve-erronee.png" in content
     assert "preuve-corrigee.png" in content
     assert "Pièce retirée" in content
@@ -340,8 +382,10 @@ def test_withdrawal_audit_failure_rolls_back_fact(planning, monkeypatch):
         raise RuntimeError("synthetic withdrawal audit failure")
 
     monkeypatch.setattr(planning["auth"], "audit", reject_audit)
-    with pytest.raises(RuntimeError, match="synthetic withdrawal audit failure"):
-        withdraw(planning["agent"], item["id"], document["id"])
+    failed = withdraw(planning["agent"], item["id"], document["id"])
+    assert failed.status_code == 500
+    assert failed.json()["code"] == "service_unavailable"
+    assert failed.headers["cache-control"] == "no-store"
     with Session(planning["auth"].engine) as db:
         assert db.get(ActivityDocumentWithdrawal, document["id"]) is None
 
@@ -361,7 +405,7 @@ def test_concurrent_withdrawals_are_single_use(planning):
 
 
 def test_withdrawal_serializes_before_document_delivery(planning):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     document = upload(planning["agent"], item["id"]).json()
     withdrawn, denied = ordered_advisory_race(
         planning["auth"],
@@ -375,11 +419,10 @@ def test_withdrawal_serializes_before_document_delivery(planning):
 
 
 def test_deactivation_serializes_before_document_withdrawal(planning):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     document = upload(planning["agent"], item["id"]).json()
-    item = assign_agents(planning, item, planning["agent2"])
     with Session(planning["auth"].engine) as db:
-        user = db.scalar(select(User).where(User.email == "agent@example.test"))
+        user = db.scalar(select(User).where(User.email == "validator@example.test"))
         assert user is not None
         user_id, version = user.id, user.version
     deactivated, denied = ordered_advisory_race(
@@ -389,7 +432,7 @@ def test_deactivation_serializes_before_document_withdrawal(planning):
             headers=headers(planning["admin"]),
             json={"expected_version": version, "deactivate": True},
         ),
-        lambda: withdraw(planning["agent"], item["id"], document["id"]),
+        lambda: withdraw(planning["validator"], item["id"], document["id"]),
     )
     assert deactivated.status_code == 200
     assert denied.status_code == 401
@@ -438,7 +481,7 @@ def test_database_enforces_replacement_scope_and_withdrawal_immutability(plannin
 def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
     planning, content, name, media_type
 ):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     image = upload(planning["agent"], item["id"], content(), name, media_type).json()
     pdf_item = upload(
         planning["agent"], item["id"], pdf(), "preuve.pdf", "application/pdf"
@@ -495,7 +538,7 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
 
 
 def test_upload_permissions_and_content_validation(planning):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     assert (
         upload(planning["supervisor"], item["id"], b"not an image").status_code == 422
     )
@@ -650,8 +693,10 @@ def test_upload_audit_failure_rolls_back_document(planning, monkeypatch):
         return original(db, action, *args, **kwargs)
 
     monkeypatch.setattr(planning["auth"], "audit", fail_upload)
-    with pytest.raises(RuntimeError, match="synthetic audit failure"):
-        upload(planning["agent"], item["id"])
+    failed = upload(planning["agent"], item["id"])
+    assert failed.status_code == 500
+    assert failed.json()["code"] == "service_unavailable"
+    assert failed.headers["cache-control"] == "no-store"
     with Session(planning["auth"].engine) as db:
         assert db.query(ActivityDocument).count() == 0
         assert db.query(Audit).filter(Audit.action == "document.upload").count() == 0
@@ -668,10 +713,12 @@ def test_document_download_audit_failure_returns_no_document(planning, monkeypat
         return original(db, current_action, *args, **kwargs)
 
     monkeypatch.setattr(planning["auth"], "audit", fail_delivery)
-    with pytest.raises(RuntimeError, match="synthetic audit failure"):
-        planning["agent"].get(
-            f"/api/v1/activities/{item['id']}/documents/{document['id']}/download"
-        )
+    failed = planning["agent"].get(
+        f"/api/v1/activities/{item['id']}/documents/{document['id']}/download"
+    )
+    assert failed.status_code == 500
+    assert failed.json()["code"] == "service_unavailable"
+    assert failed.headers["cache-control"] == "no-store"
     with Session(planning["auth"].engine) as db:
         actions = list(
             db.scalars(select(Audit.action).where(Audit.target == document["id"]))
@@ -707,7 +754,7 @@ def test_preview_audit_database_failure_returns_503_without_image(planning):
 
 
 def test_upload_parsing_does_not_hold_lifecycle_lock(planning, monkeypatch):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     entered, release = Event(), Event()
     original = document_service.validate
 
@@ -740,11 +787,10 @@ def test_upload_parsing_does_not_hold_lifecycle_lock(planning, monkeypatch):
 
 @pytest.mark.parametrize("suffix", ("download", "preview"))
 def test_deactivation_serializes_before_document_delivery(planning, suffix):
-    item = activity(planning)
+    item = submit_activity(planning, activity(planning))
     document = upload(planning["agent"], item["id"]).json()
-    item = assign_agents(planning, item, planning["agent2"])
     with Session(planning["auth"].engine) as db:
-        user = db.scalar(select(User).where(User.email == "agent@example.test"))
+        user = db.scalar(select(User).where(User.email == "validator@example.test"))
         assert user is not None
         user_id, version = user.id, user.version
     deactivated, denied = ordered_advisory_race(
@@ -754,7 +800,7 @@ def test_deactivation_serializes_before_document_delivery(planning, suffix):
             headers=headers(planning["admin"]),
             json={"expected_version": version, "deactivate": True},
         ),
-        lambda: planning["agent"].get(
+        lambda: planning["validator"].get(
             f"/api/v1/activities/{item['id']}/documents/{document['id']}/{suffix}"
         ),
     )
@@ -815,8 +861,39 @@ def test_document_openapi_exposes_image_preview_and_keeps_deletion_out(planning)
     )
 
 
+def seed_predecessor_document(auth_env, *, withdrawal=False):
+    engine = create_engine(auth_env.url)
+    try:
+        with engine.begin() as db:
+            db.execute(text("SET LOCAL session_replication_role = replica"))
+            db.execute(
+                text(
+                    "INSERT INTO pta_activity_document "
+                    "(id,context_id,activity_id,display_name,media_type,byte_size,"
+                    "sha256,content,uploaded_by_id,uploaded_at) VALUES "
+                    "('document-fixture','PTA','activity-fixture','preuve.png',"
+                    "'image/png',1,repeat('a',64),decode('00','hex'),'user-fixture',"
+                    "clock_timestamp())"
+                )
+            )
+            if withdrawal:
+                db.execute(
+                    text(
+                        "INSERT INTO pta_activity_document_withdrawal "
+                        "(document_id,reason,withdrawn_by_id,withdrawn_at) VALUES "
+                        "('document-fixture','Fixture withdrawal','user-fixture',"
+                        "clock_timestamp())"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+
 def test_document_migration_round_trip_when_empty(auth_env):
+    from tests.conftest import reset_database_to_revision
+
     config = Config("alembic.ini")
+    reset_database_to_revision(auth_env.url, "0019_pta7b")
     command.downgrade(config, "0018_pta7a")
     with create_engine(auth_env.url).connect() as db:
         assert (
@@ -831,12 +908,12 @@ def test_document_migration_round_trip_when_empty(auth_env):
         assert db.scalar(text("SELECT to_regclass('pta_activity_document_withdrawal')"))
 
 
-def test_predecessor_documents_survive_withdrawal_migration(planning, auth_env):
-    item = activity(planning)
-    document = upload(planning["agent"], item["id"]).json()
-    planning["auth"].engine.dispose()
+def test_predecessor_documents_survive_withdrawal_migration(auth_env):
+    from tests.conftest import reset_database_to_revision
+
     config = Config("alembic.ini")
-    command.downgrade(config, "0018_pta7a")
+    reset_database_to_revision(auth_env.url, "0018_pta7a")
+    seed_predecessor_document(auth_env)
     command.upgrade(config, "head")
     with create_engine(auth_env.url).connect() as db:
         assert (
@@ -846,7 +923,7 @@ def test_predecessor_documents_survive_withdrawal_migration(planning, auth_env):
         assert (
             db.scalar(
                 text("SELECT display_name FROM pta_activity_document WHERE id=:id"),
-                {"id": document["id"]},
+                {"id": "document-fixture"},
             )
             == "preuve.png"
         )
@@ -856,28 +933,28 @@ def test_predecessor_documents_survive_withdrawal_migration(planning, auth_env):
         )
 
 
-def test_used_withdrawal_migration_refuses_destructive_downgrade(planning, auth_env):
-    item = activity(planning)
-    document = upload(planning["agent"], item["id"]).json()
-    assert withdraw(planning["agent"], item["id"], document["id"]).status_code == 201
-    planning["auth"].engine.dispose()
+def test_used_withdrawal_migration_refuses_destructive_downgrade(auth_env):
+    from tests.conftest import reset_database_to_revision
+
+    reset_database_to_revision(auth_env.url, "0019_pta7b")
+    seed_predecessor_document(auth_env, withdrawal=True)
     with pytest.raises(
         Exception, match="Refusing to discard Activity document withdrawals"
     ):
         command.downgrade(Config("alembic.ini"), "0018_pta7a")
     with create_engine(auth_env.url).connect() as db:
         assert (
-            db.scalar(text("SELECT version_num FROM alembic_version"))
-            == ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+            db.scalar(text("SELECT version_num FROM alembic_version")) == "0019_pta7b"
         )
 
 
-def test_used_document_migration_refuses_destructive_downgrade(planning, auth_env):
-    item = activity(planning)
-    assert upload(planning["agent"], item["id"]).status_code == 201
+def test_used_document_migration_refuses_destructive_downgrade(auth_env):
+    from tests.conftest import reset_database_to_revision
+
+    reset_database_to_revision(auth_env.url, "0018_pta7a")
+    seed_predecessor_document(auth_env)
     with pytest.raises(Exception, match="Refusing to discard Activity documents"):
         command.downgrade(Config("alembic.ini"), "0016_pta5")
     with create_engine(auth_env.url).connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-            ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
-        )
+        revision = db.scalar(text("SELECT version_num FROM alembic_version"))
+        assert revision == "0018_pta7a"

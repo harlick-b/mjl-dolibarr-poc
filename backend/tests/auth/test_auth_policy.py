@@ -168,9 +168,10 @@ def test_vm_production_policy_requires_https_and_live_resend_configuration(monke
 def test_synthetic_password_unicode_categories_match_browser():
     from app.auth.policy import password_valid
 
-    assert password_valid("Été!2345", "Été!2345", 8)
-    assert not password_valid("Ⅷabc!234", "Ⅷabc!234", 8)
-    assert not password_valid("ABC!2345", "ABC!2345", 8)
+    assert password_valid("ÉtéLong!2345", "ÉtéLong!2345", 12)
+    assert not password_valid("Été!2345678", "Été!2345678", 12)
+    assert not password_valid("Ⅷabcdef!234", "Ⅷabcdef!234", 12)
+    assert not password_valid("ABCDEFGHI!23", "ABCDEFGHI!23", 12)
 
 
 def test_real_identity_is_accepted_and_blocks_lossy_downgrade(auth_env):
@@ -178,6 +179,9 @@ def test_real_identity_is_accepted_and_blocks_lossy_downgrade(auth_env):
     from alembic.config import Config
     from sqlalchemy import create_engine, text
 
+    from tests.conftest import reset_database_to_revision
+
+    reset_database_to_revision(auth_env.url, "0023_real_mail_accounts")
     engine = create_engine(auth_env.url)
     try:
         with engine.begin() as db:
@@ -206,8 +210,10 @@ def test_account_migration_preserves_existing_unnamed_fixture(auth_env):
     from alembic.config import Config
     from sqlalchemy import create_engine, text
 
+    from tests.conftest import reset_database_to_revision
+
     config = Config("alembic.ini")
-    command.downgrade(config, "0022_partner_documents")
+    reset_database_to_revision(auth_env.url, "0022_partner_documents")
     engine = create_engine(auth_env.url)
     try:
         with engine.begin() as db:

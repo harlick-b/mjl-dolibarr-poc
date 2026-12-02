@@ -38,6 +38,7 @@ def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, capl
         ]
         monkeypatch.setattr(client.app.state.auth, "limit", lambda *args: False)
         responses.append((client.get("/api/v1/access/users"), 429))
+        assert responses[-1][0].headers["retry-after"].isdigit()
 
         def database_unavailable(*args):
             raise SQLAlchemyError("private diagnostic")
@@ -48,6 +49,9 @@ def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, capl
             assert response.status_code == status
             assert set(response.json()) == {"code", "message"}
             assert "x-request-id" not in response.headers
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert response.headers["referrer-policy"] == "no-referrer"
+            assert "permissions-policy" in response.headers
         assert "request_id=" in caplog.text
         assert "private diagnostic" not in caplog.text
         schema = client.app.openapi()["components"]["schemas"]["ErrorResponse"]

@@ -5,11 +5,14 @@ from io import StringIO
 from uuid import uuid4
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
+from app.planning.core.models import Activity
 from app.planning.reports import annual_export as annual_export_module
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
@@ -87,6 +90,18 @@ def approve_zero_and_close(clients):
     )
     assert closed.status_code == 200, closed.text
     return closed.json()
+
+
+def test_used_zero_spending_closure_refuses_destructive_downgrade(planning):
+    closed = approve_zero_and_close(planning)
+    with pytest.raises(
+        Exception, match="Refusing destructive zero-spending closure downgrade"
+    ):
+        command.downgrade(Config("alembic.ini"), "0041_reviewer_finance")
+    with Session(planning["auth"].engine) as db:
+        assert db.scalar(select(Activity.state).where(Activity.id == closed["id"])) == (
+            "closed"
+        )
 
 
 def approve_named(clients, name):

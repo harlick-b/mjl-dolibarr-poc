@@ -16,6 +16,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
+from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObject
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
@@ -58,6 +59,41 @@ router = APIRouter(
 )
 
 MAX_BYTES = 20 * 1024 * 1024
+MAX_PDF_OBJECTS = 10_000
+FORBIDDEN_PDF_NAMES = {
+    "/EmbeddedFile",
+    "/EmbeddedFiles",
+    "/JavaScript",
+    "/JS",
+    "/Launch",
+    "/OpenAction",
+}
+
+
+def reject_active_pdf(reader: PdfReader) -> None:
+    pending: list[Any] = [reader.trailer.get("/Root")]
+    indirect_seen: set[tuple[int, int]] = set()
+    inspected = 0
+    while pending:
+        item = pending.pop()
+        if isinstance(item, IndirectObject):
+            identity = (item.idnum, item.generation)
+            if identity in indirect_seen:
+                continue
+            indirect_seen.add(identity)
+            item = item.get_object()
+        inspected += 1
+        if inspected > MAX_PDF_OBJECTS:
+            raise ValueError
+        if isinstance(item, DictionaryObject):
+            for key, value in item.items():
+                if str(key) in FORBIDDEN_PDF_NAMES:
+                    raise ValueError
+                pending.append(value)
+        elif isinstance(item, ArrayObject):
+            pending.extend(item)
+        elif isinstance(item, NameObject) and str(item) in FORBIDDEN_PDF_NAMES:
+            raise ValueError
 
 
 class WithdrawalOutput(BaseModel):
@@ -213,6 +249,7 @@ def validate(content: bytes, name: str, media_type: str) -> None:
             reader = PdfReader(BytesIO(content), strict=True)
             if reader.is_encrypted or not reader.pages:
                 raise ValueError
+            reject_active_pdf(reader)
         else:
             with Image.open(BytesIO(content)) as image:
                 required = "PNG" if media_type == "image/png" else "JPEG"

@@ -1,10 +1,57 @@
 # Project status
 
-Updated 2026-11-30. MJL is under development; implemented does not mean accepted
+Updated 2026-12-02. MJL is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## Production security remediation — 2026-12-02
+
+The self-hosted VM candidate now uses separate PostgreSQL owner and runtime
+accounts. Operators provision the restricted account and run migrations explicitly;
+the application account can read and write approved application data but cannot
+change the database structure, alter migration history or disable its integrity
+protections. PostgreSQL
+remains self-hosted and private. The backend has the outbound route needed by the
+future client-selected email system.
+
+New and reset passwords require 12–128 characters while retaining uppercase,
+lowercase, decimal digit, special-character and confirmation checks. Existing
+passwords remain usable. Login, email-code and recovery limits remain in force;
+applicable 429 responses provide a retry delay, and requests rejected by the broad
+IP/endpoint limits no longer create new per-email recovery counters.
+
+API and Nginx-generated errors now retain no-store and the shared security headers,
+including actual disposable 413 and 502 responses. PDF upload validation inspects
+bounded parsed objects for encoded active actions. The backup monitor can run while
+a backup is in progress. Current and withdrawn document facts appear in Activity
+reports, and migration `0042_zero_spending_closure` restores closure for approved
+zero-cost Activities without relaxing the matching-declaration proof.
+
+Final disposable evidence includes 60 authentication/recovery checks, 38
+document/partner checks, three API/frontend header checks, 15 frontend
+authentication checks and 21 monitor checks with one host-systemd skip. VM package
+checks, Ruff, mypy, ESLint, Prettier, image builds and the frontend production build
+passed. PostgreSQL 17 reached `0042_zero_spending_closure`; the backend ran as the
+restricted `mjl_app` role and runtime DDL was denied. A disposable backup restored
+in one second; reprovisioned runtime CRUD and future default grants worked while
+CREATE, TRUNCATE and ALTER remained denied. Focused migration checks covered a
+clean 0041→0042→0041 round trip and refusal to erase a used zero-spending closure.
+Three existing API journeys also passed with every application connection using
+the provisioned runtime role: password plus email-code login and session revocation,
+document upload/list/download, and the reviewed zero-spending financial closure.
+The focused database file passed three checks, including denial of every write to
+the migration-history table while ordinary future-table DML remained available.
+
+The exact final command matrix and tested-source manifest are recorded in the
+[production security remediation plan](production-security-remediation-plan.md).
+The focused browser password test timed out before reaching its changed password
+screen and is not counted as a pass. The real VM/domain, certificate/firewall,
+client mail service, representative-data restore and slow-backup installed-systemd
+exercise remain mandatory release gates before sensitive data or public production
+use. The systemd gate could not run here because this environment has no usable
+system bus.
 
 ## Activity settlement standards slice — 2026-11-30
 
