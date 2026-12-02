@@ -2,8 +2,17 @@ FROM python:3.13-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.9.26 /uv /usr/local/bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH"
+RUN apt-get update \
+    && apt-get upgrade --yes \
+    && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project \
+    && rm -rf \
+        /root/.cache/uv \
+        /usr/local/bin/pip* \
+        /usr/local/bin/uv \
+        /usr/local/lib/python3.13/ensurepip \
+        /usr/local/lib/python3.13/site-packages/pip*
 RUN useradd --create-home --uid 10001 mjl && chown mjl:mjl /app
 COPY --chown=mjl:mjl . .
 USER mjl

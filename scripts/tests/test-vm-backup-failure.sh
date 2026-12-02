@@ -55,6 +55,16 @@ if PATH="$test_root/bin:$PATH" \
 fi
 ! grep -q 'pg_dump' "$test_root/docker.log"
 
+# vm_deploy already verifies the live environment before it stops the backend to
+# drain requests. Its backup mode must therefore work while backend is stopped.
+: >"$test_root/docker.log"
+PATH="$test_root/bin:$PATH" \
+  FAKE_VM_DOCKER_LOG="$test_root/docker.log" \
+  "$project_root/scripts/vm-backup.sh" --config "$config" \
+  --deployment-verified >/dev/null
+! grep -q 'exec -T backend' "$test_root/docker.log"
+grep -q 'pg_dump' "$test_root/docker.log"
+
 mkdir -p "$test_root/path-check/child"
 chmod 750 "$test_root"
 path_check_mode="$(stat -c '%a' "$test_root")"

@@ -3883,3 +3883,91 @@ The client must still provide the real mail server, sender, recipient and option
 credentials, then verify delivery from each client VM. Monitoring on the same VM
 cannot report loss of that VM, its network or its mail route; external monitoring
 and a named incident owner remain required.
+
+### Automatic production release package — 2026-12-02
+
+The `preprod` workflow now runs the existing foundation gate before it builds and
+publishes commit-specific backend and gateway images to private GHCR. It resolves
+immutable image digests and blocks further release processing when Trivy finds an
+high or critical vulnerability, whether or not an upstream fix is available. It
+preserves a checksummed descriptor and the exact operator files as one candidate
+artifact. PostgreSQL 17 remains self-hosted and
+pinned by digest; an ordinary application release cannot recreate or upgrade it.
+The existing Render staging definition remains unchanged and continues to follow
+only `staging`.
+
+The VM package now has one root-controlled deployment command. It validates a
+checksummed release, serializes deployments, rejects stale or mismatched rollback
+evidence, keeps a durable Nginx maintenance gate through migration, verifies a
+fresh backup, migrates and reprovisions the restricted runtime database role, and
+checks the exact schema plus representative runtime reads before reopening HTTPS.
+Before mutation it also compares the real database revision with the recorded
+active release, then gracefully stops the backend after maintenance begins so
+in-flight requests have a bounded chance to finish.
+Application rollback uses only a specifically tested preceding image against the
+candidate schema. It never runs a database downgrade or automatic restore. A
+separate guarded first-install path requires an empty database and establishes the
+first backup and healthy monitoring before traffic opens.
+
+Sixteen deployment-command tests, all VM package shell checks, six focused
+health/OpenAPI and runtime-probe PostgreSQL tests, Ruff/format checks and a real
+disposable VM-style Compose rehearsal passed. The rehearsal verified the shell,
+deep links, readiness, cache headers and uncached maintenance 503 behavior. The
+final drain correction also passed a focused real Compose/PostgreSQL rerun:
+the environment was verified while backend was live, backend was stopped, and the
+deployment-only backup completed with a non-empty validated dump. That rerun used
+backend image `sha256:6911d012ee503927ba7d0355375cfc0877e77a53d4ceea8a6b7a84bbc5639da7`,
+Compose SHA256 `553cc56c453552482150a2943a7b6c069bd725c0e52bd503703d1c0192bcd1cc`
+and backup-command SHA256
+`f6856b507473e948be2467d50405b01d6f3db1a09cabad0e5843a60271ea98be`.
+Trivy 0.77.0
+initially reported zero fixable high or critical findings in the final
+backend and gateway images. The corrected policy includes findings without an
+available fix and now blocks the Debian backend on 38 high and two critical
+inherited OS findings. The gate stays strict and fail-safe. A backend base-image
+change requires its own impact-reviewed slice, so no operating-system migration is
+included here. Disposable containers, networks and volumes were removed.
+
+The repository-wide foundation gate is currently closed by pre-existing failures.
+Backend Ruff, formatting and mypy passed, and missing package markers now let the
+suite collect all recently reorganized API tests. A stop-on-first-failure run had
+32 passes before an older auth migration test attempted to cross the deliberately
+irreversible reviewer-eligibility migration. The frontend had 415 unit passes,
+four skips and seven failures in three unchanged execution/planning files; focused
+reruns confirmed current-date and asynchronous screen assumptions. Lint,
+formatting, CSS lint and the production build passed. This means a `preprod` push
+will fail safely before publishing images until those existing gate failures are
+corrected in an authorized slice.
+
+The npm audit now reports no high or critical dependency finding after a
+lockfile-only `cross-spawn` update. Seven moderate and one low finding remain in
+build/test dependencies and are not present in the final static gateway image.
+They remain assigned to normal compatible frontend dependency maintenance; the
+audit tool's PWA downgrade is not accepted without its own impact review.
+
+Automatic delivery to the VM remains deliberately inactive. The client must
+choose restricted SSH or a dedicated self-hosted GitHub runner and provide its
+network identity. The current artifact has no tested predecessor and is usable as
+a first-install candidate only. The future adapter must test the exact installed
+release and create the final upgrade descriptor before sending an upgrade to the
+VM. The production domain, certificate, firewall, private GHCR pull
+credential, live mail configuration, installed backup/monitor rehearsal and final
+public production exercise remain external gates. No production deployment was
+performed by this slice.
+
+The follow-up rollback review found two state gaps. They are corrected with one
+bounded recovery copy: before maintenance, the command verifies the active
+operator snapshot and writes `previous-release` with its descriptor and exact
+files. Failure stops before the working application is interrupted. After a
+successful rollback, the active descriptor now records the restored application
+images with the migrated schema and current sequence, allowing the next compatible
+release to proceed. Candidate images are now pulled before maintenance or backend
+drain, so registry and image failures leave the working application untouched. A
+rollback bookkeeping write failure is reported while the verified rollback stays
+available; the next deployment then stops before interruption until the state is
+repaired. A rollback that cannot start or pass its health check is reported as a
+candidate-and-rollback failure and keeps maintenance enabled. Twenty-one focused
+deployment-command tests cover preservation,
+misconfiguration before interruption, rollback state and the following release.
+The previously recorded external activation gates and closed foundation/image
+scan gates remain unchanged.

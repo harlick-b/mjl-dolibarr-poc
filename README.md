@@ -339,6 +339,104 @@ loss of the VM or its disk. Confirm disk capacity from measured PostgreSQL data,
 uploaded documents, write-ahead logs and 30 retained days of backups; the proposed
 100–200 GB is not yet an accepted capacity.
 
+### Prepare automatic production releases
+
+A push to `preprod` runs the existing complete foundation checks. After they pass,
+GitHub Actions builds the backend and Nginx gateway once, publishes commit-tagged
+images to private GHCR, resolves their immutable digests and scans the published
+images. An unresolved high or critical finding stops release processing. The
+Render service still follows only `staging`.
+
+The VM deployment interface is:
+
+```bash
+sudo /usr/local/libexec/mjl/vm_deploy.py \
+  --config /etc/mjl/vm-deploy.conf \
+  --release /var/lib/mjl-deploy/incoming/release.json \
+  --checksum /var/lib/mjl-deploy/incoming/release.json.sha256
+```
+
+Install the command, Compose definition and provisioning SQL as root-owned
+operator files. Create private release state and an Nginx-readable maintenance
+directory; only root may change either directory:
+
+```bash
+sudo install -d -o root -g root -m 755 /usr/local/libexec/mjl
+sudo install -o root -g root -m 755 scripts/vm_deploy.py \
+  scripts/vm-backup.sh scripts/vm-backup-monitor.py \
+  /usr/local/libexec/mjl/
+sudo install -o root -g root -m 644 compose.vm.yaml \
+  /usr/local/libexec/mjl/compose.vm.yaml
+sudo install -o root -g root -m 644 deploy/vm/provision-runtime-role.sql \
+  /usr/local/libexec/mjl/provision-runtime-role.sql
+sudo install -d -o root -g root -m 700 \
+  /etc/mjl /var/lib/mjl-deploy /var/lib/mjl-deploy/incoming
+sudo install -d -o root -g root -m 755 /var/lib/mjl-maintenance
+sudo install -o root -g root -m 600 deploy/vm/vm-deploy.conf.example \
+  /etc/mjl/vm-deploy.conf
+sudo editor /etc/mjl/vm-deploy.conf
+```
+
+Set `MJL_VM_MAINTENANCE_DIR=/var/lib/mjl-maintenance` and
+`MJL_VM_PROVISION_SQL=/usr/local/libexec/mjl/provision-runtime-role.sql` in the
+private production environment. Set `MJL_VM_BIND_ADDRESS` to the client-approved
+public interface only after the domain, certificate and firewall are ready.
+
+The command accepts only checksummed descriptors containing exact image digests.
+It rejects an older release, a changed PostgreSQL image and rollback evidence for
+a different running version. Before changing anything, it checks that the real
+database revision and restricted application reads still match the recorded
+active release. During an upgrade Nginx returns uncached 503 responses and the
+backend is stopped gracefully so current requests have a bounded chance to finish
+before backup and migration. The deployment then tells the backup command to use
+the environment/schema verification it just completed instead of asking the now-
+stopped backend again. Scheduled backups still make their own environment check.
+The command opens traffic only after the new version
+or a compatible application rollback passes. It never downgrades or automatically
+restores PostgreSQL.
+
+Before maintenance starts, the command verifies the saved operator snapshot and
+keeps one `previous-release` copy containing its descriptor and exact operator
+files. A missing or damaged snapshot stops the deployment while the current app
+is still serving users. After a successful application rollback, the active state
+records the restored application images together with the database schema that is
+actually installed, so the next release is not blocked by stale bookkeeping.
+Candidate images are also downloaded before maintenance, so registry credentials,
+an unavailable image or a registry outage cannot interrupt the working app. If a
+host filesystem failure prevents rollback state from being saved, the verified
+rollback remains open to users, the command reports incomplete recovery, and the
+next deployment stops before maintenance until an operator repairs the state.
+If the rollback application itself cannot start or pass its health check, traffic
+stays in maintenance and the command reports that both candidate and rollback
+failed.
+
+For the first installation, the command accepts only a verified empty database,
+then creates the first backup and checks monitoring before opening traffic. A
+failed or interrupted first installation leaves a marker and maintenance mode in
+place for operator inspection; deleting that marker without establishing the
+database state is unsafe.
+
+Before an upgrade descriptor is created, run
+`scripts/test_vm_rollback_compatibility.sh` against a disposable `mjl_test_*`
+database. It upgrades with the candidate image, provisions the runtime role and
+proves that the exact preceding backend image works with the candidate schema.
+`scripts/build_vm_release.py` then binds that predecessor, the candidate schema,
+the PostgreSQL digest and operator-file checksum into the descriptor.
+
+The default 2-GiB deployment free-space check assumes the release state, Docker
+storage and on-VM backup directory use the VM's single SSD filesystem. If the
+client mounts any of them separately, configure and verify free space for each
+mount before enabling automatic delivery.
+
+The repository currently publishes and scans immutable candidates, then preserves
+a checksummed descriptor plus the exact operator files as one GitHub artifact.
+That initial artifact supports a first installation. For an upgrade, the future
+VM adapter must read the installed release, run the compatibility check and build
+the final descriptor with that exact tested predecessor. Automatic VM delivery
+remains inactive until the client selects restricted SSH or a dedicated self-
+hosted GitHub runner and supplies the corresponding network identity. Add only
+that selected adapter; do not give a general GitHub job an interactive root shell.
+
 ### Back up and restore the VM database
 
 The VM backup contains the complete PostgreSQL database, including uploaded file
@@ -354,9 +452,13 @@ configuration and backup directory per VM:
 sudo install -d -o root -g root -m 755 /usr/local/libexec/mjl
 sudo install -o root -g root -m 755 /opt/mjl/scripts/vm-backup.sh \
   /opt/mjl/scripts/vm-restore.sh \
-  /opt/mjl/scripts/vm-backup-monitor.py /usr/local/libexec/mjl/
+  /opt/mjl/scripts/vm-backup-monitor.py \
+  /opt/mjl/scripts/vm_deploy.py /usr/local/libexec/mjl/
 sudo install -o root -g root -m 644 /opt/mjl/compose.vm.yaml \
   /usr/local/libexec/mjl/compose.vm.yaml
+sudo install -o root -g root -m 644 \
+  /opt/mjl/deploy/vm/provision-runtime-role.sql \
+  /usr/local/libexec/mjl/provision-runtime-role.sql
 sudo install -d -m 700 /etc/mjl /var/backups/mjl-production
 sudo install -m 600 deploy/vm/vm-backup.conf.example \
   /etc/mjl/vm-backup.conf

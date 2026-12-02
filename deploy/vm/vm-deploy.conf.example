@@ -1,0 +1,24 @@
+# Install as /etc/mjl/vm-deploy.conf with mode 600 and root ownership.
+[deployment]
+environment = vm-production
+compose_project = mjl-production
+compose_file = /usr/local/libexec/mjl/compose.vm.yaml
+env_file = /etc/mjl/production.env
+backup_command = /usr/local/libexec/mjl/vm-backup.sh
+backup_config = /etc/mjl/vm-backup.conf
+backup_service = mjl-vm-backup.service
+monitor_command = /usr/local/libexec/mjl/vm-backup-monitor.py
+monitor_config = /etc/mjl/vm-backup-monitor.conf
+state_dir = /var/lib/mjl-deploy
+maintenance_dir = /var/lib/mjl-maintenance
+public_url = https://REPLACE_WITH_PRODUCTION_DOMAIN
+timeout_seconds = 900
+tls_certificate = /etc/ssl/mjl/fullchain.pem
+tls_private_key = /etc/ssl/mjl/privkey.pem
+minimum_free_bytes = 2147483648
+operator_files =
+    /usr/local/libexec/mjl/compose.vm.yaml
+    /usr/local/libexec/mjl/vm_deploy.py
+    /usr/local/libexec/mjl/vm-backup.sh
+    /usr/local/libexec/mjl/vm-backup-monitor.py
+    /usr/local/libexec/mjl/provision-runtime-role.sql

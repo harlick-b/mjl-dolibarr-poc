@@ -4,12 +4,14 @@ set -Eeuo pipefail
 umask 077
 
 usage() {
-  printf 'Usage: %s --config /absolute/path/to/vm-backup.conf [--retention-preview]\n' "$0" >&2
+  printf 'Usage: %s --config /absolute/path/to/vm-backup.conf [--retention-preview|--deployment-verified]\n' "$0" >&2
   exit 2
 }
 
 [[ "${1:-}" == "--config" \
-  && ($# -eq 2 || ($# -eq 3 && "${3:-}" == "--retention-preview")) ]] || usage
+  && ($# -eq 2 || ($# -eq 3 \
+    && ("${3:-}" == "--retention-preview" || "${3:-}" == "--deployment-verified"))) ]] \
+  || usage
 config_file="$2"
 action="${3:-backup}"
 [[ "$config_file" == /* && -f "$config_file" && ! -L "$config_file" ]] || {
@@ -155,14 +157,16 @@ compose=(
 )
 "${compose[@]}" config --quiet
 
-actual_environment="$(
-  "${compose[@]}" exec -T backend sh -ceu 'printf %s "$MJL_ENVIRONMENT"'
-)"
-[[ "$actual_environment" == "$MJL_VM_EXPECTED_ENVIRONMENT" ]] || {
-  printf 'Refusing backup: expected %s, running backend reports %s.\n' \
-    "$MJL_VM_EXPECTED_ENVIRONMENT" "$actual_environment" >&2
-  exit 1
-}
+if [[ "$action" != "--deployment-verified" ]]; then
+  actual_environment="$(
+    "${compose[@]}" exec -T backend sh -ceu 'printf %s "$MJL_ENVIRONMENT"'
+  )"
+  [[ "$actual_environment" == "$MJL_VM_EXPECTED_ENVIRONMENT" ]] || {
+    printf 'Refusing backup: expected %s, running backend reports %s.\n' \
+      "$MJL_VM_EXPECTED_ENVIRONMENT" "$actual_environment" >&2
+    exit 1
+  }
+fi
 
 database_bytes="$(
   "${compose[@]}" exec -T postgres sh -ceu \

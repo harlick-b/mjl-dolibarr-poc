@@ -1,0 +1,373 @@
+# Automatic production deployment from `preprod`
+
+Status: repository-side slice implemented and tested, 2026-12-02. The
+client-selected VM connection and external activation gates remain pending. This
+does not authorize a deployment or change the running staging environment.
+
+## Outcome and exclusions
+
+Every pushed commit on GitHub's `preprod` branch must first pass the required
+checks, then publish immutable Docker images to the private GitHub Container
+Registry (GHCR) and automatically deploy that exact release to the production VM.
+There is no manual release approval. A failed check must prevent deployment, and a
+failed post-deployment health check must restore the preceding application release
+when its database compatibility has been demonstrated.
+
+The existing Render service continues to follow only `staging`; this slice must not
+change `render.yaml`, the staging database, staging secrets or staging deployment.
+The second client VM intended for a future preproduction environment is outside
+this production pipeline: its branch trigger, data and promotion policy have not
+been agreed. This plan does not silently make one `preprod` push deploy two VMs.
+It does not supply the VM, domain, certificate, production mail settings or client
+firewall rules. It does not automatically restore a production database after a
+failed release.
+
+## Settled decisions
+
+- GitHub hosts the repository and GitHub Actions runs the pipeline.
+- A push to `preprod` is the production release action. No GitHub Environment
+  reviewer or other manual approval is added.
+- Only the currently authorized maintainer may update `preprod`. Configure a GitHub
+  ruleset that blocks force-push and branch deletion and restricts updates to that
+  maintainer. Pipeline checks gate deployment after the push.
+- GHCR stores private `backend` and `gateway` images. A release uses image digests
+  tied to the Git commit; production never deploys a floating `latest` tag.
+- A short single-VM interruption is accepted.
+- Application rollback is automatic after a failed health check. Database restore
+  remains a controlled recovery action using the existing backup procedure.
+- Production secrets remain in GitHub protected secrets or root-owned VM files,
+  never in the repository, release archive, image or workflow log.
+
+## Remaining external decision
+
+The client must choose how the deployment job reaches the VM:
+
+1. **Restricted SSH account — preferred.** GitHub transfers the versioned release
+   descriptor and invokes one root-controlled deployment command through a narrowly
+   authorized deploy account. The client must provide a reachable address, firewall
+   route and pinned SSH host key.
+2. **Self-hosted GitHub runner on the VM.** The VM makes the outbound connection to
+   GitHub and deploys locally. This avoids inbound access but lets a GitHub job run
+   code near production, so the runner must be dedicated to this private repository,
+   production environment and deployment label. It must not accept pull-request or
+   other-branch jobs.
+
+Both adapters must consume the same release descriptor and call the same VM-side
+deployment command. Do not implement both. Building and publishing can be completed
+and tested before this choice; automatic VM deployment cannot be enabled until one
+adapter and its client-owned network inputs are selected.
+
+## Release interface
+
+Keep one small interface between GitHub and the VM: a checksummed release
+descriptor delivered only through the selected authenticated adapter. With SSH,
+the restricted deploy key/account proves which caller supplied it; the pinned host
+key proves that GitHub reached the intended VM. With a self-hosted runner, the
+dedicated runner downloads it only from the trusted production job for that commit.
+The checksum detects corruption and GHCR digests bind the named images. The
+descriptor contains only:
+
+- Git commit, release timestamp and monotonic branch sequence;
+- exact GHCR repository names and image digests for `backend` and `gateway`;
+- expected Alembic head and approved PostgreSQL 17 image digest;
+- compatibility evidence identifying the tested predecessor application digests,
+  predecessor schema and candidate schema (explicitly absent for first install);
+- compatible Compose and deployment-package version;
+- checksum of the non-secret operator files.
+
+The descriptor contains no passwords, tokens, certificate material, email values or
+client data. The VM stores the active and preceding successful descriptors so a
+rollback selects a known release rather than rebuilding source.
+
+## Implementation slices
+
+### 1. Make the production images publishable and immutable
+
+- Add image references to `compose.vm.yaml` for `gateway`, `backend` and the
+  operator-only migration job. Preserve local disposable builds; production uses
+  the supplied digest references with service-scoped pulls and `up --no-build`.
+- Pin PostgreSQL and `database-provision` to the approved PostgreSQL 17 digest.
+  Record that digest in release evidence. Ordinary application deployments must
+  not pull, recreate or upgrade PostgreSQL implicitly: start application services
+  without recreating dependencies. PostgreSQL upgrades are a separate tested
+  operation, outside this slice.
+- Ensure the migration job runs the same backend image as the application. Keep the
+  PostgreSQL owner credential only in the migration/provisioning commands and the
+  runtime credential only in the backend.
+- Build both images once for the commit and push commit tags plus their immutable
+  digests to private GHCR packages. Grant the workflow only `contents: read` and
+  `packages: write`; the VM receives only package-read access.
+- Generate the release descriptor from the published digests. Fail if an image,
+  expected migration head or required operator file is absent.
+- Scan the final Python dependencies and both published container images. A high or
+  critical unresolved vulnerability blocks deployment; record any accepted lower
+  finding with its concrete impact and owner rather than silently ignoring it.
+
+### 2. Turn the existing checks into the production gate
+
+- Preserve `.github/workflows/foundation.yml` for pushes and pull requests. Correct
+  its disposable password policy from 8 to the approved 12 characters.
+- Add a `preprod`-only build/publish/deploy chain that depends on the complete
+  foundation job succeeding for the same commit. Do not deploy from pull requests,
+  workflow dispatch, tags, `main`, `staging` or a rerun for a different SHA.
+- Give package publishing and deployment separate jobs and least-privilege
+  permissions. Do not expose production secrets to the test or image-build jobs.
+- Serialize the production release chain with one `production-release`
+  concurrency group and `cancel-in-progress: false`. A running release is never
+  cancelled by a newer push. GitHub keeps at most one pending run in a concurrency
+  group and replaces an older pending run with the newest one, so report a
+  superseded run rather than claiming it deployed. Every push still runs the
+  foundation checks; the newest eligible commit continues release processing.
+  Under the VM lock reject an older candidate after a newer commit is active and
+  treat an identical successful descriptor replay as a no-op. See
+  [GitHub concurrency behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+- Use a GitHub `production` Environment restricted to `preprod`, with protected
+  secrets but no required reviewer, wait timer or manual approval.
+
+### 3. Add one root-controlled VM deployment command
+
+The command accepts only a verified release descriptor and environment name.
+Two paths share the deployment lock and configuration checks:
+
+- **First installation:** require no successful release descriptor and a verified
+  new, empty database target. A missing descriptor alone is never proof of an empty
+  installation; an existing populated or ambiguous target stops for operator
+  recovery. Keep public traffic closed, start only the pinned PostgreSQL service,
+  verify the empty application schema, then migrate, provision and start the
+  candidate. After internal checks pass, create and verify the first backup and
+  establish healthy monitoring before opening traffic or recording success. A
+  partial bootstrap is not retried through the empty-target exception.
+- **Existing installation:** require a healthy backup monitor and a fresh verified
+  backup before any schema change. A stopped backend or broken backup must stop
+  the release; it must not trigger the first-install exception.
+
+For an existing installation the command:
+
+1. acquires the deployment lock; validates release identity, ordering, checksums,
+   disk space, Docker/Compose, root-owned configuration, certificate
+   lifetime/hostname/key match and GHCR;
+2. compares the actual active descriptor/schema with the tested predecessor in the
+   compatibility evidence. A mismatch stops before mutation and requires new
+   compatibility evidence for that baseline; no evidence is silently reused;
+3. pulls only the required exact application/operator image digests and records
+   the preceding descriptor and compatible operator package;
+4. enables a persistent Nginx maintenance gate returning uncached HTTP 503 for
+   public app/API traffic, including readiness, and drains in-flight application
+   work before backup and migration. The gate survives container replacement and
+   deployment-command interruption; it is removed only after successful checks;
+5. verifies backup health, creates a fresh backup and verifies its checksum;
+6. runs `alembic upgrade head` with the owner account, then `database-provision`
+   so the runtime role receives grants while migration history remains read-only;
+7. starts only the candidate gateway/backend with `--no-build`, without recreating
+   PostgreSQL, and with bounded logs;
+8. checks the actual Alembic head, read-only application-schema queries using the
+   runtime role, internal readiness and the HTTPS shell. The current readiness
+   endpoint's `SELECT 1` and an anonymous API 401 are insufficient evidence of
+   working schema/access. Use a private operator probe, not a public auth bypass;
+9. opens the gate for the final external HTTPS/API check and records success only
+   after it passes. A failure closes the gate again and invokes the bounded
+   rollback procedure. Internal probes use a private route during maintenance;
+   they must not allow public callers to bypass the gate.
+
+Give all deployment stages finite timeouts. On failure before schema/application
+mutation, reopen only the verified unchanged release. After mutation, reopen only
+when the candidate or a permitted rollback has passed its checks. Otherwise keep
+maintenance active and report the failed stage for operator recovery.
+
+The command logs the commit, image digests, stage, duration and outcome without
+printing secrets. GitHub Actions reports failure; the configured operational email
+destination can be added when the client supplies it.
+
+### 4. Bound automatic rollback
+
+- Before deploying an upgrade, bind compatibility evidence to the exact active
+  predecessor digests/schema, candidate schema and PostgreSQL digest. Test the
+  preceding application against a disposable database upgraded to that schema,
+  including runtime-role access. Recheck the baseline under the VM lock; if another
+  release has changed it, stop and regenerate evidence before retrying. Production
+  migrations must be backward-compatible for the rollback window.
+- If startup or health checks fail and that compatibility check passed, restart the
+  preceding image digests against the upgraded database and verify health again.
+- On the first production installation there is no preceding release to restore.
+  If its health checks fail, leave readiness failed and stop for operator recovery.
+  Do not claim automatic rollback until a rehearsed, healthy baseline release has
+  been recorded on that VM.
+- Never run an Alembic downgrade or automatically replace the database from backup.
+  If the preceding application is incompatible, or rollback health also fails, stop
+  the pipeline, preserve the new backup and diagnostics, keep public readiness
+  failed through the maintenance gate, and require the documented restore/incident
+  procedure. Check the actual schema after a migration error; do not assume it
+  fully rolled back or matches the tested candidate schema.
+- Retain a bounded number of release descriptors and images sufficient for the
+  agreed rollback window; database backups retain their separate 30-day policy.
+
+### 5. Enable the approved public HTTPS ingress
+
+- Preserve the loopback-only gateway bind for disposable rehearsal. Add the
+  production bind only after the client supplies the approved VM interface, domain,
+  certificate paths and firewall rules.
+- Publish only the Nginx gateway on the approved HTTPS port. Keep FastAPI and
+  PostgreSQL on private Compose networks. If HTTP is exposed, use it only for the
+  agreed certificate challenge and redirect to HTTPS.
+- Preserve the canonical production `APP_BASE_URL`, certificate chain, HSTS and
+  cache rules. Verify certificate renewal and check the application through the
+  real public hostname from outside the VM; local container health alone is not a
+  production reachability check.
+- Verify that FastAPI receives each visitor's real address through Nginx and accepts
+  the protected address header only from that gateway. Do not activate production
+  if different visitors collapse to one address or a caller can spoof it.
+- Permit only the approved web and deployment traffic in the client firewall. Do
+  not publish PostgreSQL, FastAPI, backup files or the Docker socket.
+
+### 6. Connect the selected deployment adapter
+
+- For SSH, pin the VM host key, use a dedicated deploy key/account and authorize only
+  the release transfer and root-controlled deployment command. Disable interactive
+  shell access when the client platform permits it.
+- For a self-hosted runner, dedicate its user, labels and working directory; allow
+  only `preprod` production jobs, prevent fork/pull-request use and keep application
+  secrets outside the runner workspace.
+- In either case, validate that the exact pushed commit reaches the VM and that no
+  staging push or failed production check can invoke deployment.
+
+## Focused verification
+
+Use disposable data and an isolated deployment target. Record the exact commit and
+published digests.
+
+- Validate workflow syntax, permissions, branch/event conditions and GHCR package
+  privacy. Prove a pull request and pushes to `main` or `staging` cannot deploy.
+- Reuse the complete foundation checks, then build and scan the final images. Pull
+  them by digest and reproduce the release checksum.
+- Exercise a successful installation from the preceding release, including fresh
+  backup, migration, role provisioning, health checks and release recording.
+- Exercise a clean installation through initial backup and monitor establishment.
+  Prove a populated target without a descriptor and a partially failed bootstrap
+  cannot use the empty-target exception.
+- Exercise a first installation with a forced health failure and prove it fails
+  closed without attempting a nonexistent rollback. Seed a healthy baseline before
+  testing or promising automatic rollback.
+- Force image-pull, migration, startup and health-check failures one at a time.
+  Prove changes stop safely and the permitted application rollback selects the
+  preceding digests. Prove no automatic database restore or downgrade occurs.
+- Send at least three disposable `preprod` releases close together. Verify explicit
+  queuing, no overlap or cancellation of an active deployment, and rejection of a
+  stale candidate when checks finish out of order. Repeat a successful commit and
+  prove it is a no-op.
+- Change the active baseline after compatibility testing and prove deployment
+  stops before mutation until evidence covers the new predecessor.
+- With PostgreSQL still reachable, force schema, migration and rollback failures;
+  prove public requests receive uncached 503 until recovery passes. Interrupt the
+  deploy command and replace the gateway to verify the maintenance gate persists.
+- Verify an ordinary application release leaves the PostgreSQL container, image
+  digest and volume unchanged and does not pull a floating PostgreSQL tag.
+- Inspect logs and artifacts for passwords, tokens, cookies, certificate keys,
+  database URLs and client data.
+- From outside the VM, verify the real production hostname, certificate and API
+  readiness. Confirm only Nginx is public and distinct visitor addresses cannot be
+  spoofed or collapsed by the proxy path.
+- Confirm the existing Render staging definition and staging workflow remain
+  unchanged and functional.
+
+End implementation with a separate review-only agent that inspects requirements,
+the actual diff, workflow permissions, secret paths, failure behavior and evidence.
+Resolve blocking findings and return the corrected candidate to the same reviewer.
+
+## External activation gates
+
+Do not enable the final deploy job until the client provides the selected VM access
+method, VM address/runner identity, firewall route, pinned host identity, private
+GHCR pull credential, production configuration, certificate paths and incident
+owner. The production domain, approved email provider, representative four-hour
+restore rehearsal, installed-systemd backup-monitor exercise, final image scan and
+required hosting/security approvals remain gates before sensitive data or public
+production use.
+
+Because a push to `preprod` deploys without a human release confirmation, activation
+must first use a disposable VM/rehearsal environment. Only after the complete
+success/failure/rollback rehearsal may the GitHub production Environment point at
+the client production VM.
+
+## Review progress
+
+2026-12-02: corrected the review findings for empty-install bootstrap, exact
+rollback baseline evidence, enforceable maintenance/readiness behavior, pinned
+PostgreSQL and explicit release queuing. VM access selection and the external
+activation gates above remain unresolved.
+
+2026-12-02 implementation: `preprod` CI now keeps the full foundation suite as its
+gate, corrects the 12-character test policy, publishes immutable private backend
+and gateway candidates, creates a checksummed descriptor/operator bundle and
+blocks every high or critical final-image finding, including findings without an
+available upstream fix. Compose accepts digest-pinned app images, pins
+PostgreSQL 17, keeps database/application networks private and adds a host-owned
+maintenance gate. The root-owned deployment command implements locking, sequence
+and real-schema baseline checks, a bounded graceful request drain, the guarded
+empty first install, pre-upgrade backup, explicit migration/provisioning,
+meaningful runtime/schema probes, public HTTPS checks and bounded application
+rollback without database downgrade/restore. The published descriptor has no
+predecessor and is therefore a first-install candidate; the future VM adapter must
+test the installed release and finalize this field before any upgrade. The real
+domain, client firewall/certificates and production rehearsal remain unresolved,
+so CI publishes candidates but does not yet contact a VM.
+
+The final local candidate passed the 16 deployment-command tests, the complete
+VM package shell checks, focused health/OpenAPI and runtime-probe tests against
+disposable PostgreSQL, and a real VM-style Compose rehearsal covering HTTPS,
+deep links, cache policy and persistent maintenance 503 behavior. A focused real
+Compose rerun also verified the corrected sequence against disposable PostgreSQL:
+the backend environment was read while live, the backend was stopped, and the
+deployment-only backup produced and validated a non-empty custom-format dump.
+Trivy 0.77.0 reported zero fixable high or critical findings in both rebuilt final
+images after current Debian/Alpine security updates and removal of unused Python
+installer tooling and unused Nginx modules. After review removed the unfixed-finding
+exclusion, the same scanner correctly blocked the Debian backend on 38 high and
+two critical inherited OS findings. The stricter gate remains in place. Changing
+the backend operating-system family is a separate impact-reviewed slice; this
+release path must remain blocked until that work or upstream Debian fixes clear
+the scan. The disposable containers, networks and database volumes were removed
+after verification.
+
+The broader existing foundation gate is not currently green. Its backend static
+checks passed and twelve missing test-package markers were repaired, but the
+database suite still stops on an older authentication migration test that attempts
+to downgrade through the deliberately irreversible reviewer-eligibility migration
+(32 tests passed before that failure). The frontend lint, formatting, CSS lint and
+production build passed, while the unit run had 415 passes, four skips and seven
+failures in three unchanged execution/planning files; a focused sequential rerun
+confirmed date-sensitive and asynchronous screen failures. These failures precede
+and are outside the deployment mechanisms, but the new job correctly refuses to
+publish production candidates while the foundation job is red. Do not describe
+the push pipeline as operational until a separately reviewed correction makes the
+foundation gate pass.
+
+The npm metadata audit has no remaining high or critical finding after updating
+the transitive `cross-spawn` lock entry. Seven moderate and one low finding remain
+in build/test tooling (`eslint`, glob matching, PWA build tooling, Terser and
+serialization); none is copied into the static gateway image, and the final image
+scan is clean. The frontend maintainer owns their next compatible dependency
+updates; do not force the audit tool's proposed PWA downgrade. The complete
+GitHub-hosted run, three-release queue exercise and external VM/domain checks still
+remain before activation.
+
+Review lesson: a scanner result that excludes findings without an available fix
+does not satisfy a policy that blocks every unresolved high or critical issue.
+Future evidence must state that distinction explicitly.
+
+2026-12-02 correction: the deployment command now retains one verified preceding
+descriptor/operator package before enabling maintenance. If that preflight is
+missing or damaged, the release stops while the current production application
+remains open. A successful application rollback records the restored application
+images with the candidate schema and sequence that remain active, and the focused
+regression continues with a later release to prove stale bookkeeping no longer
+blocks deployment. This is one bounded recovery copy, not a general release
+archive.
+
+The follow-up availability review moved all candidate image pulls ahead of
+maintenance and backend drain. Registry, credential and missing-image failures
+therefore leave the current site serving. If the host filesystem cannot persist a
+verified rollback's bookkeeping, the rollback remains available, the release is
+reported incomplete, and later deployment preflight stops before maintenance
+until the state is repaired. Rollback startup and health failures use a separate
+failure outcome and keep maintenance enabled. Twenty-one focused command tests now
+cover these paths.

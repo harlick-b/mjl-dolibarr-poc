@@ -6,11 +6,12 @@ x-logging: &bounded-logging
 
 services:
   gateway:
+    image: ${MJL_GATEWAY_IMAGE:-mjl-gateway:vm-local}
     build:
       context: ./frontend
       dockerfile: Dockerfile.vm
     ports:
-      - "127.0.0.1:${MJL_VM_HTTPS_PORT:-8443}:8443"
+      - "${MJL_VM_BIND_ADDRESS:-127.0.0.1}:${MJL_VM_HTTPS_PORT:-8443}:8443"
     volumes:
       - type: bind
         source: ${MJL_TLS_CERTIFICATE:?Set MJL_TLS_CERTIFICATE to a disposable certificate}
@@ -19,6 +20,10 @@ services:
       - type: bind
         source: ${MJL_TLS_PRIVATE_KEY:?Set MJL_TLS_PRIVATE_KEY to its private key}
         target: /run/secrets/mjl-tls.key
+        read_only: true
+      - type: bind
+        source: ${MJL_VM_MAINTENANCE_DIR:-./.local/vm-scaffold/maintenance}
+        target: /run/mjl-maintenance
         read_only: true
     depends_on:
       backend:
@@ -44,6 +49,7 @@ services:
       retries: 10
 
   backend:
+    image: ${MJL_BACKEND_IMAGE:-mjl-backend:vm-local}
     build:
       context: ./backend
       dockerfile: Dockerfile.vm
@@ -82,6 +88,7 @@ services:
 
   migrate:
     profiles: ["operator"]
+    image: ${MJL_BACKEND_IMAGE:-mjl-backend:vm-local}
     build:
       context: ./backend
       dockerfile: Dockerfile.vm
@@ -98,7 +105,7 @@ services:
 
   database-provision:
     profiles: ["operator"]
-    image: postgres:17-alpine
+    image: ${MJL_POSTGRES_IMAGE:-postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73}
     environment:
       PGHOST: postgres
       PGUSER: ${POSTGRES_USER:-mjl}
@@ -124,7 +131,7 @@ services:
           --set=runtime_password="$$MJL_DATABASE_RUNTIME_PASSWORD" \
           --file=/usr/local/share/mjl/provision-runtime-role.sql
     volumes:
-      - ./deploy/vm/provision-runtime-role.sql:/usr/local/share/mjl/provision-runtime-role.sql:ro
+      - ${MJL_VM_PROVISION_SQL:-./deploy/vm/provision-runtime-role.sql}:/usr/local/share/mjl/provision-runtime-role.sql:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,7 +141,7 @@ services:
     logging: *bounded-logging
 
   postgres:
-    image: postgres:17-alpine
+    image: ${MJL_POSTGRES_IMAGE:-postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-mjl}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a generated POSTGRES_PASSWORD}
@@ -146,11 +153,7 @@ services:
     restart: unless-stopped
     logging: *bounded-logging
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\"",
-        ]
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 3s
       retries: 20

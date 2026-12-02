@@ -15,8 +15,8 @@ jobs:
       COMPOSE_ENV_FILES: .env.ci
       API_PROXY_TARGET: http://127.0.0.1:8013
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: npm
@@ -29,7 +29,7 @@ jobs:
           cat > "$policy" <<EOF
           {
             "fixture": "a1-synthetic-v1",
-            "password_min": 8,
+            "password_min": 12,
             "invitation_seconds": 604800,
             "otp_seconds": 600,
             "otp_attempts": 5,
@@ -96,3 +96,115 @@ jobs:
       - name: Remove only the disposable CI project
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  publish-production-images:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/preprod'
+    needs: foundation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: production-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Authenticate to private GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish immutable application images
+        id: images
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          repository="${REPOSITORY,,}"
+          backend_tag="ghcr.io/${repository}/backend:${RELEASE_COMMIT}"
+          gateway_tag="ghcr.io/${repository}/gateway:${RELEASE_COMMIT}"
+          docker build \
+            --file backend/Dockerfile.vm \
+            --label "org.opencontainers.image.revision=${RELEASE_COMMIT}" \
+            --tag "$backend_tag" backend
+          docker build \
+            --file frontend/Dockerfile.vm \
+            --label "org.opencontainers.image.revision=${RELEASE_COMMIT}" \
+            --tag "$gateway_tag" frontend
+          docker push "$backend_tag"
+          docker push "$gateway_tag"
+          backend_digest="$(docker buildx imagetools inspect "$backend_tag" --format '{{.Manifest.Digest}}')"
+          gateway_digest="$(docker buildx imagetools inspect "$gateway_tag" --format '{{.Manifest.Digest}}')"
+          alembic_head="$(docker run --rm "$backend_tag" alembic heads | awk 'NR == 1 {print $1}')"
+          test -n "$alembic_head"
+          echo "backend=ghcr.io/${repository}/backend@${backend_digest}" >> "$GITHUB_OUTPUT"
+          echo "gateway=ghcr.io/${repository}/gateway@${gateway_digest}" >> "$GITHUB_OUTPUT"
+          echo "alembic_head=${alembic_head}" >> "$GITHUB_OUTPUT"
+      - name: Block unresolved high or critical image vulnerabilities
+        run: |
+          set -Eeuo pipefail
+          scanner='aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+          repository="${GITHUB_REPOSITORY,,}"
+          mkdir --mode=700 scanner-input trivy-cache
+          docker image save \
+            --output scanner-input/backend-image.tar \
+            "ghcr.io/${repository}/backend:${GITHUB_SHA}"
+          docker image save \
+            --output scanner-input/gateway-image.tar \
+            "ghcr.io/${repository}/gateway:${GITHUB_SHA}"
+          docker run --rm \
+            --volume "$PWD/scanner-input:/scan:ro" \
+            --volume "$PWD/trivy-cache:/root/.cache/trivy" \
+            "$scanner" image --input /scan/backend-image.tar --scanners vuln \
+            --skip-version-check --exit-code 1 \
+            --severity HIGH,CRITICAL
+          docker run --rm \
+            --volume "$PWD/scanner-input:/scan:ro" \
+            --volume "$PWD/trivy-cache:/root/.cache/trivy" \
+            "$scanner" image --input /scan/gateway-image.tar --scanners vuln \
+            --skip-version-check --exit-code 1 \
+            --severity HIGH,CRITICAL
+      - name: Build the checksummed candidate operator package
+        env:
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend }}
+          GATEWAY_IMAGE: ${{ steps.images.outputs.gateway }}
+          RELEASE_COMMIT: ${{ github.sha }}
+          BRANCH_SEQUENCE: ${{ github.run_id }}
+          ALEMBIC_HEAD: ${{ steps.images.outputs.alembic_head }}
+          POSTGRES_IMAGE: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        run: |
+          set -Eeuo pipefail
+          package=production-release-candidate
+          mkdir -p "$package/operator"
+          python3 scripts/build_vm_release.py \
+            --commit "$RELEASE_COMMIT" \
+            --branch-sequence "$BRANCH_SEQUENCE" \
+            --backend-image "$BACKEND_IMAGE" \
+            --gateway-image "$GATEWAY_IMAGE" \
+            --postgres-image "$POSTGRES_IMAGE" \
+            --alembic-head "$ALEMBIC_HEAD" \
+            --operator-file compose.vm.yaml \
+            --operator-file scripts/vm_deploy.py \
+            --operator-file scripts/vm-backup.sh \
+            --operator-file scripts/vm-backup-monitor.py \
+            --operator-file deploy/vm/provision-runtime-role.sql \
+            --output "$package/release.json"
+          install -m 0644 compose.vm.yaml "$package/operator/compose.vm.yaml"
+          install -m 0644 scripts/vm_deploy.py "$package/operator/vm_deploy.py"
+          install -m 0644 scripts/vm-backup.sh "$package/operator/vm-backup.sh"
+          install -m 0644 scripts/vm-backup-monitor.py \
+            "$package/operator/vm-backup-monitor.py"
+          install -m 0644 deploy/vm/provision-runtime-role.sql \
+            "$package/operator/provision-runtime-role.sql"
+          install -m 0644 deploy/vm/vm-deploy.conf.example \
+            "$package/operator/vm-deploy.conf.example"
+      - name: Preserve candidate evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: production-release-candidate-${{ github.sha }}
+          path: production-release-candidate
+          if-no-files-found: error
+          retention-days: 30

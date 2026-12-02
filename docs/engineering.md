@@ -192,6 +192,38 @@ daily reminders and one recovery notice. Its status mode performs the same check
 without sending or changing alert state. Application startup and runtime remain
 independent from this host continuity monitor.
 
+Production release candidates are built only after the complete GitHub foundation
+job passes for a `preprod` push. Backend and gateway images are published privately
+by commit and consumed by immutable digest; PostgreSQL 17 is also pinned by digest
+and is never recreated by an ordinary application release. The root-owned
+`scripts/vm_deploy.py` interface validates a checksummed release descriptor,
+serializes releases, binds rollback evidence to the actual preceding release,
+creates a fresh verified backup before upgrades and never restores or downgrades
+the database automatically. A host-owned maintenance flag makes Nginx return
+uncached 503 responses through migration or unresolved failure. Private probes
+verify the active Alembic baseline before mutation, the exact candidate head and
+restricted runtime reads before traffic reopens. The backend receives a bounded
+graceful stop after maintenance begins so an in-flight request can finish before
+backup and migration. The deployment-only backup mode relies on the immediately
+preceding live environment/schema probe and skips the stopped backend's duplicate
+environment query; scheduled backups keep that query. CI preserves the descriptor,
+checksum and exact operator files as one candidate package. An upgrade adapter
+must test and bind the exact installed predecessor before it can deliver that
+package to a VM.
+A deployment preserves one verified preceding descriptor/operator package before
+maintenance starts. Preservation failure leaves the current application running.
+After rollback, active release state describes the restored application images
+and the candidate schema that remains in PostgreSQL; a later release validates
+against that real combined state.
+Candidate image pulls also complete before maintenance or backend drain. A failure
+to persist rollback state is reported without closing an already verified rollback;
+later deployment preflight rejects the stale state before interrupting service.
+Rollback startup or health failure is reported separately and keeps maintenance
+enabled.
+A clean first installation has a separate empty-database path and must establish a
+backup plus healthy monitoring before activation. GitHub-to-VM delivery remains
+disabled until the client selects restricted SSH or a dedicated self-hosted runner.
+
 Keep generic Uvicorn proxy-header trust disabled. Render staging derives abuse-
 limit client addresses only from a syntactically valid `CF-Connecting-IP` paired
 with `CF-Ray`, because Cloudflare overwrites that provider header at Render's edge.

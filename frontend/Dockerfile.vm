@@ -7,6 +7,14 @@ COPY . ./
 RUN npm run build
 
 FROM nginx:1.28-alpine
+RUN apk del \
+        nginx-module-acme \
+        nginx-module-geoip \
+        nginx-module-image-filter \
+        nginx-module-njs \
+        nginx-module-xslt \
+    && apk add --no-cache --upgrade nginx \
+    && apk upgrade --no-cache
 COPY nginx.vm.conf /etc/nginx/nginx.conf
 COPY nginx-security-headers.vm.conf /etc/nginx/mjl-security-headers.conf
 COPY nginx-browser-security-headers.vm.conf /etc/nginx/mjl-browser-security-headers.conf

@@ -19,11 +19,14 @@ REQUEST_ATTACHMENT_OPENAPI = {
         "required": True,
         "content": {
             media_type: {
-                "schema": {"type": "string", "format": "binary"},
-                "description": (
-                    "UTF-8 JSON metadata followed by the file bytes. "
-                    "X-Request-Metadata-Length gives the metadata byte length."
-                ),
+                "schema": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": (
+                        "UTF-8 JSON metadata followed by the file bytes. "
+                        "X-Request-Metadata-Length gives the metadata byte length."
+                    ),
+                },
             }
             for media_type in ("application/pdf", "image/jpeg", "image/png")
         },

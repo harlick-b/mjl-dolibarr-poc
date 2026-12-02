@@ -35,6 +35,10 @@ implementation boundaries; [README](../README.md) owns setup.
 - Distinguish full runs, focused reruns, skips and interruptions. Record actual
   commands and tested source/artifact. A focused pass cannot make an unfinished
   broad run pass. After fixes rerun affected checks, not unrelated suites.
+- Deployment rollback state must describe the application images and database
+  schema that are actually running. Validate and preserve recovery material before
+  maintenance so a bookkeeping or configuration error leaves the working service
+  available.
 - Keep settled rules in their owning guides. Remove spent plans, duplicate reports
   and obsolete claims rather than accumulating a second source of requirements.
   Documentation-only cleanup does not justify runtime suites.
