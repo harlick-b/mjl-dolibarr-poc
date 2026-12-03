@@ -4655,3 +4655,12 @@ Ruff, the focused PTA OpenAPI test (1 passed), the focused PTA metadata UI tests
 (11 passed), Prettier and `git diff --check` passed. PostgreSQL-backed endpoint
 verification and browser checks were not run because `TEST_DATABASE_URL` is not
 configured; the independent review found no blocking issue.
+
+The PTA activity list projection also no longer exposes `revision_number`: the
+planning UI does not use it, while detail and workflow responses still provide
+revision information where it is needed for edits and approvals. Removing the
+unused lookup reduces response data and one per-page query without changing
+review eligibility, approved-period display or navigation. Ruff, the PTA
+activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
+assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
+configured. Independent review found no blocking issue.
