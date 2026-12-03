@@ -4641,3 +4641,17 @@ review consistency and declaration approval linkage are enforced in PostgreSQL;
 the migration refuses a downgrade that would discard approval history. List
 projections batch decisions and actor names through existing helpers. Focused
 integration evidence and remaining limits are recorded in `reversement-request-plan.md`.
+
+### PTA context response cleanup — 2026-12-03
+
+The PTA context endpoint now returns a deliberately small project object with
+only `id`, `name` and `partner_name`. The full Project response remains available
+where editing or project administration needs it; the planning screen derives
+its display state from the context it already receives instead of carrying
+duplicate project fields. This reduces exposed API data without changing PTA
+creation, editing or activity eligibility behavior.
+
+Ruff, the focused PTA OpenAPI test (1 passed), the focused PTA metadata UI tests
+(11 passed), Prettier and `git diff --check` passed. PostgreSQL-backed endpoint
+verification and browser checks were not run because `TEST_DATABASE_URL` is not
+configured; the independent review found no blocking issue.
