@@ -2407,3 +2407,51 @@ The failed whole-page width check is retained as a limitation, not described as
 a full mobile-page pass. The reviewer classified these as nonblocking for this
 workflow slice. No broad layout rewrite, API payload cleanup, post-transfer
 regularization or production/staging mutation was performed.
+
+### Transfer review corrections — 2026-12-03
+
+The follow-up review identified an approved reversement request rejected after
+transfer, outdated transfer tests, a generic missing-PTA error and a transfer
+form that allowed an incompatible destination year. The candidate now preserves
+an approved reversement when its financial basis is unchanged, names the missing
+PTA year, and gives the Agent an inline reason for blocked transfer dates. Focused
+frontend and static checks passed. A disposable PostgreSQL run reached test
+setup but failed the application's migrated-schema fingerprint check before
+the focused cases; backend behavior remains unverified. The independent
+reviewer found and the candidate corrected stale direct test requests and a
+new-style transfer correction that could enter the legacy date-shift path.
+The same reviewer found no remaining code finding after re-review.
+
+The subsequent pluriannual-indicator correction uses the approved revision dates
+for both Activity detail and PTA rows during an amendment. The French indicator
+identifies the approved period, and the repeated-amount warning is reserved for
+approved Activities. The focused amendment test now asserts both response fields
+after draft dates are cleared. The focused Planning Activity-detail frontend
+suite passed 45 tests and static checks passed; a normal disposable
+PostgreSQL 17 run stopped at the schema fingerprint before the test body, and an
+in-memory diagnostic bypass stopped at business-audit validation during fixture
+creation. No backend behavior pass is claimed. Independent review and re-review
+found no remaining scoped code finding. The shared schema/audit setup blockers
+must be resolved before the focused regression can be counted as passing.
+
+This findings correction gives the amendment fixture a PTA for every year
+covered by its approved dates. PTA list responses now include both approved and
+proposed dates in their strict schema; the table, calendar and date filter use
+the approved period until a new version is approved. The Activity detail labels
+that period explicitly and shows different proposed dates separately. This
+prevents an empty amendment draft from appearing to erase approved scheduling.
+The focused table/calendar interaction passed, as did all 45 Activity-detail
+tests, Ruff, ESLint, Prettier and diff checks. The broader PTA page file still
+has three unrelated Projects fixture failures. PostgreSQL behavior remains
+unverified until the shared schema fingerprint and audit fixture failures are
+resolved; no backend integration pass is claimed for this correction.
+The final independent re-review also checked PTA summary counts after a later
+approved period change and found no remaining scoped blocker. The detail date
+labels remain covered by source inspection and the existing 45-test detail
+suite, without a dedicated approved/proposed-date assertion.
+
+The combined-schema setup blocker above is now resolved on disposable PostgreSQL
+17. The correction also aligns strict Activity response/audit fields with the
+pluriannual and pending-transfer projections, retaining defaults for historical
+requests. Current migration hashes and scoped regression results are recorded in
+`reversement-request-plan.md`; earlier failed runs remain historical evidence.

@@ -4344,3 +4344,21 @@ Exact Excel money beyond 15 digits is stored as uninterrupted currency-labelled
 text; smaller signed amounts remain numeric currency cells. Final PostgreSQL
 endpoint verification is blocked by the concurrent schema-manifest mismatch on head 0057;
 see `activity-fiche-layout-and-excel-plan.md` for partial results and remaining gates.
+
+### Multi-year PTA membership and reversement workflow — 2026-12-03
+
+Annual PTA reads reuse the shared `activity_in_pta()` predicate so an approved
+Activity is visible in every PTA covered by its programmed period. Annual views
+repeat complete Activity amounts and mark pluriannual rows; project-wide totals
+remain activity-level. Submission and approval require each covered project year
+to have an existing PTA. Transfer approval cancels pending financial requests in
+the same transaction, while approved records remain attached. These changes
+preserve route authorization, server-side isolation, immutable review snapshots
+and existing React/Query transport seams.
+
+The schema-manifest blocker is resolved for the combined 0058 candidate on
+disposable PostgreSQL 17. Reversement request and decision immutability, deferred
+review consistency and declaration approval linkage are enforced in PostgreSQL;
+the migration refuses a downgrade that would discard approval history. List
+projections batch decisions and actor names through existing helpers. Focused
+integration evidence and remaining limits are recorded in `reversement-request-plan.md`.

@@ -68,9 +68,10 @@ or rewrites the earlier audit fact. Pending zero-spending cancellation is likewi
 a terminal, actor/time/reason audit event rather than deletion.
 Drafts are not universally immutable. The business rules define current
 finalization, financial returns, zero spending and additional funding. The only
-approved post-closure settlement exception is append-only Reversement declaration,
-reasoned correction and its optional evidence by an active Agent who was assigned
-at closure; accounting entries and other late settlement changes require separate
+approved post-closure settlement exception is the Reversement request, its distinct
+Supervisor/Validator review, append-only declaration, reasoned correction and
+optional evidence. Agent actions require an active Agent who was assigned at
+closure; accounting entries and other late settlement changes require separate
 scope.
 Unspent allocations require administrative reversement of
 `max(0, approved allocation - final spending)`, never redistribution to another

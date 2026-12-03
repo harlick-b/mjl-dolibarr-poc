@@ -64,7 +64,7 @@ Les indicateurs portent sur l’ensemble du PTA sélectionné, à partir de la p
 | « Exécution physique » | Nombre d’activités clôturées divisé par le nombre d’activités approuvées. Par exemple, 2 activités clôturées sur 10 donnent 20 %, même si d’autres tâches sont déjà en cours. |
 | « Exécution financière » | Dépenses finales des activités clôturées divisées par le budget approuvé du PTA. Par exemple, 200 000 F CFA de dépenses clôturées pour 1 000 000 F CFA de budget donnent 20 %. |
 
-L’« Exécution physique » du PTA et l’avancement pondéré des tâches d’une activité mesurent donc deux choses différentes. Les activités retirées sont exclues des indicateurs ; après approbation d’un transfert, l’activité compte dans son PTA de destination.
+L’« Exécution physique » du PTA et l’avancement pondéré des tâches d’une activité mesurent donc deux choses différentes. Les activités retirées sont exclues des indicateurs. Une activité couvrant plusieurs années figure dans chaque PTA concerné, avec son budget et ses dépenses complets. L’indication pluriannuelle avertit que l’addition des totaux annuels peut compter plusieurs fois ces montants ; les totaux du projet ne comptent l’activité qu’une fois.
 
 Si le nombre d’activités ou le budget servant de base au calcul est nul, le tableau de bord affiche « 0 % » par convention : aucun taux ne peut alors être calculé. Un « - » dans le suivi financier signifie que l’information est absente ou non confirmée ; il ne signifie pas zéro dépense. Cette présentation ne transforme pas les données inconnues en zéros dans les exports.
 
@@ -122,7 +122,11 @@ Avec « Demander une modification », l’Agent prépare une nouvelle programmat
 
 Il faut résoudre toute modification en cours avant de demander un retrait ou un transfert. La demande suspend l’activité ; son PTA d’origine reste effectif jusqu’à l’approbation du transfert.
 
-Pour une activité approuvée qui n’a pas commencé et n’a pas de traitement financier, l’Agent peut demander son retrait ou son transfert vers une année ultérieure du même projet. Le PTA de destination doit déjà exister. Ces demandes nécessitent les deux contrôles ; elles peuvent être annulées avec un motif tant qu’elles sont en attente. Un retrait approuvé est définitif. Un transfert approuvé conserve l’activité et son historique dans son nouveau PTA.
+« Demander un retrait » concerne une activité approuvée sans réalisation physique ou financière, même à zéro, et sans traitement financier. Le retrait approuvé est définitif ; l’historique reste consultable.
+
+« Demander un transfert » reste possible après démarrage. L’Agent choisit un PTA existant d’une année ultérieure du même projet, indique un motif et saisit les nouvelles dates avant examen. Tant qu’aucune réalisation n’existe, il peut changer le début de l’activité ; sinon ce début est conservé. Les éléments terminés gardent leurs dates. Les éléments commencés mais non terminés gardent leur début et reçoivent une nouvelle fin. Les périodes restent emboîtées et chaque année couverte doit disposer de son PTA. Aucune date n’est proposée automatiquement.
+
+Les deux demandes passent par le Superviseur puis le Validateur et peuvent être annulées avec un motif en attente. Pendant l’examen du transfert, les traitements financiers sont suspendus. Un avertissement informe l’Agent que les demandes financières encore en attente seront annulées à l’approbation finale ; il pourra les refaire après le transfert. Les autorisations déjà approuvées, les réalisations, les montants et l’historique sont conservés. Après approbation, l’Agent peut reprendre les modifications ordinaires par le parcours de modification contrôlée.
 
 ### Renseigner la réalisation
 
@@ -140,14 +144,15 @@ Pour une tâche sans sous-tâches, il renseigne directement son avancement. Pour
 | « Demande de décaissement » | Saisir le montant demandé, avec une observation et un fichier facultatifs. | Toutes les tâches sont terminées et les dépenses finales renseignées. Le montant reste dans le solde disponible. |
 | « Demande de virement » | Demander un virement sur un décaissement approuvé. | Nouvelle prévalidation, puis nouvelle autorisation définitive. |
 | « Confirmer le virement effectué » | Déclarer le montant exact approuvé, la date effective et, si utile, une note. | Le virement a été effectué en dehors de SIGRE. |
-| « Renseigner le reversement » | Déclarer en une fois le montant exact des fonds non utilisés, avec sa date. | Les décaissements et virements sont entièrement rapprochés ; un montant reste à reverser. |
+| « Demander un reversement » | Soumettre le montant calculé, avec une observation et une pièce facultatives. | Décaissements et virements entièrement rapprochés ; montant positif restant à reverser. |
+| « Enregistrer le reversement » | Déclarer en une fois le montant exact des fonds non utilisés, avec sa date. | Demande prévalidée par le Superviseur puis approuvée par un Validateur distinct. |
 | « Clôturer l’activité » | Confirmer que les travaux et le règlement sont terminés. | Toutes les conditions sont remplies ; aucune validation supplémentaire n’est demandée. |
 
 Exemple : un budget passe de 100 000 à 120 000 F CFA. Le financement complémentaire à autoriser est de 20 000 F CFA. L’approbation du nouveau budget ne suffit pas à elle seule pour reprendre les travaux.
 
 Chaque augmentation de budget conserve son besoin de financement : passer de 100 000 à 120 000, puis à 150 000 F CFA nécessite des compléments de 20 000 et 30 000 F CFA. Une diminution ultérieure, un retour ou une annulation ne supprime pas une obligation existante. Les travaux n’ont pas besoin d’être terminés pour demander un complément lié à une augmentation approuvée.
 
-Le reversement dû est la différence positive entre le montant approuvé de l’activité et ses dépenses finales ; si la différence est nulle ou négative, aucun reversement n’est requis. Par exemple, 100 000 F CFA approuvés et 80 000 F CFA dépensés donnent 20 000 F CFA à reverser. Le reversement se déclare en une fois, après règlement complet des décaissements et virements. Il ne peut être fractionné ni réaffecté à une autre activité.
+Le reversement dû est la différence positive entre le montant approuvé de l’activité et ses dépenses finales ; si la différence est nulle ou négative, aucun reversement n’est requis. Par exemple, 100 000 F CFA approuvés et 80 000 F CFA dépensés donnent 20 000 F CFA à reverser. Le reversement se demande puis se déclare en une fois, après règlement complet des décaissements et virements. Il ne peut être fractionné ni réaffecté à une autre activité. La demande en attente peut être annulée avec un motif ; après retour, une nouvelle demande est nécessaire. La date déclarée ne peut précéder l’approbation ni le virement confirmé, ni être future. La demande, les deux contrôles et la déclaration restent possibles après clôture de l’activité ou du projet : le reversement ne bloque pas la clôture.
 
 Les demandes de décaissement et de virement peuvent être partielles. Une seule demande de chaque type peut être en cours d’examen à la fois. Avant la clôture, tous les montants doivent se rejoindre : les décaissements approuvés couvrent les dépenses finales, et les virements approuvés puis confirmés couvrent les décaissements.
 
@@ -155,11 +160,11 @@ Les demandes de décaissement et de virement ne s’enregistrent pas en brouillo
 
 Pendant l’examen d’une demande financière, la programmation et les dépenses qui lui servent de base ne peuvent plus être modifiées. Un retour ou une annulation permet les corrections encore autorisées ; il n’efface jamais une approbation précédente. En particulier, après approbation du décaissement, le budget et les dépenses restent figés, même si une demande de virement est ensuite retournée.
 
-La date ou la note d’un virement effectué peut être corrigée avec un motif avant le reversement ou la clôture. La date ou la note du reversement peut être corrigée avant la clôture. Ces corrections ne changent pas les montants approuvés.
+La date ou la note d’un virement effectué peut être corrigée avec un motif avant le reversement ou la clôture. La date ou la note du reversement peut être corrigée avec un motif, y compris après la clôture. Ces corrections ne changent pas les montants approuvés.
 
 ### Cas d’une activité sans dépense
 
-Lorsque toutes les tâches sont terminées avec zéro dépense, l’Agent soumet une « Déclaration sans dépense » en expliquant le motif. Après prévalidation et validation définitive, il peut clôturer l’activité sans créer de décaissement, de virement ou de reversement artificiel. Dès sa soumission, puis pendant sa prévalidation et après son approbation, cette déclaration bloque les modifications de programmation et de réalisation. Elle ne peut pas être annulée ; un retour permet les corrections autorisées, puis une nouvelle déclaration.
+Lorsque toutes les tâches sont terminées avec zéro dépense, l’Agent soumet une « Déclaration sans dépense » en expliquant le motif. Après prévalidation et validation définitive, il peut clôturer l’activité sans créer de décaissement, de virement ou de reversement artificiel. Dès sa soumission, puis pendant sa prévalidation et après son approbation, cette déclaration bloque les modifications de programmation et de réalisation. L’Agent peut annuler une déclaration encore en attente avec un motif ; un retour permet les corrections autorisées, puis une nouvelle déclaration.
 
 ### Ses limites
 
@@ -187,7 +192,7 @@ Avec « Modifier les responsables », il ajoute ou retire des Agents, en gardant
 | Modification de programmation | Examiner les changements proposés et leur justification. |
 | Retrait ou transfert annuel | Examiner la demande avant la décision définitive. |
 | « Financement complémentaire » | « Prévalider le complément » ou « Retourner le complément ». |
-| « Demande de décaissement » et « Demande de virement » | « Prévalider » ou « Retourner en correction ». |
+| « Demande de décaissement », « Demande de virement » et « Demande de reversement » | « Prévalider » ou « Retourner en correction ». Le reversement reste examinable après clôture. |
 | « Déclaration sans dépense » | Vérifier le dossier et le motif, puis prévalider ou retourner. |
 
 Une prévalidation transmet le dossier à un Validateur définitif éligible. Un retour demande aux Agents de reprendre le dossier. Le motif du retour reste consultable.
@@ -221,14 +226,14 @@ Après prévalidation par une autre personne, il peut approuver ou retourner ave
 - la programmation initiale et ses modifications ;
 - les demandes de retrait et de transfert annuel ;
 - le « Financement complémentaire » ;
-- les demandes de « Décaissement » et de « Virement » ;
+- les demandes de « Décaissement », de « Virement » et de « Reversement », ce dernier restant examinable après clôture ;
 - la « Déclaration sans dépense ».
 
 Le retour va directement aux Agents responsables. Une nouvelle soumission doit repasser par le Superviseur puis par le Validateur définitif. Une approbation conserve la version examinée et sa décision ; elle ne peut pas être réécrite.
 
 ### Gérer les pièces et suivre les décisions
 
-Dans « Pièces justificatives », il peut ajouter un document, retirer une pièce avec un motif, y compris après clôture, et gérer le partage explicite d’une pièce éligible. Toute pièce est privée par défaut. Un nouveau partage exige une pièce non retirée, une activité ayant une programmation approuvée, non retirée, et un organisme de rattachement actif. Ce partage diffuse uniquement le fichier choisi, pas le dossier interne. « Arrêter le partage » reste possible après clôture et même lorsque l’activité ne permet plus de nouveau partage. Une pièce de remplacement ne reprend pas automatiquement le partage de l’ancienne pièce.
+Dans « Pièces justificatives », il peut ajouter un document et retirer une pièce avec un motif, y compris après clôture. Le retrait conserve l’historique et bloque les nouveaux téléchargements et aperçus.
 
 Il accède à l’« Historique » global des PTA, activités, validations et finances, et peut l’exporter. Il dispose aussi des consultations et exports métier communs aux trois profils métier.
 
@@ -273,7 +278,7 @@ Créer uniquement le brief en tant que Superviseur ou Validateur n’empêche pa
 
 Les trois profils métier peuvent consulter les documents des activités auxquelles ils ont accès, télécharger leur « Fiche récapitulative » dès qu’une programmation approuvée existe, exporter le PTA en CSV et produire les rapports annuels Excel/PDF. La fiche reste disponible après clôture ou retrait.
 
-Les pièces sont facultatives, au format PDF, JPEG ou PNG, dans la limite de 20 Mio. Les images peuvent être prévisualisées ; les PDF se téléchargent. Un Agent affecté peut retirer uniquement ses propres pièces avant clôture, avec un motif. Le Validateur peut retirer toute pièce. Un retrait conserve l’historique mais empêche tout nouveau téléchargement et tout aperçu, et met fin au partage. Une correction consiste à ajouter un nouveau fichier lié à la pièce retirée ; elle ne réécrit pas l’ancien fichier. Les copies déjà téléchargées ne peuvent pas être rappelées.
+Les pièces sont facultatives, au format PDF, JPEG ou PNG, dans la limite de 20 Mio. Les images peuvent être prévisualisées ; les PDF se téléchargent. Un Agent affecté peut retirer uniquement ses propres pièces avant clôture, avec un motif. Le Validateur peut retirer toute pièce. Un retrait conserve l’historique mais empêche tout nouveau téléchargement et tout aperçu. Une correction consiste à ajouter un nouveau fichier lié à la pièce retirée ; elle ne réécrit pas l’ancien fichier. Les copies déjà téléchargées ne peuvent pas être rappelées.
 
 La « Fiche récapitulative » est un PDF produit à la demande avec la programmation approuvée, les tâches, la réalisation, le règlement, la chronologie, les références des pièces et la date de génération. Les rapports annuels montrent la situation courante, sans reconstitution à une date passée. L’« Historique » de l’activité explique les changements, leur auteur, leur date et les motifs disponibles ; l’« Historique » global reste réservé aux profils indiqués dans cette fiche.
 

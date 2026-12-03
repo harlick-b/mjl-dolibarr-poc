@@ -125,18 +125,27 @@ Local development permits real email addresses and requires a trimmed, control-f
 Unicode full name (maximum 200 characters) for new invitations/first Admin.
 Existing unnamed accounts use a generic greeting. Resend is the sole runtime
 mail provider. Existing messages cover invitation, login OTP, password recovery,
-password-change notice, Activity reminder and new Activity assignment. Activity
-and financial-request review send HTML/plain-text notices for Supervisor
-examination, Validator approval and Agent correction. Activity review covers initial
+password-change notice, Activity reminder and new Activity assignment. Activity and financial-request
+review create in-app notices for eligible reviewers. Review email is one combined
+weekday summary at 08:00 Africa/Porto-Novo: each Project may have several assigned
+Supervisors, with one explicitly selected assigned Supervisor receiving its
+Supervisor-stage items, and one designated active Validator receiving Validator-stage
+items. Supervisor assignment is optional. There are no backup recipients; missing or
+ineligible designations remain visible in-app and do not become a broadcast.
+A return sends one immediate email to the request submitter when that Agent is
+active and assigned, otherwise to the active Agent with the longest continuous
+current assignment. Final approvals are in-app only. Activity review covers initial
 submission, amendment, withdrawal and annual transfer, naming the requested action.
 Financial messages show the request type, exact amount and Activity reference; a
 return explains that correction requires a fresh submission. Missing optional names
-use neutral wording and absent facts are not invented. Final approvals are in-app
-only. HTML/plain-text
+use neutral wording and absent facts are not invented. HTML/plain-text
 sources live in backend/app/auth/templates; rendering escapes values and rejects
 missing fields.
 Links retain secrets in fragments; OTP leading zeros are preserved. Password-change
-and reminder notices have no action button. A reminder names its approved end date.
+and reminder notices have no action button. A reminder names its approved end date
+and is emailed only to the Activity creator when that Agent is active and assigned,
+otherwise to the longest-standing active assigned Agent. It remains one attempt for
+the approved end-date cycle.
 There is one bounded synchronous attempt, no automatic retry/queue/webhook.
 Provider acceptance is not proof of inbox receipt. See README for local setup
 and [security](security.md) for external acceptance requirements.
@@ -195,16 +204,40 @@ values undergo Supervisor then Validator review. Reasoned Agent cancellation
 restores the approved baseline without erasing history. Changes after planned
 start/end are allowed through controlled revision, subject to financial freezes.
 
-Withdrawal and annual transfer require an approved, unstarted Activity with no
-financial processing; resolve any pending amendment first. Submission pauses the
-affected Activity and requires Supervisor then Validator approval. Pending requests
-may be cancelled with a reason. Withdrawal is terminal, ends assignments and
-excludes the Activity from current metrics. Transfer moves the same Activity only
-forward to a later PTA in the same Project, preserving identity, Tasks,
-allocations, assignment history and decisions. Source placement remains effective
-until final approval; no reverse transfer or restoration is enabled. The destination
-PTA must already exist; a Supervisor or Validator creates it first. This also
-applies when approving an older pending transfer with a missing destination.
+Withdrawal requires an approved Activity with no execution recorded on any Task or
+Subtask, including physical progress, completion or an explicit zero amount. It
+also requires no financial processing and no pending programming change.
+Submission pauses the affected Activity and requires Supervisor then Validator
+approval. Pending requests may be cancelled with a reason. Withdrawal is terminal,
+ends assignments and excludes the Activity from current metrics.
+
+Transfer moves the same Activity only forward to a later PTA in the same Project.
+The Agent selects an existing destination PTA, gives a reason and proposes the new
+Activity dates plus dates for unfinished Tasks and Subtasks before submission. When
+no Task or Subtask has started, both the Activity start and end dates are editable,
+so a complete postponement can leave the source year. Once any execution exists, the
+Activity start date remains unchanged. Completed Tasks and Subtasks retain their
+dates and execution facts. Started but unfinished items retain their start dates and
+receive a manually entered new end date. Task periods contain their Subtask periods,
+and the Activity period contains its Task periods. An activity spanning several
+years belongs to every PTA year it covers; each required PTA must already exist.
+Each concerned PTA displays the full Activity budget and recorded spending. These
+amounts are not split by year and may therefore be counted more than once when
+annual PTA totals are added together. The interface marks such Activities as
+pluriannual and explains this limitation. Project-wide totals count the Activity
+once.
+Source placement remains effective until final approval; after approval the new dates
+and PTA memberships become effective and the Agent may resume ordinary editing
+through the established modification workflow.
+
+Financial requests still awaiting validation are cancelled only when the transfer
+receives final approval; the Agent is warned before submitting the transfer and may
+submit those requests again after approval. Already approved financial requests,
+their decisions and their subsequent processing remain valid. Transfer preserves
+identity, budget, Tasks, assignment history and decisions. No reverse transfer or
+restoration is enabled. The destination PTA must already exist; a Supervisor or
+Validator creates it first. Older pending transfers remain reviewable using their
+historical target-year rules.
 
 ## Execution and additional funding
 
@@ -267,7 +300,9 @@ For positive final spending, after every approved Operation is physically comple
 3. Agent confirms the external virement for the exact approved amount, effective
    date and optional note. SIGRE records the declaration; it never executes banking.
 4. Required reversement is max(0, approved allocation − final spending). If positive,
-   Agent records the exact full external return once, with date and optional note.
+   Agent first submits a reversement request for that server-calculated amount.
+   Supervisor prevalidates and a distinct Validator approves. Only after approval
+   may the Agent record the exact full external return once, with date and optional note.
    No split, alternative amount or reallocation to another Activity is supported.
    This record may be made before or after Activity and Project closure. An optional
    supporting document may be added with the Reversement; neither the declaration

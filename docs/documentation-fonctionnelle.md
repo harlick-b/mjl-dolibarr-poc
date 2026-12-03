@@ -219,15 +219,19 @@ La proposition doit comporter un changement réel pour être soumise. Elle repas
 
 ### Retrait et transfert annuel
 
-Ces deux parcours concernent une activité approuvée, non démarrée et sans traitement financier. Une modification en cours doit d’abord être résolue. La demande suspend l’activité et suit les deux contrôles.
+Ces deux parcours concernent une activité approuvée. Une modification en cours doit d’abord être résolue. La demande suspend l’activité et suit les deux contrôles. Le retrait exige l’absence de toute réalisation physique ou financière, même une dépense explicitement renseignée à zéro, et de tout traitement financier. Le transfert reste possible après démarrage et conserve les réalisations et les décisions financières déjà approuvées.
 
 | Action | Informations à fournir | Effet après approbation définitive |
 | --- | --- | --- |
-| « Retirer l’activité » | Motif obligatoire, 4 000 caractères maximum. | Retrait définitif, fin des affectations, exclusion des indicateurs courants. L’historique reste consultable. |
-| Transfert annuel | Motif obligatoire ; nouvelles dates de l’activité et des tâches/sous-tâches concernées. | Même activité placée dans un PTA d’une année ultérieure du même projet, avec ses montants, identités et décisions conservés. |
+| « Demander un retrait » | Motif obligatoire, 4 000 caractères maximum. | Retrait définitif, fin des affectations, exclusion des indicateurs courants. L’historique reste consultable. |
+| « Demander un transfert » | PTA de destination, motif obligatoire ; nouvelles dates de l’activité et des tâches/sous-tâches concernées. | Même activité placée dans un PTA d’une année ultérieure du même projet, avec ses montants, identités et décisions approuvées conservés. |
 | Annuler une demande en attente | Motif obligatoire. | Abandon de la demande ; conservation de son historique. |
 
-L’année du nouveau début détermine le PTA de destination, qui doit déjà exister dans le même projet. Les nouvelles périodes doivent être cohérentes et emboîtées ; le transfert ne permet pas de modifier les montants ou la structure des tâches. Le placement d’origine reste effectif jusqu’à l’approbation finale. Aucun retour vers une année antérieure ni restauration d’une activité retirée n’est proposé.
+L’Agent sélectionne explicitement un PTA existant d’une année ultérieure du même projet. Avant toute réalisation, il peut modifier le début et la fin de l’activité. Dès qu’une réalisation existe, le début de l’activité est conservé. Les éléments terminés conservent leurs dates ; les éléments commencés mais non terminés conservent leur début et reçoivent une nouvelle date de fin saisie par l’Agent. Aucune date n’est calculée automatiquement. Les périodes des sous-tâches restent comprises dans celles de leurs tâches, et celles des tâches dans la période de l’activité. Le transfert ne modifie ni les montants ni la structure des tâches.
+
+Une activité couvrant plusieurs années appartient à chaque PTA annuel concerné ; la soumission est bloquée si l’un de ces PTA manque. Chaque PTA affiche le budget complet et les dépenses enregistrées de l’activité, sans répartition annuelle. Un indicateur d’activité pluriannuelle avertit que l’addition des totaux annuels peut compter plusieurs fois les mêmes montants. Les totaux du projet comptent l’activité une seule fois. Une activité entièrement reportée, sans réalisation et avec toutes ses dates déplacées, quitte le PTA d’origine ; son historique reste conservé.
+
+Le placement d’origine reste effectif jusqu’à l’approbation finale. Pendant l’examen, les traitements financiers sont suspendus. L’Agent est averti que les demandes financières encore en attente seront annulées lors de l’approbation finale ; il pourra les soumettre de nouveau ensuite. Les demandes déjà approuvées et leurs traitements ultérieurs restent valables. Après transfert, les modifications ordinaires reprennent par le parcours de modification contrôlée. Aucun retour vers une année antérieure ni restauration d’une activité retirée n’est proposé.
 
 Après retour d’une demande de retrait, l’Agent reprend son motif ; après retour d’un transfert, il reprend le motif ou les informations de transfert. Une resoumission identique à la demande retournée est refusée dans ces deux parcours. La nouvelle demande repasse les deux contrôles.
 
@@ -322,18 +326,20 @@ Après autorisation du virement, l’Agent utilise « Confirmer le virement effe
 
 Chaque virement approuvé doit être confirmé. Une correction conserve les déclarations précédentes ; elle ne change pas le montant autorisé. Les corrections s’arrêtent au reversement ou à la clôture.
 
-### 9.4 Déclarer le reversement
+### 9.4 Demander et déclarer le reversement
 
 **Reversement requis = maximum entre zéro et (montant approuvé de l’activité − dépenses finales).** Il devient disponible lorsque les décaissements et les virements sont intégralement rapprochés.
+
+L’Agent soumet d’abord une demande pour le montant calculé, avec une observation et une pièce PDF, JPEG ou PNG facultatives. Le Superviseur prévalide, puis un Validateur distinct approuve ; un retour exige un motif et permet de déposer une nouvelle demande. L’Agent peut annuler une demande encore en attente avec un motif. Les faits soumis et les décisions restent conservés. Seule l’approbation définitive permet de renseigner le reversement effectué. La demande, son examen et la déclaration restent possibles après clôture de l’activité ou du projet.
 
 | Champ | Règle |
 | --- | --- |
 | Montant exact à reverser | Calculé par SIGRE, déclaré intégralement en une fois. Aucun fractionnement ni autre activité bénéficiaire. |
-| Date du reversement | Obligatoire ; pas dans le futur et pas avant la date du virement confirmé auquel la déclaration est rattachée. |
+| Date du reversement | Obligatoire ; pas dans le futur, ni avant l’approbation de la demande ou la date du virement confirmé auquel la déclaration est rattachée. |
 | Référence ou commentaire | Facultatif, 4 000 caractères maximum. |
 | Confirmation du montant exact | L’Agent confirme que le montant affiché a été effectivement reversé hors de SIGRE. |
 | Pièce de l’activité | Facultative ; son échec de dépôt n’annule pas un reversement déjà enregistré. |
-| Motif de correction | Obligatoire pour corriger la date ou la note avant clôture ; montant inchangé. |
+| Motif de correction | Obligatoire pour corriger la date ou la note, y compris après clôture ; montant inchangé. |
 
 Si le montant calculé est zéro, aucun reversement n’est à déclarer. Un reversement déclaré conserve ses versions de correction dans l’historique. Les copies de pièces et les notes n’entraînent aucun mouvement bancaire.
 
@@ -341,7 +347,7 @@ Si le montant calculé est zéro, aucun reversement n’est à déclarer. Un rev
 
 Lorsque chaque tâche approuvée est terminée avec zéro explicitement renseigné, l’Agent soumet une « Déclaration sans dépense ». Le motif est obligatoire et limité à 4 000 caractères. Le Superviseur prévalide, puis un Validateur distinct approuve ; chacun peut retourner avec un motif à son étape.
 
-La déclaration soumise, prévalidée ou approuvée bloque les modifications de programmation et de réalisation. Il n’existe pas d’annulation de cette déclaration. Un retour termine la demande et permet les corrections autorisées avant une nouvelle déclaration. Après approbation, aucun décaissement, virement ou reversement fictif n’est créé pour atteindre la clôture.
+La déclaration soumise, prévalidée ou approuvée bloque les modifications de programmation et de réalisation. L’Agent peut annuler une déclaration encore en attente avec un motif. Un retour termine la demande et permet les corrections autorisées avant une nouvelle déclaration. Après approbation, aucun décaissement, virement ou reversement fictif n’est créé pour atteindre la clôture.
 
 ### 9.6 Clôturer l’activité
 
@@ -352,8 +358,9 @@ Pour une activité avec dépenses positives, la clôture exige simultanément :
 - une programmation approuvée, des travaux terminés et toutes les dépenses finales renseignées ;
 - aucun traitement de programmation ou financement requis empêchant la clôture ;
 - des décaissements approuvés dont le cumul égale exactement les dépenses finales ;
-- des virements approuvés et confirmés dont le cumul égale les décaissements ;
-- le reversement exact enregistré lorsqu’il est positif.
+- des virements approuvés et confirmés dont le cumul égale les décaissements.
+
+Un reversement restant à effectuer ne bloque pas la clôture. Sa demande, sa validation et sa déclaration peuvent se poursuivre après celle-ci, sans rouvrir l’activité.
 
 Pour une activité sans dépense, la déclaration approuvée doit correspondre à la programmation et aux dépenses nulles actuelles. Une activité à 100 % d’avancement n’est pas automatiquement clôturée. Les pièces facultatives ne deviennent jamais une condition de clôture. Une activité clôturée n’est pas rouverte ; ses documents, décisions et historiques restent consultables selon les droits.
 
@@ -380,7 +387,7 @@ Le retrait conserve l’historique mais bloque les nouveaux téléchargements et
 
 ### 11.1 Indicateurs et suivi financier
 
-Le « Tableau de bord » se lit pour le projet et le PTA sélectionnés. Les indicateurs portent sur le PTA entier et ses informations approuvées, indépendamment des filtres et pages des listes. Les activités retirées sont exclues ; un transfert approuvé compte dans le PTA de destination.
+Le « Tableau de bord » se lit pour le projet et le PTA sélectionnés. Les indicateurs portent sur le PTA entier et ses informations approuvées, indépendamment des filtres et pages des listes. Les activités retirées sont exclues. Après transfert, l’activité compte dans chaque PTA couvert par sa période approuvée. Le budget et les dépenses ne sont pas répartis par année : l’indicateur pluriannuel signale le risque de double comptage lors de l’addition des totaux annuels.
 
 | Donnée affichée | Définition |
 | --- | --- |
@@ -546,7 +553,8 @@ Cette section récapitule les droits par action. Les conditions de visibilité, 
 | « Annuler la modification » | Affecté | Non | Non | Non | Motif obligatoire ; restauration de la version approuvée et conservation de l’historique. |
 | Prévalider ou retourner une modification | Non | Éligible | Non | Non | Mêmes exclusions que pour la programmation initiale. |
 | Approuver définitivement ou retourner une modification | Non | Non | Éligible | Non | Après prévalidation ; aucune réécriture de la version précédemment approuvée. |
-| Demander le retrait ou le transfert annuel d’une activité | Affecté | Non | Non | Non | Activité approuvée, non démarrée, sans traitement financier ; modification en cours préalablement résolue. |
+| « Demander un retrait » | Affecté | Non | Non | Non | Activité approuvée, sans réalisation physique ou financière ni traitement financier ; aucune modification en cours. |
+| « Demander un transfert » | Affecté | Non | Non | Non | Activité approuvée, même démarrée ; aucune modification en cours. PTA ultérieur du même projet et tous les PTA annuels couverts existants. |
 | Annuler une demande de retrait ou de transfert en attente | Affecté | Non | Non | Non | Motif obligatoire. |
 | Prévalider ou retourner un retrait ou un transfert | Non | Éligible | Non | Non | Première étape du contrôle. |
 | Approuver définitivement ou retourner un retrait ou un transfert | Non | Non | Éligible | Non | Transfert vers un PTA existant, d’une année ultérieure, du même projet. |
@@ -572,12 +580,15 @@ Cette section récapitule les droits par action. Les conditions de visibilité, 
 | Modifier une demande déjà soumise ou une décision définitive | Non | Non | Non | Non | Après retour, déposer une nouvelle demande ; les faits d’origine restent conservés. |
 | « Confirmer le virement effectué » | Affecté | Non | Non | Non | Montant exact approuvé, date effective et note facultative ; déclaration d’une opération externe. |
 | Corriger la date ou la note du virement effectué | Affecté | Non | Non | Non | Motif ; interdit après reversement ou clôture, montant inchangé. |
-| « Renseigner le reversement » | Affecté | Non | Non | Non | Après rapprochement des décaissements et virements ; montant exact intégral dû, une seule déclaration. |
-| « Corriger le reversement » : date ou note | Affecté | Non | Non | Non | Motif ; avant clôture seulement, montant inchangé. |
+| Soumettre ou annuler une demande de reversement en attente | Affecté | Non | Non | Non | Règlement rapproché et montant positif calculé ; motif pour annuler. Possible après clôture. |
+| Prévalider ou retourner une demande de reversement | Non | Éligible | Non | Non | Première étape ; traitement suspendu pendant l’examen d’un transfert. |
+| Approuver ou retourner une demande de reversement | Non | Non | Éligible | Non | Après prévalidation par une autre personne ; traitement suspendu pendant l’examen d’un transfert. |
+| « Renseigner le reversement » | Affecté | Non | Non | Non | Demande approuvée ; montant exact intégral dû, une seule déclaration, avant ou après clôture. |
+| « Corriger le reversement » : date ou note | Affecté | Non | Non | Non | Motif ; possible après clôture, montant inchangé. |
 | Soumettre une « Déclaration sans dépense » | Affecté | Non | Non | Non | Toutes les tâches terminées avec zéro explicitement enregistré ; motif obligatoire. |
 | Prévalider ou retourner une déclaration sans dépense | Non | Éligible | Non | Non | Exclusions financières ; un retour permet une nouvelle déclaration. |
 | Valider ou retourner une déclaration sans dépense | Non | Non | Éligible | Non | Après prévalidation ; base exacte de la déclaration contrôlée. |
-| Annuler une déclaration sans dépense | Non | Non | Non | Non | Aucun parcours d’annulation. |
+| Annuler une déclaration sans dépense | Affecté | Non | Non | Non | Seulement en attente, avec un motif ; historique conservé. |
 | « Clôturer l’activité » | Affecté | Non | Non | Non | Travaux terminés et toutes les conditions de règlement satisfaites ; pas de validation supplémentaire. |
 | Rouvrir une activité clôturée ou saisir librement sa date de clôture | Non | Non | Non | Non | Clôture définitive et datée par SIGRE. |
 | Exécuter une opération bancaire depuis SIGRE | Non | Non | Non | Non | SIGRE conserve les demandes et déclarations ; il n’effectue aucun mouvement bancaire. |
@@ -614,8 +625,8 @@ Les exemples suivants illustrent les enchaînements et les calculs. Ils ne const
 5. L’Agent demande un décaissement de 80 000 F CFA ; les deux contrôleurs l’autorisent.
 6. L’Agent demande un virement de 80 000 F CFA ; une nouvelle prévalidation et une nouvelle autorisation sont nécessaires.
 7. Après le mouvement bancaire externe, l’Agent confirme le montant autorisé et sa date effective.
-8. SIGRE calcule un reversement de 100 000 − 80 000 = 20 000 F CFA. Après ce retour externe, l’Agent le déclare avec sa date.
-9. L’Agent clôture. La clôture est datée par SIGRE ; elle ne demande pas de nouvelle validation.
+8. SIGRE calcule un reversement de 100 000 − 80 000 = 20 000 F CFA. L’Agent soumet la demande ; le Superviseur prévalide et un Validateur distinct approuve. Après le retour externe des fonds, l’Agent l’enregistre avec sa date.
+9. L’Agent clôture. La clôture est datée par SIGRE ; elle ne demande pas de nouvelle validation. Il aurait aussi pu clôturer dès la fin de l’étape 7, puis terminer le reversement après clôture.
 
 ### 14.2 Règlement partiel en plusieurs demandes
 

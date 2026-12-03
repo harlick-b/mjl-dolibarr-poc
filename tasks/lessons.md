@@ -35,6 +35,10 @@ implementation boundaries; [README](../README.md) owns setup.
 - Distinguish full runs, focused reruns, skips and interruptions. Record actual
   commands and tested source/artifact. A focused pass cannot make an unfinished
   broad run pass. After fixes rerun affected checks, not unrelated suites.
+- For cross-year Activity fixtures, create every PTA year covered by the approved
+  period before submitting. Where an amendment has different draft dates, check
+  the strict API response and the list, detail, calendar and date filter against
+  the approved period; label proposed dates separately until approval.
 - Keep settled rules in their owning guides. Remove spent plans, duplicate reports
   and obsolete claims rather than accumulating a second source of requirements.
   Documentation-only cleanup does not justify runtime suites.
@@ -272,3 +276,11 @@ implementation boundaries; [README](../README.md) owns setup.
   through settlement, closure, reports and deferred database guards—not only the
   request command. Keeping drafts operational also requires checking pending
   financial requests again under the submission lock.
+- A workflow change must be verified across its handoffs: financial approval →
+  transfer → closure → repayment, including a pending request during transfer.
+  Check the strict response and audit contracts as well as the command handler;
+  a successful mutation can still leave the next detail page unusable.
+- Freeze migration source before measuring its schema fingerprint and running
+  final integration checks. Even SQL formatting changes function definitions.
+  Verify both fresh upgrade and predecessor upgrade against that same candidate;
+  never bypass the eligibility guard to turn setup failures into apparent passes.

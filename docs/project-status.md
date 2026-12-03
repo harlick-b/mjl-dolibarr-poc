@@ -1,10 +1,35 @@
 # Project status
 
-Updated 2026-12-02. SIGRE is under development; implemented does not mean accepted
+Updated 2026-12-03. SIGRE is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## Transfer follow-up corrections — 2026-12-03
+
+After an approved transfer, an already approved reversement request remains usable
+when its amount, allocation and spending are unchanged. A missing annual PTA now
+names its year in the API error, and the Agent's transfer form blocks a destination
+outside the proposed period or a period whose required PTA is absent. The backend
+tests for started Activities and historical pending transfers now use the current
+request contract. Focused frontend tests and static checks passed. A disposable
+local PostgreSQL run reached test setup, but the application rejected the migrated
+schema fingerprint (`eligibility_unverified`) before the focused cases could run;
+backend behavior therefore remains unverified.
+These checks are implementation evidence, not user acceptance or production readiness.
+
+The pluriannual indicator now follows the approved Activity dates while an
+amendment is in progress. The PTA list identifies that approved period explicitly;
+the detail warning about repeated annual amounts appears only after approval.
+An amendment regression assertion covers both the detail and PTA-list responses.
+The focused Planning Activity-detail frontend suite passed 45 tests; Ruff,
+formatting, focused frontend lint/formatting and diff checks pass. The
+focused backend test did not reach the amendment: a disposable PostgreSQL 17 run
+stopped at the schema fingerprint, and a diagnostic run bypassing that gate only
+in memory stopped at business-audit validation during fixture creation. Neither
+run establishes backend behavior. Independent review found no remaining scoped
+code finding; the shared schema/audit test blockers remain unresolved.
 
 ## Activity workflow recovery — 2026-12-02
 
@@ -4008,3 +4033,51 @@ migration head. Microsoft Excel print acceptance and existing unrelated type err
 remain outstanding. Details and commands are in
 `docs/activity-fiche-layout-and-excel-plan.md`. This is not a completed verification
 gate or deployment acceptance.
+
+### Notification recipient correction — 2026-12-03
+
+Project Supervisor assignment and explicit email-recipient configuration findings
+are corrected, including optional selections, the shared Validator control,
+membership preservation, conflict handling and audit facts. Independent reviewers
+cleared the corrected source. Five backend checks passed on a frozen migration-0057
+copy (including predecessor upgrade), and four focused frontend checks passed.
+The concurrent Reversement migration 0058 still requires combined schema verification
+before the shared worktree can be described as verified. Email delivery behavior has
+not changed in this slice. See [the notification plan](notification-email-reduction-plan.md)
+for the exact commands, candidate boundary and follow-up checks.
+
+### Multi-year PTA transfer corrections — 2026-12-03
+
+Annual membership and metrics now use the latest approved revision, so amendment
+drafts do not alter PTA visibility and a fully postponed Activity leaves its old
+PTA totals. Transfer destinations must fall within the proposed Activity period,
+including the database trigger. Preserved transfer lineage continues to allow
+later amendments to retain the original start date and keeps approved financial
+authority valid after those amendments. Static checks and focused frontend tests
+pass; PostgreSQL transfer verification remains blocked because `TEST_DATABASE_URL`
+is not configured in the current environment.
+
+The approved-period indicator correction now keeps approved and proposed dates
+distinct on the Activity detail and PTA list, uses approved dates in the calendar
+and date filter during an amendment, and exposes both periods through the strict
+list response. The cross-year amendment fixture now creates its second PTA.
+Focused frontend checks pass; the backend regression remains unverified because
+the shared PostgreSQL schema fingerprint and audit fixture stop test setup.
+
+### Combined migration and workflow review corrections — 2026-12-03
+
+The schema/audit setup blockers above are resolved for the combined 0058 candidate
+on disposable PostgreSQL 17. Twelve focused backend checks now pass, including
+fresh/predecessor migration compatibility, reviewer settings, pending reversement
+pause/cancellation during transfer, immutable approval evidence and approved
+transfer → closure → repayment. Eleven focused transfer-dialog/reversement UI
+checks pass. The complete transfer test file also passes all 57 cases, including
+historical compatibility, concurrency, annual history and downgrade protection.
+Pending transfer detail responses include current fields and retain
+defaults for historical requests. French functional and role documentation now
+reflect current annual membership, transfer and reversement rules.
+
+Independent specification and standards re-review found no remaining scoped
+source blocker. Exact commands, migration hashes, interrupted-run limits and
+final transfer results are maintained in `reversement-request-plan.md`. This is
+focused local verification, not a full-suite or production-readiness claim.
