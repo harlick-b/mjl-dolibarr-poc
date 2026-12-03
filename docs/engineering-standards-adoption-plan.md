@@ -4673,3 +4673,12 @@ partner isolation query are unchanged. Ruff, the Partner Portal UI tests (17
 passed), the focused OpenAPI test (1 passed) and `git diff --check` passed;
 PostgreSQL workflow verification was not run because `TEST_DATABASE_URL` is not
 configured. Independent review found no remaining blocking issue.
+
+The Partner Portal activity detail no longer repeats the approved revision at
+the top level. Decision history still carries its revision numbers, so the
+portal retains the information needed to explain approval history while
+avoiding duplicate API data. Activity content, finance and fiche rendering are
+unchanged. Ruff, the focused Partner Portal UI tests (17 passed), the detail
+OpenAPI test (1 passed), fiche checks and `git diff --check` passed; PostgreSQL
+workflow verification was not run because `TEST_DATABASE_URL` is not
+configured. Independent review found no blocking issue.
