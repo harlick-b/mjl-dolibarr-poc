@@ -52,7 +52,7 @@ export function AssignmentModal({
     onUnauthorized: onDenied,
     enabled: open,
   })
-  const initialIds = item.agent_ids || []
+  const initialIds = (item.agents || []).map((agent) => agent.id)
   const selectedAgents = draft?.agents ?? item.agents ?? []
   const selectedIds = selectedAgents.map((agent) => agent.id)
   const availableChoices = (choices.data || []).filter(

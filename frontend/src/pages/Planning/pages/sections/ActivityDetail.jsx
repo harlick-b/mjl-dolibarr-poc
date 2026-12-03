@@ -724,7 +724,7 @@ export function ActivityDetail({
         <div>
           <ActivityDocuments
             activityId={item.id}
-            assigned={item.agent_ids.includes(user.id)}
+            assigned={(item.agents || []).some((agent) => agent.id === user.id)}
             user={user}
             csrf={csrf}
             cursor={documentCursor}

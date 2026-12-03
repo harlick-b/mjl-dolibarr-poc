@@ -156,6 +156,7 @@ class ActivityOutput(Output):
 
 
 class ActivityDetailOutput(ActivityOutput):
+    agent_ids: list[str] = Field(default_factory=list, exclude=True)
     expense_correction_context: ExpenseCorrectionContext | None = None
     agents: list[AgentOutput]
     creator: AgentOutput
