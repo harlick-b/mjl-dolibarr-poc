@@ -381,7 +381,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert second_started.json()["tasks"][0]["progress"] == "43.75"
     assert second_started.json()["progress"] == "71.88"
     fiche_content = pdf_text(planning["validator"].get(fiche_path(activity)))
-    assert "Avancement physique : — → 25 %" in fiche_content
+    assert "Avancement physique : - → 25 %" in fiche_content
     planning["auth"].engine.dispose()
     with pytest.raises(
         Exception, match="Refusing to discard recorded Subtask progress"

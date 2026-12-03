@@ -43,7 +43,7 @@ test('formats annual rates without capping and preserves zero denominators', () 
 })
 
 test.each([
-  [null, '—'],
+  [null, '-'],
   [{ realization_status: 'not_started', progress: null }, 'Non démarrée'],
   [{ realization_status: 'in_progress', progress: '0.00' }, 'En cours'],
   [{ realization_status: 'in_progress', progress: '37.50' }, '38 %'],
@@ -62,7 +62,7 @@ test.each([
 test('formats stored progress without API trailing zeros', () => {
   expect(formatExactPercentage('20.00')).toBe('20 %')
   expect(formatExactPercentage('20.50')).toBe('20,5 %')
-  expect(formatExactPercentage('invalid')).toBe('—')
+  expect(formatExactPercentage('invalid')).toBe('-')
 })
 
 test('an approved Activity shows its due administrative reminder without repeating dates in Programming', async () => {

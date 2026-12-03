@@ -29,7 +29,7 @@ def test_pdf_contains_current_summary_and_approved_activity(planning):
     document = PdfReader(BytesIO(response.content))
     assert document.metadata.author == "SIGRE"
     content = "\n".join(page.extract_text() for page in document.pages)
-    assert "SIGRE · Rapport de travail — non officiel" in content
+    assert "SIGRE · Rapport de travail - non officiel" in content
     assert "Rapport de travail" in content
     assert "non officiel" in content
     assert "École <b>publique</b> & santé" in content

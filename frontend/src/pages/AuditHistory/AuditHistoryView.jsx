@@ -224,14 +224,14 @@ function History({ session, onDenied }) {
                     <div>
                       {item.activity && canOpenActivity ? (
                         <Link {...activityLocation(item.activity)}>
-                          {item.activity.reference} — {item.activity.name}
+                          {item.activity.reference} - {item.activity.name}
                         </Link>
                       ) : item.activity ? (
                         <span>
-                          {item.activity.reference} — {item.activity.name}
+                          {item.activity.reference} - {item.activity.name}
                         </span>
                       ) : (
-                        <span>{item.subject || '—'}</span>
+                        <span>{item.subject || '-'}</span>
                       )}
                     </div>
                   </td>

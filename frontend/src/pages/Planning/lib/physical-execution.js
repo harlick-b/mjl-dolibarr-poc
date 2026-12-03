@@ -2,7 +2,7 @@ import { strings as executionStrings } from '@/locales/fr/ExecutionView'
 import { formatPhysicalProgress } from '@/helpers/format'
 
 export function physicalExecutionLabel(execution) {
-  if (!execution) return '—'
+  if (!execution) return '-'
   if (
     ['completed_pending_validation', 'validated'].includes(
       execution.realization_status,

@@ -39,7 +39,7 @@ export function ApplicationSidebar({ user }) {
         aria-label={
           policy.workspace === Urls.dashboard
             ? strings.brand
-            : `${APP_NAME} — ${strings.accounts}`
+            : `${APP_NAME} - ${strings.accounts}`
         }
         className="flex h-24 shrink-0 items-center px-6"
       >

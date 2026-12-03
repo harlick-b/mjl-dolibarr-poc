@@ -112,10 +112,10 @@ export const strings = new LocalizedStrings({
     validatorRecipientMissing:
       'Aucun validateur destinataire éligible n’est configuré.',
     sharedValidatorRecipient:
-      'Validateur destinataire des emails — tous les projets',
+      'Validateur destinataire des emails - tous les projets',
     noReviewer: 'Aucun',
     removedRecipient:
-      'Destinataire retiré — choisissez Aucun ou un superviseur assigné',
+      'Destinataire retiré - choisissez Aucun ou un superviseur assigné',
     viewPtas: 'Voir les PTA',
     createPartner: 'Créer un partenaire',
     zeroActivities: '0 activité',
@@ -352,7 +352,7 @@ export const strings = new LocalizedStrings({
     openAmendment: 'Demander une modification',
     cancelAmendment: 'Annuler la modification',
     amendmentReason: 'Motif de la modification',
-    correctionAmount: 'Dépense proposée — {0}',
+    correctionAmount: 'Dépense proposée - {0}',
     expenseCorrectionTitle: 'Correction des dépenses',
     expenseCurrent: 'Dépense actuelle',
     expenseProposed: 'Dépense proposée',
@@ -462,7 +462,7 @@ export const strings = new LocalizedStrings({
     categoryCreated: 'Catégorie créée.',
     closeProjectTitle: 'Clore le projet',
     closeProjectPrompt: 'Clore le projet {0} ?',
-    addTo: 'Ajouter — {0}',
+    addTo: 'Ajouter - {0}',
     createProject: 'Créer un projet',
     operationTypeNumber: 'Catégorie de la tâche {0}',
     operationNameNumber: 'Nom de la tâche {0}',

@@ -84,12 +84,12 @@ def _register_fonts() -> None:
 
 
 def _safe(value: object | None) -> str:
-    return "—" if value in (None, "") else escape(str(value)).replace("\n", "<br/>")
+    return "-" if value in (None, "") else escape(str(value)).replace("\n", "<br/>")
 
 
 def _xof(value: object | None, *, suffix: bool = True) -> str:
     if value is None:
-        return "—"
+        return "-"
     rendered = f"{int(str(value)):,}".replace(",", " ")
     return f"{rendered} F CFA" if suffix else rendered
 
@@ -107,7 +107,7 @@ def _progress(value: object) -> str:
 
 def _day(value: object | None) -> str:
     if not value:
-        return "—"
+        return "-"
     try:
         parsed = (
             value
@@ -398,7 +398,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             Paragraph(_safe(fiche["programming"]), green_value),
             Paragraph(_safe(fiche["realization"]), green_value),
             Paragraph(
-                f"{_short_day(fiche['period_start'])} — "
+                f"{_short_day(fiche['period_start'])} - "
                 f"{_short_day(fiche['period_end'])}",
                 value,
             ),

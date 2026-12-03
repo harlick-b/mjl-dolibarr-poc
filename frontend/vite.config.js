@@ -17,7 +17,7 @@ export default defineConfig({
         name: APP_FULL_NAME,
         short_name: APP_NAME,
         lang: 'fr',
-        description: `${APP_NAME} — ${APP_FULL_NAME}`,
+        description: `${APP_NAME} - ${APP_FULL_NAME}`,
         categories: ['business', 'productivity'],
         id: Urls.home,
         start_url: Urls.home,

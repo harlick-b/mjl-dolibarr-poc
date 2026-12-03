@@ -202,7 +202,7 @@ export function PlanningActivities({
                         </p>
                       )}
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {row.operation_count ?? '—'}{' '}
+                      {row.operation_count ?? '-'}{' '}
                       {row.operation_count > 1
                         ? strings.operationsLabel
                         : strings.operationSingular}
@@ -215,7 +215,7 @@ export function PlanningActivities({
                     <StatusBadge className={activityStatusClass(row.state)}>
                       {row.state?.startsWith('returned_')
                         ? strings.returned
-                        : strings[row.state] || '—'}
+                        : strings[row.state] || '-'}
                     </StatusBadge>
                   </td>
                   <td className="px-3 py-3 text-right">

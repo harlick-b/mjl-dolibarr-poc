@@ -49,7 +49,7 @@ export function CompactAllocationTable({
                 )}
                 <small className="block text-muted-foreground">
                   {row.planned_start && row.planned_end
-                    ? `${formatDate(row.planned_start)} – ${formatDate(row.planned_end)}`
+                    ? `${formatDate(row.planned_start)} - ${formatDate(row.planned_end)}`
                     : datesToComplete}
                   {detailFor?.(row) || ''}
                 </small>

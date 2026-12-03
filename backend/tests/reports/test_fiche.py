@@ -354,7 +354,7 @@ def test_fiche_preserves_approved_baseline_and_unknown_spending(planning):
     assert "Montant dépensé" in content
     assert "Solde non dépensé" in content
     assert "Montant reversé (enregistré)" in content
-    assert content.count("—") >= 3
+    assert content.count("-") >= 3
 
 
 def test_fiche_uses_approved_operation_type_during_pending_amendment(planning):
@@ -522,7 +522,7 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
     assert "Dépense finale : 90 000 F CFA → 80 000 F CFA" in normalized
     assert "Observation : Première saisie. → Montant vérifié." in normalized
     assert "terminé Oui → Oui" not in normalized
-    assert "réalisé — → —" not in normalized
+    assert "réalisé - → -" not in normalized
 
     second_operation = activity["tasks"][1]
     second_recorded = patch(

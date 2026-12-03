@@ -82,7 +82,7 @@ test('Supervisor search retains selected names across searches and saves optiona
   expect(within(dialog).getByRole('button', { name: /Aïcha/ })).toBeVisible()
   fireEvent.keyDown(
     within(dialog).getByLabelText(
-      'Validateur destinataire des emails — tous les projets',
+      'Validateur destinataire des emails - tous les projets',
     ),
     { key: 'ArrowDown' },
   )

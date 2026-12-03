@@ -178,7 +178,7 @@ test('an Agent adds an optional Activity attachment', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('preuve.png')
   expect(downloaded).toBe(1)
   await imageRow.getByRole('button', { name: 'Aperçu de preuve.png' }).click()
-  const preview = page.getByRole('dialog', { name: 'Aperçu — preuve.png' })
+  const preview = page.getByRole('dialog', { name: 'Aperçu - preuve.png' })
   await expect(
     preview.getByRole('img', { name: 'Aperçu de preuve.png' }),
   ).toBeVisible()

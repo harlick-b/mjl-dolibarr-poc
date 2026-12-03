@@ -3,7 +3,7 @@ Bonjour{% if recipient_name %} {{ recipient_name }}{% endif %},
 Une demande financière attend votre approbation.
 {% if actor_name %}{{ actor_name }} a prévalidé cette demande.{% else %}Cette demande a été prévalidée.{% endif %}
 
-{{ request_label }} — {{ request_amount }} F CFA
+{{ request_label }} - {{ request_amount }} F CFA
 Activité : {{ activity_name }}
 Référence de l’activité : {{ activity_reference }}
 

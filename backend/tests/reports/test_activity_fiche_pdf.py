@@ -39,7 +39,7 @@ def test_shared_fiche_template_continues_dynamic_content_and_numbers_pages():
         "returned": "100000",
         "operations": [
             {
-                "name": f"Opération {index} — description accentuée et détaillée",
+                "name": f"Opération {index} - description accentuée et détaillée",
                 "authorized": "10000",
                 "spent": "8000",
             }
@@ -210,7 +210,7 @@ def test_fiche_keeps_many_subtasks_readable_across_pages():
                 "spent": "0",
                 "subtasks": [
                     {
-                        "name": f"Sous-tâche {index} — détail suffisamment long",
+                        "name": f"Sous-tâche {index} - détail suffisamment long",
                         "allocation": "1000",
                         "final_spending": "0",
                     }

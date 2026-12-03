@@ -244,7 +244,7 @@ test('a Partner sees only the read-only portfolio projection', async () => {
   )
   await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
   expect(
-    await screen.findByTitle('Fiche de suivi de l’activité — Aperçu'),
+    await screen.findByTitle('Fiche de suivi de l’activité - Aperçu'),
   ).toHaveAttribute('src', 'blob:partner-fiche')
   expect(downloadClick).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Télécharger' }))

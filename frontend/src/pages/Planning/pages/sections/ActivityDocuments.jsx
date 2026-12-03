@@ -94,7 +94,7 @@ const DocumentWithdrawalModal = ({
           </p>
         )}
         <h3>
-          {strings.withdrawAttachment} — {document.name}
+          {strings.withdrawAttachment} - {document.name}
         </h3>
         <label>
           {strings.attachmentWithdrawalReason} *

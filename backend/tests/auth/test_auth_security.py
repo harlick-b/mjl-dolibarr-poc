@@ -1,4 +1,4 @@
-"""T01–T17: real PostgreSQL transactions with isolated synthetic identities."""
+"""T01-T17: real PostgreSQL transactions with isolated synthetic identities."""
 
 import json
 import os

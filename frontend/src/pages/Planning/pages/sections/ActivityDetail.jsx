@@ -67,7 +67,7 @@ function PlanningVersion({ title, value }) {
           <dd>
             {value.planned_start && value.planned_end
               ? `${formatDate(value.planned_start)} au ${formatDate(value.planned_end)}`
-              : '—'}
+              : '-'}
           </dd>
         </div>
         <div>
@@ -359,7 +359,7 @@ export function ActivityDetail({
                     ? executionStrings.realizationValidationStates[
                         execution.realization_status
                       ] || strings.notSubmitted
-                    : '—'}
+                    : '-'}
                 </dd>
               </div>
               {administrativeSituation && (
@@ -387,7 +387,7 @@ export function ActivityDetail({
               <strong className="font-medium">
                 {(item.agents || [])
                   .map((agent) => agent.full_name || agent.email)
-                  .join(', ') || '—'}
+                  .join(', ') || '-'}
               </strong>
               {canAssign && (
                 <Button
@@ -409,7 +409,7 @@ export function ActivityDetail({
                 {item.approved ? strings.approvedStart : strings.plannedStart}
               </dt>
               <dd className="mt-1 font-medium">
-                {approvedStart ? formatDate(approvedStart) : '—'}
+                {approvedStart ? formatDate(approvedStart) : '-'}
               </dd>
             </div>
             <div>
@@ -417,7 +417,7 @@ export function ActivityDetail({
                 {item.approved ? strings.approvedEnd : strings.plannedEnd}
               </dt>
               <dd className="mt-1 font-medium">
-                {approvedEnd ? formatDate(approvedEnd) : '—'}
+                {approvedEnd ? formatDate(approvedEnd) : '-'}
               </dd>
             </div>
           </dl>
@@ -584,7 +584,7 @@ export function ActivityDetail({
                   <p className="text-xs text-muted-foreground">
                     {strings.activityPurpose}
                   </p>
-                  <p className="mt-1">{item.description || '—'}</p>
+                  <p className="mt-1">{item.description || '-'}</p>
                 </div>
                 {programmingIncomplete && (
                   <section

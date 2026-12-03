@@ -371,7 +371,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   })
   online.mockReturnValue(false)
   await user.click(previewButton)
-  let preview = screen.getByRole('dialog', { name: 'Aperçu — preuve.png' })
+  let preview = screen.getByRole('dialog', { name: 'Aperçu - preuve.png' })
   expect(await within(preview).findByRole('alert')).toHaveTextContent(
     'Connexion indisponible',
   )
@@ -383,7 +383,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   )
   online.mockReturnValue(true)
   await user.click(previewButton)
-  preview = screen.getByRole('dialog', { name: 'Aperçu — preuve.png' })
+  preview = screen.getByRole('dialog', { name: 'Aperçu - preuve.png' })
   expect(
     await within(preview).findByRole('img', { name: 'Aperçu de preuve.png' }),
   ).toHaveAttribute('src', 'blob:preview')
@@ -459,7 +459,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   })
   expect(
     await within(withdrawalDialog).findByRole('heading', {
-      name: 'Retirer la pièce — preuve-actualisée.pdf',
+      name: 'Retirer la pièce - preuve-actualisée.pdf',
     }),
   ).toBeVisible()
   expect(
@@ -488,7 +488,7 @@ test('an Agent manages Activity documents without losing modal state', async () 
   })
   expect(
     await within(withdrawalDialog).findByRole('heading', {
-      name: 'Retirer la pièce — preuve-vérifiée.pdf',
+      name: 'Retirer la pièce - preuve-vérifiée.pdf',
     }),
   ).toBeVisible()
   expect(

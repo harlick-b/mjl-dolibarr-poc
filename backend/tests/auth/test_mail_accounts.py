@@ -43,7 +43,7 @@ def test_templates_render_escaped_personalized_html_and_plain_text():
         expiration_text="7 jours",
     )
 
-    assert message.subject == "SIGRE — Invitation à activer votre compte"
+    assert message.subject == "SIGRE - Invitation à activer votre compte"
     assert "Bonjour John &lt;Doe&gt;," in message.html
     assert (
         'href="http://localhost:5173/invitation#selector=a&amp;verifier=b"'
@@ -214,7 +214,7 @@ def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
                 "activity_name": "Formation des relais",
                 "action_url": "http://localhost/execution/activities/activity-1",
             },
-            "Déclaration sans dépense — 0 F CFA",
+            "Déclaration sans dépense - 0 F CFA",
         ),
         (
             "financial_correction",
@@ -244,7 +244,7 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
         return Response(200, json={"id": "plain-text-message"})
 
     message = MailRenderer().render(kind, **context)
-    assert message.subject.startswith("SIGRE — ")
+    assert message.subject.startswith("SIGRE - ")
     assert message.html is not None
     for content in (message.html, message.text):
         assert "SIGRE" in content

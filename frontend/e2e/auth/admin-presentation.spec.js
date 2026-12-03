@@ -139,7 +139,7 @@ test('Admin lands on a clean URL and filters remain shareable with browser histo
   await expect(
     page.getByRole('columnheader', { name: 'Rattachement' }),
   ).toBeVisible()
-  await expect(page).toHaveTitle('Utilisateurs — SIGRE')
+  await expect(page).toHaveTitle('Utilisateurs - SIGRE')
   await page.setViewportSize({ width: 1850, height: 969 })
   await page.screenshot({ path: '/tmp/mjl-admin-users.png', fullPage: true })
   await page

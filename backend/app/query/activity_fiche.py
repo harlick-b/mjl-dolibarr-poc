@@ -137,7 +137,7 @@ AUDIT_ACTION_LABELS = {
 
 def text(value: object | None) -> str:
     if value is None or value == "":
-        return "—"
+        return "-"
     return escape(str(value)).replace("\n", "<br/>")
 
 
@@ -156,7 +156,7 @@ def day(value: date | datetime | object | None) -> str:
 
 def xof(value: object | None) -> str:
     if value is None:
-        return "—"
+        return "-"
     try:
         amount = int(str(value))
     except ValueError:
@@ -166,7 +166,7 @@ def xof(value: object | None) -> str:
 
 def physical_progress(value: object | None) -> str:
     if value is None:
-        return "—"
+        return "-"
     rendered = str(value)
     if rendered.endswith(".00"):
         rendered = rendered[:-3]
@@ -950,7 +950,7 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
         "realization": (
             "Validée"
             if approved_zero or disbursement_validated
-            else "Terminée — validation attendue"
+            else "Terminée - validation attendue"
             if all_completed
             else "En cours"
             if any_started
@@ -965,11 +965,11 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
         "returned": str(current_return.amount) if current_return else None,
         "operations": [
             {
-                "name": f"Tâche {index} — " + task_fiche_label({**row, "subtasks": []}),
+                "name": f"Tâche {index} - " + task_fiche_label({**row, "subtasks": []}),
                 "subtasks": [
                     {
                         **child,
-                        "name": f"Tâche {index} / Sous-tâche — "
+                        "name": f"Tâche {index} / Sous-tâche - "
                         + task_fiche_label(child)
                         + (
                             f" · Poids : {child['weight']} %"

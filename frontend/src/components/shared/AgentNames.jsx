@@ -1,5 +1,5 @@
 export function AgentNames({ activityId, names }) {
-  if (!names?.length) return '—'
+  if (!names?.length) return '-'
   return (
     <ul className="grid list-none gap-1 p-0">
       {names.map((name, index) => (

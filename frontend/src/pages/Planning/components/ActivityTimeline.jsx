@@ -85,7 +85,7 @@ const TimelineActivityRow = ({
           </div>
           <Button
             type="button"
-            title={`${row.name} · ${formatDate(row.planned_start)}${row.planned_end ? ` – ${formatDate(row.planned_end)}` : ''}`}
+            title={`${row.name} · ${formatDate(row.planned_start)}${row.planned_end ? ` - ${formatDate(row.planned_end)}` : ''}`}
             aria-label={`${row.name}, ${strings.fromDate} ${formatDate(row.planned_start)}${row.planned_end ? ` ${strings.toDate} ${formatDate(row.planned_end)}` : `, ${strings.startOnly.toLowerCase()}`}. ${strings.inspectTimeline}`}
             variant="unstyled"
             className={`absolute top-4 h-8 rounded-card bg-primary text-xs font-medium text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${position.marker ? 'min-w-4 rotate-45' : ''}`}
@@ -105,7 +105,7 @@ const TimelineActivityRow = ({
             {!position.marker && (
               <span className="flex h-full items-center overflow-hidden whitespace-nowrap px-2">
                 {position.before ? '‹ ' : ''}
-                {formatTimelineDate(row.planned_start)} –{' '}
+                {formatTimelineDate(row.planned_start)} -{' '}
                 {formatTimelineDate(row.planned_end)}
                 {position.after ? ' ›' : ''}
               </span>
@@ -128,7 +128,7 @@ const TimelineActivityRow = ({
               <span>
                 {formatDate(row.planned_start)}
                 {row.planned_end
-                  ? ` – ${formatDate(row.planned_end)}`
+                  ? ` - ${formatDate(row.planned_end)}`
                   : ` · ${strings.startOnly}`}
               </span>
               <span>{row.agents?.join(', ') || strings.noAssignedAgent}</span>
@@ -324,7 +324,7 @@ export function ActivityTimeline({ rows, year, month, onMonth, hasFilters }) {
                     >
                       <span className="block font-medium">{label}</span>
                       <small className="font-normal normal-case">
-                        {count ? activityCount(count) : '—'}
+                        {count ? activityCount(count) : '-'}
                       </small>
                     </Button>
                   ))}

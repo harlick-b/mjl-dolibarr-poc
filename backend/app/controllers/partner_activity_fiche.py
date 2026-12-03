@@ -125,7 +125,7 @@ def create_partner_activity_fiche(
         detail["fiche_realization"] = (
             "Validée"
             if detail["finance"] is not None
-            else "Terminée — validation attendue"
+            else "Terminée - validation attendue"
             if realization_rows
             and all(row.execution_completed for row in realization_rows)
             else "En cours"

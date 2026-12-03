@@ -1,4 +1,4 @@
-# SIGRE — Email templates (French)
+# SIGRE - Email templates (French)
 
 Eleven email designs are consolidated for backend integration. Each `.html` file is a **standalone email document** with a consistent visual shell (600px content width, table layout, inline CSS and responsive enhancements). Keep the common shell in sync if a template changes.
 

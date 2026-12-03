@@ -160,7 +160,7 @@ export function ExecutionTasks({
                   <td className="p-3">
                     <strong>
                       {task.progress === null
-                        ? '—'
+                        ? '-'
                         : formatPhysicalProgress(task.progress)}
                     </strong>
                     <small className="mt-1 block text-muted-foreground">
@@ -336,7 +336,7 @@ export function TaskEditor({
       ? target.planned_start === target.planned_end
         ? formatDate(target.planned_start)
         : `${formatDate(target.planned_start)} → ${formatDate(target.planned_end)}`
-      : '—'
+      : '-'
   return (
     <div className="grid min-w-0 gap-6 p-6">
       <p className="text-sm text-muted-foreground">

@@ -120,7 +120,7 @@ test('an amendment keeps approved dates visible in the PTA table and calendar', 
   expect(row).toHaveTextContent('Activité pluriannuelle (période approuvée)')
   expect(row).toHaveTextContent('1 novembre 2027')
   expect(row).toHaveTextContent('1 février 2028')
-  expect(row).toHaveTextContent('Période proposée : — au —')
+  expect(row).toHaveTextContent('Période proposée : - au -')
   expect(row).toHaveTextContent('100 000')
   expect(row).toHaveTextContent('Montant proposé : 120 000')
 

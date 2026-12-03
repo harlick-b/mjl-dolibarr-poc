@@ -289,7 +289,7 @@ export function ExecutionDetail({
                 </dt>
                 <dd className="mt-1 text-lg font-semibold text-navy">
                   {detail.progress === null
-                    ? '—'
+                    ? '-'
                     : formatPhysicalProgress(detail.progress)}
                 </dd>
               </div>
@@ -588,7 +588,7 @@ export function ExecutionDetail({
                       {label}
                     </span>
                     <Pagination
-                      label={`Pagination — ${label}`}
+                      label={`Pagination - ${label}`}
                       canPrevious={Boolean(result.previous)}
                       canNext={Boolean(result.next)}
                       busy={busy}
@@ -673,7 +673,7 @@ export function ExecutionDetail({
                           type="button"
                           size="sm"
                           variant="outline"
-                          aria-label={`Créer — ${option.label}`}
+                          aria-label={`Créer - ${option.label}`}
                           disabled={option.disabled}
                           onClick={() => {
                             clearError()

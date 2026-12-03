@@ -140,7 +140,7 @@ export function PlanningIndex() {
                     )}
                   </td>
                   <td className="px-3 py-3">
-                    {row.summary?.activities ?? '—'}
+                    {row.summary?.activities ?? '-'}
                   </td>
                   <td className="px-3 py-3">
                     {row.summary ? (
@@ -155,13 +155,13 @@ export function PlanningIndex() {
                         </p>
                       </>
                     ) : (
-                      '—'
+                      '-'
                     )}
                   </td>
                   <td className="px-3 py-3 text-right">
                     {row.summary
                       ? formatXof(row.summary.approved_allocation)
-                      : '—'}
+                      : '-'}
                   </td>
                   <td className="px-3 py-3">
                     <Button asChild variant="outline" size="sm">

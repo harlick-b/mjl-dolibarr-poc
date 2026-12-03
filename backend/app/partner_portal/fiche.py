@@ -10,7 +10,7 @@ from app.planning.reports.activity_fiche_pdf import (
 
 def xof(value: object | None) -> str:
     if value is None:
-        return "—"
+        return "-"
     return f"{int(str(value)):,}".replace(",", " ") + " F CFA"
 
 

@@ -413,12 +413,12 @@ function BusinessOverview({ screen, user }) {
           >
             {project && !projects.data.some((row) => row.id === project.id) && (
               <option value={project.id}>
-                {project.reference} — {project.name}
+                {project.reference} - {project.name}
               </option>
             )}
             {projects.data.map((row) => (
               <option key={row.id} value={row.id}>
-                {row.reference} — {row.name}
+                {row.reference} - {row.name}
               </option>
             ))}
           </Select>

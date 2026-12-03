@@ -92,7 +92,7 @@ test('shows exact expense changes and saves a separate correction draft', async 
       onClose={() => {}}
     />,
   )
-  const amount = screen.getByLabelText('Dépense proposée — Préparer *')
+  const amount = screen.getByLabelText('Dépense proposée - Préparer *')
   await user.clear(amount)
   await user.type(amount, '70000')
   await user.type(

@@ -222,7 +222,7 @@ test('expense correction draft exposes exact values and the next submission on m
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/execution/activities/activity-1#realization')
   await page.getByRole('button', { name: 'Demander une modification' }).click()
-  const expense = page.getByLabel('Dépense proposée — Salle *')
+  const expense = page.getByLabel('Dépense proposée - Salle *')
   await expense.focus()
   await expect(expense).toHaveValue('80000')
   await expense.press('ControlOrMeta+A')

@@ -418,7 +418,7 @@ export function PartnersPage() {
                       </p>
                     )}
                   </td>
-                  <td className="px-3 py-4">{partner.project_count ?? '—'}</td>
+                  <td className="px-3 py-4">{partner.project_count ?? '-'}</td>
                   <td className="px-3 py-4">
                     <StatusBadge className="bg-selected text-primary">
                       {partner.active

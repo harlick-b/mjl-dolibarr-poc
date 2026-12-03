@@ -18,7 +18,7 @@ function message(kind) {
     .find((mail) => mail.kind === kind).value
 }
 
-test('T01–T18 real first Admin browser journey, cache isolation and online-only security', async ({
+test('T01-T18 real first Admin browser journey, cache isolation and online-only security', async ({
   page,
   context,
 }) => {
@@ -217,7 +217,7 @@ async function signIn(page, identity) {
   await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible()
 }
 
-test('T13–T14 expiry timer, late previous identity, real account change and interrupted logout', async ({
+test('T13-T14 expiry timer, late previous identity, real account change and interrupted logout', async ({
   page,
   context,
 }) => {

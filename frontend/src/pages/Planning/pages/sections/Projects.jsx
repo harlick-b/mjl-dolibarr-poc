@@ -660,7 +660,7 @@ export function Projects({
                         </span>
                       )}
                   </td>
-                  <td className="p-4">{row.partner_name || '—'}</td>
+                  <td className="p-4">{row.partner_name || '-'}</td>
                   <td className="p-4">
                     <StatusBadge
                       className={

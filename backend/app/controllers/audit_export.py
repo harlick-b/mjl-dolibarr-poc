@@ -87,8 +87,8 @@ def export_csv(
                     activity.get("reference"),
                     activity.get("name"),
                     " ; ".join(
-                        f"{change['field']} : {change['before'] or '—'}"
-                        f" → {change['after'] or '—'}"
+                        f"{change['field']} : {change['before'] or '-'}"
+                        f" → {change['after'] or '-'}"
                         for change in row["changes"]
                     ),
                     row["subject"],

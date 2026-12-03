@@ -173,7 +173,7 @@ test('a funding row opens only that current request without another read', async
     name: 'Demandes financières',
   })
   const fundingPagination = within(requests).getByRole('navigation', {
-    name: 'Pagination — Financements complémentaires',
+    name: 'Pagination - Financements complémentaires',
   })
   await user.click(
     within(fundingPagination).getByRole('button', { name: 'Suivant' }),
@@ -202,7 +202,7 @@ test('a funding row opens only that current request without another read', async
   ).toBeNull()
   expect(
     within(dialog).queryByRole('navigation', {
-      name: 'Pagination — Financements complémentaires',
+      name: 'Pagination - Financements complémentaires',
     }),
   ).toBeNull()
   expect(fundingReads).toHaveLength(2)

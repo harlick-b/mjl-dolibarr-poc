@@ -238,7 +238,7 @@ test('project creation requires a partner and pages have a browser title', async
   await expect(
     page.getByRole('heading', { name: 'Aucun projet', exact: true }),
   ).toBeVisible()
-  await expect(page).toHaveTitle('Projets — SIGRE')
+  await expect(page).toHaveTitle('Projets - SIGRE')
   await expect(
     page.getByRole('button', { name: 'Créer un projet', exact: true }),
   ).toBeDisabled()

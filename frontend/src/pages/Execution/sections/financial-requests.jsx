@@ -193,7 +193,7 @@ function ReversementRequestReadOnly({ request, detail }) {
           {request.decisions.map((decision) => (
             <li key={decision.id}>
               {decision.stage} · {decision.outcome} · {decision.actor_name}
-              {decision.reason ? ` — ${decision.reason}` : ''}
+              {decision.reason ? ` - ${decision.reason}` : ''}
             </li>
           ))}
         </ol>
@@ -1008,7 +1008,7 @@ function FundingRequest({
   return (
     <article className="border-l-4 border-l-primary bg-background py-3 px-4">
       <h3>
-        {formatXof(row.amount)} — {states[row.state]}
+        {formatXof(row.amount)} - {states[row.state]}
       </h3>
       <p>
         {strings.fundingBudget} : {formatXof(row.snapshot.old_allocation)} →{' '}

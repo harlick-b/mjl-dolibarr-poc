@@ -96,7 +96,7 @@ test('installable shell caches static assets only and never replays offline API 
   })
   await context.setOffline(true)
   await expect(
-    page.getByText('Hors connexion — service indisponible'),
+    page.getByText('Hors connexion - service indisponible'),
   ).toBeVisible()
   await page.reload()
   await expect(

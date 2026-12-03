@@ -427,7 +427,7 @@ def projected_rows(
         if isinstance(expense_facts, dict):
             expense_changes = [
                 {
-                    "field": f"Dépense — {change['name']}",
+                    "field": f"Dépense - {change['name']}",
                     "before": display_value(change["old_amount"], "actual_spent"),
                     "after": display_value(change["new_amount"], "actual_spent"),
                 }

@@ -149,16 +149,16 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
                 (3, 1, str(fiche["version"]).upper()),
             ]
         )
-        heading("01 — Situation de l’activité")
+        heading("01 - Situation de l’activité")
         for label, value in (
             ("Activité", fiche["name"]),
             ("Contexte", fiche["subtitle"]),
             ("Programmation", fiche["programming"]),
             ("Réalisation", fiche["realization"]),
-            ("Période", f"{fiche['period_start']} — {fiche['period_end']}"),
+            ("Période", f"{fiche['period_start']} - {fiche['period_end']}"),
         ):
             emit([(0, 1, label), (1, 3, value)])
-        heading("02 — Synthèse financière")
+        heading("02 - Synthèse financière")
         for label, key in (
             ("Budget prévisionnel", "budget"),
             ("Montant autorisé", "authorized"),
@@ -167,7 +167,7 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
             ("Montant reversé", "returned"),
         ):
             emit([(0, 1, label), (1, 1, fiche[key])], money=True)
-        heading("03 — Tâches et dépenses")
+        heading("03 - Tâches et dépenses")
         emit(
             [(0, 2, "Tâche / Sous-tâche"), (2, 1, "Autorisé"), (3, 1, "Dépensé")],
             style=section,
@@ -190,7 +190,7 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
                     ],
                     money=True,
                 )
-        heading("04 — Demandes de financement")
+        heading("04 - Demandes de financement")
         for request in fiche["requests"] or [
             {"date": None, "label": "Aucune demande enregistrée.", "state": ""}
         ]:
@@ -201,7 +201,7 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
                     (3, 1, request["state"]),
                 ]
             )
-        heading("05 — Événements significatifs")
+        heading("05 - Événements significatifs")
         for event in fiche["events"] or [
             {"date": None, "title": "Aucun événement enregistré.", "detail": ""}
         ]:
@@ -209,7 +209,7 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
                 [(0, 1, event["date"]), (1, 1, event["title"]), (2, 2, event["detail"])]
             )
         if fiche["documents"]:
-            heading("06 — Pièces justificatives")
+            heading("06 - Pièces justificatives")
             for document in fiche["documents"]:
                 emit([(0, 2, document["name"]), (2, 2, document.get("detail"))])
 

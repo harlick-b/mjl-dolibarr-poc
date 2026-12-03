@@ -74,7 +74,7 @@ test.each([
     await userEvent.click(
       await screen.findByRole('button', { name: 'Aperçu de preuve.png' }),
     )
-    const preview = screen.getByRole('dialog', { name: 'Aperçu — preuve.png' })
+    const preview = screen.getByRole('dialog', { name: 'Aperçu - preuve.png' })
     expect(await within(preview).findByRole('img')).toBeVisible()
     if (source === 'download') {
       await userEvent.click(

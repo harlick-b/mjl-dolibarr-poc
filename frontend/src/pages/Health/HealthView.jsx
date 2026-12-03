@@ -22,7 +22,7 @@ export function HealthView() {
   const online = useSyncExternalStore(subscribe, onlineSnapshot)
   const query = useQuery(healthQuery)
   let message = 'Service disponible'
-  if (!online) message = 'Hors connexion — service indisponible'
+  if (!online) message = 'Hors connexion - service indisponible'
   else if (query.isFetching || query.isPending)
     message = 'Vérification en cours…'
   else if (query.isError)

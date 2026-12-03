@@ -1400,7 +1400,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
   await page.getByRole('button', { name: 'Nouvelle demande' }).click()
   await page
     .getByRole('dialog', { name: 'Nouvelle demande' })
-    .getByRole('button', { name: 'Créer — Autorisation de décaissement' })
+    .getByRole('button', { name: 'Créer - Autorisation de décaissement' })
     .click()
   await page
     .getByRole('dialog', { name: 'Demande de décaissement' })
@@ -1479,7 +1479,7 @@ test('PTA-3B through PTA-3E administrative settlement journey', async ({
   await page.getByRole('button', { name: 'Nouvelle demande' }).click()
   await page
     .getByRole('dialog', { name: 'Nouvelle demande' })
-    .getByRole('button', { name: 'Créer — Autorisation de virement' })
+    .getByRole('button', { name: 'Créer - Autorisation de virement' })
     .click()
   await page
     .getByRole('dialog', { name: 'Demande de virement' })

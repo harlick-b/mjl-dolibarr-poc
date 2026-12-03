@@ -109,7 +109,7 @@ export function ProtectedFilePreview({
       <Modal
         open={open}
         onClose={close}
-        label={kind === 'image' ? `${common.preview} — ${title}` : title}
+        label={kind === 'image' ? `${common.preview} - ${title}` : title}
         opener={opener}
         className="w-[min(960px,calc(100%-32px))]"
       >
@@ -136,7 +136,7 @@ export function ProtectedFilePreview({
           )}
           {preview && kind === 'pdf' && (
             <iframe
-              title={`${title} — ${common.preview}`}
+              title={`${title} - ${common.preview}`}
               src={preview.href}
               className="h-[min(70dvh,760px)] w-full rounded-control border border-border bg-background"
             />

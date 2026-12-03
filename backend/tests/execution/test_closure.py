@@ -357,7 +357,7 @@ def partial_settled_activity(planning, *, allocations=None):
         partial_projection = _template_projection(
             fiche_projection(db, stored_activity, datetime.now(UTC))
         )
-    assert partial_projection["realization"] == "Terminée — validation attendue"
+    assert partial_projection["realization"] == "Terminée - validation attendue"
     partial_fiche = planning["agent"].get(
         f"/api/v1/activities/{activity['id']}/fiche.pdf"
     )

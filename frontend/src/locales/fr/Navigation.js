@@ -19,7 +19,7 @@ export const strings = new LocalizedStrings({
     administration: 'Administration',
     partnerSpace: 'Espace Partenaire',
     readOnly: 'Lecture seule',
-    brand: `${APP_NAME} — tableau de bord`,
+    brand: `${APP_NAME} - tableau de bord`,
   },
 })
 strings.setLanguage('fr')

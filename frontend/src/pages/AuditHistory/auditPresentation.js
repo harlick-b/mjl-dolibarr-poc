@@ -13,7 +13,7 @@ export const hasAuditValue = (value) =>
   value !== null && value !== undefined && value !== ''
 
 function formatValue(value, field, matchesDateField) {
-  if (!value) return '—'
+  if (!value) return '-'
   if (field.includes('(F CFA)') && /^-?[0-9]+$/.test(value))
     return formatXof(value)
   if (matchesDateField(field) && /^\d{4}-\d{2}-\d{2}$/.test(value))

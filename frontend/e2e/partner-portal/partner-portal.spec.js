@@ -233,7 +233,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
   })
   await expect(ficheDialog).toBeVisible()
   await expect(
-    ficheDialog.getByTitle('Fiche de suivi de l’activité — Aperçu'),
+    ficheDialog.getByTitle('Fiche de suivi de l’activité - Aperçu'),
   ).toBeVisible()
   const download = page.waitForEvent(
     'download',

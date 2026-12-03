@@ -1087,7 +1087,7 @@ export function ActivityForm({
             <dd className="mt-1 font-semibold">
               {nonnegativeAmount(amount)
                 ? formatXof(BigInt(amount) - total)
-                : '—'}
+                : '-'}
             </dd>
           </div>
           <div>

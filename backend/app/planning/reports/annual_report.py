@@ -45,7 +45,7 @@ def workbook_artifact(
         summary = workbook.add_worksheet("Synthèse")
         summary.set_column(0, 0, 35)
         summary.set_column(1, 1, 65)
-        summary.write_string(0, 0, "Rapport de travail — non officiel", title)
+        summary.write_string(0, 0, "Rapport de travail - non officiel", title)
         for row_number, (label, value) in enumerate(metadata, 2):
             summary.write_string(row_number, 0, label)
             # Counts and integer XOF remain usable in Excel within its exact range.

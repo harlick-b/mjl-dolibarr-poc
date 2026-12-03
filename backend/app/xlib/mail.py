@@ -93,7 +93,7 @@ class MailRenderer:
             or values.get("activity_reference")
             or text
         )
-        return RenderedEmail(f"{APP_NAME} — {title}", html, text, legacy_value)
+        return RenderedEmail(f"{APP_NAME} - {title}", html, text, legacy_value)
 
 
 class TestMailbox:

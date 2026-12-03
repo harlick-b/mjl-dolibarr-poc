@@ -564,7 +564,7 @@ e.dispose()`,
     .locator('..')
   await expect(frozenRevision).toContainText('Partenaire navigateur')
   await expect(frozenRevision).toContainText('Projet navigateur')
-  await expect(frozenRevision).toContainText('Atelier — Préparer l’atelier')
+  await expect(frozenRevision).toContainText('Atelier - Préparer l’atelier')
   await expect(frozenRevision).toContainText('pta-agent@example.test')
   await expect(frozenRevision).toContainText('Préciser le résultat attendu.')
 

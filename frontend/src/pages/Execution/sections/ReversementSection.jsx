@@ -116,7 +116,7 @@ export function ReversementStep({
                     <li key={decision.id}>
                       {decision.stage} · {decision.outcome} ·{' '}
                       {decision.actor_name}
-                      {decision.reason ? ` — ${decision.reason}` : ''}
+                      {decision.reason ? ` - ${decision.reason}` : ''}
                     </li>
                   ))}
                 </ol>
@@ -377,7 +377,7 @@ export function ReversementStep({
                 <div className="min-w-0 rounded-card border border-border p-4">
                   <dt>{strings.referenceOrComment}</dt>
                   <dd className="break-words">
-                    {current.reversement.current_declaration.note || '—'}
+                    {current.reversement.current_declaration.note || '-'}
                   </dd>
                 </div>
               </dl>

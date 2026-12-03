@@ -18,23 +18,23 @@ export function localDateInput(value = new Date()) {
 }
 
 export function formatXof(value) {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'number' && !Number.isSafeInteger(value)) return '—'
-  if (typeof value === 'string' && !/^-?\d+$/.test(value)) return '—'
+  if (value === null || value === undefined || value === '') return '-'
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) return '-'
+  if (typeof value === 'string' && !/^-?\d+$/.test(value)) return '-'
   if (
     typeof value !== 'bigint' &&
     typeof value !== 'string' &&
     typeof value !== 'number'
   )
-    return '—'
+    return '-'
   const amount = typeof value === 'bigint' ? value : BigInt(value)
   return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(amount)} F CFA`
 }
 
 export function formatDate(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value || '')
-  if (!match) return '—'
-  if (String(value).length > 10 && Number.isNaN(Date.parse(value))) return '—'
+  if (!match) return '-'
+  if (String(value).length > 10 && Number.isNaN(Date.parse(value))) return '-'
   const calendarDay = `${match[1]}-${match[2]}-${match[3]}`
   const date = new Date(`${calendarDay}T00:00:00Z`)
   if (
@@ -43,7 +43,7 @@ export function formatDate(value) {
     date.getUTCMonth() + 1 !== Number(match[2]) ||
     date.getUTCDate() !== Number(match[3])
   )
-    return '—'
+    return '-'
   return new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'long',
     timeZone: 'UTC',
@@ -61,21 +61,21 @@ export function formatPercentage(numerator, denominator) {
 }
 
 export function formatExactNumber(value) {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return '-'
   const match = /^(-?\d+)(?:\.(\d{1,2}))?$/.exec(String(value))
-  if (!match) return '—'
+  if (!match) return '-'
   const decimals = (match[2] || '').replace(/0+$/, '')
   return `${match[1]}${decimals ? `,${decimals}` : ''}`
 }
 
 export function formatExactPercentage(value) {
   const formatted = formatExactNumber(value)
-  return formatted === '—' ? formatted : `${formatted} %`
+  return formatted === '-' ? formatted : `${formatted} %`
 }
 
 export function formatPhysicalProgress(value) {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value ?? ''))
-  if (!match) return '—'
+  if (!match) return '-'
   const basisPoints =
     Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0') || '0')
   let rounded = Math.floor((basisPoints + 50) / 100)
@@ -84,9 +84,9 @@ export function formatPhysicalProgress(value) {
 }
 
 export function formatDateTime(value) {
-  if (!value) return '—'
+  if (!value) return '-'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'long',
     timeStyle: 'short',

@@ -45,13 +45,13 @@ export async function openFinancialDrawer(
       ).toBeVisible()
       expect(within(dialog).getByText('Autorisation de virement')).toBeVisible()
       const disbursementAction = within(dialog).getByRole('button', {
-        name: 'Créer — Autorisation de décaissement',
+        name: 'Créer - Autorisation de décaissement',
       })
       if (disbursementAvailable) expect(disbursementAction).toBeEnabled()
       else expect(disbursementAction).toBeDisabled()
       expect(
         within(dialog).getByRole('button', {
-          name: 'Créer — Autorisation de virement',
+          name: 'Créer - Autorisation de virement',
         }),
       ).toBeEnabled()
     }
@@ -72,10 +72,10 @@ export async function openFinancialDrawer(
   }
   const create = requestType
     ? within(dialog).queryByRole('button', {
-        name: `Créer — ${requestType}`,
+        name: `Créer - ${requestType}`,
       })
     : within(dialog).queryByRole('button', {
-        name: 'Créer — Autorisation de virement',
+        name: 'Créer - Autorisation de virement',
       }) ||
       within(dialog)
         .queryAllByRole('button', { name: /^Créer/ })

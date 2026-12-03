@@ -70,7 +70,7 @@ def test_excel_report_contains_summary_and_approved_rows(planning):
     assert response.headers["cache-control"] == "no-store"
     assert workbook_author(response.content) == "SIGRE"
     summary, rows = workbook_cells(response.content)
-    assert "Rapport de travail — non officiel" in summary.values()
+    assert "Rapport de travail - non officiel" in summary.values()
     assert "300000" in summary.values()
     assert rows["B2"] == "=SUM(1;2)"
     assert rows["F2"] == "300000"
