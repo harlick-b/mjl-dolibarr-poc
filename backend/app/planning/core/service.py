@@ -38,16 +38,6 @@ CONTEXT = "MJL"
 BUSINESS_ROLES = {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
 
 
-def period_spans_years(start: date | str | None, end: date | str | None) -> bool:
-    if start is None or end is None:
-        return False
-    start_year = (
-        start.year if isinstance(start, date) else date.fromisoformat(start).year
-    )
-    end_year = end.year if isinstance(end, date) else date.fromisoformat(end).year
-    return start_year != end_year
-
-
 def approved_activity_dates():
     return (
         sql_cast(
@@ -680,14 +670,6 @@ def activity_item(
         "withdrawal": withdrawal,
         "transfer": transfer,
         "placement_year": item.placement_year,
-        "is_multi_year": period_spans_years(
-            approved_projection["planned_start"]
-            if approved_projection is not None
-            else item.planned_start,
-            approved_projection["planned_end"]
-            if approved_projection is not None
-            else item.planned_end,
-        ),
         "execution_paused": (
             item.amendment_id is not None and item.state != "amendment_draft"
         )

@@ -29,6 +29,7 @@ import { toast } from 'sonner'
 import { ActivityForm } from '../../components/ActivityForm'
 import { CompactAllocationTable } from '../../components/CompactAllocationTable'
 import { activityStatusClass } from '../../lib/activity-status'
+import { activityDetailPeriodSpansYears } from '../../lib/periods'
 import { administrativeReminderSchedule } from '../../lib/administrative-reminder'
 import { activitySubmissionProblems } from '../../lib/activity-submission-validation'
 import { physicalExecutionLabel } from '../../lib/physical-execution'
@@ -427,12 +428,13 @@ export function ActivityDetail({
               {strings.until} {formatDate(item.planned_end)}
             </p>
           )}
-          {item.is_multi_year && item.approved_revision_id && (
-            <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
-              <strong>{strings.multiYearApprovedActivity}</strong>.{' '}
-              {strings.multiYearAmountsWarning}
-            </p>
-          )}
+          {activityDetailPeriodSpansYears(item) &&
+            item.approved_revision_id && (
+              <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+                <strong>{strings.multiYearApprovedActivity}</strong>.{' '}
+                {strings.multiYearAmountsWarning}
+              </p>
+            )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {item.approved_revision_id && (

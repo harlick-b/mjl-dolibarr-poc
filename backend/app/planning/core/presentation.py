@@ -20,7 +20,6 @@ from app.planning.core.models import (
 from app.planning.core.service import (
     CONTEXT,
     activity_in_pta,
-    period_spans_years,
     visible_activity_condition,
 )
 
@@ -282,12 +281,6 @@ def activity_rows(
             "approved_allocation": approved_values.get(
                 row.approved_revision_id, (None, None, None)
             )[2],
-            "is_multi_year": period_spans_years(
-                *approved_values.get(
-                    row.approved_revision_id,
-                    (row.planned_start, row.planned_end, None),
-                )[:2]
-            ),
             "state": row.state,
             "operation_count": operations.get(row.id, 0),
             "agents": names.get(row.id, []),

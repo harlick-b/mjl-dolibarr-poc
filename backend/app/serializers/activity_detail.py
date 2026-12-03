@@ -147,7 +147,6 @@ class ActivityOutput(Output):
     withdrawal: WithdrawalOutput | None
     transfer: TransferOutput | None
     placement_year: int
-    is_multi_year: bool
     execution_paused: bool
     correction: CorrectionOutput | None
     tasks: list[TaskOutput]

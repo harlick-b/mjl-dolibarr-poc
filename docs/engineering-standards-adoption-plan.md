@@ -16,6 +16,271 @@ page-decomposition slice is also complete and independently reviewed; it changes
 local file ownership only and does not reopen the completed API or UI contract
 migrations.
 
+## Local example audit and proposed reuse — 2026-12-03
+
+Status: initial source audit and draft plan; no application changes authorized
+by this section. The completed migration below remains complete. The new local
+`example/` folder contains `proj-ehadj-api` and `proj-ehadj-ui`, the same project
+names represented in the standards' embedded source evidence. The local copies
+are additional evidence, not a replacement for accepted MJL requirements or proof
+that every embedded excerpt still matches. This is a representative architecture
+audit, not an exhaustive assessment of every feature or a security certification.
+
+### Using the reference folder
+
+The root `.gitignore` excludes `/example/` and all descendants. No example files
+were tracked at audit start. Keep these projects read-only as reference material:
+do not install, start, import at runtime, or copy their environment/data files.
+Ignored files remain readable locally, but are absent from a normal clone. Search
+them explicitly, for example `rg --files --no-ignore example/proj-ehadj-ui/src`,
+then inspect only relevant source files. Never use a broad content search across
+environment files, uploads or data exports.
+
+For each proposed reuse, record the source path, actual MJL consumer, benefit,
+required adaptation and focused verification here. Put accepted code in the
+existing MJL owner with its tests; builds and tests must work without `example/`.
+Use a serializer to check incoming fields and shape outgoing data; for example,
+an Agent can submit a category name but cannot set its creator or approval state.
+Use Context to share information across screens; for example, several screens can
+read the signed-in user's role without maintaining separate copies of that user.
+
+### Findings and disposition
+
+Paths in the source column are relative to the named project under `example/`;
+MJL paths are relative to this repository. These are inspected patterns, not an
+instruction to copy each file.
+
+| Pattern and source evidence | MJL evidence / adaptation | Disposition |
+| --- | --- | --- |
+| API `app/serializers/category/category.py` separates read and write shapes; `app/webapi/category.py` calls write serializer persistence methods. | `backend/app/serializers/task_categories.py` already separates strict read/write contracts. `backend/app/controllers/task_categories.py` owns the SQLAlchemy transaction and audit. | Retain the useful separation; do not copy serializer-owned writes or introduce `sap`/Beanie. |
+| API `app/query/_base.py` carries actor/filter context, but also campaign defaults, invoice search and Beanie dependencies. | `backend/app/query/task_categories.py` already scopes reads using the authenticated principal and shared cursor helpers. | Reuse the scoped-read principle, not this generic base class or Hajj search behavior. |
+| API `app/webapi`, `app/controllers`, `app/query`, `app/serializers`, `AppMain` divide responsibilities. | Existing MJL owners and the completed adoption slices implement these boundaries; domain model packages retain their accepted owners. | Already adopted; no directory-wide move or new wrapper layer justified. |
+| UI `src/context/UserProvider.jsx` centralizes role derivation, but also copies fetched user data into local state. | `frontend/src/context/UserProvider.jsx` shares the session Query observer and derives roles through `helpers/userRoles`. | Keep MJL's Query-owned user state; reuse centralized role derivation already present. |
+| UI `src/context/PermissionsProvider.jsx`, `src/helpers/queryScope.js`, `src/hooks/usePermissionMutation.js` expose readiness and scope queries to identity. | MJL's `context/AccessProvider.jsx`, shared RestClient and role helpers own verified access. MJL has one exclusive internal role, not active organization/role switching. | Candidate checklist for future access-related changes; no second permission provider or guard system. Any suspected gap needs a concrete MJL reproduction first. |
+| UI `src/context/PreferencesProvider.jsx` coordinates campaign selection and loads domain defaults. | MJL Router owns shareable selection, Query owns server data and screens/forms load their own options. | Do not copy global campaign state, quotas, fees or fallback business values. A new preferences provider needs a real shared requirement. |
+| UI `src/helpers/RestClient/index.js` centralizes requests, cookies/CSRF and list adaptation. | `frontend/src/helpers/RestClient/index.js`, `context/RestClientProvider.jsx` and `hooks/useAPI.js` already own transport, access coordination and consumer injection. | Already adopted in principle; preserve MJL error, abort, binary-download and uncertain-write contracts. No Axios/client replacement justified. |
+| UI page/component/hook organization and role/query helper tests appear in the source inventory. | MJL already has `pages`, `components/ui`, `components/shared`, `hooks`, `locales`, `data` and resource-level tests. | Inspect individual forms, controls, pure helpers and test scenarios when selecting a real consumer; inventory alone does not establish safe direct reuse. |
+
+The source UI architecture document still describes Basic authentication, whereas
+the inspected RestClient uses `withCredentials` and CSRF headers. This concrete
+documentation drift is why source tracing and MJL requirements must precede reuse.
+The two backends share Python/FastAPI, but their persistence stacks differ:
+eHadj uses MongoDB/Beanie; MJL keeps PostgreSQL/SQLAlchemy/Alembic. Existing accepted
+MJL adaptations continue to govern exact XOF, immutable approvals, atomic audit,
+no-self-validation, resource isolation, mandatory OTP and invitation-only access.
+Do not import eHadj banking, public signup, role switching, medical, pilgrimage,
+notification or storage workflows as generic application logic.
+
+### Cleanup goals for each touched feature
+
+The reference projects must also help simplify existing MJL code, remove useless
+data from application flows, expose less data through the API and improve UI
+logic. Apply these goals incrementally within the authorized feature; they do not
+start a repository-wide cleanup or authorize new business behavior.
+
+- **Code cleanup:** identify unused imports, unreachable branches, obsolete
+  helpers, duplicate calculations and unnecessary forwarding layers. Establish
+  actual callers and workflow requirements before removing them; retain guards
+  that protect permissions, concurrency and financial integrity.
+- **Unnecessary data:** identify duplicate Query/Context/form state, unused
+  response fields and unnecessarily loaded database columns or relationships.
+  A field absent from one screen may still serve another role, export, history,
+  validation or recovery flow. Trace those consumers before classifying it as
+  unused. The user confirmed that cleanup concerns code, UI state and API fields;
+  assessment or deletion of stored database records is outside this scope.
+- **Smaller API responses:** document each returned field's purpose and permitted
+  audience, then propose explicit read serializers for the actual list/detail
+  needs. Exclude internal or unauthorized fields on the server, not merely in
+  the UI. Select only the data needed for those projections when practical.
+  Preserve required action eligibility, pagination, exact amounts and concurrency
+  tokens. Record concrete before/after contracts and update affected UI consumers
+  and OpenAPI checks together; material contract changes need a user decision.
+  Before removing a field, check all current source consumers and update them in
+  the same slice. This project accepts a hard refresh during deployment while
+  staging and production have no meaningful concurrent user base. Never retain
+  unauthorized exposure for compatibility.
+- **Derived UI values:** when a value is only a presentation shortcut and can be
+  calculated from fields already returned, derive it in the UI instead of adding
+  another API field. Examples include `has_description`, an empty-list flag or a
+  section visibility boolean. Do not derive authorization, financial limits,
+  workflow eligibility or other server-owned business facts in the UI. The API
+  must continue to enforce those rules even when the UI hides or disables an
+  action.
+- **Clearer UI logic:** keep server data in Query, share its observer through
+  Context only where useful, derive values instead of synchronizing duplicate
+  state, and keep temporary edits in the form. Consolidate genuinely repeated
+  decisions in existing helpers. Preserve dirty drafts, loading/error/empty
+  distinctions, permission updates and the handling of uncertain writes.
+
+For example, a list screen may need a title, amount and available actions while
+the detail screen needs additional history. Assess separate response projections
+instead of fetching and hiding the entire history in every list row. This is a
+candidate pattern, not a finding that a particular MJL endpoint currently leaks
+or overfetches data. Keeping immutable approval/audit records is independent of
+whether those records belong in a particular API response.
+
+### Proposed sequence within the selected scope
+
+1. **Reference setup and initial audit (this task):** ignore the folder, compare
+   representative API/UI flows with current owners, record this matrix and ask
+   about adoption scope. Only `.gitignore` and this existing plan change.
+2. **Module-sized slices:** split implementation by coherent module or feature
+   owner, with one small contract and one verification boundary per slice. Do not
+   split a workflow so finely that its API, use case and UI behavior can no longer
+   be reviewed together. Do not combine unrelated modules just to reduce the
+   number of slices.
+3. **Targeted candidate inventory:** when an authorized feature is touched, inspect
+   relevant forms, controls, utilities, error/loading handling, data consumers and
+   tests against the cleanup goals above. Expand the matrix with `already present`,
+   `adapt`, `exclude` or
+   `needs decision`; every `adapt` row must name a concrete existing MJL consumer
+   and an improvement absent from it. No broad rewrite follows merely from having
+   a reference project. Visual candidates require `docs/design.md` and the
+   applicable supplied inspiration before selection.
+4. **One authorized pilot:** choose the highest-value demonstrated gap. Trace its
+   input → validation → transaction/query → response → UI state, preserve current
+   behavior and implement any agreed contract reduction or derived UI value in
+   existing owners. A field-removal pilot must first identify the replacement
+   derivation, all consumers and the compatibility transition.
+   If no useful gap is found, stop
+   with the inventory rather than manufacture an abstraction. New features and
+   material changes to scope, architecture, business behavior or API/data
+   contracts require a concrete proposal and user decision. Routine technical
+   cleanup within an authorized feature proceeds without repeated approval.
+5. **Verify that pilot:** use existing behavior tests and relevant static checks;
+   API transaction/constraint changes require disposable PostgreSQL and adjacent
+   workflow checks. UI changes require query/error/loading/permission coverage
+   and browser checks where interaction changes. Response reductions must prove
+   that unauthorized/unneeded fields are absent and required consumer workflows
+   still work, including other roles and exports where affected. For removed
+   fields, verify the new UI and all current source consumers; a hard refresh is
+   the accepted deployment transition for this environment. Record exact
+   commands, candidate
+   and outcomes, including skips and blockers; never inherit historical passes.
+6. **Regression and feature-preservation review:** before closing a module slice,
+   verify every existing capability and adjacent handoff that the slice can affect.
+   A passing new test is insufficient: existing workflow tests, role/resource
+   isolation, error/loading states, exports and older-client compatibility must
+   remain covered where relevant. Stop and fix any lost feature or regression
+   before starting the next module.
+7. **Separate review-only agent:** independently inspect requirements, actual
+   diff, surrounding code and evidence. The implementer fixes accepted findings
+   and returns the candidate to the same reviewer. Update this plan and project
+   status if capabilities or unresolved boundaries change, then stop before any
+   next slice.
+
+User decisions, 2026-12-03: preserve current behavior and improve internal
+structure; use the references as each feature is touched. The follow-up explicitly
+adds code/data cleanup, less API exposure and clearer UI logic to that incremental
+approach. No standalone cleanup campaign or new user-facing feature is included.
+These decisions do not authorize a
+separate implementation slice. The initial audit establishes
+no missing feature that requires introducing a new serializer framework or Context.
+
+Verification on the working tree based on `0d9730e6`: direct section/diff review,
+`git diff --check` and `git diff --stat` passed; `git status --short` shows only
+this plan and `.gitignore` modified. `git ls-files -- example` is empty;
+`git check-ignore -v` confirms both projects and a future nested path are ignored.
+A `python3` path-existence check passed for 6 MJL, 7 API and 6 UI references
+(the initial `python` invocation was unavailable). Runtime suites were skipped
+because behavior has not
+changed. Historical backend/schema and suite gaps elsewhere remain unresolved
+and are not evidence for this task. Existing lessons already cover reuse before
+duplication, Query-owned Context and scoped verification; no new lesson needed.
+
+Independent review: a separate review-only agent found no blocking issue in the
+supplied draft and evidence packet. Its session had no filesystem/command tools,
+so it could not inspect source and surrounding code independently or rerun checks.
+The full independent inspection gate remains incomplete; this is a reviewed-text
+draft, not a completed source-verified adoption audit.
+
+Plan-review corrections, 2026-12-03: added module-sized slices and an explicit
+feature-preservation/regression gate alongside the previous-UI/open-page compatibility
+check before API field removal and aligned approval wording with material changes
+only. These are documentation changes; no application behavior or stored data
+changed. The scoped `git diff --check` passed; runtime suites were not needed.
+
+### PTA activity list projection pilot — 2026-12-03
+
+The first module-sized pilot moves the PTA table's presentation decision to a UI
+derivation: the list already returns approved and proposed start/end dates, so the
+Planning table calculates its label locally. The PTA list API no longer exposes
+`is_multi_year`; the UI derives it from the dates already returned by the API.
+The separate activity-detail contract still owns its own multi-year indicator.
+The Activity detail response is unchanged because its approved/candidate projection
+has a different contract and the detail module contained unrelated uncommitted user
+work. No authorization, workflow, audit, financial or stored-record behavior was
+changed.
+
+Changed owners: `frontend/src/pages/Planning/components/PlanningActivities.jsx`
+and the new `frontend/src/pages/Planning/lib/periods.js`. The backend list
+contract is intentionally reduced for this pilot. Focused assertions cover same-year,
+cross-year, incomplete approved dates and impossible calendar dates.
+
+Evidence on branch `refactor/example-guided-cleanup`: frontend
+`npm run test:unit -- --run src/pages/Planning/lib/periods.test.js` passed (2 tests);
+backend `./.venv/bin/ruff check app/planning/core/presentation.py
+app/serializers/pta_activities.py` passed; backend
+`./.venv/bin/pytest -q tests/webapi/pta_activities/test_contract.py` passed (1
+test). The broader Planning project suite reports 3 failures and 16 passes plus
+4 skips; those failures occur in existing project/partner fixtures and remain
+unattributed to this pilot. That broad run is not presented as a pass. The dirty
+worktree also contains unrelated user edits, which were preserved.
+
+The pilot follow-up preserves the server's original approved-pair fallback rule,
+rejects impossible calendar dates in the UI helper and adds focused coverage for
+an incomplete approved pair. The focused helper test passes 2 tests and the
+targeted frontend formatting/lint checks pass (with the repository's existing
+AccessProvider warning outside this module). The first delegated reviewer could
+not access the repository filesystem, so that attempt was not treated as a
+review. A fresh review-only agent with filesystem access then found and blocked
+the premature API removal under an overly cautious compatibility assumption. The
+project owner confirmed that hard-refresh compatibility is out of scope for this
+low-traffic environment, so the field was removed; the corrected candidate was
+re-reviewed with no remaining blocking findings.
+The review evidence is scoped: the full frontend suite, browser journey and
+disposable PostgreSQL workflow suite were not rerun for this frontend-only
+display change.
+
+### Activity detail projection follow-up — 2026-12-03
+
+The next module applies the same cleanup to the Activity detail response. The UI
+derives the multi-year warning from `approved.planned_start`/`planned_end`, or
+the activity dates when no approved projection exists. The detail serializer and
+service no longer expose `is_multi_year`; the separate list/detail business
+facts, permissions, amounts, workflow state and approval data remain unchanged.
+Because the same projection feeds business-audit facts, its validator was updated
+at the same time to stop requiring this presentation shortcut. Existing audit
+facts still retain the dates needed to derive the warning, and no stored records
+were rewritten.
+
+Evidence on branch `refactor/example-guided-cleanup`: frontend
+`npm run test:unit -- --run src/pages/Planning/lib/periods.test.js
+src/pages/Planning/pages/planning-activity-detail.test.jsx` passed (48 tests);
+backend Ruff passed for the touched service, serializer, audit validator and
+amendment test; Prettier and `git diff --check` passed. Independent review found
+and blocked the stale audit-validator requirement; after removal, the reviewer
+confirmed the actual audit method accepts both `activity.create` and
+`activity.replace` projections without `is_multi_year`, with no remaining
+blocking code finding. Real PostgreSQL creation/editing workflows were not rerun;
+that is a verification limit, not a claimed pass.
+
+### PTA list response structure follow-up — 2026-12-03
+
+The PTA list now has a dedicated `PTAListRead` contract and `pta_list_item`
+projection. It omits `version`, which is needed for mutation concurrency but is
+not consumed by the list screen. `PTARead` retains `version` for context and
+create/update responses, so the mutation contract and optimistic-concurrency
+behavior remain unchanged. Navigation, summary, project and partner display
+fields remain in the list response.
+
+Evidence: backend Ruff passed and the PTA OpenAPI contract test passed (1 test);
+the PostgreSQL list assertion and update workflow were not run because
+`TEST_DATABASE_URL` is unset. The focused PTA metadata UI suite passed 11 tests;
+the independent reviewer also ran 12 focused frontend tests, validated list and
+detail projections for all three roles, and found no blocking issue. Browser
+journeys were not run. `git diff --check` passed.
+
 ## Authoritative remaining slice order — 2026-11-30
 
 Implement the remaining adoption work in the order below. Each row is one

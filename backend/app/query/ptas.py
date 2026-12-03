@@ -35,7 +35,7 @@ from app.planning.core.service import (
 from app.planning.dashboard import dashboard_attention_data, dashboard_finance_data
 from app.query.projects import get_project
 from app.serializers.projects import project_item
-from app.serializers.ptas import pta_item
+from app.serializers.ptas import pta_item, pta_list_item
 
 
 def list_ptas(
@@ -120,7 +120,7 @@ def list_ptas(
             "count": total,
             "data": [
                 {
-                    **pta_item(row, actor.role),
+                    **pta_list_item(row, actor.role),
                     "project_name": project_rows[row.project_id].name,
                     "project_state": project_rows[row.project_id].state,
                     "partner_name": partner_names.get(

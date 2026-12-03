@@ -1394,7 +1394,6 @@ class AuthService:
                     "withdrawal",
                     "transfer",
                     "placement_year",
-                    "is_multi_year",
                     "execution_paused",
                     "correction",
                     "tasks",
@@ -1583,7 +1582,6 @@ class AuthService:
                     isinstance(identifier, str) for identifier in value["agent_ids"]
                 )
                 and isinstance(value.get("execution_paused"), bool)
-                and isinstance(value.get("is_multi_year"), bool)
                 and (
                     value.get("closure") is None
                     or (
