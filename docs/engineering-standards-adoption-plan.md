@@ -4665,6 +4665,14 @@ activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
 assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
 
+The internal Activity detail response now omits the duplicate `agent_ids` list;
+the UI derives those IDs from the returned `agents` objects. Shared activity
+creation, editing and audit responses retain `agent_ids`, so command contracts
+and server-side validation remain unchanged. Activity detail tests (45),
+creation/edit OpenAPI checks (2), Ruff and `git diff --check` passed. Direct
+serializer checks and independent review confirmed the split; PostgreSQL
+workflow verification was not run because `TEST_DATABASE_URL` is not configured.
+
 The Partner Portal activity list projection also no longer exposes
 `approved_revision`. The portal list only displays the approved activity's
 identity, period, amount and state; revision metadata remains in detail and
