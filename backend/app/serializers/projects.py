@@ -80,12 +80,27 @@ class ProjectRead(BaseModel):
     partner_name: str | None = None
 
 
+class ProjectListRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    reference: str
+    name: str
+    state: Literal["active", "closed"]
+    version: int
+    supervisor_id: str | None = None
+    supervisor_ids: list[str] = Field(default_factory=list)
+    supervisor_recipient_id: str | None = None
+    allowed_actions: list[str]
+    partner_name: str | None = None
+
+
 class ProjectList(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     object: Literal["list"]
     count: int
-    data: list[ProjectRead]
+    data: list[ProjectListRead]
     next: str | None
     previous: str | None
 

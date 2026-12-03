@@ -79,6 +79,7 @@ def list_projects(
             row["supervisor_id"] = supervisors.get(row["id"])
             row["supervisor_ids"] = sorted(memberships.get(row["id"], []))
             row["supervisor_recipient_id"] = supervisors.get(row["id"])
+            row.pop("partner_id")
         return result
 
 

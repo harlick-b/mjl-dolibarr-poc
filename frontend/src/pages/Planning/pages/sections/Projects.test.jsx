@@ -36,7 +36,7 @@ test('Supervisor search retains selected names across searches and saves optiona
   const edit = vi.fn().mockResolvedValue({})
   const project = {
     id: 'project',
-    partner_id: 'partner',
+    partner_name: 'Partenaire',
     name: 'Projet',
     reference: 'PRJ',
     state: 'active',
@@ -67,6 +67,9 @@ test('Supervisor search retains selected names across searches and saves optiona
   const { rerender } = render(view(options))
   fireEvent.click(screen.getByRole('button', { name: 'Modifier' }))
   const dialog = screen.getByRole('dialog')
+  expect(
+    within(dialog).getByText('Partenaire', { selector: 'p' }),
+  ).toBeVisible()
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Rechercher un superviseur' }),
   )

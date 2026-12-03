@@ -22,9 +22,13 @@ def test_project_resource_preserves_authorization_versioning_and_relationships(
     assert listed.status_code == 200, listed.text
     [listed_project] = listed.json()["data"]
     assert listed_project == {
-        **project,
-        "allowed_actions": ["read"],
-        "partner_name": "Partenaire Projet",
+        key: value
+        for key, value in {
+            **project,
+            "allowed_actions": ["read"],
+            "partner_name": "Partenaire Projet",
+        }.items()
+        if key != "partner_id"
     }
     assert planning["agent"].get(f"/api/v1/projects/{project['id']}/").json() == {
         **project,

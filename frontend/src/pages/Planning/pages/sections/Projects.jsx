@@ -225,9 +225,6 @@ const SupervisorAssignmentField = ({
 
 const ProjectEditAction = ({
   project,
-  partners,
-  partnerResult,
-  onPartnerPage,
   onEdit,
   focusFallback,
   reviewerChoices,
@@ -394,21 +391,11 @@ const ProjectEditAction = ({
               </>
             )}
             <label>
-              {strings.partner} *
-              <Select
-                name="partner_id"
-                required
-                defaultValue={project.partner_id}
-                disabled
-              >
-                {partners.map((partner) => (
-                  <option value={partner.id} key={partner.id}>
-                    {partner.name}
-                  </option>
-                ))}
-              </Select>
+              {strings.partner}
+              <p className="mt-1 min-h-11 rounded-control border border-border bg-muted px-3 py-2">
+                {project.partner_name || '-'}
+              </p>
             </label>
-            <Pager result={partnerResult} onPage={onPartnerPage} />
             <div data-ui="modal-actions">
               <Button type="button" variant="outline" onClick={close}>
                 {strings.cancel}
@@ -679,11 +666,6 @@ export function Projects({
                       {row.allowed_actions.includes('edit') && (
                         <ProjectEditAction
                           project={row}
-                          partners={partners}
-                          partnerResult={partnerResult}
-                          onPartnerPage={(link) =>
-                            setPartnerCursor(cursorFrom(link, '/partners/'))
-                          }
                           onEdit={onEdit}
                           reviewerChoices={reviewerChoices}
                           userId={session.data.user.id}
