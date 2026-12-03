@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.planning.core.models import AnnualPTA
-from app.serializers.projects import ProjectRead
+from app.serializers.projects import ProjectContextRead
 
 
 def pta_item(item: AnnualPTA, role: str) -> dict[str, object]:
@@ -121,7 +121,7 @@ class PTAContextRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     summary: dict[str, int | str]
-    project: ProjectRead
+    project: ProjectContextRead
     year: int
     pta: PTARead | None
     allowed_actions: list[str]

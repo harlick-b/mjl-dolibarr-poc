@@ -31,6 +31,11 @@ def test_pta_resource_preserves_nested_identity_authorization_and_versioning(
     assert "version" not in row
     context = planning["agent"].get(f"{collection}2030/")
     assert context.status_code == 200, context.text
+    assert context.json()["project"] == {
+        "id": project["id"],
+        "name": project["name"],
+        "partner_name": "Partenaire Projet",
+    }
     assert context.json()["pta"] == {
         **pta,
         "allowed_actions": ["read"],

@@ -34,7 +34,6 @@ from app.planning.core.service import (
 )
 from app.planning.dashboard import dashboard_attention_data, dashboard_finance_data
 from app.query.projects import get_project
-from app.serializers.projects import project_item
 from app.serializers.ptas import pta_item, pta_list_item
 
 
@@ -166,7 +165,8 @@ def retrieve_pta_context(
         counts = planning_state_counts(db, [pta.id] if pta else [], actor.id)
         return {
             "project": {
-                **project_item(project, actor.role),
+                "id": project.id,
+                "name": project.name,
                 "partner_name": db.scalar(
                     select(Partner.name).where(
                         Partner.id == project.partner_id, Partner.context_id == CONTEXT

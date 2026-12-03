@@ -20,6 +20,11 @@ const project = {
   state: 'active',
   allowed_actions: ['read'],
 }
+const contextProject = {
+  id: project.id,
+  name: project.name,
+  partner_name: project.partner_name,
+}
 const summary = {
   activities: 0,
   approved: 0,
@@ -98,7 +103,7 @@ function setup({
       }
     else if (/\/projects\/project-1\/ptas\/\d{4}\/$/.test(path))
       body = {
-        project,
+        project: contextProject,
         year: pta?.year || 2027,
         pta,
         summary,

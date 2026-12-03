@@ -95,6 +95,14 @@ class ProjectListRead(BaseModel):
     partner_name: str | None = None
 
 
+class ProjectContextRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    partner_name: str | None = None
+
+
 class ProjectList(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
