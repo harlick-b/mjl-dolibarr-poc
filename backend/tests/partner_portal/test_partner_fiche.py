@@ -43,9 +43,9 @@ def test_template_uses_the_six_approved_sections_and_excludes_description():
         "Tâches et dépenses",
         "Demandes de financement",
         "Événements significatifs",
-        "Pièces justificatives",
     ):
         assert section in content
+    assert "Pièces justificatives" not in content
 
 
 def test_operation_names_wrap_and_preserve_special_characters():

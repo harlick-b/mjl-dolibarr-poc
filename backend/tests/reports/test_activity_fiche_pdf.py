@@ -1,6 +1,8 @@
 import re
 from datetime import datetime
 from io import BytesIO
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 from pypdf import PdfReader
 
@@ -8,6 +10,7 @@ from app.planning.reports.activity_fiche_pdf import (
     render_activity_fiche,
     task_fiche_label,
 )
+from app.planning.reports.activity_fiche_xlsx import workbook_artifact
 
 
 def test_fiche_progress_rounds_without_showing_incomplete_work_as_complete():
@@ -85,3 +88,194 @@ def test_shared_fiche_template_continues_dynamic_content_and_numbers_pages():
         assert "SIGRE / Fiche de suivi administratif et financier" in page
         if number > 1:
             assert "ACT-2026-001 / INTERNE" in page
+
+
+def test_internal_fiche_omits_empty_documents_and_includes_signatures():
+    fiche = {
+        "reference": "ACT-2026-002",
+        "name": "Activité",
+        "subtitle": "Projet / PTA / Partenaire",
+        "version": "interne",
+        "programming": "Approuvée",
+        "realization": "Validée",
+        "period_start": "2026-01-01",
+        "period_end": "2026-12-31",
+        "budget": "100",
+        "authorized": "100",
+        "spent": "0",
+        "balance": "100",
+        "returned": None,
+        "operations": [],
+        "requests": [],
+        "events": [],
+        "documents": [],
+        "signatories": {
+            "Agent de saisie": "Agent Exemple",
+            "Superviseur": "Superviseur Exemple",
+            "Validateur": "Validateur Exemple",
+        },
+        "generated_at": "2026-11-12T14:30:00+00:00",
+    }
+    document = render_activity_fiche(fiche)
+    extracted = " ".join(
+        (page.extract_text() or "") for page in PdfReader(BytesIO(document)).pages
+    )
+    assert "Pièces justificatives" not in extracted
+    assert "Agent Exemple" in extracted
+    assert "Superviseur Exemple" in extracted
+    assert "Validateur Exemple" in extracted
+    last_page = PdfReader(BytesIO(document)).pages[-1].extract_text()
+    assert all(
+        value in last_page
+        for value in (
+            "Signatures",
+            "Agent Exemple",
+            "Superviseur Exemple",
+            "Validateur Exemple",
+        )
+    )
+
+
+def test_internal_fiche_xlsx_is_a_workbook_with_literal_text():
+    content = workbook_artifact(
+        {
+            "reference": "ACT-2026-003",
+            "name": "=Ne pas calculer",
+            "subtitle": "Projet",
+            "version": "interne",
+            "programming": "Approuvée",
+            "realization": "Validée",
+            "period_start": "2026-01-01",
+            "period_end": "2026-12-31",
+            "budget": "9223372036854775807",
+            "authorized": "100",
+            "spent": None,
+            "balance": "-100",
+            "returned": None,
+            "operations": [],
+            "requests": [],
+            "events": [],
+            "documents": [],
+            "signatories": {},
+        }
+    )
+    assert content[:2] == b"PK"
+    with ZipFile(BytesIO(content)) as archive:
+        sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        namespace = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        assert sheet.findall(".//x:f", namespace) == []
+        strings = " ".join(
+            ElementTree.fromstring(archive.read("xl/sharedStrings.xml")).itertext()
+        )
+        assert "=Ne pas calculer" in strings
+        assert "9223372036854775807 F CFA" in strings
+        negative = next(
+            cell
+            for cell in sheet.findall(".//x:c", namespace)
+            if cell.findtext("x:v", namespaces=namespace) == "-100"
+        )
+        assert negative.get("t") != "s"
+        styles = ElementTree.fromstring(archive.read("xl/styles.xml"))
+        formats = styles.find("x:cellXfs", namespace)
+        format_id = formats[int(negative.get("s"))].get("numFmtId")
+        assert any(
+            fmt.get("numFmtId") == format_id and "F CFA" in fmt.get("formatCode", "")
+            for fmt in styles.findall("x:numFmts/x:numFmt", namespace)
+        )
+        assert "Pièces justificatives" not in strings
+        assert all(
+            role in strings for role in ("Agent de saisie", "Superviseur", "Validateur")
+        )
+
+
+def test_fiche_keeps_many_subtasks_readable_across_pages():
+    fiche = {
+        "reference": "ACT-2026-004",
+        "name": "Activité avec beaucoup de sous-tâches",
+        "subtitle": "Projet",
+        "version": "interne",
+        "programming": "Approuvée",
+        "realization": "En cours",
+        "period_start": "2026-01-01",
+        "period_end": "2026-12-31",
+        "budget": "100000",
+        "authorized": "100000",
+        "spent": "0",
+        "balance": "100000",
+        "returned": None,
+        "operations": [
+            {
+                "name": "X\n" * 79 + "X",
+                "authorized": "100000",
+                "spent": "0",
+                "subtasks": [
+                    {
+                        "name": f"Sous-tâche {index} — détail suffisamment long",
+                        "allocation": "1000",
+                        "final_spending": "0",
+                    }
+                    for index in range(100)
+                ],
+            }
+        ],
+        "requests": [],
+        "events": [],
+        "documents": [],
+        "signatories": {},
+        "generated_at": "2026-11-12T14:30:00+00:00",
+    }
+    pages = PdfReader(BytesIO(render_activity_fiche(fiche))).pages
+    extracted = " ".join(page.extract_text() or "" for page in pages)
+    assert len(pages) > 1
+    assert "Sous-tâche 0" in extracted
+    assert "Sous-tâche 99" in extracted
+
+
+def test_xlsx_sizes_long_merged_detail_rows_and_uses_generation_time():
+    content = workbook_artifact(
+        {
+            "reference": "ACT-2026-005",
+            "name": "Activité",
+            "subtitle": "Projet",
+            "version": "interne",
+            "programming": "Approuvée",
+            "realization": "Validée",
+            "period_start": "2026-01-01",
+            "period_end": "2026-12-31",
+            "budget": "100",
+            "authorized": "100",
+            "spent": "0",
+            "balance": "100",
+            "returned": None,
+            "operations": [],
+            "requests": [],
+            "events": [
+                {
+                    "date": "2026-01-01",
+                    "title": "Événement",
+                    "detail": "Ligne conservée\n" * 30 + "Dernière ligne",
+                }
+            ],
+            "documents": [],
+            "signatories": {},
+            "generated_at": "2026-11-12T14:30:00+00:00",
+        }
+    )
+    with ZipFile(BytesIO(content)) as archive:
+        sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        namespace = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        strings = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+        values = ["".join(node.itertext()) for node in strings]
+        detail_rows = []
+        for row in sheet.findall(".//x:row", namespace):
+            for cell in row.findall("x:c", namespace):
+                if cell.get("t") == "s":
+                    value = values[int(cell.find("x:v", namespace).text)]
+                    if "Ligne conservée" in value:
+                        detail_rows.append(row)
+                        assert float(row.attrib["ht"]) >= 14 * (value.count("\n") + 1)
+        assert detail_rows
+        xml = b"".join(
+            archive.read(name) for name in archive.namelist() if name.endswith(".xml")
+        )
+        assert b"12/11/2026" in xml

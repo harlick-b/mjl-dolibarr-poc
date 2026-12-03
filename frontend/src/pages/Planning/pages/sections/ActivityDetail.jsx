@@ -414,14 +414,24 @@ export function ActivityDetail({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {item.approved_revision_id && (
-            <ProtectedDownload
-              path={ApiUrls.activityFiche(item.id)}
-              onDenied={onDenied}
-              variant="activityHeader"
-            >
-              <Download aria-hidden="true" size={16} />
-              {strings.downloadActivityFiche}
-            </ProtectedDownload>
+            <>
+              <ProtectedDownload
+                path={ApiUrls.activityFiche(item.id)}
+                onDenied={onDenied}
+                variant="activityHeader"
+              >
+                <Download aria-hidden="true" size={16} />
+                {strings.downloadActivityFiche}
+              </ProtectedDownload>
+              <ProtectedDownload
+                path={ApiUrls.activityFicheXlsx(item.id)}
+                onDenied={onDenied}
+                variant="activityHeader"
+              >
+                <Download aria-hidden="true" size={16} />
+                {strings.downloadActivityFicheXlsx}
+              </ProtectedDownload>
+            </>
           )}
         </div>
       </div>

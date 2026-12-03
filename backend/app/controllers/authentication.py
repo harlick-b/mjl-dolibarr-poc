@@ -2,7 +2,7 @@ import hashlib
 import json
 import logging
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -412,7 +412,7 @@ class AuthService:
         actor: str,
         target: str | None,
         outcome: str = "ok",
-        details: dict[str, str | int] | None = None,
+        details: Mapping[str, str | int | list[str]] | None = None,
     ) -> None:
         if self.security_log.record(
             db, action, actor, target, outcome, request_id.get()
@@ -452,13 +452,36 @@ class AuthService:
                 "row_count",
                 "byte_size",
                 "sha256",
+                "revision_id",
+                "document_ids",
+                "request_count",
+                "event_count",
+                "signatory_count",
+                "request_ids",
+                "event_ids",
+                "signatory_ids",
+                "generated_at",
                 "as_of",
                 "replacement_document_id",
                 "pta_id",
                 "partner_id",
             }
+            identifier_keys = {
+                "document_ids",
+                "request_ids",
+                "event_ids",
+                "signatory_ids",
+            }
             if set(details) - allowed or any(
-                type(v) not in (str, int) for v in details.values()
+                not (
+                    action == "activity.fiche_generated"
+                    and key in identifier_keys
+                    and type(value) is list
+                    and all(type(item) is str and 0 < len(item) <= 36 for item in value)
+                )
+                if type(value) not in (str, int)
+                else False
+                for key, value in details.items()
             ):
                 raise ValueError("Invalid audit facts")
             if any(
@@ -476,14 +499,31 @@ class AuthService:
                         "first_name",
                         "last_name",
                     }
+                    else 4000
+                    if key in {"document_ids", "request_ids", "event_ids"}
                     else 64
                 )
                 for key, value in details.items()
             ):
                 raise ValueError("Invalid audit facts")
+        # Export selections belong in the existing bounded evidence payload,
+        # not the 2 KiB scalar metadata column. They remain outside business History.
+        export_evidence = None
+        if action == "activity.fiche_generated" and details:
+            export_evidence = {
+                key: value for key, value in details.items() if isinstance(value, list)
+            }
+            if len(json.dumps(export_evidence).encode()) > 1_000_000:
+                raise AuthError(422, "selection_too_large")
+            details = {
+                key: value
+                for key, value in details.items()
+                if not isinstance(value, list)
+            }
         db.add(
             Audit(
                 details=details,
+                business=export_evidence,
                 occurred_at=self.now(db),
                 action=action,
                 actor=actor,

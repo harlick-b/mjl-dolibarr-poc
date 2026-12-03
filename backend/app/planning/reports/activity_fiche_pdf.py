@@ -17,7 +17,10 @@ from reportlab.pdfbase.ttfonts import TTFont  # type: ignore[import-untyped]
 from reportlab.pdfgen import canvas  # type: ignore[import-untyped]
 from reportlab.platypus import (  # type: ignore[import-untyped]
     BaseDocTemplate,
+    CondPageBreak,
+    Flowable,
     Frame,
+    KeepTogether,
     PageBreak,
     PageTemplate,
     Paragraph,
@@ -69,6 +72,7 @@ PAGE_WIDTH, PAGE_HEIGHT = A4
 LEFT = 48
 RIGHT = 48
 CONTENT_WIDTH = PAGE_WIDTH - LEFT - RIGHT
+CONTENT_BOTTOM = 64
 FONT_DIR = Path(__file__).with_name("fonts")
 
 
@@ -135,6 +139,11 @@ def _short_day(value: object | None) -> str:
     return " ".join(parts[:2]) if len(parts) >= 2 else rendered
 
 
+def _chunks(value: object | None, size: int = 160) -> list[str]:
+    # Paragraph/Table splitting measures rendered lines, including explicit breaks.
+    return [str(value or "")]
+
+
 class _NumberedCanvas(canvas.Canvas):  # type: ignore[misc]
     def __init__(self, *args: Any, fiche: dict[str, Any], **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -173,6 +182,18 @@ class _NumberedCanvas(canvas.Canvas):  # type: ignore[misc]
             PAGE_WIDTH - RIGHT, 35, f"{stamp}  |  {self._pageNumber}/{total}"
         )
         self.restoreState()
+
+
+class _BottomSpacer(Flowable):  # type: ignore[misc]
+    def __init__(self, block_height: float) -> None:
+        super().__init__()
+        self.block_height = block_height
+
+    def wrap(self, avail_width: float, avail_height: float) -> tuple[float, float]:
+        return 0, max(0, avail_height - self.block_height)
+
+    def draw(self) -> None:
+        return None
 
 
 def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
@@ -291,9 +312,9 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
 
     frame = Frame(
         LEFT,
-        50,
+        CONTENT_BOTTOM,
         CONTENT_WIDTH,
-        PAGE_HEIGHT - 126,
+        PAGE_HEIGHT - 126 - (CONTENT_BOTTOM - 50),
         leftPadding=0,
         rightPadding=0,
         topPadding=0,
@@ -344,26 +365,26 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
     )
 
     def section(number: str, name: str, gap: float = 7) -> None:
-        story.append(
-            Table(
+        heading = Table(
+            [
                 [
-                    [
-                        Paragraph(f"<b>{number}</b>", section_title),
-                        Paragraph(f"<b>{escape(name)}</b>", section_title),
-                    ]
-                ],
-                colWidths=[29, CONTENT_WIDTH - 29],
-                style=TableStyle(
-                    [
-                        ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
-                        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                        ("TOPPADDING", (0, 0), (-1, -1), 4),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-                    ]
-                ),
-            )
+                    Paragraph(f"<b>{number}</b>", section_title),
+                    Paragraph(f"<b>{escape(name)}</b>", section_title),
+                ]
+            ],
+            colWidths=[29, CONTENT_WIDTH - 29],
+            style=TableStyle(
+                [
+                    ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+                ]
+            ),
         )
+        heading.keepWithNext = True
+        story.append(heading)
         story.append(Spacer(1, gap))
 
     section("01", "Situation de l’activité", 5.9)
@@ -465,17 +486,49 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             Paragraph("DÉPENSÉ", label_right),
         ]
     ]
-    operation_rows.extend(
-        [
-            Paragraph(_safe(row["name"]), body),
-            Paragraph(
-                _xof(row["authorized"], suffix=False).replace(" ", "&nbsp;"),
-                right,
-            ),
-            Paragraph(_xof(row["spent"], suffix=False).replace(" ", "&nbsp;"), right),
-        ]
-        for row in fiche["operations"]
-    )
+    for row in fiche["operations"]:
+        task_chunks = _chunks(row["name"])
+        operation_rows.append(
+            [
+                Paragraph(_safe(task_chunks[0]), body),
+                Paragraph(
+                    _xof(row["authorized"], suffix=False).replace(" ", "&nbsp;"),
+                    right,
+                ),
+                Paragraph(
+                    _xof(row["spent"], suffix=False).replace(" ", "&nbsp;"), right
+                ),
+            ]
+        )
+        operation_rows.extend(
+            [
+                [
+                    Paragraph(_safe(chunk), small),
+                    Paragraph("", right),
+                    Paragraph("", right),
+                ]
+            ]
+            for chunk in task_chunks[1:]
+        )
+        for child in row.get("subtasks") or []:
+            child_chunks = _chunks(child.get("name"))
+            operation_rows.append(
+                [
+                    Paragraph("↳ " + _safe(child_chunks[0]), small),
+                    Paragraph(_xof(child.get("allocation"), suffix=False), right),
+                    Paragraph(_xof(child.get("final_spending"), suffix=False), right),
+                ]
+            )
+            operation_rows.extend(
+                [
+                    [
+                        Paragraph(_safe(chunk), small),
+                        Paragraph("", right),
+                        Paragraph("", right),
+                    ]
+                ]
+                for chunk in child_chunks[1:]
+            )
     operation_rows.append(
         [
             Paragraph("<b>Total</b>", body),
@@ -503,7 +556,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
         ("TOPPADDING", (0, 0), (-1, 0), 5.75),
         ("BOTTOMPADDING", (0, 0), (-1, 0), 5.75),
     ]
-    operation_count = len(fiche["operations"])
+    operation_count = len(operation_rows) - 2
     for row_index in range(1, operation_count + 1):
         top_padding = 18.04 if row_index == 1 else 13.4
         bottom_padding = 14.6 if row_index < operation_count else 13.4
@@ -540,6 +593,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             ],
             repeatRows=1,
             splitByRow=1,
+            splitInRow=1,
             style=TableStyle(operation_style),
         )
     )
@@ -549,13 +603,21 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
     request_rows = fiche["requests"] or [
         {"date": None, "label": "Aucune demande enregistrée.", "state": ""}
     ]
+    request_rows = [
+        {**row, "label_chunk": chunk, "continuation": index > 0}
+        for row in request_rows
+        for index, chunk in enumerate(_chunks(row["label"]))
+    ]
     story.append(
         Table(
             [
                 [
-                    Paragraph(_day(row["date"]), small),
-                    Paragraph(_safe(row["label"]), request_title),
-                    Paragraph(_safe(row["state"]), green_right),
+                    Paragraph("" if row["continuation"] else _day(row["date"]), small),
+                    Paragraph(_safe(row["label_chunk"]), request_title),
+                    Paragraph(
+                        "" if row["continuation"] else _safe(row["state"]),
+                        green_right,
+                    ),
                 ]
                 for row in request_rows
             ],
@@ -565,6 +627,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
                 CONTENT_WIDTH * 0.22,
             ],
             splitByRow=1,
+            splitInRow=1,
             style=TableStyle(
                 [
                     ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
@@ -591,57 +654,127 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
         {"date": None, "title": "Aucun événement enregistré.", "detail": ""}
     ]
     for row in events:
+        title_chunks = _chunks(row["title"])
+        for index, chunk in enumerate(title_chunks):
+            story.append(
+                Table(
+                    [
+                        [
+                            Paragraph("" if index else _day(row["date"]), small),
+                            Paragraph(_safe(chunk), event_title),
+                        ]
+                    ],
+                    colWidths=[CONTENT_WIDTH * 0.28, CONTENT_WIDTH * 0.72],
+                    splitInRow=1,
+                    style=TableStyle(
+                        [
+                            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                            ("TOPPADDING", (0, 0), (-1, -1), 3),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                        ]
+                    ),
+                )
+            )
+        for detail_chunk in _chunks(row.get("detail")):
+            story.append(Paragraph(_safe(detail_chunk), event_detail))
+        story.append(Spacer(1, 10))
+
+    documents = fiche["documents"]
+    if documents:
+        section("06", "Pièces justificatives")
+        document_rows: list[list[Any]] = []
+        for row in documents:
+            name_chunks = _chunks(row["name"])
+            detail_chunks = _chunks(row.get("detail"))
+            for index in range(max(len(name_chunks), len(detail_chunks))):
+                document_rows.append(
+                    [
+                        Paragraph(
+                            _safe(name_chunks[index])
+                            if index < len(name_chunks)
+                            else "",
+                            body,
+                        ),
+                        Paragraph(
+                            _safe(detail_chunks[index])
+                            if index < len(detail_chunks)
+                            else "",
+                            right,
+                        ),
+                    ]
+                )
         story.append(
             Table(
-                [
-                    [
-                        Paragraph(_day(row["date"]), small),
-                        Paragraph(_safe(row["title"]), event_title),
-                    ]
-                ],
-                colWidths=[CONTENT_WIDTH * 0.28, CONTENT_WIDTH * 0.72],
+                document_rows,
+                colWidths=[CONTENT_WIDTH * 0.64, CONTENT_WIDTH * 0.36],
+                repeatRows=0,
+                splitByRow=1,
+                splitInRow=1,
                 style=TableStyle(
                     [
+                        ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
                         ("VALIGN", (0, 0), (-1, -1), "TOP"),
                         ("LEFTPADDING", (0, 0), (-1, -1), 0),
                         ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                        ("TOPPADDING", (0, 0), (-1, -1), 3),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                        ("TOPPADDING", (0, 0), (-1, -1), 9),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
                     ]
                 ),
             )
         )
-        story.append(Paragraph(_safe(row.get("detail")), event_detail))
-        story.append(Spacer(1, 10))
 
-    section("06", "Pièces justificatives")
-    documents = fiche["documents"] or [
-        {"name": "Aucune pièce enregistrée.", "detail": ""}
-    ]
-    story.append(
-        Table(
-            [
-                [
-                    Paragraph(_safe(row["name"]), body),
-                    Paragraph(_safe(row.get("detail")), right),
-                ]
-                for row in documents
-            ],
-            colWidths=[CONTENT_WIDTH * 0.64, CONTENT_WIDTH * 0.36],
-            repeatRows=0,
-            splitByRow=1,
-            style=TableStyle(
-                [
-                    ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                    ("TOPPADDING", (0, 0), (-1, -1), 9),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-                ]
+    if fiche.get("version") == "interne":
+        signatures = fiche.get("signatories", {})
+        roles = ("Agent de saisie", "Superviseur", "Validateur")
+        name_paragraphs = [
+            Paragraph(_safe(signatures.get(role)), body) for role in roles
+        ]
+        name_height = max(
+            28,
+            max(
+                paragraph.wrap(CONTENT_WIDTH / 3 - 16, 1000)[1] + 12
+                for paragraph in name_paragraphs
             ),
         )
-    )
+        block_start = len(story)
+        section("07" if documents else "06", "Signatures", 12)
+        signature_cells = [
+            [Paragraph(role, label) for role in roles],
+            [Spacer(1, 102) for _ in roles],
+            name_paragraphs,
+        ]
+        story.append(
+            Table(
+                signature_cells,
+                colWidths=[CONTENT_WIDTH / 3] * 3,
+                rowHeights=[22, 102, name_height],
+                style=TableStyle(
+                    [
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                        ("LINEABOVE", (0, 1), (-1, 1), 0.6, RULE),
+                        ("LINEBELOW", (0, -1), (-1, -1), 0.6, RULE),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                        ("TOPPADDING", (0, 0), (-1, -1), 6),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                    ]
+                ),
+            )
+        )
+
+        block = story[block_start:]
+        del story[block_start:]
+        # Measure the actual section heading, gap and signature table together.
+        block_height = sum(item.wrap(CONTENT_WIDTH, 1000)[1] for item in block) + 2
+        story.extend(
+            [
+                CondPageBreak(block_height),
+                _BottomSpacer(block_height),
+                KeepTogether(block),
+            ]
+        )
 
     document.build(
         story,

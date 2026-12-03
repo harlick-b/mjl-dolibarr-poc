@@ -111,6 +111,8 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/documents/${encodeURIComponent(documentId)}/sharing/`,
   activityFiche: (activityId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/fiche.pdf`,
+  activityFicheXlsx: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/fiche.xlsx`,
   activityTaskExecution: (activityId, taskId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}/execution/`,
   activitySubtaskExecution: (activityId, taskId, subtaskId) =>

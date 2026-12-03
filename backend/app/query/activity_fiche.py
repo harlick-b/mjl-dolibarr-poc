@@ -12,6 +12,7 @@ from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
+    ActivityContributor,
     ActivityDocument,
     ActivityDocumentWithdrawal,
     ActivityRevision,
@@ -298,6 +299,13 @@ def projection(
             .order_by(ActivityAssignment.assigned_at, ActivityAssignment.id)
         )
     )
+    contributors = list(
+        db.scalars(
+            select(ActivityContributor)
+            .where(ActivityContributor.activity_id == activity.id)
+            .order_by(ActivityContributor.contributed_at, ActivityContributor.id)
+        )
+    )
     document_ids = {item.id for item in documents}
     withdrawals = {
         item.document_id: item
@@ -378,12 +386,16 @@ def projection(
             *(item.actor_id for item in zero_decisions),
             *(item.uploaded_by_id for item in documents),
             *(item.agent_id for item in assignments),
+            *(item.user_id for item in contributors),
             *(item.withdrawn_by_id for item in withdrawals.values()),
             *(item.actor for item in audits),
         ]
         if value
     }
     actor_rows = list(db.scalars(select(User).where(User.id.in_(actor_ids))))
+    actor_facts = {
+        item.id: {"name": item.full_name, "role": item.role} for item in actor_rows
+    }
     actors = {item.id: item.full_name or item.email for item in actor_rows}
 
     return {
@@ -410,17 +422,20 @@ def projection(
         "zero_decisions": zero_decisions,
         "documents": documents,
         "assignments": assignments,
+        "contributors": contributors,
         "document_withdrawals": withdrawals,
         "audits": audits,
         "actors": actors,
+        "actor_facts": actor_facts,
         "generated_at": generated_at,
     }
 
 
-def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
+def template_projection(data: dict[str, Any]) -> dict[str, Any]:
     activity: Activity = data["activity"]
     snapshot: dict[str, Any] = data["snapshot"]
     actors: dict[str, str] = data["actors"]
+    actor_facts = data.get("actor_facts", {})
     current_subtasks: dict[str, Subtask] = data["subtasks"]
     approved_rows = []
     for raw_task in snapshot.get("operations", []):
@@ -441,6 +456,11 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             )
             assert child_progress is not None
             child["progress"] = format_percentage(child_progress)
+            child["final_spending"] = (
+                str(current_child.actual_spent)
+                if current_child and current_child.actual_spent is not None
+                else None
+            )
             child_weight = percentage(child.get("weight"), required=True)
             assert child_weight is not None
             child_weighted.append((child_weight, child_progress))
@@ -516,6 +536,61 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
         data["revision"],
     )
     first_approved_number = first_approved.revision_number
+    approved_revision_decisions = [
+        row for row in data["decisions"] if row.revision_id == data["revision"].id
+    ]
+    creator_contribution = next(
+        (
+            row
+            for row in data["contributors"]
+            if row.user_id == activity.creator_id and row.kind == "content"
+        ),
+        None,
+    )
+    creator_was_agent = creator_contribution is not None and not any(
+        row.user_id == activity.creator_id
+        and row.kind in {"supervisor_creation", "validator_creation"}
+        for row in data["contributors"]
+    )
+    submitter_snapshot = snapshot.get("submitter")
+    submitter_was_agent = (
+        isinstance(submitter_snapshot, dict)
+        and submitter_snapshot.get("role") == "AGENT_SAISIE"
+    )
+    submitter_id = (
+        submitter_snapshot.get("id") if isinstance(submitter_snapshot, dict) else None
+    )
+    agent_id = (
+        activity.creator_id
+        if creator_was_agent
+        else next(
+            (
+                row.submitter_id
+                for row in data["revisions"]
+                if row.id == data["revision"].id
+                and actors.get(row.submitter_id)
+                and row.submitter_id == submitter_id
+                and submitter_was_agent
+            ),
+            None,
+        )
+    )
+    supervisor = next(
+        (
+            row.actor_id
+            for row in approved_revision_decisions
+            if row.stage == "supervisor" and row.outcome == "prevalidated"
+        ),
+        None,
+    )
+    validator = next(
+        (
+            row.actor_id
+            for row in approved_revision_decisions
+            if row.stage == "validator" and row.outcome == "approved"
+        ),
+        None,
+    )
     state_labels = {
         "approved": "Autorisée",
         "submitted": "À examiner",
@@ -527,6 +602,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
     for row in data["funding_requests"]:
         requests.append(
             {
+                "id": row.id,
                 "date": row.submitted_at,
                 "label": f"Financement complémentaire de {xof(row.amount)}",
                 "state": state_labels.get(row.state, row.state),
@@ -535,6 +611,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
     for row in data["disbursements"]:
         requests.append(
             {
+                "id": row.id,
                 "date": row.submitted_at,
                 "label": f"Décaissement de {xof(row.amount)}",
                 "state": state_labels.get(row.state, row.state),
@@ -543,6 +620,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
     for row in data["virements"]:
         requests.append(
             {
+                "id": row.id,
                 "date": row.submitted_at,
                 "label": f"Virement de {xof(row.amount)}",
                 "state": state_labels.get(row.state, row.state),
@@ -559,6 +637,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
         initial_cycle = revision.revision_number <= first_approved_number
         events.append(
             {
+                "id": revision.id,
                 "date": revision.submitted_at,
                 "title": (
                     "Programmation soumise"
@@ -607,7 +686,12 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             if decision.requested_amount is not None:
                 detail += f" · Montant demandé : {xof(decision.requested_amount)}"
             events.append(
-                {"date": decision.decided_at, "title": title, "detail": detail}
+                {
+                    "id": decision.id,
+                    "date": decision.decided_at,
+                    "title": title,
+                    "detail": detail,
+                }
             )
     disbursement_amounts = {row.id: row.amount for row in data["disbursements"]}
     financial_decision_groups = (
@@ -653,6 +737,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             detail += f" · Montant : {xof(amounts.get(source_id))}"
             events.append(
                 {
+                    "id": decision.id,
                     "date": decision.decided_at,
                     "title": (
                         f"{category} "
@@ -775,6 +860,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             detail += f" · Motif : {reason}"
         events.append(
             {
+                "id": audit.id,
                 "date": audit.occurred_at,
                 "title": AUDIT_ACTION_LABELS[audit.action],
                 "detail": detail,
@@ -814,6 +900,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
     if validation:
         events.append(
             {
+                "id": validation.id,
                 "date": validation.decided_at,
                 "title": "Réalisation validée",
                 "detail": actors.get(validation.actor_id, "Utilisateur indisponible"),
@@ -823,6 +910,7 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
     if current_return:
         events.append(
             {
+                "id": current_return.id,
                 "date": current_return.recorded_at,
                 "title": "Reversement enregistré",
                 "detail": xof(current_return.amount),
@@ -831,6 +919,14 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
     if activity.closed_at:
         events.append(
             {
+                "id": next(
+                    (
+                        audit.id
+                        for audit in data["audits"]
+                        if audit.action == "activity.closed"
+                    ),
+                    activity.id,
+                ),
                 "date": activity.closed_at,
                 "title": "Activité clôturée",
                 "detail": "Clôture administrative",
@@ -864,14 +960,27 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
         "returned": str(current_return.amount) if current_return else None,
         "operations": [
             {
-                "name": task_fiche_label(row),
+                "name": f"Tâche {index} — " + task_fiche_label({**row, "subtasks": []}),
+                "subtasks": [
+                    {
+                        **child,
+                        "name": f"Tâche {index} / Sous-tâche — "
+                        + task_fiche_label(child)
+                        + (
+                            f" · Poids : {child['weight']} %"
+                            if child.get("weight") is not None
+                            else ""
+                        ),
+                    }
+                    for child in row.get("subtasks", [])
+                ],
                 "authorized": row.get("allocation") or "0",
                 "spent": str(current[str(row.get("id"))].actual_spent)
                 if current.get(str(row.get("id"))) is not None
                 and current[str(row.get("id"))].actual_spent is not None
                 else None,
             }
-            for row in approved_rows
+            for index, row in enumerate(approved_rows, start=1)
         ],
         "requests": requests,
         "events": events,
@@ -883,9 +992,28 @@ def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
             for row in data["documents"]
             if row.id not in data["document_withdrawals"]
         ],
+        "signatories": {
+            "Agent de saisie": actor_facts.get(agent_id, {}).get("name")
+            if agent_id
+            else None,
+            "Superviseur": actor_facts.get(supervisor, {}).get("name")
+            if supervisor
+            else None,
+            "Validateur": actor_facts.get(validator, {}).get("name")
+            if validator
+            else None,
+        },
+        "signatory_ids": [
+            value for value in (agent_id, supervisor, validator) if value
+        ],
         "generated_at": data["generated_at"],
     }
 
 
+def _template_projection(data: dict[str, Any]) -> dict[str, Any]:
+    """Compatibility seam for existing report tests and callers."""
+    return template_projection(data)
+
+
 def render_fiche(data: dict[str, Any]) -> bytes:
-    return render_activity_fiche(_template_projection(data))
+    return render_activity_fiche(template_projection(data))

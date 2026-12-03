@@ -3987,3 +3987,24 @@ Focused verification and independent review are recorded in
 `docs/partner-logo-and-pta-year-selector-plan.md`. The isolated candidate uses
 migration `0047_partner_logo`; concurrent Activity migrations are excluded and
 require their own verification.
+## Internal Activity Fiche layout, signatures and Excel export — 2026-12-03
+
+The findings-only correction pass implements rendered-height PDF splitting,
+structured Subtask delivery, complete protected export evidence, measured Excel
+rows/page breaks and final-page signature placement. Follow-up fixes preserve exact
+Excel amount strings and signed currency cells, with historical signatory tests.
+Twelve focused renderer/projection/Partner-template checks and Ruff checks pass.
+PDF and LibreOffice print artifacts were
+visually inspected; independent contract/specification reviewers rechecked the
+accepted fixes without remaining scoped code blockers.
+
+Final database verification is still blocked: the earlier migration predecessor
+mismatch was corrected by concurrent work, but the fresh check on head
+`0057_project_supervisors` fails during setup with `eligibility_unverified` at the
+schema-manifest hash guard. That shared work remains untouched. The earlier endpoint/report run was 24 passed
+and 3 failed; those stale assertions/inputs were repaired but must be rerun along
+with the new audit-failure and Partner Excel-denial checks on the coherent final
+migration head. Microsoft Excel print acceptance and existing unrelated type errors
+remain outstanding. Details and commands are in
+`docs/activity-fiche-layout-and-excel-plan.md`. This is not a completed verification
+gate or deployment acceptance.

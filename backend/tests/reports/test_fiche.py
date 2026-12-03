@@ -1,4 +1,5 @@
 # ruff: noqa: F401, F811
+import hashlib
 import re
 from io import BytesIO
 from uuid import uuid4
@@ -64,7 +65,7 @@ def test_closed_activity_fiche_contains_authoritative_history_and_is_audited(pla
         "Budget prévisionnel",
         "Montant autorisé",
         "Montant dépensé",
-        "Opérations et dépenses",
+        "Tâches et dépenses",
         "300 000 F CFA",
         "80 000 F CFA",
         "120 000 F CFA",
@@ -73,8 +74,6 @@ def test_closed_activity_fiche_contains_authoritative_history_and_is_audited(pla
         "Virement externe confirmé",
         "Reversement déclaré",
         "Activité clôturée",
-        "Pièces justificatives",
-        "Aucune pièce enregistrée",
     ):
         assert expected in content
     assert re.search(r"Solde non dépensé\s+100 000 F CFA", content)
@@ -86,7 +85,8 @@ def test_closed_activity_fiche_contains_authoritative_history_and_is_audited(pla
     assert normalized.count("Programmation soumise") == 1
     assert "Révision approuvée" not in normalized
     # Audit milestones have no frozen role; current account roles are not history.
-    assert "Agent de saisie" not in normalized
+    assert "Agent de saisie" in normalized
+    assert "Pièces justificatives" not in normalized
 
     with Session(planning["auth"].engine) as db:
         audit = db.scalar(
@@ -96,19 +96,106 @@ def test_closed_activity_fiche_contains_authoritative_history_and_is_audited(pla
             )
         )
         assert audit is not None
-        assert audit.details == {
-            "role": "AGENT_SAISIE",
-            "version": closed.json()["version"],
-        }
+        assert audit.details["role"] == "AGENT_SAISIE"
+        assert audit.details["version"] == closed.json()["version"]
+        assert audit.details["format"] == "pdf"
+        assert audit.details["byte_size"] == len(response.content)
+        assert audit.business["document_ids"] == []
+        assert len(audit.business["signatory_ids"]) == 3
+        assert audit.details["event_count"] == len(audit.business["event_ids"])
 
 
-def test_fiche_access_requires_an_approved_activity_and_business_role(planning):
+def test_fiche_exports_structured_subtasks_and_complete_long_history(planning):
+    from xml.etree import ElementTree
+    from zipfile import ZipFile
+
+    from app.planning.core.models import Activity
+
+    activity = approved_execution_activity(planning, with_subtasks=True)
+    with Session(planning["auth"].engine) as db, db.begin():
+        actor = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
+        history = [
+            Audit(
+                occurred_at=planning["auth"].now(db),
+                action="activity.amendment_open",
+                actor=actor,
+                target=activity["id"],
+                outcome="ok",
+                request_id=str(uuid4()),
+                business={"reason": f"Motif historique {index}"},
+            )
+            for index in range(500)
+        ]
+        db.add_all(history)
+        db.flush()
+        identifiers = {str(item.id) for item in history}
+        template = fiche.template_projection(
+            fiche.projection(
+                db, db.get(Activity, activity["id"]), planning["auth"].now(db)
+            )
+        )
+        assert "Dépense détaillée" not in template["operations"][0]["name"]
+        assert "Dépense détaillée" in template["operations"][0]["subtasks"][0]["name"]
+
+    for extension in ("pdf", "xlsx"):
+        response = planning["agent"].get(
+            fiche_path(activity).replace(".pdf", f".{extension}")
+        )
+        assert response.status_code == 200, response.text
+        assert "no-store" in response.headers["cache-control"]
+        if extension == "pdf":
+            content = pdf_text(response)
+        else:
+            assert (
+                response.headers["content-type"]
+                == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            )
+            with ZipFile(BytesIO(response.content)) as archive:
+                content = " ".join(
+                    ElementTree.fromstring(
+                        archive.read("xl/sharedStrings.xml")
+                    ).itertext()
+                )
+        assert "Dépense détaillée" in content
+        assert "Motif historique 499" in content
+        with Session(planning["auth"].engine) as db:
+            audit = db.scalar(
+                select(Audit)
+                .where(
+                    Audit.action == "activity.fiche_generated",
+                    Audit.target == activity["id"],
+                )
+                .order_by(Audit.id.desc())
+            )
+            assert identifiers <= set(audit.business["event_ids"])
+            assert audit.details["format"] == extension
+            assert (
+                audit.details["sha256"] == hashlib.sha256(response.content).hexdigest()
+            )
+
+
+@pytest.mark.parametrize("extension", ["pdf", "xlsx"])
+def test_fiche_access_requires_an_approved_activity_and_business_role(
+    planning, extension
+):
     activity = approved_execution_activity(planning)
     for role in ("agent", "supervisor", "validator"):
-        assert planning[role].get(fiche_path(activity)).status_code == 200
-    assert planning["admin"].get(fiche_path(activity)).status_code == 403
+        assert (
+            planning[role]
+            .get(fiche_path(activity).replace(".pdf", f".{extension}"))
+            .status_code
+            == 200
+        )
     assert (
-        planning["agent"].get(f"/api/v1/activities/{uuid4()}/fiche.pdf").status_code
+        planning["admin"]
+        .get(fiche_path(activity).replace(".pdf", f".{extension}"))
+        .status_code
+        == 403
+    )
+    assert (
+        planning["agent"]
+        .get(f"/api/v1/activities/{uuid4()}/fiche.{extension}")
+        .status_code
         == 404
     )
 
@@ -119,7 +206,9 @@ def test_fiche_access_requires_an_approved_activity_and_business_role(planning):
         {**plan(operation_type), "request_key": str(uuid4())},
     )
     assert draft.status_code == 201, draft.text
-    unavailable = planning["agent"].get(fiche_path(draft.json()))
+    unavailable = planning["agent"].get(
+        fiche_path(draft.json()).replace(".pdf", f".{extension}")
+    )
     assert unavailable.status_code == 409
     assert unavailable.json()["code"] == "fiche_unavailable"
 
@@ -260,7 +349,7 @@ def test_fiche_preserves_approved_baseline_and_unknown_spending(planning):
     content = pdf_text(response)
     assert "Situation de l’activité" in content
     assert "Synthèse financière" in content
-    assert "Opérations et dépenses" in content
+    assert "Tâches et dépenses" in content
     assert "CONTENU CANDIDAT NON APPROUVÉ" not in content
     assert "Montant dépensé" in content
     assert "Solde non dépensé" in content
@@ -404,6 +493,7 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Première saisie.",
         },
@@ -417,6 +507,7 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
             "expected_version": recorded["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "80000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Montant vérifié.",
             "correction_reason": correction_reason,
@@ -442,6 +533,7 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
             "expected_version": corrected.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": second_operation["allocation"],
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Contrôle provisoire.",
         },
@@ -454,6 +546,7 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
             "expected_version": second_recorded["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": second_operation["allocation"],
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "",
             "correction_reason": "Retirer l’observation devenue inutile.",
@@ -608,6 +701,7 @@ def test_fiche_splits_valid_maximum_length_correction_history(planning):
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "100000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "A" * 3990 + " OLD-END",
         },
@@ -620,6 +714,7 @@ def test_fiche_splits_valid_maximum_length_correction_history(planning):
             "expected_version": recorded["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "B" * 3990 + " NEW-END",
             "correction_reason": "C" * 3987 + " REASON-END",
@@ -636,6 +731,11 @@ def test_openapi_describes_the_pdf_success_response(planning):
     contract = planning["agent"].get("/openapi.json").json()
     operation = contract["paths"]["/api/v1/activities/{identifier}/fiche.pdf"]["get"]
     assert "application/pdf" in operation["responses"]["200"]["content"]
+    xlsx = contract["paths"]["/api/v1/activities/{identifier}/fiche.xlsx"]["get"]
+    assert (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        in xlsx["responses"]["200"]["content"]
+    )
     schemes = contract["components"]["securitySchemes"]
     assert schemes["LocalSession"]["name"] == "mjl_local"
     assert schemes["SecureSession"]["name"] == "__Host-mjl"
@@ -645,16 +745,57 @@ def test_openapi_describes_the_pdf_success_response(planning):
     }
 
 
-def test_failed_render_rolls_back_generation_audit(planning, monkeypatch):
+@pytest.mark.parametrize("extension", ["pdf", "xlsx"])
+def test_failed_render_rolls_back_generation_audit(planning, monkeypatch, extension):
     activity = approved_execution_activity(planning)
 
     def fail(_data):
         raise RuntimeError("synthetic render failure")
 
-    monkeypatch.setattr(fiche, "render_fiche", fail)
+    from app.controllers import activity_fiche as controller
+
+    monkeypatch.setattr(
+        fiche if extension == "pdf" else controller,
+        "render_fiche" if extension == "pdf" else "workbook_artifact",
+        fail,
+    )
     with pytest.raises(RuntimeError, match="synthetic render failure"):
-        planning["agent"].get(fiche_path(activity))
+        planning["agent"].get(fiche_path(activity).replace(".pdf", f".{extension}"))
     with Session(planning["auth"].engine) as db:
+        assert (
+            db.scalar(
+                select(Audit.id).where(
+                    Audit.action == "activity.fiche_generated",
+                    Audit.target == activity["id"],
+                )
+            )
+            is None
+        )
+
+
+@pytest.mark.parametrize("extension", ["pdf", "xlsx"])
+def test_failed_fiche_audit_prevents_delivery(planning, extension):
+    from sqlalchemy import event
+    from sqlalchemy.exc import OperationalError
+
+    activity = approved_execution_activity(planning)
+    engine = planning["auth"].engine
+
+    def reject(_connection, _cursor, statement, parameters, _context, _many):
+        if "INSERT INTO auth_audit" in statement and "activity.fiche_generated" in str(
+            parameters
+        ):
+            raise OperationalError(statement, parameters, Exception("synthetic"))
+
+    event.listen(engine, "before_cursor_execute", reject)
+    try:
+        response = planning["agent"].get(
+            fiche_path(activity).replace(".pdf", f".{extension}")
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", reject)
+    assert response.status_code == 503
+    with Session(engine) as db:
         assert (
             db.scalar(
                 select(Audit.id).where(

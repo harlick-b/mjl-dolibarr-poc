@@ -4331,3 +4331,16 @@ amount inputs; existing RestClient/Query mutation/refetch and shared dialog/numb
 controls own transport and presentation. French copy explains pending décaissement
 recovery. Migration guards and the schema manifest are updated together; final
 focused checks and independent review are recorded in `activity-ux-plan.md`.
+### Activity fiche export correction — 2026-12-03
+
+The fiche PDF/XLSX slice adapts the protected-export standard by recording bounded
+revision/document evidence, row counts, bytes and hashes through the existing
+audit validator. XLSX uses an explicit binary response contract. Long Task,
+Subtask and narrative values flow through measured rows/pages; no fit-to-page
+shrinking is used. Complete identifier selections use the existing protected
+bounded `Audit.business` payload; scalar metadata remains in `Audit.details`.
+LibreOffice print inspection and twelve focused renderer/projection checks pass.
+Exact Excel money beyond 15 digits is stored as uninterrupted currency-labelled
+text; smaller signed amounts remain numeric currency cells. Final PostgreSQL
+endpoint verification is blocked by the concurrent schema-manifest mismatch on head 0057;
+see `activity-fiche-layout-and-excel-plan.md` for partial results and remaining gates.

@@ -304,6 +304,11 @@ Demandes de financement, Événements significatifs and Pièces justificatives.
 Continuation pages repeat the header/footer and use page N/total without shrinking
 or truncating facts.
 It retains authoritative approved values and unknown values without inventing data.
+Internal fiche output ends with one three-column printable signature block;
+Partner output remains sanitized and has no internal signature names. Empty
+supporting-document lists omit that section entirely. PDF content keeps a clear
+protected gap above the footer, and internal users can download the same facts as
+an Excel workbook with print settings and a signature area.
 The Réalisation Activity explorer reuses the same floating filter, overlapping
 period controls, Agent search and compact Activity identity hierarchy as
 Prévisions. Execution-specific states and financial facts keep their own wording.

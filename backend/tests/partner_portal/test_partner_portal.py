@@ -333,10 +333,13 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         )
         assert denied.get("/api/v1/projects/").status_code == 403
         assert denied.get("/api/v1/access/users").status_code == 403
-        assert (
-            denied.get(f"/api/v1/activities/{activity['id']}/fiche.pdf").status_code
-            == 403
-        )
+        for extension in ("pdf", "xlsx"):
+            assert (
+                denied.get(
+                    f"/api/v1/activities/{activity['id']}/fiche.{extension}"
+                ).status_code
+                == 403
+            )
         for denied_path in (
             "/api/v1/notifications/",
             "/api/v1/audit-events/",

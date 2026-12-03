@@ -408,10 +408,15 @@ denominator and `-` for missing/unconfirmed finance, per the user’s explicit
 display instruction; underlying facts and export semantics remain unchanged.
 Effective withdrawal is excluded; approved transfer uses its destination.
 
-Internal Fiche PDF regenerates approved planning, Tasks, execution,
-settlement, chronology, document references and generation date; it remains
-available after withdrawal/closure when an approved revision exists. Partner
-Fiche uses a separate sanitized projection. No stored PDF or signature system.
+Internal Fiche PDF and Excel regenerate approved planning, Tasks, execution,
+settlement, chronology, document references and generation date; they remain
+available after withdrawal/closure when an approved revision exists. The internal
+outputs include one printable three-column signature block for the Agent de
+saisie, Superviseur and Validateur selected from the approved revision's
+historical creator/submission and review evidence. This is a blank handwritten
+signature area, not an electronic signature or a new approval. Empty document
+lists omit the supporting-documents section. Partner Fiche uses a separate
+sanitized PDF projection and does not expose internal names or Excel output.
 
 Internal business roles may export current PTA CSV and annual Excel/PDF working
 reports; Partner export is selected-PTA CSV of its public facts only. Global audit
