@@ -6,6 +6,18 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Activity fiche presentation — 2026-12-03
+
+The internal Activity fiche keeps PDF as the primary download and offers PDF or
+Excel from the adjacent format menu. PDF sections reuse available page space,
+the chronology no longer starts on a forced new page, and the internal signature
+area has no separator or table rules. Excel uses wider landscape columns and
+formats request and event timestamps for human readers in Africa/Porto-Novo.
+Activity and task dates use `DD/MM/YYYY`. Download ownership survives menu closure
+and cancels when leaving the Activity; chronology headings stay with their first
+event. Regression checks and the independent review are recorded in
+[the fiche plan](activity-fiche-layout-and-excel-plan.md).
+
 ## Transfer follow-up corrections — 2026-12-03
 
 After an approved transfer, an already approved reversement request remains usable

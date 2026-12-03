@@ -229,8 +229,9 @@ export const strings = new LocalizedStrings({
     nextStepExecution:
       'Les Agents responsables assurent le suivi dans Réalisation & finances.',
     downloadActivityFiche: 'Fiche récapitulative',
-    downloadActivityFichePdf: 'Télécharger en PDF',
-    downloadActivityFicheXlsx: 'Télécharger en Excel',
+    chooseActivityFicheFormat: 'Choisir le format de la fiche récapitulative',
+    downloadActivityFichePdf: 'PDF',
+    downloadActivityFicheXlsx: 'Excel',
     attachments: 'Pièces justificatives',
     addAttachment: 'Ajouter une pièce',
     chooseAttachment: 'Choisir un fichier PDF, JPEG ou PNG',

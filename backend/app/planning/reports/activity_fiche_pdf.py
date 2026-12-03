@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from html import escape
 from io import BytesIO
@@ -21,7 +21,6 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
     Flowable,
     Frame,
     KeepTogether,
-    PageBreak,
     PageTemplate,
     Paragraph,
     Spacer,
@@ -32,13 +31,20 @@ from reportlab.platypus import (  # type: ignore[import-untyped]
 from app.core.branding import APP_NAME
 
 
+def _planned_date(value: object) -> str:
+    try:
+        return date.fromisoformat(str(value)).strftime("%d/%m/%Y")
+    except ValueError:
+        return str(value)
+
+
 def task_fiche_label(task: dict[str, Any]) -> str:
     label = str(task.get("name") or "")
     if task.get("progress") is not None:
         label += f" · Avancement : {_progress(task['progress'])} %"
     dates = [task.get("planned_start"), task.get("planned_end")]
     if all(dates):
-        label += f" · {dates[0]} au {dates[1]}"
+        label += f" · {_planned_date(dates[0])} au {_planned_date(dates[1])}"
     children = task.get("subtasks")
     if not isinstance(children, list) or not children:
         return label
@@ -52,7 +58,10 @@ def task_fiche_label(task: dict[str, Any]) -> str:
         if child.get("progress") is not None:
             detail += f", avancement {_progress(child['progress'])} %"
         if child.get("planned_start") and child.get("planned_end"):
-            detail += f", {child['planned_start']} au {child['planned_end']}"
+            detail += (
+                f", {_planned_date(child['planned_start'])}"
+                f" au {_planned_date(child['planned_end'])}"
+            )
         if child.get("final_spending") is not None:
             detail += f", dépensé {_xof(child['final_spending'])}"
         child_labels.append(detail + ")")
@@ -375,7 +384,6 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             colWidths=[29, CONTENT_WIDTH - 29],
             style=TableStyle(
                 [
-                    ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
                     ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                     ("TOPPADDING", (0, 0), (-1, -1), 4),
@@ -444,7 +452,6 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             colWidths=[177, 177, CONTENT_WIDTH - 354],
             style=TableStyle(
                 [
-                    ("LINEBELOW", (0, -1), (-1, -1), 0.6, RULE),
                     ("TOPPADDING", (0, 0), (-1, -1), 2),
                     ("BOTTOMPADDING", (0, 1), (-1, 1), 28),
                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
@@ -548,7 +555,8 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
     )
     operation_style = [
         ("BACKGROUND", (0, 0), (-1, 0), PALE),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
+        ("LINEBELOW", (0, 0), (-1, 0), 0.6, RULE),
+        ("LINEABOVE", (0, -1), (-1, -1), 0.6, RULE),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 8),
         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
@@ -630,7 +638,6 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             splitInRow=1,
             style=TableStyle(
                 [
-                    ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
                     ("RIGHTPADDING", (0, 0), (-1, -1), 0),
@@ -641,15 +648,18 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
         )
     )
 
+    chronology_start = len(story)
     story.extend(
         [
-            PageBreak(),
             Paragraph("Chronologie de l’activité", chronology_title),
             Paragraph(f"{_safe(fiche['reference'])} / {_safe(fiche['name'])}", body),
-            Spacer(1, 24),
+            Spacer(1, 18),
         ]
     )
     section("05", "Événements significatifs")
+    # Keep the introduction with the first event, not the entire chronology.
+    for item in story[chronology_start:]:
+        item.keepWithNext = True
     events = fiche["events"] or [
         {"date": None, "title": "Aucun événement enregistré.", "detail": ""}
     ]
@@ -714,7 +724,6 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
                 splitInRow=1,
                 style=TableStyle(
                     [
-                        ("LINEBELOW", (0, 0), (-1, -1), 0.6, RULE),
                         ("VALIGN", (0, 0), (-1, -1), "TOP"),
                         ("LEFTPADDING", (0, 0), (-1, -1), 0),
                         ("RIGHTPADDING", (0, 0), (-1, -1), 0),
@@ -753,8 +762,6 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
                 style=TableStyle(
                     [
                         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                        ("LINEABOVE", (0, 1), (-1, 1), 0.6, RULE),
-                        ("LINEBELOW", (0, -1), (-1, -1), 0.6, RULE),
                         ("LEFTPADDING", (0, 0), (-1, -1), 8),
                         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
                         ("TOPPADDING", (0, 0), (-1, -1), 6),

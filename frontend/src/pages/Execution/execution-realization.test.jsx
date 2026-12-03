@@ -495,8 +495,8 @@ test('activity tabs keep one header and preserve the execution sidebar context',
     expect(financialFacts.getByText(label)).toBeVisible()
   for (const action of [
     'Demander une modification',
-    'Retirer l’activité',
-    'Transférer vers un autre PTA',
+    'Demander un retrait',
+    'Demander un transfert',
   ])
     expect(
       screen.queryByRole('button', { name: action }),
@@ -505,6 +505,14 @@ test('activity tabs keep one header and preserve the execution sidebar context',
     name: 'Fiche récapitulative',
   })
   expect(activitySheet).toBeVisible()
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Choisir le format de la fiche récapitulative',
+    }),
+  )
+  expect(screen.getByRole('button', { name: 'PDF' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Excel' })).toBeVisible()
+  await user.keyboard('{Escape}')
   await user.click(activitySheet)
   await waitFor(() => expect(anchorClick).toHaveBeenCalledOnce())
   expect(
@@ -529,8 +537,8 @@ test('activity tabs keep one header and preserve the execution sidebar context',
   expect(screen.queryByText('Montant autorisé')).not.toBeInTheDocument()
   for (const action of [
     'Demander une modification',
-    'Retirer l’activité',
-    'Transférer vers un autre PTA',
+    'Demander un retrait',
+    'Demander un transfert',
   ])
     expect(screen.getByRole('button', { name: action })).toBeVisible()
 
@@ -550,8 +558,8 @@ test('activity tabs keep one header and preserve the execution sidebar context',
     ).not.toBeInTheDocument()
     for (const name of [
       'Demander une modification',
-      'Retirer l’activité',
-      'Transférer vers un autre PTA',
+      'Demander un retrait',
+      'Demander un transfert',
     ]) {
       if (tab === 'Programmation') {
         expect(screen.getByRole('button', { name })).toBeVisible()

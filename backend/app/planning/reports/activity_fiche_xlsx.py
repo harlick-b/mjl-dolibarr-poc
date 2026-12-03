@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -12,7 +12,7 @@ from app.core.branding import APP_NAME
 from app.planning.reports.activity_fiche_pdf import _register_fonts
 
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-COLUMN_POINTS = 125
+COLUMN_POINTS = 155
 PAGE_POINTS = 490  # Landscape A4, excluding margins and footer clearance.
 
 
@@ -38,6 +38,29 @@ def _lines(value: object, columns: int = 1) -> list[str]:
     return result
 
 
+def _display_date(value: object | None) -> str:
+    if value in (None, ""):
+        return "-"
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, date):
+        return value.strftime("%d/%m/%Y")
+    else:
+        raw = str(value)
+        if len(raw) == 10:
+            try:
+                return date.fromisoformat(raw).strftime("%d/%m/%Y")
+            except ValueError:
+                pass
+        try:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return str(value)
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(ZoneInfo("Africa/Porto-Novo"))
+    return parsed.strftime("%d/%m/%Y à %H:%M")
+
+
 def workbook_artifact(fiche: dict[str, Any]) -> bytes:
     _register_fonts()
     output = BytesIO()
@@ -55,7 +78,7 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
         sheet.set_landscape()
         sheet.set_margins(0.5, 0.5, 0.7, 0.6)
         sheet.set_print_scale(100)
-        sheet.set_column("A:D", 24)
+        sheet.set_column("A:D", 30)
         sheet.set_default_row(20)
         sheet.set_header("&L" + APP_NAME)
         generated = fiche.get("generated_at")
@@ -155,7 +178,11 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
             ("Contexte", fiche["subtitle"]),
             ("Programmation", fiche["programming"]),
             ("Réalisation", fiche["realization"]),
-            ("Période", f"{fiche['period_start']} - {fiche['period_end']}"),
+            (
+                "Période",
+                f"{_display_date(fiche['period_start'])} - "
+                f"{_display_date(fiche['period_end'])}",
+            ),
         ):
             emit([(0, 1, label), (1, 3, value)])
         heading("02 - Synthèse financière")
@@ -196,7 +223,7 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
         ]:
             emit(
                 [
-                    (0, 1, request["date"]),
+                    (0, 1, _display_date(request["date"])),
                     (1, 2, request["label"]),
                     (3, 1, request["state"]),
                 ]
@@ -206,7 +233,11 @@ def workbook_artifact(fiche: dict[str, Any]) -> bytes:
             {"date": None, "title": "Aucun événement enregistré.", "detail": ""}
         ]:
             emit(
-                [(0, 1, event["date"]), (1, 1, event["title"]), (2, 2, event["detail"])]
+                [
+                    (0, 1, _display_date(event["date"])),
+                    (1, 1, event["title"]),
+                    (2, 2, event["detail"]),
+                ]
             )
         if fiche["documents"]:
             heading("06 - Pièces justificatives")

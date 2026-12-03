@@ -284,3 +284,10 @@ implementation boundaries; [README](../README.md) owns setup.
   final integration checks. Even SQL formatting changes function definitions.
   Verify both fresh upgrade and predecessor upgrade against that same candidate;
   never bypass the eligibility guard to turn setup failures into apparent passes.
+
+- A download started from a transient menu must have an owner that survives menu
+  closure but leaves with its resource page. Test delayed success and denial after
+  navigation; menu visibility and a successful immediate response miss this race.
+- Pagination tests must assert that a heading accompanies its first content near
+  a page boundary. Checking only that a heading appears on an earlier page can
+  reward an orphaned heading instead of proving a better layout.

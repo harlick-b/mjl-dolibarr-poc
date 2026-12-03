@@ -298,8 +298,9 @@ retain their existing layouts.
 
 The Activity fiche reproduces the internal and Partner references in
 `docs/inspiration/fiche de suivi`: A4, 48-point side margins, 65-point navy header,
-embedded DejaVu Sans, measured type and rules, and a chronology beginning on a new
-page. Its six sections are Situation, Synthèse financière, Tâches et dépenses,
+embedded DejaVu Sans and measured type. Its sections may share a page when space
+allows, while chronology remains clearly separated from the preceding content.
+Its six sections are Situation, Synthèse financière, Tâches et dépenses,
 Demandes de financement, Événements significatifs and Pièces justificatives.
 Continuation pages repeat the header/footer and use page N/total without shrinking
 or truncating facts.

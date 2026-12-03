@@ -4362,3 +4362,11 @@ review consistency and declaration approval linkage are enforced in PostgreSQL;
 the migration refuses a downgrade that would discard approval history. List
 projections batch decisions and actor names through existing helpers. Focused
 integration evidence and remaining limits are recorded in `reversement-request-plan.md`.
+
+### Fiche download lifecycle adaptation - 2026-12-03
+
+`useProtectedDownload` owns the existing Query mutation, abort controller, scoped
+cancellation and blob delivery. `ProtectedDownload` and the fiche format selector
+reuse it; the selector owns its hook outside transient popover content. This
+preserves the transport contract while allowing menu presentation to unmount.
+Focused lifecycle and export evidence is in `activity-fiche-layout-and-excel-plan.md`.
