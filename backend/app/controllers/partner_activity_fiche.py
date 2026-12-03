@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.controllers.authentication import AuthService
 from app.core.branding import APP_SLUG
@@ -90,6 +90,14 @@ def create_partner_activity_fiche(
             }
             for row in db.scalars(
                 select(ActivityDocument)
+                .options(
+                    load_only(
+                        ActivityDocument.display_name,
+                        ActivityDocument.media_type,
+                        ActivityDocument.uploaded_at,
+                        raiseload=True,
+                    )
+                )
                 .where(*shared_document_conditions(activity.id))
                 .order_by(ActivityDocument.uploaded_at)
             )

@@ -3,7 +3,11 @@ from contextlib import ExitStack
 
 from tests.auth.test_access import admin, headers
 from tests.execution.test_documents import png, upload, withdraw
-from tests.partner_portal.test_partner_portal import approve_in_project, invite_partner
+from tests.partner_portal.test_partner_portal import (
+    approve_in_project,
+    invite_partner,
+    pdf_text,
+)
 from tests.planning.test_planning import planning, references
 
 
@@ -13,6 +17,41 @@ def share(client, activity_id, document_id, shared=True, version=0):
         headers=headers(client),
         json={"shared": shared, "expected_version": version},
     )
+
+
+def test_partner_fiche_projects_shared_document_metadata_without_content(
+    planning, auth_env
+):
+    from sqlalchemy import event
+
+    partner, operation, project = references(planning)
+    activity = approve_in_project(planning, project, operation)
+    document = upload(planning["agent"], activity["id"]).json()
+    assert (
+        share(planning["validator"], activity["id"], document["id"]).status_code == 200
+    )
+    with ExitStack() as stack:
+        portal, _, _ = invite_partner(
+            planning, auth_env, stack, partner["id"], "fiche-files@example.test"
+        )
+        statements = []
+
+        def capture(_connection, _cursor, statement, _parameters, _context, _many):
+            if "FROM pta_activity_document " in statement:
+                statements.append(statement)
+
+        event.listen(planning["auth"].engine, "before_cursor_execute", capture)
+        try:
+            response = portal.get(
+                f"/api/v1/partner-portal/activities/{activity['id']}/fiche.pdf"
+            )
+        finally:
+            event.remove(planning["auth"].engine, "before_cursor_execute", capture)
+
+        assert response.status_code == 200, response.text
+        assert "preuve.png" in pdf_text(response)
+        assert statements
+        assert all("pta_activity_document.content" not in sql for sql in statements)
 
 
 def test_sharing_lifecycle_and_partner_scope(planning, auth_env):
