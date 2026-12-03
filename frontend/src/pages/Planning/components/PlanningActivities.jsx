@@ -50,6 +50,15 @@ export function PlanningActivities({
   reviewLabel = '',
 }) {
   const rows = result?.data || []
+  const timelineRows = rows.map((row) =>
+    row.approved_planned_start
+      ? {
+          ...row,
+          planned_start: row.approved_planned_start,
+          planned_end: row.approved_planned_end,
+        }
+      : row,
+  )
   const hasFilters = Boolean(
     filters?.q ||
     filters?.state ||
@@ -98,7 +107,7 @@ export function PlanningActivities({
       </div>
       {view === 'calendar' ? (
         <ActivityTimeline
-          rows={rows}
+          rows={timelineRows}
           year={year}
           month={month}
           onMonth={onMonth}
@@ -158,15 +167,40 @@ export function PlanningActivities({
                     <p className="mt-1 text-xs text-muted-foreground">
                       {row.reference}
                     </p>
+                    {row.is_multi_year && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        {row.approved_revision_id
+                          ? strings.multiYearApprovedActivity
+                          : strings.multiYearActivity}
+                      </p>
+                    )}
                   </td>
                   <td className="px-3 py-3">
-                    {formatDate(row.planned_start)}
+                    {formatDate(
+                      row.approved_planned_start ?? row.planned_start,
+                    )}
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {strings.until} {formatDate(row.planned_end)}
+                      {strings.until}{' '}
+                      {formatDate(row.approved_planned_end ?? row.planned_end)}
                     </p>
+                    {row.approved_planned_start &&
+                      (row.planned_start !== row.approved_planned_start ||
+                        row.planned_end !== row.approved_planned_end) && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {strings.proposedPeriod} :{' '}
+                          {formatDate(row.planned_start)} {strings.until}{' '}
+                          {formatDate(row.planned_end)}
+                        </p>
+                      )}
                   </td>
                   <td className="px-3 py-3">
-                    {formatXof(row.allocation)}
+                    {formatXof(row.approved_allocation ?? row.allocation)}
+                    {row.approved_allocation != null &&
+                      row.allocation !== row.approved_allocation && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {strings.proposedAmount} : {formatXof(row.allocation)}
+                        </p>
+                      )}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {row.operation_count ?? '—'}{' '}
                       {row.operation_count > 1

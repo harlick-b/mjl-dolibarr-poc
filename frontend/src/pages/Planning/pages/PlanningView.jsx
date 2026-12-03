@@ -183,7 +183,9 @@ function Workspace({ screen, session, onDenied }) {
         problem.code === 'activity_assignment_required'
           ? strings.assignmentRequired
           : problem.code === 'pta_required'
-            ? ptaStrings.required
+            ? problem.message?.includes('PTA ')
+              ? problem.message
+              : ptaStrings.required
             : problem.message,
       )
     },
@@ -250,6 +252,12 @@ function Workspace({ screen, session, onDenied }) {
     onSuccess: () => setError(''),
   })
   const projects = projectResource.query
+  const reviewerOptions = useQuery({
+    queryKey: [ApiUrls.projectReviewerOptions, user.id],
+    queryFn: () => api.request(ApiUrls.projectReviewerOptions),
+    retry: false,
+    enabled: screen === 'projects' && user.role === 'VALIDATEUR_DEFINITIF',
+  })
   const projectId = params.projectId
   const year = Number(params.year)
   const context = useQuery({
@@ -392,13 +400,19 @@ function Workspace({ screen, session, onDenied }) {
         (Boolean(context.data?.pta?.id) && list.isPending))) ||
     (screen === 'activityNew' && context.isPending) ||
     (screen === 'activity' && activity.isPending)
-  const submitProject = (event) => {
+  const submitProject = (
+    event,
+    supervisorIds = [],
+    supervisorRecipientId = null,
+  ) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     return projectResource
       .create({
         name: data.get('name'),
         partner_id: data.get('partner_id'),
+        supervisor_ids: supervisorIds,
+        supervisor_recipient_id: supervisorRecipientId,
       })
       .then((result) => {
         toast.success(strings.projectCreated)
@@ -475,18 +489,47 @@ function Workspace({ screen, session, onDenied }) {
           canCreate={user.role === 'VALIDATEUR_DEFINITIF'}
           onSubmit={submitProject}
           onProjectPage={(link) => setCursor('project', link, '/projects/')}
-          onEdit={(row, name, expectedVersion) =>
+          onEdit={(
+            row,
+            name,
+            expectedVersion,
+            supervisorId,
+            validatorRecipientId,
+            reviewerVersion,
+            supervisorIds,
+            supervisorRecipientId,
+          ) =>
             projectResource
               .update(row.id, {
                 action: 'edit',
                 name,
                 expected_version: expectedVersion,
+                ...(reviewerVersion !== null
+                  ? {
+                      supervisor_ids: supervisorIds,
+                      supervisor_recipient_id: supervisorRecipientId,
+                      expected_reviewer_version: reviewerVersion,
+                      ...(validatorRecipientId !== undefined
+                        ? { validator_recipient_id: validatorRecipientId }
+                        : {}),
+                    }
+                  : {}),
               })
               .then((result) => {
                 toast.success(strings.projectUpdated)
+                if (reviewerOptions.data) {
+                  void client.invalidateQueries({
+                    queryKey: [ApiUrls.projectReviewerOptions, user.id],
+                  })
+                }
                 return result
               })
           }
+          reviewerChoices={reviewerOptions.data}
+          reviewerLoading={reviewerOptions.isPending}
+          reviewerError={reviewerOptions.isError}
+          onRetryReviewers={() => void reviewerOptions.refetch()}
+          onDenied={denyWorkspace}
           onClose={(row) =>
             projectResource
               .update(row.id, {

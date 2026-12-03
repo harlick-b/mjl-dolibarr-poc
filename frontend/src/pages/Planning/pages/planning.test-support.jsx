@@ -253,6 +253,19 @@ export function renderActivityWorkflowPage(action) {
     }
     if (path.endsWith('/activities/workflow-activity/'))
       return new Response(JSON.stringify(activity))
+    if (path.includes('/api/v1/projects/project-1/ptas/'))
+      return new Response(
+        JSON.stringify({
+          object: 'list',
+          count: 2,
+          data: [
+            { id: 'pta-1', year: 2027, name: 'PTA 2027' },
+            { id: 'pta-2', year: 2028, name: 'PTA 2028' },
+          ],
+          next: null,
+          previous: null,
+        }),
+      )
     return new Response(
       JSON.stringify({
         object: 'list',

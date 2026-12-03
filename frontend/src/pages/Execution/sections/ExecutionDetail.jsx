@@ -38,6 +38,7 @@ export function ExecutionDetail({
   detail,
   finance,
   funding,
+  reversementRequests,
   onFundingPage,
   onFinancePage,
   onVirementPage,
@@ -156,6 +157,11 @@ export function ExecutionDetail({
       kind: strings.zeroSpendingDeclaration,
       drawer: 'zero',
     })),
+    ...(reversementRequests?.data || []).map((request) => ({
+      ...request,
+      kind: 'Demande de reversement',
+      drawer: 'reversement',
+    })),
   ]
   const financialPages = [
     {
@@ -197,11 +203,13 @@ export function ExecutionDetail({
       ? 'zero'
       : role === 'AGENT_SAISIE' && detail.virement_context?.can_submit
         ? 'virement'
-        : funding?.allowed_actions?.includes('submit')
-          ? 'funding'
-          : role === 'AGENT_SAISIE' && detail.disbursement_can_submit
-            ? 'disbursement'
-            : null
+        : reversementRequests?.allowed_actions?.includes('submit')
+          ? 'reversement'
+          : funding?.allowed_actions?.includes('submit')
+            ? 'funding'
+            : role === 'AGENT_SAISIE' && detail.disbursement_can_submit
+              ? 'disbursement'
+              : null
   const financialModalLabels = {
     disbursement: strings.disbursementAuthorization,
     virement: strings.virementAuthorization,
@@ -558,6 +566,7 @@ export function ExecutionDetail({
                         mutate={mutateFinance}
                         error={error}
                         clearError={clearError}
+                        reversementRequests={reversementRequests}
                       />
                     ))}
                   </tbody>
@@ -633,6 +642,11 @@ export function ExecutionDetail({
                       key: 'funding',
                       label: strings.fundingTitle,
                       hidden: newFinancialRequest !== 'funding',
+                    },
+                    {
+                      key: 'reversement',
+                      label: 'Demande de reversement',
+                      hidden: newFinancialRequest !== 'reversement',
                     },
                     {
                       key: 'zero',
@@ -729,6 +743,24 @@ export function ExecutionDetail({
                   onCancel={closeFinancialModal}
                 />
               )}
+              {financialModal === 'reversement' && (
+                <ReversementStep
+                  detail={detail}
+                  current={selectedVirement}
+                  requests={reversementRequests}
+                  history={reversementHistory}
+                  pending={pending}
+                  mutate={mutateFinance}
+                  error={error}
+                  clearError={clearError}
+                  uploadEvidence={uploadReversementEvidence}
+                  file={reversementFile}
+                  setFile={setReversementFile}
+                  uploadError={reversementUploadError}
+                  setUploadError={setReversementUploadError}
+                  onPage={onReversementPage}
+                />
+              )}
             </div>
           </Modal>
         </>
@@ -763,6 +795,7 @@ export function ExecutionDetail({
                       detail={detail}
                       current={currentVirement}
                       history={reversementHistory}
+                      requests={reversementRequests}
                       pending={pending}
                       mutate={mutateFinance}
                       error={error}

@@ -156,8 +156,18 @@ export function ActivityDetail({
     blocked: mutationBlocked,
     programmingIncomplete,
     executionContext,
+    execution: executionSummary.data,
+    executionReady: !executionSummary.isLoading && !executionSummary.isError,
+    executionLoading: executionSummary.isLoading,
+    executionError: executionSummary.isError,
+    onRetryExecution: () => void executionSummary.refetch(),
     onSubmit: (request) => mutation.mutateAsync(request),
   })
+  const approvedStart = item.approved?.planned_start ?? item.planned_start
+  const approvedEnd = item.approved?.planned_end ?? item.planned_end
+  const proposedPeriodChanged =
+    item.approved &&
+    (item.planned_start !== approvedStart || item.planned_end !== approvedEnd)
   if (editing)
     return (
       <Panel
@@ -396,21 +406,33 @@ export function ActivityDetail({
           <dl className="mt-4 grid grid-cols-[repeat(2,minmax(100px,max-content))] gap-7 text-xs max-[480px]:grid-cols-2">
             <div>
               <dt className="text-xs text-muted-foreground">
-                {strings.plannedStart}
+                {item.approved ? strings.approvedStart : strings.plannedStart}
               </dt>
               <dd className="mt-1 font-medium">
-                {item.planned_start ? formatDate(item.planned_start) : '—'}
+                {approvedStart ? formatDate(approvedStart) : '—'}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">
-                {strings.plannedEnd}
+                {item.approved ? strings.approvedEnd : strings.plannedEnd}
               </dt>
               <dd className="mt-1 font-medium">
-                {item.planned_end ? formatDate(item.planned_end) : '—'}
+                {approvedEnd ? formatDate(approvedEnd) : '—'}
               </dd>
             </div>
           </dl>
+          {proposedPeriodChanged && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {strings.proposedPeriod} : {formatDate(item.planned_start)}{' '}
+              {strings.until} {formatDate(item.planned_end)}
+            </p>
+          )}
+          {item.is_multi_year && item.approved_revision_id && (
+            <p className="mt-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+              <strong>{strings.multiYearApprovedActivity}</strong>.{' '}
+              {strings.multiYearAmountsWarning}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {item.approved_revision_id && (

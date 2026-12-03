@@ -105,6 +105,17 @@ export const strings = new LocalizedStrings({
 
     modifyPartner: 'Modifier le partenaire',
     modifyProject: 'Modifier le projet',
+    reviewerUnavailable: 'Compte inactif ou indisponible (conservé)',
+    projectSupervisors: 'Superviseurs du projet',
+    searchSupervisor: 'Rechercher un superviseur',
+    supervisorEmailRecipient: 'Superviseur destinataire des courriels',
+    validatorRecipientMissing:
+      'Aucun validateur destinataire éligible n’est configuré.',
+    sharedValidatorRecipient:
+      'Validateur destinataire des emails — tous les projets',
+    noReviewer: 'Aucun',
+    removedRecipient:
+      'Destinataire retiré — choisissez Aucun ou un superviseur assigné',
     viewPtas: 'Voir les PTA',
     createPartner: 'Créer un partenaire',
     zeroActivities: '0 activité',
@@ -270,6 +281,14 @@ export const strings = new LocalizedStrings({
     endDate: 'Date de fin',
     plannedStart: 'Début prévu',
     plannedEnd: 'Fin prévue',
+    approvedStart: 'Début approuvé',
+    approvedEnd: 'Fin approuvée',
+    proposedPeriod: 'Période proposée',
+    proposedAmount: 'Montant proposé',
+    multiYearActivity: 'Activité pluriannuelle',
+    multiYearApprovedActivity: 'Activité pluriannuelle (période approuvée)',
+    multiYearAmountsWarning:
+      'Les montants sont repris intégralement dans chaque PTA concerné. Leur addition entre années peut compter plusieurs fois les mêmes montants.',
     subtaskStartDate: 'Date de début prévue',
     subtaskEndDate: 'Date de fin prévue',
     operations: 'Tâches',
@@ -358,14 +377,15 @@ export const strings = new LocalizedStrings({
       'L’exécution de cette activité est suspendue pendant l’examen de la modification.',
     cancellationWarning:
       'Les informations approuvées seront restaurées. La modification et son historique resteront consultables.',
-    requestWithdrawal: 'Retirer l’activité',
+    requestWithdrawal: 'Demander un retrait',
     correctWithdrawal: 'Corriger la demande de retrait',
     cancelWithdrawal: 'Annuler la demande de retrait',
     withdrawalReason: 'Motif du retrait',
     withdrawalPending: 'Demande de retrait en cours',
     withdrawalPaused:
       'L’exécution de cette activité est suspendue pendant l’examen du retrait. Le budget n’est pas réaffecté.',
-    requestTransfer: 'Transférer vers un autre PTA',
+    requestTransfer: 'Demander un transfert',
+    chooseTargetAnnualPlan: 'Sélectionner le PTA de destination',
     correctTransfer: 'Corriger la demande de transfert',
     cancelTransfer: 'Annuler la demande de transfert',
     transferReason: 'Motif du transfert',
@@ -377,6 +397,16 @@ export const strings = new LocalizedStrings({
     targetEnd: 'Nouvelle date de fin',
     sourceAnnualPlan: 'PTA source :',
     targetAnnualPlan: 'PTA cible :',
+    transferFinancialWarning:
+      'Si le transfert est approuvé, les demandes financières en attente de validation seront annulées. Vous devrez les soumettre à nouveau après le transfert. Les demandes déjà approuvées resteront valables.',
+    transferPtaLoading: 'Chargement des PTA disponibles…',
+    transferPtaError: 'Impossible de charger les PTA disponibles.',
+    transferTargetOutsidePeriod:
+      'Le PTA de destination doit correspondre à la nouvelle période. Si aucune réalisation n’a commencé, la nouvelle date de début doit appartenir à son année.',
+    transferMissingPtaYear:
+      'Le PTA {0} doit être créé pour ce projet avant le transfert.',
+    noLaterPta: 'Aucun PTA ultérieur disponible pour ce projet.',
+    retry: 'Réessayer',
     chooseStartDate: 'choisissez la nouvelle date de début',
     unchangedBudget: 'Budget approuvé inchangé :',
     unchangedOperations: 'Les tâches et leurs montants restent inchangés.',

@@ -7,6 +7,7 @@ export function buildActivityWorkflowRequest({
   requestedAmount,
   plannedStart,
   plannedEnd,
+  targetPtaId,
   transferTasks = [],
   expenseChanges,
 }) {
@@ -69,7 +70,17 @@ export function buildActivityWorkflowRequest({
         {
           planned_start: plannedStart,
           planned_end: plannedEnd,
-          tasks: transferTasks,
+          target_pta_id: targetPtaId,
+          tasks: transferTasks.map((task) => ({
+            id: task.id,
+            planned_start: task.planned_start,
+            planned_end: task.planned_end,
+            subtasks: (task.subtasks || []).map((subtask) => ({
+              id: subtask.id,
+              planned_start: subtask.planned_start,
+              planned_end: subtask.planned_end,
+            })),
+          })),
           ...(item.transfer
             ? {
                 transfer_id: item.transfer.id,

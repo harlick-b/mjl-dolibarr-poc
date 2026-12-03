@@ -346,6 +346,37 @@ test('a Supervisor sees a review notification in the shared inbox', async () => 
   ).toBeVisible()
 })
 
+test('a reversement review notification names the reversement request', async () => {
+  renderWorkspace(
+    vi.fn((url) => {
+      const path = String(url)
+      if (path.includes('/auth/session'))
+        return Promise.resolve(
+          new Response(JSON.stringify(verifiedSession('AGENT_VERIFICATEUR'))),
+        )
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            list([
+              notification({
+                request_kind: 'reversement',
+                id: 'notice-reversement-1',
+              }),
+            ]),
+          ),
+        ),
+      )
+    }),
+  )
+
+  await userEvent.click(
+    await screen.findByRole('button', { name: /^Notifications/ }),
+  )
+  expect(
+    await screen.findByText(/La demande de reversement attend votre examen\./),
+  ).toBeVisible()
+})
+
 test('an approved amendment correction opens directly in Execution', async () => {
   renderWorkspace(
     vi.fn((url) => {

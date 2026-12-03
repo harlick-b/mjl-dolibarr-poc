@@ -18,6 +18,9 @@ export const ApiUrls = Object.freeze({
     `/api/v1/access/invitations/${encodeURIComponent(invitationId)}/resend`,
   accountInvitationRevoke: (invitationId) =>
     `/api/v1/access/invitations/${encodeURIComponent(invitationId)}/revoke`,
+  projectReviewerOptions: '/api/v1/projects/reviewer-options/',
+  projectReviewerSettings: (projectId) =>
+    `/api/v1/projects/${encodeURIComponent(projectId)}/reviewer-settings/`,
   activities: '/api/v1/activities',
   activitySubmissions: (activityId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/submissions/`,
@@ -79,6 +82,18 @@ export const ApiUrls = Object.freeze({
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/decisions/`,
   activityVirementCancellation: (activityId, requestId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/cancellation/`,
+  activityReversementRequests: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/reversement-requests/`,
+  activityReversementWithAttachment: (activityId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/reversement-requests/with-attachment/`,
+  activityReversementRequest: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/reversement-requests/${encodeURIComponent(requestId)}/`,
+  activityReversementAttachment: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/reversement-requests/${encodeURIComponent(requestId)}/attachment/`,
+  activityReversementDecisions: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/reversement-requests/${encodeURIComponent(requestId)}/decisions/`,
+  activityReversementCancellation: (activityId, requestId) =>
+    `/api/v1/activities/${encodeURIComponent(activityId)}/reversement-requests/${encodeURIComponent(requestId)}/cancellation/`,
   activityVirementConfirmation: (activityId, requestId) =>
     `/api/v1/activities/${encodeURIComponent(activityId)}/virement-requests/${encodeURIComponent(requestId)}/confirmation/`,
   activityVirementConfirmationCorrections: (activityId, requestId) =>

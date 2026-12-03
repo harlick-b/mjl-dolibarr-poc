@@ -16,6 +16,7 @@ export function ReversementStep({
   detail,
   current,
   history: reversementHistory,
+  requests,
   pending,
   mutate,
   error,
@@ -26,6 +27,7 @@ export function ReversementStep({
   uploadError: reversementUploadError,
   setUploadError: setReversementUploadError,
   onPage: onReversementPage,
+  suppressDeclaration = false,
 }) {
   const reversementRequestId =
     current.reversement.current_declaration?.request_id || current.id
@@ -33,15 +35,34 @@ export function ReversementStep({
     current.reversement.current_declaration?.return_date || '',
   )
   const version = current.activity_version
+  const currentRequest = requests?.data?.find(
+    (request) => !['returned', 'cancelled'].includes(request.state),
+  )
+  const canRequest = requests?.allowed_actions?.includes('submit')
+  const canDeclare =
+    !suppressDeclaration &&
+    (current.reversement.current_declaration
+      ? current.reversement.allowed_actions.includes('correct')
+      : requests
+        ? currentRequest?.state === 'approved' &&
+          current.reversement.allowed_actions.includes('declare')
+        : current.reversement.allowed_actions.includes('declare'))
   return (
     <AdministrativeStep
       title={strings.unusedFundsReturn}
       modalLabel={
-        current.reversement.current_declaration
-          ? current.reversement.allowed_actions.includes('correct')
-            ? strings.editReversement
-            : strings.consultReversement
-          : strings.confirmReversement
+        !currentRequest && canRequest
+          ? 'Demander un reversement'
+          : currentRequest &&
+              currentRequest.allowed_actions?.some((action) =>
+                ['prevalidate', 'approve', 'return', 'cancel'].includes(action),
+              )
+            ? 'Traiter la demande de reversement'
+            : current.reversement.current_declaration
+              ? current.reversement.allowed_actions.includes('correct')
+                ? strings.editReversement
+                : strings.consultReversement
+              : strings.confirmReversement
       }
       description={`${formatXof(current.reversement.required_amount)} · ${current.reversement.status === 'not_required' ? strings.noReturnRequired : strings.returnRequired}`}
       completed={
@@ -51,17 +72,223 @@ export function ReversementStep({
       error={error}
       clearError={clearError}
       actionLabel={
-        current.reversement.current_declaration
-          ? current.reversement.allowed_actions.includes('correct')
-            ? 'Modifier le reversement'
-            : 'Consulter le reversement'
-          : current.reversement.allowed_actions.includes('declare')
-            ? 'Enregistrer le reversement'
-            : null
+        !currentRequest && canRequest
+          ? 'Demander un reversement'
+          : currentRequest &&
+              currentRequest.allowed_actions?.some((action) =>
+                ['prevalidate', 'approve', 'return', 'cancel'].includes(action),
+              )
+            ? 'Traiter la demande de reversement'
+            : current.reversement.current_declaration
+              ? current.reversement.allowed_actions.includes('correct')
+                ? 'Modifier le reversement'
+                : 'Consulter le reversement'
+              : (currentRequest?.state === 'approved' && canDeclare) ||
+                  current.reversement.allowed_actions.includes('declare')
+                ? 'Enregistrer le reversement'
+                : null
       }
     >
       {(close) => (
         <>
+          {currentRequest && (
+            <section className="grid gap-3 rounded-card border border-border p-4 text-sm">
+              <h3 className="font-medium text-navy">Détails de la demande</h3>
+              <p className="whitespace-pre-wrap break-words">
+                {currentRequest.observation || 'Aucune observation.'}
+              </p>
+              {currentRequest.attachment && (
+                <a
+                  className="text-primary underline"
+                  href={ApiUrls.activityReversementAttachment(
+                    detail.id,
+                    currentRequest.id,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Télécharger la pièce jointe
+                </a>
+              )}
+              {currentRequest.decisions?.length > 0 && (
+                <ol className="grid gap-2 border-l border-border pl-4">
+                  {currentRequest.decisions.map((decision) => (
+                    <li key={decision.id}>
+                      {decision.stage} · {decision.outcome} ·{' '}
+                      {decision.actor_name}
+                      {decision.reason ? ` — ${decision.reason}` : ''}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {currentRequest.cancellation?.reason && (
+                <p>Motif d’annulation : {currentRequest.cancellation.reason}</p>
+              )}
+            </section>
+          )}
+          {currentRequest &&
+            currentRequest.allowed_actions?.some((action) =>
+              ['prevalidate', 'approve', 'return'].includes(action),
+            ) && (
+              <BusinessForm
+                className="grid gap-5"
+                onSubmit={async (event) => {
+                  event.preventDefault()
+                  const data = new FormData(event.currentTarget)
+                  const decision = event.nativeEvent.submitter?.value
+                  const saved = await mutate(
+                    ApiUrls.activityReversementDecisions(
+                      detail.id,
+                      currentRequest.id,
+                    ),
+                    {
+                      expected_version: version,
+                      decision,
+                      reason: String(data.get('reason') || '') || null,
+                    },
+                  )
+                  if (saved) close()
+                }}
+              >
+                <p className="text-sm font-medium">Revue de la demande</p>
+                <label>
+                  Motif (obligatoire en cas de retour)
+                  <textarea name="reason" maxLength="4000" />
+                </label>
+                <div data-ui="modal-actions">
+                  {currentRequest.allowed_actions.includes('return') && (
+                    <Button type="submit" name="decision" value="return">
+                      Retourner
+                    </Button>
+                  )}
+                  {currentRequest.allowed_actions.includes('prevalidate') && (
+                    <Button type="submit" name="decision" value="prevalidate">
+                      Prévalider
+                    </Button>
+                  )}
+                  {currentRequest.allowed_actions.includes('approve') && (
+                    <Button type="submit" name="decision" value="approve">
+                      Approuver
+                    </Button>
+                  )}
+                </div>
+              </BusinessForm>
+            )}
+          {currentRequest?.allowed_actions?.includes('cancel') && (
+            <BusinessForm
+              className="grid gap-5"
+              onSubmit={async (event) => {
+                event.preventDefault()
+                const data = new FormData(event.currentTarget)
+                const saved = await mutate(
+                  ApiUrls.activityReversementCancellation(
+                    detail.id,
+                    currentRequest.id,
+                  ),
+                  {
+                    expected_version: version,
+                    reason: String(data.get('reason') || '').trim(),
+                  },
+                )
+                if (saved) {
+                  setReversementFile(null)
+                  close()
+                }
+              }}
+            >
+              <p className="text-sm font-medium">Annuler la demande</p>
+              <label>
+                Motif
+                <textarea name="reason" required maxLength={4000} />
+              </label>
+              <Button type="submit" disabled={pending || !navigator.onLine}>
+                Annuler la demande
+              </Button>
+            </BusinessForm>
+          )}
+          {!currentRequest && canRequest && (
+            <BusinessForm
+              className="grid gap-5"
+              onSubmit={async (event) => {
+                event.preventDefault()
+                const data = new FormData(event.currentTarget)
+                const observation = String(data.get('observation') || '')
+                const saved = reversementFile
+                  ? await (() => {
+                      const metadata = new TextEncoder().encode(
+                        JSON.stringify({
+                          name: reversementFile.name,
+                          observation: observation || null,
+                        }),
+                      )
+                      return mutate(
+                        ApiUrls.activityReversementWithAttachment(detail.id),
+                        undefined,
+                        {
+                          rawBody: new Blob([metadata, reversementFile], {
+                            type: reversementFile.type,
+                          }),
+                          headers: {
+                            'Content-Type': reversementFile.type,
+                            'X-Request-Metadata-Length': String(
+                              metadata.byteLength,
+                            ),
+                            'X-Expected-Version': String(version),
+                            'X-Expected-Approved-Revision-Id':
+                              detail.approved_revision_id,
+                          },
+                        },
+                      )
+                    })()
+                  : await mutate(
+                      ApiUrls.activityReversementRequests(detail.id),
+                      {
+                        expected_version: version,
+                        expected_approved_revision_id:
+                          detail.approved_revision_id,
+                        observation,
+                      },
+                    )
+                if (saved) {
+                  setReversementFile(null)
+                  close()
+                }
+              }}
+            >
+              <p className="text-sm text-muted-foreground">
+                Le montant calculé à reverser est fixé par SIGRE et sera soumis
+                à l’approbation du Superviseur puis du Validateur.
+              </p>
+              <label>
+                Observation
+                <textarea name="observation" maxLength="4000" />
+              </label>
+              <FileSelection
+                label="Pièce justificative de la demande (facultative)"
+                chooseLabel={strings.chooseFile}
+                emptyLabel="Aucun fichier sélectionné"
+                accept="application/pdf,image/jpeg,image/png"
+                file={reversementFile}
+                onChange={(event) =>
+                  setReversementFile(event.target.files?.[0] || null)
+                }
+              />
+              <div data-ui="modal-actions">
+                <Button type="button" variant="outline" onClick={close}>
+                  Annuler
+                </Button>
+                <Button type="submit" disabled={pending || !navigator.onLine}>
+                  Envoyer la demande
+                </Button>
+              </div>
+            </BusinessForm>
+          )}
+          {currentRequest && currentRequest.state !== 'approved' && (
+            <p className="border-l-4 border-l-warning bg-warning-soft p-3 text-sm">
+              Demande de reversement : {currentRequest.state}. Le reversement
+              sera enregistrable après l’approbation des deux reviewers.
+            </p>
+          )}
           <div className="grid gap-1">
             <h3 className="text-sm font-medium text-navy">{detail.name}</h3>
             <p className="text-sm text-muted-foreground">
@@ -167,8 +394,7 @@ export function ReversementStep({
               </p>
             </section>
           )}
-          {(current.reversement.allowed_actions.includes('declare') ||
-            current.reversement.allowed_actions.includes('correct')) && (
+          {canDeclare && (
             <BusinessForm
               key={
                 current.reversement.current_declaration?.revision || 'initial'

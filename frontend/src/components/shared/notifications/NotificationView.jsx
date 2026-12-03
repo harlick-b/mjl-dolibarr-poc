@@ -41,6 +41,7 @@ function financialRequestLabel(kind) {
     disbursement: strings.disbursementRequest,
     virement: strings.virementRequest,
     zero_spending: strings.zeroSpendingRequest,
+    reversement: strings.reversementRequest,
   }[kind]
 }
 

@@ -18,6 +18,7 @@ import {
   FinancialRequestSummary,
 } from '../FinancialRequestDetails'
 import { activeCorrection } from './financial-request-utils'
+import { ReversementStep } from './ReversementSection'
 
 function submitFinancialRequest(
   mutate,
@@ -156,6 +157,54 @@ function FinancialDecisionForm({
   )
 }
 
+function ReversementRequestReadOnly({ request, detail }) {
+  return (
+    <div className="grid gap-4 text-sm">
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground">Montant demandé</dt>
+          <dd className="font-medium">{formatXof(request.amount)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Statut</dt>
+          <dd className="font-medium">
+            {administrativeStates[request.state] || request.state}
+          </dd>
+        </div>
+      </dl>
+      <div>
+        <h3 className="font-medium text-navy">Observation</h3>
+        <p className="mt-1 whitespace-pre-wrap break-words">
+          {request.observation || 'Aucune observation.'}
+        </p>
+      </div>
+      {request.attachment && (
+        <a
+          className="text-primary underline"
+          href={ApiUrls.activityReversementAttachment(detail.id, request.id)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Télécharger la pièce jointe
+        </a>
+      )}
+      {request.decisions?.length > 0 && (
+        <ol className="grid gap-2 border-l border-border pl-4">
+          {request.decisions.map((decision) => (
+            <li key={decision.id}>
+              {decision.stage} · {decision.outcome} · {decision.actor_name}
+              {decision.reason ? ` — ${decision.reason}` : ''}
+            </li>
+          ))}
+        </ol>
+      )}
+      {request.cancellation?.reason && (
+        <p>Motif d’annulation : {request.cancellation.reason}</p>
+      )}
+    </div>
+  )
+}
+
 export function FinancialRequestTableRow({
   request,
   detail,
@@ -167,6 +216,7 @@ export function FinancialRequestTableRow({
   mutate,
   error,
   clearError,
+  reversementRequests,
 }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null)
@@ -176,7 +226,7 @@ export function FinancialRequestTableRow({
   }
   const actions = request.allowed_actions || []
   const actionLabel = actions.some((action) =>
-    ['prevalidate', 'approve'].includes(action),
+    ['prevalidate', 'approve', 'return'].includes(action),
   )
     ? 'Examiner'
     : request.state === 'returned' && role === 'AGENT_SAISIE'
@@ -189,7 +239,9 @@ export function FinancialRequestTableRow({
         ? strings.fundingTitle
         : request.drawer === 'zero'
           ? strings.zeroSpendingDeclaration
-          : strings.disbursementRequest
+          : request.drawer === 'reversement'
+            ? 'Demande de reversement'
+            : strings.disbursementRequest
   const correction =
     !result?.previous && result?.data?.[0]?.id === request.id
       ? activeCorrection(request)
@@ -252,7 +304,46 @@ export function FinancialRequestTableRow({
                   {error}
                 </p>
               )}
-              {request.drawer === 'funding' ? (
+              {request.drawer === 'reversement' &&
+              (['approved', 'returned', 'cancelled'].includes(request.state) ||
+                !request.allowed_actions?.some((action) =>
+                  ['prevalidate', 'approve', 'return', 'cancel'].includes(
+                    action,
+                  ),
+                )) ? (
+                <ReversementRequestReadOnly request={request} detail={detail} />
+              ) : request.drawer === 'reversement' ? (
+                <ReversementStep
+                  detail={detail}
+                  current={{
+                    activity_version:
+                      reversementRequests?.activity_version || detail.version,
+                    reversement: {
+                      required_amount: request.amount,
+                      status: 'required',
+                      current_declaration: null,
+                      allowed_actions: [],
+                    },
+                  }}
+                  requests={
+                    reversementRequests
+                      ? {
+                          ...reversementRequests,
+                          data: [request],
+                          allowed_actions:
+                            request.state === 'approved'
+                              ? []
+                              : reversementRequests.allowed_actions,
+                        }
+                      : null
+                  }
+                  pending={pending}
+                  mutate={mutate}
+                  error={error}
+                  clearError={clearError}
+                  onPage={() => {}}
+                />
+              ) : request.drawer === 'funding' ? (
                 <FundingSection
                   fallback={null}
                   detail={detail}

@@ -72,6 +72,66 @@ test('the annual plan shows whole-PTA planning counts and approved budget', asyn
   expect(within(metrics).getByText(/9.*200.*000/)).toBeVisible()
 })
 
+test('an amendment keeps approved dates visible in the PTA table and calendar', async () => {
+  const baseFetch = annualPageFetch(vi.fn())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url, options) => {
+      if (String(url).includes('/ptas/pta-1/activities/'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              object: 'list',
+              count: 1,
+              data: [
+                {
+                  id: 'activity-1',
+                  project_id: 'project-1',
+                  pta_id: 'pta-1',
+                  placement_year: 2027,
+                  reference: 'ACT-2027-001',
+                  name: 'Atelier prolongé',
+                  state: 'amendment_draft',
+                  approved_revision_id: 'revision-1',
+                  planned_start: null,
+                  planned_end: null,
+                  approved_planned_start: '2027-11-01',
+                  approved_planned_end: '2028-02-01',
+                  is_multi_year: true,
+                  allocation: '120000',
+                  approved_allocation: '100000',
+                  operation_count: 1,
+                  agents: ['Aïcha Agent'],
+                },
+              ],
+              next: null,
+              previous: null,
+            }),
+          ),
+        )
+      return baseFetch(url, options)
+    }),
+  )
+  renderAnnualPage()
+
+  const row = (
+    await screen.findByRole('link', { name: 'Atelier prolongé' })
+  ).closest('tr')
+  expect(row).toHaveTextContent('Activité pluriannuelle (période approuvée)')
+  expect(row).toHaveTextContent('1 novembre 2027')
+  expect(row).toHaveTextContent('1 février 2028')
+  expect(row).toHaveTextContent('Période proposée : — au —')
+  expect(row).toHaveTextContent('100 000')
+  expect(row).toHaveTextContent('Montant proposé : 120 000')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Calendrier' }))
+  expect(
+    await screen.findByRole('button', {
+      name: /Atelier prolongé, du 1 novembre 2027 au 1 février 2028/,
+    }),
+  ).toBeVisible()
+})
+
 test('the annual plan temporarily hides its export actions', async () => {
   vi.stubGlobal('fetch', annualPageFetch(vi.fn()))
   renderAnnualPage()

@@ -130,7 +130,8 @@ describe('activity workflow requests', () => {
         reason: 'Reporter',
         plannedStart: '2028-01-01',
         plannedEnd: '2028-02-01',
-        transferTasks: [{ id: 'task-1' }],
+        targetPtaId: 'pta-2028',
+        transferTasks: [{ id: 'task-1', subtasks: [] }],
       }),
     ).toEqual({
       path: '/activities/activity-1/transfers/',
@@ -144,7 +145,15 @@ describe('activity workflow requests', () => {
         reason: 'Reporter',
         planned_start: '2028-01-01',
         planned_end: '2028-02-01',
-        tasks: [{ id: 'task-1' }],
+        target_pta_id: 'pta-2028',
+        tasks: [
+          {
+            id: 'task-1',
+            planned_start: undefined,
+            planned_end: undefined,
+            subtasks: [],
+          },
+        ],
       },
     })
     expect(

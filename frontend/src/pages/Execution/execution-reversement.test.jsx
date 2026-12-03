@@ -77,8 +77,27 @@ test('closure Agent records the exact reversement and corrections after closure'
     next: null,
     previous: null,
   }
+  const approvedReversementRequest = {
+    id: 'reversement-request-1',
+    activity_id: 'activity-1',
+    state: 'approved',
+    amount: '100000',
+    allowed_actions: ['read'],
+  }
   const fetch = vi.fn((url, options = {}) => {
     const path = String(url)
+    if (path.endsWith('/activities/activity-1/reversement-requests/'))
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            ...empty,
+            count: 1,
+            data: [approvedReversementRequest],
+            allowed_actions: [],
+            activity_version: 8,
+          }),
+        ),
+      )
     if (path.endsWith('/activities/activity-1/documents/?limit=100'))
       return Promise.resolve(
         new Response(JSON.stringify({ ...empty, data: reversementEvidence })),

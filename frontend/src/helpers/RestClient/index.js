@@ -165,7 +165,8 @@ export class RestClient {
                 ? {}
                 : { 'X-CSRF-Token': csrf }
               : {
-                  ...(typeof FormData !== 'undefined' && body instanceof FormData
+                  ...(typeof FormData !== 'undefined' &&
+                  body instanceof FormData
                     ? {}
                     : { 'Content-Type': 'application/json' }),
                   'X-CSRF-Token': csrf,

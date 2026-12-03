@@ -43,6 +43,7 @@ test('assignment Agents use the canonical searchable collection', async () => {
     limit: 10,
     q: 'aïcha',
     cursor: 'cursor-1',
+    role: 'AGENT_SAISIE',
   })
   expect(read).toHaveBeenCalledWith(
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
@@ -60,12 +61,12 @@ test('assignment Agent denial clears every cached variant for the user', async (
   const currentKey = [
     ApiUrls.assignmentAgents,
     'supervisor-1',
-    { q: 'denied', cursor: '', limit: 60 },
+    { q: 'denied', cursor: '', limit: 60, role: 'AGENT_SAISIE' },
   ]
   const siblingKey = [
     ApiUrls.assignmentAgents,
     'supervisor-1',
-    { q: 'previous', cursor: 'older', limit: 60 },
+    { q: 'previous', cursor: 'older', limit: 60, role: 'AGENT_SAISIE' },
   ]
   client.setQueryData(currentKey, [{ id: 'private-current' }])
   client.setQueryData(siblingKey, [{ id: 'private-sibling' }])

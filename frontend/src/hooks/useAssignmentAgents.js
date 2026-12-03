@@ -10,15 +10,17 @@ export function useAssignmentAgents({
   enabled = true,
   onUnauthorized = () => {},
   onUnavailable = () => {},
+  role = 'AGENT_SAISIE',
 }) {
   const { api } = useAPI()
   const client = useQueryClient()
   const resourceKey = [ApiUrls.assignmentAgents, userId]
-  const queryKey = [...resourceKey, { q, cursor, limit }]
+  const queryKey = [...resourceKey, { q, cursor, limit, role }]
   const list = api.list(ApiUrls.assignmentAgents, {
     limit,
     ...(q ? { q } : {}),
     ...(cursor ? { cursor } : {}),
+    role,
   })
   return useQuery({
     queryKey,

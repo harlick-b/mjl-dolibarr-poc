@@ -105,6 +105,17 @@ function ExecutionWorkspace({
     enabled:
       financeSection && screen === 'detail' && Boolean(params.activityId),
   })
+  const reversementRequests = useQuery({
+    ...executionQuery(
+      api,
+      session.user.id,
+      ['reversement-requests', params.activityId],
+      ApiUrls.activityReversementRequests(params.activityId),
+      onDenied,
+    ),
+    enabled:
+      financeSection && screen === 'detail' && Boolean(params.activityId),
+  })
   const finance = useQuery({
     ...executionQuery(
       api,
@@ -479,6 +490,7 @@ function ExecutionWorkspace({
         }}
         finance={finance.data}
         funding={funding.data}
+        reversementRequests={reversementRequests.data}
         onFundingPage={(link) =>
           moveCursor(
             'funding',
@@ -512,6 +524,7 @@ function ExecutionWorkspace({
         virements={virements.data}
         selectedVirement={selectedVirement.data}
         reversementHistory={reversementHistory.data}
+        reversementRequests={reversementRequests.data}
         role={session.user.role}
         financeHistoryPage={Boolean(cursors.finance)}
         virementHistoryPage={Boolean(cursors.virement)}
@@ -527,7 +540,8 @@ function ExecutionWorkspace({
           zeroSpending.isFetching ||
           virements.isFetching ||
           selectedVirement.isFetching ||
-          reversementHistory.isFetching
+          reversementHistory.isFetching ||
+          reversementRequests.isFetching
         }
         mutate={async (taskId, subtaskId, body) => {
           const result = await mutation

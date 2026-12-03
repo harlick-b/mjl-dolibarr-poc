@@ -181,7 +181,7 @@ test('a withdrawal request refreshes the Activity into withdrawal review', async
   renderActivityWorkflowPage('request_withdrawal')
 
   await user.click(
-    await screen.findByRole('button', { name: 'Retirer l’activité' }),
+    await screen.findByRole('button', { name: 'Demander un retrait' }),
   )
   await user.type(screen.getByLabelText('Motif du retrait *'), 'Retirer.')
   await user.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -195,18 +195,33 @@ test('a transfer request refreshes the Activity into transfer review', async () 
 
   await user.click(
     await screen.findByRole('button', {
-      name: 'Transférer vers un autre PTA',
+      name: 'Demander un transfert',
     }),
   )
   await user.type(screen.getByLabelText('Motif du transfert *'), 'Reporter.')
   await user.click(
     screen.getByRole('button', { name: /Nouvelle date de début/ }),
   )
-  fireEvent.change(screen.getByLabelText('Nouvelle date de début'), {
-    target: { value: '2028-02-01' },
-  })
+  fireEvent.change(
+    screen
+      .getAllByLabelText('Nouvelle date de début')
+      .find((element) => element.type === 'date'),
+    {
+      target: { value: '2028-01-01' },
+    },
+  )
   await user.click(screen.getByRole('button', { name: /Nouvelle date de fin/ }))
   fireEvent.change(screen.getByLabelText('Nouvelle date de fin'), {
+    target: { value: '2028-08-31' },
+  })
+  await user.click(screen.getByRole('combobox', { name: /PTA cible/ }))
+  await user.click(screen.getByRole('option', { name: 'PTA 2028' }))
+  await user.click(screen.getByRole('button', { name: /Préparer : début/ }))
+  fireEvent.change(screen.getByLabelText('Préparer : début'), {
+    target: { value: '2028-02-01' },
+  })
+  await user.click(screen.getByRole('button', { name: /Préparer : fin/ }))
+  fireEvent.change(screen.getByLabelText('Préparer : fin'), {
     target: { value: '2028-08-31' },
   })
   await user.click(screen.getByRole('button', { name: 'Confirmer' }))

@@ -1,11 +1,35 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useRef, useState } from 'react'
 import { ActivityWorkflowDialog } from './ActivityWorkflowDialog'
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RestClientProvider } from '@/context/RestClientProvider'
+
+function render(ui) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const api = {
+    list: () => async () =>
+      Object.assign([{ id: 'pta-2028', year: 2028 }], { next: null }),
+  }
+  return rtlRender(
+    <QueryClientProvider client={client}>
+      <RestClientProvider client={api}>{ui}</RestClientProvider>
+    </QueryClientProvider>,
+  )
+}
+
 const item = {
   id: 'activity-1',
+  project_id: 'project-1',
   name: 'Atelier approuvé',
   allocation: '100000',
   version: 4,
@@ -239,18 +263,33 @@ test('keeps transfer confirmation disabled until dates are valid', async () => {
     screen.getByRole('button', { name: /Nouvelle date de début/ }),
   )
   fireEvent.change(
-    screen.getByLabelText('Nouvelle date de début', { selector: 'input' }),
+    screen.getByLabelText('Nouvelle date de début', {
+      selector: 'input[type="date"]',
+    }),
     {
       target: { value: '2028-02-01' },
     },
   )
   await user.click(screen.getByRole('button', { name: /Nouvelle date de fin/ }))
   fireEvent.change(
-    screen.getByLabelText('Nouvelle date de fin', { selector: 'input' }),
+    screen.getByLabelText('Nouvelle date de fin', {
+      selector: 'input[type="date"]',
+    }),
     {
       target: { value: '2028-08-31' },
     },
   )
+  expect(confirm).toBeDisabled()
+  await user.click(screen.getByRole('combobox', { name: /PTA cible/ }))
+  await user.click(await screen.findByRole('option', { name: 'PTA 2028' }))
+  await user.click(screen.getByRole('button', { name: /Préparer : début/ }))
+  fireEvent.change(screen.getByLabelText('Préparer : début'), {
+    target: { value: '2028-02-01' },
+  })
+  await user.click(screen.getByRole('button', { name: /Préparer : fin/ }))
+  fireEvent.change(screen.getByLabelText('Préparer : fin'), {
+    target: { value: '2028-05-01' },
+  })
   expect(confirm).toBeEnabled()
   await user.click(confirm)
 
@@ -271,4 +310,111 @@ test('keeps transfer confirmation disabled until dates are valid', async () => {
       }),
     }),
   )
+})
+
+test('explains when the transfer period lacks a PTA year', async () => {
+  const user = userEvent.setup()
+  render(
+    <ActivityWorkflowDialog
+      action="request_transfer"
+      item={{ ...item, transfer: null }}
+      user={{ role: 'AGENT_SAISIE' }}
+      onSubmit={vi.fn()}
+      onClose={() => {}}
+    />,
+  )
+  await user.click(screen.getByRole('combobox', { name: /PTA cible/ }))
+  await user.click(await screen.findByRole('option', { name: 'PTA 2028' }))
+  await user.click(
+    screen.getByRole('button', { name: /Nouvelle date de début/ }),
+  )
+  fireEvent.change(
+    screen.getByLabelText('Nouvelle date de début', {
+      selector: 'input[type="date"]',
+    }),
+    {
+      target: { value: '2028-02-01' },
+    },
+  )
+  await user.click(screen.getByRole('button', { name: /Nouvelle date de fin/ }))
+  fireEvent.change(
+    screen.getByLabelText('Nouvelle date de fin', {
+      selector: 'input[type="date"]',
+    }),
+    {
+      target: { value: '2029-08-31' },
+    },
+  )
+  expect(await screen.findByText(/Le PTA 2029 doit être créé/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+})
+
+test('transfer dates wait for execution facts and lock completed tasks after retry', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const api = { list: () => async () => Object.assign([], { next: null }) }
+  const item = {
+    id: 'activity-1',
+    project_id: 'project-1',
+    placement_year: 2026,
+    planned_start: '2026-01-01',
+    allocation: '100000',
+    tasks: [
+      {
+        id: 'task-1',
+        name: 'Préparer',
+        allocation: '100000',
+        planned_start: '2026-01-01',
+        planned_end: '2026-02-01',
+        subtasks: [],
+      },
+    ],
+  }
+  const view = (executionReady) => (
+    <QueryClientProvider client={client}>
+      <RestClientProvider client={api}>
+        <ActivityWorkflowDialog
+          action="request_transfer"
+          item={item}
+          user={{ id: 'agent-1', role: 'AGENT_SAISIE' }}
+          executionReady={executionReady}
+          executionError={!executionReady}
+          execution={
+            executionReady
+              ? {
+                  tasks: [
+                    {
+                      id: 'task-1',
+                      execution_started_at: '2026-01-01',
+                      execution_completed: true,
+                    },
+                  ],
+                }
+              : undefined
+          }
+          onClose={vi.fn()}
+          onSubmit={vi.fn()}
+        />
+      </RestClientProvider>
+    </QueryClientProvider>
+  )
+  const rendered = rtlRender(view(false))
+  expect(screen.getByRole('alert')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: /Préparer : début/ }),
+  ).not.toBeInTheDocument()
+  rendered.rerender(view(true))
+  expect(
+    await screen.findByRole('button', { name: /Préparer : début/ }),
+  ).toBeDisabled()
+  expect(screen.getByRole('button', { name: /Préparer : fin/ })).toBeDisabled()
+  rendered.unmount()
+  client.clear()
 })

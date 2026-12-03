@@ -9,6 +9,11 @@ export function useActivityWorkflowActions({
   blocked,
   programmingIncomplete,
   executionContext,
+  execution,
+  executionReady = true,
+  executionLoading = false,
+  executionError = false,
+  onRetryExecution = () => {},
   onSubmit,
 }) {
   const [action, setAction] = useState('')
@@ -74,7 +79,10 @@ export function useActivityWorkflowActions({
               type="button"
               key={candidate}
               variant="outline"
-              disabled={blocked}
+              disabled={
+                blocked ||
+                (candidate === 'request_transfer' && executionLoading)
+              }
               onClick={(event) => open(event, candidate)}
             >
               {label}
@@ -100,6 +108,10 @@ export function useActivityWorkflowActions({
         item={item}
         user={user}
         blocked={blocked}
+        execution={execution}
+        executionReady={executionReady}
+        executionError={executionError}
+        onRetryExecution={onRetryExecution}
         opener={opener}
         onClose={() => setAction('')}
         onSubmit={onSubmit}

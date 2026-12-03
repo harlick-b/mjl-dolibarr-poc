@@ -4,12 +4,15 @@ import { EmptyTable } from '@/components/shared/EmptyContent'
 import { LoadingPlaceholder } from '@/components/shared/PageLoading'
 import { Panel } from '@/components/shared/layout'
 import { RetryableError } from '@/components/shared/RetryableError'
+import { AgentSearchPanel } from '@/components/shared/AgentSearchPanel'
+import { Pagination } from '@/components/shared/Pagination'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Urls } from '@/data/Urls'
 import { cursorFrom } from '@/helpers/pagination'
+import { useAssignmentAgents } from '@/hooks/useAssignmentAgents'
 import useGetUser from '@/hooks/useGetUser'
 import useAPI from '@/hooks/useAPI'
 import { strings } from '@/locales/fr/PlanningView'
@@ -17,6 +20,7 @@ import { strings as common } from '@/locales/fr/common'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
+import { LoaderCircle, X } from 'lucide-react'
 import { Pager } from './Pager'
 
 const ProjectClosureAction = ({ project, onCloseProject, focusFallback }) => {
@@ -91,6 +95,134 @@ const ProjectClosureAction = ({ project, onCloseProject, focusFallback }) => {
     </>
   )
 }
+
+const SupervisorAssignmentField = ({
+  userId,
+  selectedIds,
+  setSelectedIds,
+  onDenied,
+  people = [],
+}) => {
+  const [query, setQuery] = useState('')
+  const [cursor, setCursor] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [selectedPeople, setSelectedPeople] = useState([])
+  const choices = useAssignmentAgents({
+    userId,
+    q: query,
+    cursor,
+    role: 'AGENT_VERIFICATEUR',
+    enabled: expanded,
+    onUnauthorized: onDenied,
+  })
+  const rows = choices.data || []
+  const known = new Map(
+    [...people, ...selectedPeople].map((row) => [row.id, row]),
+  )
+  const label = (id) => known.get(id)?.full_name || known.get(id)?.email || id
+  return (
+    <section className="grid gap-2">
+      <h3 className="text-sm font-semibold">{strings.projectSupervisors}</h3>
+      <ul
+        className="grid gap-1 p-0 list-none"
+        aria-label={strings.projectSupervisors}
+      >
+        {selectedIds.map((id) => (
+          <li key={id} className="flex items-center justify-between gap-2">
+            <span className="truncate">{label(id)}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setSelectedIds(selectedIds.filter((value) => value !== id))
+              }
+              aria-label={`${strings.remove} ${label(id)}`}
+            >
+              <X size={14} aria-hidden="true" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full justify-between font-normal"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {strings.searchSupervisor}
+      </Button>
+      {expanded && (
+        <AgentSearchPanel
+          title={strings.projectSupervisors}
+          searchLabel={strings.searchSupervisor}
+          value={query}
+          onChange={(value) => {
+            setQuery(value)
+            setCursor('')
+          }}
+          onClose={() => setExpanded(false)}
+          listProps={{ 'aria-label': strings.projectSupervisors }}
+          footer={
+            <>
+              {choices.isPending && (
+                <div role="status" aria-busy="true" className="p-3">
+                  <LoaderCircle
+                    className="size-5 animate-spin"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
+              {choices.isError && (
+                <RetryableError onRetry={() => void choices.refetch()}>
+                  {strings.unavailablePlanning}
+                </RetryableError>
+              )}
+              <Pagination
+                label="Pagination"
+                canPrevious={Boolean(choices.data?.previous)}
+                canNext={Boolean(choices.data?.next)}
+                onPrevious={() =>
+                  setCursor(
+                    cursorFrom(choices.data.previous, '/assignment-agents/'),
+                  )
+                }
+                onNext={() =>
+                  setCursor(
+                    cursorFrom(choices.data.next, '/assignment-agents/'),
+                  )
+                }
+              />
+            </>
+          }
+        >
+          {rows
+            .filter((row) => !selectedIds.includes(row.id))
+            .map((row) => (
+              <Button
+                type="button"
+                key={row.id}
+                variant="ghost"
+                role="option"
+                className="h-auto w-full justify-start px-2 py-2 text-left font-normal"
+                onClick={() => {
+                  setSelectedPeople((current) => [
+                    ...current.filter((person) => person.id !== row.id),
+                    row,
+                  ])
+                  setSelectedIds([...selectedIds, row.id])
+                }}
+              >
+                {row.full_name || row.email}
+              </Button>
+            ))}
+        </AgentSearchPanel>
+      )}
+    </section>
+  )
+}
+
 const ProjectEditAction = ({
   project,
   partners,
@@ -98,12 +230,20 @@ const ProjectEditAction = ({
   onPartnerPage,
   onEdit,
   focusFallback,
+  reviewerChoices,
+  userId,
+  onDenied,
 }) => {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const opener = useRef(null)
   const openRef = useRef(false)
   const expectedVersion = useRef(null)
+  const [reviewerVersion, setReviewerVersion] = useState(null)
+  const [supervisorIds, setSupervisorIds] = useState([])
+  const [recipientId, setRecipientId] = useState('')
+  const [validatorId, setValidatorId] = useState('')
+  const [initialValidatorId, setInitialValidatorId] = useState('')
   const close = () => {
     setOpen(false)
     setError('')
@@ -128,6 +268,16 @@ const ProjectEditAction = ({
         size="sm"
         onClick={() => {
           expectedVersion.current = project.version
+          setReviewerVersion(reviewerChoices?.reviewer_version ?? null)
+          setInitialValidatorId(reviewerChoices?.validator_recipient_id || '')
+          setValidatorId(reviewerChoices?.validator_recipient_id || '')
+          setSupervisorIds(
+            project.supervisor_ids ||
+              (project.supervisor_id ? [project.supervisor_id] : []),
+          )
+          setRecipientId(
+            project.supervisor_recipient_id || project.supervisor_id || '',
+          )
           setError('')
           setOpen(true)
         }}
@@ -148,6 +298,13 @@ const ProjectEditAction = ({
                   project,
                   new FormData(event.currentTarget).get('name'),
                   expectedVersion.current,
+                  null,
+                  validatorId === initialValidatorId
+                    ? undefined
+                    : validatorId || null,
+                  reviewerVersion,
+                  supervisorIds,
+                  recipientId || null,
                 )
                 close()
               } catch (problem) {
@@ -165,6 +322,77 @@ const ProjectEditAction = ({
                 defaultValue={project.name}
               />
             </label>
+            {reviewerChoices && reviewerVersion !== null && (
+              <>
+                <SupervisorAssignmentField
+                  userId={userId}
+                  selectedIds={supervisorIds}
+                  setSelectedIds={setSupervisorIds}
+                  onDenied={onDenied}
+                  people={reviewerChoices.supervisors}
+                />
+                {supervisorIds.some(
+                  (id) =>
+                    !reviewerChoices.supervisors.some(
+                      (option) => option.id === id && option.eligible !== false,
+                    ),
+                ) && (
+                  <span role="status" className="text-sm text-warning">
+                    {strings.reviewerUnavailable}
+                  </span>
+                )}
+                <label>
+                  {strings.supervisorEmailRecipient}
+                  <Select
+                    value={recipientId}
+                    onChange={(event) => setRecipientId(event.target.value)}
+                  >
+                    <option value="">Aucun</option>
+                    {recipientId && !supervisorIds.includes(recipientId) && (
+                      <option value={recipientId}>
+                        {strings.removedRecipient}
+                      </option>
+                    )}
+                    {supervisorIds.map((id) => (
+                      <option value={id} key={id}>
+                        {reviewerChoices.supervisors.find(
+                          (option) => option.id === id,
+                        )?.full_name || id}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label>
+                  {strings.sharedValidatorRecipient}
+                  <Select
+                    value={validatorId}
+                    onChange={(event) => setValidatorId(event.target.value)}
+                  >
+                    <option value="">{strings.noReviewer}</option>
+                    {reviewerChoices.validators.map((person) => (
+                      <option
+                        key={person.id}
+                        value={person.id}
+                        disabled={
+                          person.eligible === false &&
+                          person.id !== initialValidatorId
+                        }
+                      >
+                        {person.full_name || person.id}
+                      </option>
+                    ))}
+                    {validatorId &&
+                      !reviewerChoices.validators.some(
+                        (person) => person.id === validatorId,
+                      ) && (
+                        <option value={validatorId}>
+                          {strings.reviewerUnavailable}
+                        </option>
+                      )}
+                  </Select>
+                </label>
+              </>
+            )}
             <label>
               {strings.partner} *
               <Select
@@ -201,8 +429,15 @@ export function Projects({
   onEdit,
   onClose,
   onProjectPage,
+  reviewerChoices,
+  reviewerLoading,
+  reviewerError,
+  onRetryReviewers,
+  onDenied,
 }) {
   const [creating, setCreating] = useState(false)
+  const [createSupervisorIds, setCreateSupervisorIds] = useState([])
+  const [createRecipientId, setCreateRecipientId] = useState('')
   const focusFallback = useRef(null)
   const { api } = useAPI()
   const session = useGetUser()
@@ -238,7 +473,11 @@ export function Projects({
             ref={opener}
             type="button"
             disabled={!partners.length}
-            onClick={() => setCreating(true)}
+            onClick={() => {
+              setCreateSupervisorIds([])
+              setCreateRecipientId('')
+              setCreating(true)
+            }}
           >
             {strings.createProject}
           </Button>
@@ -249,17 +488,49 @@ export function Projects({
           {strings.unavailablePlanning}
         </RetryableError>
       )}
+      {canCreate && reviewerError && (
+        <RetryableError onRetry={onRetryReviewers}>
+          {strings.unavailablePlanning}
+        </RetryableError>
+      )}
+      {canCreate && reviewerLoading && (
+        <p role="status" aria-busy="true">
+          {common.loading}
+        </p>
+      )}
+      {canCreate &&
+        reviewerChoices &&
+        !reviewerChoices.validators.some(
+          (person) =>
+            person.id === reviewerChoices.validator_recipient_id &&
+            person.eligible !== false,
+        ) && (
+          <p
+            role="status"
+            className="border-l-4 border-l-warning bg-white p-3 text-sm"
+          >
+            {strings.validatorRecipientMissing}
+          </p>
+        )}
       {canCreate && (
         <Modal
           open={creating}
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreateSupervisorIds([])
+            setCreateRecipientId('')
+            setCreating(false)
+          }}
           label={strings.createProject}
           opener={opener}
         >
           <BusinessForm
             key={String(creating)}
             onSubmit={async (event) => {
-              await onSubmit(event)
+              await onSubmit(
+                event,
+                createSupervisorIds,
+                createRecipientId || null,
+              )
               setCreating(false)
             }}
           >
@@ -272,6 +543,35 @@ export function Projects({
               {strings.name} *
               <input name="name" required maxLength="200" />
             </label>
+            {reviewerChoices && (
+              <>
+                <SupervisorAssignmentField
+                  userId={session.data.user.id}
+                  selectedIds={createSupervisorIds}
+                  setSelectedIds={setCreateSupervisorIds}
+                  onDenied={onDenied}
+                  people={reviewerChoices.supervisors}
+                />
+                <label>
+                  {strings.supervisorEmailRecipient}
+                  <Select
+                    value={createRecipientId}
+                    onChange={(event) =>
+                      setCreateRecipientId(event.target.value)
+                    }
+                  >
+                    <option value="">Aucun</option>
+                    {createSupervisorIds.map((id) => (
+                      <option value={id} key={id}>
+                        {reviewerChoices.supervisors.find(
+                          (option) => option.id === id,
+                        )?.full_name || id}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </>
+            )}
             <label>
               {strings.partner} *
               <Select name="partner_id" required disabled={!partnerResult}>
@@ -297,7 +597,11 @@ export function Projects({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setCreating(false)}
+                onClick={() => {
+                  setCreateSupervisorIds([])
+                  setCreateRecipientId('')
+                  setCreating(false)
+                }}
               >
                 {strings.cancel}
               </Button>
@@ -341,6 +645,20 @@ export function Projects({
                     <span className="text-xs text-muted-foreground">
                       {row.reference}
                     </span>
+                    {reviewerChoices &&
+                      (!row.supervisor_recipient_id ||
+                        !reviewerChoices.supervisors.some(
+                          (option) =>
+                            option.id === row.supervisor_recipient_id &&
+                            option.eligible !== false,
+                        )) && (
+                        <span
+                          role="status"
+                          className="block text-xs text-warning"
+                        >
+                          {strings.reviewerUnavailable}
+                        </span>
+                      )}
                   </td>
                   <td className="p-4">{row.partner_name || '—'}</td>
                   <td className="p-4">
@@ -367,6 +685,9 @@ export function Projects({
                             setPartnerCursor(cursorFrom(link, '/partners/'))
                           }
                           onEdit={onEdit}
+                          reviewerChoices={reviewerChoices}
+                          userId={session.data.user.id}
+                          onDenied={onDenied}
                           focusFallback={focusFallback}
                         />
                       )}
