@@ -212,15 +212,6 @@ def activity_rows(
         .order_by(User.full_name, User.email)
     ):
         names.setdefault(activity_id, []).append(name or email)
-    revisions = dict(
-        db.execute(
-            select(ActivityRevision.id, ActivityRevision.revision_number).where(
-                ActivityRevision.id.in_(
-                    [row.current_revision_id for row in rows if row.current_revision_id]
-                )
-            )
-        ).all()
-    )
     approved_values = {
         revision_id: (planned_start, planned_end, allocation)
         for revision_id, planned_start, planned_end, allocation in db.execute(
@@ -284,7 +275,6 @@ def activity_rows(
             "state": row.state,
             "operation_count": operations.get(row.id, 0),
             "agents": names.get(row.id, []),
-            "revision_number": revisions.get(row.current_revision_id or ""),
             "review_action": activity_review_action(
                 role=actor_role,
                 state=row.state,

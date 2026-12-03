@@ -14,7 +14,6 @@ class PTAActivityRead(BaseModel):
     state: str
     operation_count: int
     agents: list[str]
-    revision_number: int | None
     id: str
     reference: str
     name: str
