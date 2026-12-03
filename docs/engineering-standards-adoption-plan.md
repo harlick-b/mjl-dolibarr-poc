@@ -4664,3 +4664,12 @@ review eligibility, approved-period display or navigation. Ruff, the PTA
 activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
 assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
+
+The Partner Portal activity list projection also no longer exposes
+`approved_revision`. The portal list only displays the approved activity's
+identity, period, amount and state; revision metadata remains in detail and
+document/report responses where it is used. The approved-snapshot selection and
+partner isolation query are unchanged. Ruff, the Partner Portal UI tests (17
+passed), the focused OpenAPI test (1 passed) and `git diff --check` passed;
+PostgreSQL workflow verification was not run because `TEST_DATABASE_URL` is not
+configured. Independent review found no remaining blocking issue.
