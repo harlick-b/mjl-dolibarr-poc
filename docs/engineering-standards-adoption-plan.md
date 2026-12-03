@@ -281,6 +281,20 @@ the independent reviewer also ran 12 focused frontend tests, validated list and
 detail projections for all three roles, and found no blocking issue. Browser
 journeys were not run. `git diff --check` passed.
 
+### Project list response structure follow-up — 2026-12-03
+
+The Project list now has a dedicated `ProjectListRead` contract. The list still
+returns the fields needed for navigation, permissions, reviewer assignment and
+optimistic edits, but no longer exposes `partner_id`; the server resolves the
+partner name and the edit dialog displays that read-only value. Project detail,
+create and update responses retain `partner_id` for their existing contracts.
+
+Evidence: backend Ruff passed; the focused Project component test passed; the
+independent reviewer reran that test and found no blocking issue. Prettier and
+`git diff --check` passed. The PostgreSQL project workflow and browser checks
+were not run because `TEST_DATABASE_URL` is unset and no browser run was needed
+for this read-only presentation adjustment.
+
 ## Authoritative remaining slice order — 2026-11-30
 
 Implement the remaining adoption work in the order below. Each row is one
