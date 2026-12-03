@@ -14,7 +14,6 @@ def partner_activity_item(activity: Activity, revision: Any) -> dict[str, object
         "planned_end": revision.planned_end,
         "allocation": revision.allocation,
         "state": "closed" if activity.state == "closed" else "approved",
-        "approved_revision": revision.revision_number,
     }
 
 
@@ -28,7 +27,6 @@ class PartnerActivityRead(BaseModel):
     planned_end: str
     allocation: str
     state: Literal["approved", "closed"]
-    approved_revision: int
 
 
 class PartnerActivityList(BaseModel):

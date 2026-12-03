@@ -228,7 +228,6 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             "planned_end": activity["planned_end"],
             "allocation": activity["allocation"],
             "state": "approved",
-            "approved_revision": 1,
         }
         assert activities.json()["count"] == 2
         assert candidate["name"] != row["name"]

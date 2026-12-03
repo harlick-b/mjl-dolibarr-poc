@@ -53,7 +53,6 @@ def list_partner_activities(
             for row in db.execute(
                 select(
                     ActivityRevision.id,
-                    ActivityRevision.revision_number,
                     ActivityRevision.snapshot["name"].as_string().label("name"),
                     ActivityRevision.snapshot["planned_start"]
                     .as_string()
