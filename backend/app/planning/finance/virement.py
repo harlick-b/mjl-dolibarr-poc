@@ -12,6 +12,7 @@ from app.planning.core.models import (
     DisbursementRequest,
     Project,
     ReversementDeclaration,
+    ReversementRequest,
     VirementConfirmation,
     VirementDecision,
     VirementRequest,
@@ -20,10 +21,13 @@ from app.planning.core.service import (
     CONTEXT,
     can_manage_reversement,
     get_activity,
+    has_approved_transfer_history,
     is_assigned_agent,
 )
 from app.planning.finance import actor_display_names
-from app.planning.finance.disbursement import verified_financial_basis
+from app.planning.finance.disbursement import (
+    verified_financial_basis,
+)
 from app.planning.finance.request_attachments import attachment_output
 from app.planning.operations.execution import pause_reason
 
@@ -77,7 +81,9 @@ def settlement_ready_for_reversement(
         DisbursementRequest.activity_id == item.id,
         DisbursementRequest.state == "approved",
     )
-    if item.effective_spending_amount is None:
+    if item.effective_spending_amount is None and not has_approved_transfer_history(
+        db, item
+    ):
         source_statement = source_statement.where(
             DisbursementRequest.approved_revision_id == item.approved_revision_id
         )
@@ -213,6 +219,7 @@ def verified_source(
         (
             source.approved_revision_id != item.approved_revision_id
             and item.effective_spending_amount is None
+            and not has_approved_transfer_history(db, item)
         )
         or (source.amount > total and item.effective_spending_amount is None)
         or source.snapshot.get("allocation") != str(item.allocation)
@@ -340,6 +347,15 @@ def outputs(
         )
         .limit(1)
     )
+    reversement_request = db.scalar(
+        select(ReversementRequest)
+        .where(
+            ReversementRequest.activity_id == activity_id,
+            ReversementRequest.state.not_in(("returned", "cancelled")),
+        )
+        .order_by(ReversementRequest.submitted_at.desc())
+        .limit(1)
+    )
     item = get_activity(db, activity_id)
     project = db.get(Project, item.request_project_id)
     settlement_allowed = (
@@ -399,9 +415,18 @@ def outputs(
                 if settlement_ready is None:
                     settlement_ready = settlement_ready_for_reversement(db, item)
                 if settlement_ready:
-                    reversement_actions.append("correct" if reversement else "declare")
+                    if reversement:
+                        reversement_actions.append("correct")
+                    elif (
+                        reversement_request
+                        and reversement_request.state == "approved"
+                    ):
+                        reversement_actions.append("declare")
             reversement_output = {
                 "required_amount": str(required),
+                "request_state": (
+                    reversement_request.state if reversement_request else None
+                ),
                 "declared_amount": str(reversement.amount) if reversement else "0",
                 "status": (
                     "not_required"

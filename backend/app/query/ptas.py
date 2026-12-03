@@ -24,6 +24,7 @@ from app.planning.core.presentation import (
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
+    activity_in_pta,
     cutoff_value,
     fingerprint,
     locked_read,
@@ -251,7 +252,7 @@ def list_pta_activity_agents(
             select(listed_assignment.id)
             .join(Activity, Activity.id == listed_assignment.activity_id)
             .where(
-                Activity.pta_id == pta.id,
+                activity_in_pta(pta),
                 visible_activity_condition(actor.id),
                 listed_assignment.agent_id == User.id,
                 listed_assignment.ended_at.is_(None),

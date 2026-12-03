@@ -16,6 +16,8 @@ from app.planning.core.models import (
     FinancialWorkflowNotification,
     FundingDecision,
     FundingRequest,
+    ReversementDecision,
+    ReversementRequest,
     VirementDecision,
     VirementRequest,
     ZeroSpendingDecision,
@@ -28,7 +30,11 @@ from app.planning.notifications.notification_delivery import (
 )
 
 FinancialRequest = (
-    FundingRequest | DisbursementRequest | VirementRequest | ZeroSpendingDeclaration
+    FundingRequest
+    | DisbursementRequest
+    | VirementRequest
+    | ZeroSpendingDeclaration
+    | ReversementRequest
 )
 
 REQUEST_LABELS = {
@@ -36,6 +42,7 @@ REQUEST_LABELS = {
     "disbursement": "Demande d’autorisation de décaissement",
     "virement": "Demande de virement",
     "zero_spending": "Déclaration sans dépense",
+    "reversement": "Demande de reversement",
 }
 
 REQUEST_MODELS: dict[str, type[FinancialRequest]] = {
@@ -43,6 +50,7 @@ REQUEST_MODELS: dict[str, type[FinancialRequest]] = {
     "disbursement": DisbursementRequest,
     "virement": VirementRequest,
     "zero_spending": ZeroSpendingDeclaration,
+    "reversement": ReversementRequest,
 }
 
 DECISION_MODELS: dict[str, Any] = {
@@ -50,6 +58,7 @@ DECISION_MODELS: dict[str, Any] = {
     "disbursement": DisbursementDecision,
     "virement": VirementDecision,
     "zero_spending": ZeroSpendingDecision,
+    "reversement": ReversementDecision,
 }
 
 
@@ -145,19 +154,42 @@ def record_agent_notifications(
     kind: str,
     reason: str | None = None,
 ) -> list[str]:
-    recipient_ids = list(
-        db.scalars(
-            select(ActivityAssignment.agent_id)
-            .join(User, User.id == ActivityAssignment.agent_id)
-            .where(
-                ActivityAssignment.activity_id == activity.id,
-                ActivityAssignment.ended_at.is_(None),
-                User.role == "AGENT_SAISIE",
-                User.state == "active",
-            )
-            .order_by(ActivityAssignment.agent_id)
+    if request_kind == "reversement" and isinstance(request, ReversementRequest):
+        # Closure ends assignments; use the responsibility set that existed at
+        # closure, otherwise use the current assignment set. This keeps every
+        # still-active responsible Agent informed, including after reassignment.
+        assignment_end = (
+            ActivityAssignment.ended_at == activity.closed_at
+            if activity.state == "closed" and activity.closed_at is not None
+            else ActivityAssignment.ended_at.is_(None)
         )
-    )
+        recipient_ids = list(
+            db.scalars(
+                select(ActivityAssignment.agent_id)
+                .join(User, User.id == ActivityAssignment.agent_id)
+                .where(
+                    ActivityAssignment.activity_id == activity.id,
+                    assignment_end,
+                    User.role == "AGENT_SAISIE",
+                    User.state == "active",
+                )
+                .order_by(ActivityAssignment.agent_id)
+            )
+        )
+    else:
+        recipient_ids = list(
+            db.scalars(
+                select(ActivityAssignment.agent_id)
+                .join(User, User.id == ActivityAssignment.agent_id)
+                .where(
+                    ActivityAssignment.activity_id == activity.id,
+                    ActivityAssignment.ended_at.is_(None),
+                    User.role == "AGENT_SAISIE",
+                    User.state == "active",
+                )
+                .order_by(ActivityAssignment.agent_id)
+            )
+        )
     return _record(
         db,
         auth,
@@ -197,7 +229,7 @@ def _request_amount(db: Session, source: FinancialRequest) -> int | None:
         return source.amount
     if isinstance(source, ZeroSpendingDeclaration):
         return 0
-    if isinstance(source, VirementRequest):
+    if isinstance(source, (VirementRequest, ReversementRequest)):
         return source.amount
     return None
 

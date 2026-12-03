@@ -78,13 +78,18 @@ def create_app(
             request_id.get(),
         )
 
-    def failure(request: Request, status: int, code: str) -> JSONResponse:
+    def failure(
+        request: Request, status: int, code: str, message: str | None = None
+    ) -> JSONResponse:
         response = JSONResponse(
             {
                 "code": code,
-                "message": "Service indisponible."
-                if status == 503
-                else "Vérification refusée. Vérifiez votre demande et réessayez.",
+                "message": message
+                or (
+                    "Service indisponible."
+                    if status == 503
+                    else "Vérification refusée. Vérifiez votre demande et réessayez."
+                ),
             },
             status_code=status,
         )
@@ -197,7 +202,7 @@ def create_app(
             except SQLAlchemyError as database_error:
                 log_database_failure(database_error)
                 return failure(request, 503, "service_unavailable")
-        return failure(request, error.status, error.code)
+        return failure(request, error.status, error.code, error.message)
 
     @app.exception_handler(RequestValidationError)
     def invalid_input(request: Request, error: RequestValidationError) -> JSONResponse:

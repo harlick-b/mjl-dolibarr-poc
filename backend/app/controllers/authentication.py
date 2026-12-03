@@ -19,9 +19,10 @@ logger = logging.getLogger(__name__)
 
 
 class AuthError(Exception):
-    def __init__(self, status: int, code: str):
+    def __init__(self, status: int, code: str, message: str | None = None):
         self.status = status
         self.code = code
+        self.message = message
         super().__init__(code)
 
 
@@ -126,6 +127,7 @@ class AuthService:
                 "pta_partner",
                 "pta_operation_type",
                 "pta_project",
+                "pta_project_supervisor",
                 "pta_annual",
                 "pta_activity",
                 "pta_operation",
@@ -142,6 +144,8 @@ class AuthService:
                 "pta_virement_decision",
                 "pta_virement_confirmation",
                 "pta_reversement_declaration",
+                "pta_reversement_request",
+                "pta_reversement_decision",
                 "pta_activity_reminder",
                 "pta_activity_assignment_notification",
                 "pta_activity_workflow_notification",
@@ -158,7 +162,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0054_expense_integrity"]:
+        if revisions != ["0058_reversement_requests"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -225,6 +229,12 @@ class AuthService:
             "reversement_declaration_revision_positive",
             "reversement_declaration_amount_positive",
             "reversement_declaration_correction_reason",
+            "reversement_request_immutable",
+            "reversement_decision_immutable",
+            "reversement_request_state_consistent",
+            "reversement_decision_state_consistent",
+            "reversement_reviewer_eligible",
+            "reversement_approval_link_valid",
             "zero_spending_state_allowed",
             "zero_spending_reason_required",
             "zero_spending_snapshot_bounded",
@@ -318,6 +328,10 @@ class AuthService:
                      'pta_validate_virement_state',
                      'pta_preserve_virement_confirmation',
                      'pta_preserve_reversement_declaration',
+                     'pta_preserve_reversement_request',
+                     'pta_validate_reversement_state',
+                     'pta_validate_reversement_reviewer',
+                     'pta_validate_reversement_approval_link',
                      'pta_validate_activity_closure',
                      'pta_reject_closed_financial_change',
                      'pta_preserve_activity_document')
@@ -333,7 +347,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "0c3f09e4cb112badd24879d13afbed4a9d016bdc70defc29540197bbadac8036"
+            "e0ca4599f0fe00544f303c44c151ed2407d836a82cde6879bb97d9ef68fcf782"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -582,6 +596,49 @@ class AuthService:
             )
             if len(encoded.encode()) > 65536:
                 raise ValueError("Business audit exceeds its bounded contract")
+            db.add(
+                Audit(
+                    business=business,
+                    occurred_at=self.now(db),
+                    action=action,
+                    actor=actor,
+                    target=target,
+                    outcome="ok",
+                    request_id=request_id.get() or str(uuid4()),
+                )
+            )
+            db.flush()
+            return
+        if action in {
+            "reversement.submit",
+            "reversement.prevalidated",
+            "reversement.approved",
+            "reversement.returned",
+            "reversement.cancel",
+        }:
+            required = {
+                "context_id",
+                "activity_id",
+                "request_id",
+                "amount",
+                "before_state",
+                "after_state",
+                "reason",
+            }
+            if (
+                set(business) != required
+                or business.get("context_id") != "MJL"
+                or business.get("request_id") != target
+                or not all(
+                    isinstance(business.get(key), str)
+                    for key in ("activity_id", "request_id", "amount", "after_state")
+                )
+                or business.get("before_state") is not None
+                and not isinstance(business.get("before_state"), str)
+            ):
+                raise ValueError("Invalid reversement request audit facts")
+            if action == "reversement.cancel" and not business.get("reason"):
+                raise ValueError("Invalid reversement cancellation audit facts")
             db.add(
                 Audit(
                     business=business,
@@ -1070,6 +1127,80 @@ class AuthService:
             )
             db.flush()
             return
+        if action == "project.reviewer_settings.update":
+            required = {
+                "context_id",
+                "project_id",
+                "supervisor_id",
+                "validator_recipient_id",
+                "previous_validator_recipient_id",
+            }
+            if (
+                set(business) != required
+                or business.get("context_id") != "MJL"
+                or business.get("project_id") != target
+                or any(
+                    value is not None and not isinstance(value, str)
+                    for value in (
+                        business.get("supervisor_id"),
+                        business.get("validator_recipient_id"),
+                        business.get("previous_validator_recipient_id"),
+                    )
+                )
+            ):
+                raise ValueError("Invalid business audit facts")
+            db.add(
+                Audit(
+                    business=business,
+                    occurred_at=self.now(db),
+                    action=action,
+                    actor=actor,
+                    target=target,
+                    outcome="ok",
+                    request_id=request_id.get() or str(uuid4()),
+                )
+            )
+            db.flush()
+            return
+        if action == "project.supervisors.update":
+            required = {
+                "context_id",
+                "project_id",
+                "added_supervisor_ids",
+                "removed_supervisor_ids",
+                "supervisor_recipient_id",
+                "previous_supervisor_recipient_id",
+            }
+            if (
+                set(business) != required
+                or business.get("context_id") != "MJL"
+                or business.get("project_id") != target
+                or not isinstance(business.get("added_supervisor_ids"), list)
+                or not isinstance(business.get("removed_supervisor_ids"), list)
+                or any(
+                    not isinstance(value, str)
+                    for value in business["added_supervisor_ids"]
+                    + business["removed_supervisor_ids"]
+                )
+                or (
+                    business.get("supervisor_recipient_id") is not None
+                    and not isinstance(business.get("supervisor_recipient_id"), str)
+                )
+            ):
+                raise ValueError("Invalid business audit facts")
+            db.add(
+                Audit(
+                    business=business,
+                    occurred_at=self.now(db),
+                    action=action,
+                    actor=actor,
+                    target=target,
+                    outcome="ok",
+                    request_id=request_id.get() or str(uuid4()),
+                )
+            )
+            db.flush()
+            return
         shapes = {
             "partner.create": "partner",
             "partner.update": "partner",
@@ -1263,6 +1394,7 @@ class AuthService:
                     "withdrawal",
                     "transfer",
                     "placement_year",
+                    "is_multi_year",
                     "execution_paused",
                     "correction",
                     "tasks",
@@ -1451,6 +1583,7 @@ class AuthService:
                     isinstance(identifier, str) for identifier in value["agent_ids"]
                 )
                 and isinstance(value.get("execution_paused"), bool)
+                and isinstance(value.get("is_multi_year"), bool)
                 and (
                     value.get("closure") is None
                     or (

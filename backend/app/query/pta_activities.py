@@ -17,6 +17,8 @@ from app.planning.core.presentation import activity_rows
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
+    activity_in_pta,
+    approved_activity_dates,
     fingerprint,
     locked_read,
     page_rows,
@@ -62,7 +64,7 @@ def list_pta_activities(
         scope = fingerprint({"pta": pta.id, **filters})
         cursor = Cursor(auth, "pta-activities", scope, limit)
         marker, direction = cursor.decode(token)
-        base = [Activity.pta_id == pta.id, visible_activity_condition(actor.id)]
+        base = [activity_in_pta(pta), visible_activity_condition(actor.id)]
         if q:
             pattern = (
                 "%"
@@ -126,14 +128,14 @@ def list_pta_activities(
                 )
                 .exists()
             )
+        approved_start, approved_end = approved_activity_dates()
+        effective_start = func.coalesce(approved_start, Activity.planned_start)
+        effective_end = func.coalesce(approved_end, Activity.planned_end)
         if period_from:
-            base.append(Activity.planned_start.is_not(None))
-            base.append(
-                func.coalesce(Activity.planned_end, Activity.planned_start)
-                >= period_from
-            )
+            base.append(effective_start.is_not(None))
+            base.append(func.coalesce(effective_end, effective_start) >= period_from)
         if period_to:
-            base.append(Activity.planned_start <= period_to)
+            base.append(effective_start <= period_to)
         conditions = list(base)
         if marker:
             try:

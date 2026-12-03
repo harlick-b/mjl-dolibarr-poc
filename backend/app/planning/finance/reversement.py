@@ -12,6 +12,7 @@ def output(row: ReversementDeclaration) -> dict[str, Any]:
         "id": row.id,
         "activity_id": row.activity_id,
         "request_id": row.request_id,
+        "reversement_request_id": row.reversement_request_id,
         "confirmation_id": row.confirmation_id,
         "revision": row.revision,
         "returned_amount": str(row.amount),

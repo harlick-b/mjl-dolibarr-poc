@@ -9,6 +9,7 @@ from app.webapi.activity_edit import router as activity_edit_router
 from app.webapi.activity_execution import router as activity_execution_router
 from app.webapi.activity_fiche import router as activity_fiche_router
 from app.webapi.activity_funding import router as activity_funding_router
+from app.webapi.activity_reversement import router as activity_reversement_router
 from app.webapi.activity_history import router as activity_history_router
 from app.webapi.activity_planning import router as activity_planning_router
 from app.webapi.activity_review_decision import (
@@ -54,6 +55,7 @@ router.include_router(activity_edit_router)
 router.include_router(activity_execution_router)
 router.include_router(activity_fiche_router)
 router.include_router(activity_funding_router)
+router.include_router(activity_reversement_router)
 router.include_router(activity_virements_router)
 router.include_router(activity_history_router)
 router.include_router(activity_planning_router)

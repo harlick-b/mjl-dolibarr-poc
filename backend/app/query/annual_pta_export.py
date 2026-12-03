@@ -18,7 +18,7 @@ from app.planning.core.models import (
     ZeroSpendingDeclaration,
 )
 from app.planning.core.presentation import annual_metrics_data
-from app.planning.core.service import CONTEXT, cutoff_value
+from app.planning.core.service import CONTEXT, activity_in_pta, cutoff_value
 
 STATE_LABELS = {
     "amendment_draft": "Modification en préparation",
@@ -70,7 +70,7 @@ def current_rows(db: Session, pta: AnnualPTA) -> list[dict[str, Any]]:
             )
             .where(
                 Activity.context_id == CONTEXT,
-                Activity.pta_id == pta.id,
+                activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
             )

@@ -23,7 +23,14 @@ from app.planning.core.models import (
     VirementRequest,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import CONTEXT, Cursor, fingerprint, page_rows, principal
+from app.planning.core.service import (
+    CONTEXT,
+    Cursor,
+    activity_in_pta,
+    fingerprint,
+    page_rows,
+    principal,
+)
 from app.planning.operations.execution import (
     closed_reversement_statuses,
     execution_detail,
@@ -66,7 +73,7 @@ def list_pta_execution(
         cursor = Cursor(auth, "pta-execution", scope, limit)
         marker, direction = cursor.decode(token)
         conditions = [
-            Activity.pta_id == pta.id,
+            activity_in_pta(pta),
             Activity.approved_revision_id.is_not(None),
             Activity.state != "withdrawn",
         ]
@@ -355,7 +362,7 @@ def list_pta_execution_agents(
             select(ActivityAssignment.id)
             .join(Activity, Activity.id == ActivityAssignment.activity_id)
             .where(
-                Activity.pta_id == pta.id,
+            activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
                 ActivityAssignment.agent_id == User.id,

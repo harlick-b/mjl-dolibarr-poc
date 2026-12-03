@@ -34,6 +34,12 @@ from tests.planning.test_planning import (
 
 def approved_activity(clients):
     _partner, operation_type, project = references(clients)
+    next_pta = post(
+        clients["validator"],
+        f"/api/v1/projects/{project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     created = post(
         clients["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -347,6 +353,20 @@ def test_m04_editable_amendments_can_clear_dates_and_keep_audit_history(
     assert candidate["state"] == "amendment_draft"
     assert candidate["planned_start"] is None
     assert candidate["planned_end"] is None
+    assert candidate["is_multi_year"] is True
+
+    listed = planning["agent"].get(f"/api/v1/ptas/{approved['pta_id']}/activities/")
+    assert listed.status_code == 200, listed.text
+    row = next(row for row in listed.json()["data"] if row["id"] == approved["id"])
+    assert row["is_multi_year"] is True
+    assert row["approved_planned_start"] == approved["planned_start"]
+    assert row["approved_planned_end"] == approved["planned_end"]
+    assert row["approved_allocation"] == approved["allocation"]
+    filtered = planning["agent"].get(
+        f"/api/v1/ptas/{approved['pta_id']}/activities/?from=2027-11-01&to=2028-03-01"
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert approved["id"] in {item["id"] for item in filtered.json()["data"]}
 
     cancelled = cancel_amendment(
         planning, candidate, "Annuler le candidat au calendrier incomplet"

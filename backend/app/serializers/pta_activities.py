@@ -8,6 +8,10 @@ class PTAActivityRead(BaseModel):
 
     planned_start: str | None
     planned_end: str | None
+    approved_planned_start: str | None
+    approved_planned_end: str | None
+    approved_allocation: str | None
+    is_multi_year: bool
     state: str
     operation_count: int
     agents: list[str]

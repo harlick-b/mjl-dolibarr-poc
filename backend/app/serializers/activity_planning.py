@@ -138,13 +138,16 @@ class TransferTaskDates(TransferSubtaskDates):
 
 
 class TransferInput(AmendmentReasonInput):
-    planned_start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # Legacy clients supplied a shifted activity start. New clients select the
+    # destination PTA and keep the approved activity start date unchanged.
+    planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     tasks: list[TransferTaskDates] = Field(max_length=100)
+    target_pta_id: str | None = Field(default=None, max_length=36)
     transfer_id: str | None = Field(default=None, max_length=36)
     expected_revision_id: str | None = Field(default=None, max_length=36)
 
-    @field_validator("transfer_id", "expected_revision_id")
+    @field_validator("transfer_id", "expected_revision_id", "target_pta_id")
     @classmethod
     def optional_uuid(cls, value: str | None) -> str | None:
         return str(UUID(value)) if value is not None else None

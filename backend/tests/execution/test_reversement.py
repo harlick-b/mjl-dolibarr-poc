@@ -1,6 +1,8 @@
 # ruff: noqa: F401, F811
 import os
+from datetime import datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
@@ -52,6 +54,147 @@ def confirmed_virement(
 
 def reversement_path(activity, request):
     return f"{virement_collection(activity)}{request['id']}/reversement/"
+
+
+def test_approved_reversement_request_remains_usable_after_transfer(planning):
+    from tests.planning.test_transfers import approve_transfer
+
+    activity, _source, virement, confirmation, _ = confirmed_virement(planning)
+    request_path = f"/api/v1/activities/{activity['id']}/reversement-requests/"
+    submitted = post(
+        planning["agent"],
+        request_path,
+        {
+            "expected_version": confirmation["activity_version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+    review_path = f"{request_path}{submitted.json()['id']}/decisions/"
+    prevalidated = post(
+        planning["supervisor"],
+        review_path,
+        {
+            "expected_version": submitted.json()["activity_version"],
+            "decision": "prevalidate",
+        },
+    )
+    assert prevalidated.status_code == 201, prevalidated.text
+    approved_request = post(
+        planning["validator"],
+        review_path,
+        {
+            "expected_version": prevalidated.json()["activity_version"],
+            "decision": "approve",
+        },
+    )
+    assert approved_request.status_code == 201, approved_request.text
+    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
+    target_year = int(current["placement_year"]) + 1
+    pta_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
+    destination = planning["supervisor"].get(f"{pta_path}{target_year}/").json()["pta"]
+    if destination is None:
+        created = post(
+            planning["supervisor"],
+            pta_path,
+            {"year": target_year, "name": f"PTA {target_year}"},
+        )
+        assert created.status_code == 201, created.text
+        destination = created.json()
+    transfer = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/transfers/",
+        {
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "target_pta_id": destination["id"],
+            "reason": "Reporter la période sans changer les dépenses réalisées.",
+            "planned_start": current["planned_start"],
+            "planned_end": f"{target_year}-12-31",
+            "tasks": [
+                {
+                    "id": task["id"],
+                    "planned_start": task["planned_start"],
+                    "planned_end": task["planned_end"],
+                    "subtasks": [
+                        {
+                            "id": child["id"],
+                            "planned_start": child["planned_start"],
+                            "planned_end": child["planned_end"],
+                        }
+                        for child in task["subtasks"]
+                    ],
+                }
+                for task in current["tasks"]
+            ],
+        },
+    )
+    assert transfer.status_code == 201, transfer.text
+    moved = approve_transfer(planning, current, transfer.json())
+    closed = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/closure/",
+        {"expected_version": moved["version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    declared = post(
+        planning["agent"],
+        reversement_path(activity, virement),
+        {
+            "expected_version": closed.json()["version"],
+            "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+            .date()
+            .isoformat(),
+            "note": "Reversement après transfert",
+        },
+    )
+    assert declared.status_code == 201, declared.text
+    assert declared.json()["returned_amount"] == approved_request.json()["amount"]
+
+
+@pytest.mark.parametrize("prevalidate", [False, True])
+def test_request_cancellation_audits_actual_review_state(planning, prevalidate):
+    activity, _source, _request, confirmation, _path = confirmed_virement(planning)
+    path = f"/api/v1/activities/{activity['id']}/reversement-requests/"
+    submitted = post(
+        planning["agent"],
+        path,
+        {
+            "expected_version": confirmation["activity_version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+    request = submitted.json()
+    if prevalidate:
+        reviewed = post(
+            planning["supervisor"],
+            f"{path}{request['id']}/decisions/",
+            {
+                "expected_version": request["activity_version"],
+                "decision": "prevalidate",
+            },
+        )
+        assert reviewed.status_code == 201, reviewed.text
+        request = reviewed.json()
+    cancelled = post(
+        planning["agent"],
+        f"{path}{request['id']}/cancellation/",
+        {"expected_version": request["activity_version"], "reason": "Nouvelle demande"},
+    )
+    assert cancelled.status_code == 201, cancelled.text
+    assert cancelled.json()["state"] == "cancelled"
+    with Session(planning["auth"].engine) as db:
+        audit = db.scalar(
+            select(Audit).where(
+                Audit.action == "reversement.cancel", Audit.target == request["id"]
+            )
+        )
+        assert audit is not None
+        assert audit.business["before_state"] == (
+            "prevalidated" if prevalidate else "submitted"
+        )
+        assert audit.business["after_state"] == "cancelled"
 
 
 def test_agent_declares_exact_reversement_and_corrects_history(planning):

@@ -21,6 +21,7 @@ def list_assignment_agents(
     limit: int,
     token: str | None,
     q: str,
+    role: str = "AGENT_SAISIE",
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         principal(
@@ -33,11 +34,15 @@ def list_assignment_agents(
         cursor = Cursor(
             auth,
             "assignment-agents",
-            CONTEXT if not q else fingerprint({"context": CONTEXT, "q": q}),
+            CONTEXT
+            if not q and role == "AGENT_SAISIE"
+            else fingerprint({"context": CONTEXT, "q": q, "role": role}),
             limit,
         )
         marker, direction = cursor.decode(token)
-        filters = [User.role == "AGENT_SAISIE", User.state == "active"]
+        if role not in {"AGENT_SAISIE", "AGENT_VERIFICATEUR"}:
+            raise AuthError(422, "invalid_role_filter")
+        filters = [User.role == role, User.state == "active"]
         if q:
             filters.append(
                 func.lower(
@@ -70,7 +75,12 @@ def list_assignment_agents(
         def link(row: User, move: str) -> str:
             value = cursor.encode(row.id, move)
             query = urlencode(
-                {"limit": limit, "cursor": value, **({"q": q} if q else {})}
+                {
+                    "limit": limit,
+                    "cursor": value,
+                    **({"q": q} if q else {}),
+                    "role": role,
+                }
             )
             return f"{auth.policy.origin}/api/v1/assignment-agents/?{query}"
 

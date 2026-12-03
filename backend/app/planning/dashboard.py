@@ -26,7 +26,7 @@ from app.planning.core.models import (
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import allowed
+from app.planning.core.service import activity_in_pta, allowed
 from app.planning.operations.execution import (
     closed_reversement_statuses,
     reversement_status,
@@ -39,7 +39,7 @@ def dashboard_finance_data(
     activities = list(
         db.execute(
             select(Activity.id, Activity.approved_revision_id).where(
-                Activity.pta_id == pta.id,
+                activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
             )
@@ -140,7 +140,7 @@ def dashboard_attention_data(
     db: Session, pta: AnnualPTA, actor: User
 ) -> dict[str, Any]:
     activity_conditions = [
-        Activity.pta_id == pta.id,
+        activity_in_pta(pta),
         Activity.state != "withdrawn",
     ]
     if actor.role != "AGENT_SAISIE":

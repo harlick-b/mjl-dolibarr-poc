@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
@@ -35,5 +35,8 @@ def listing(
     auth: Auth,
     args: Annotated[tuple[int, str | None], Depends(list_args)],
     q: Annotated[str, Query(max_length=200)] = "",
+    role: Annotated[
+        Literal["AGENT_SAISIE", "AGENT_VERIFICATEUR"], Query()
+    ] = "AGENT_SAISIE",
 ) -> dict[str, object]:
-    return list_assignment_agents(auth, evidence(request, auth)[0], *args, q)
+    return list_assignment_agents(auth, evidence(request, auth)[0], *args, q, role)

@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyCookie
 
 from app.controllers.projects import create_project, update_project
+from app.controllers.reviewer_settings import reviewer_options, update_reviewer_settings
 from app.core.pagination import list_args
 from app.query.projects import list_projects, retrieve_project
 from app.serializers.authentication import ErrorResponse
@@ -14,6 +15,8 @@ from app.serializers.projects import (
     ProjectEdit,
     ProjectList,
     ProjectRead,
+    ReviewerOptions,
+    ReviewerSettings,
 )
 from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
@@ -58,6 +61,22 @@ def create(body: ProjectCreate, request: Request, auth: Auth) -> JSONResponse:
         f"{auth.policy.origin}/api/v1/projects/{payload['id']}/"
     )
     return response
+
+
+@router.get("/reviewer-options/", response_model=ReviewerOptions)
+def reviewer_options_route(request: Request, auth: Auth) -> dict[str, object]:
+    return reviewer_options(auth, evidence(request, auth))
+
+
+@router.put(
+    "/{identifier}/reviewer-settings/",
+    response_model=dict,
+    openapi_extra=MUTATION_HEADERS,
+)
+def reviewer_settings_route(
+    identifier: str, body: ReviewerSettings, request: Request, auth: Auth
+) -> dict[str, object]:
+    return update_reviewer_settings(auth, evidence(request, auth), identifier, body)
 
 
 @router.get("/{identifier}/", response_model=ProjectRead)

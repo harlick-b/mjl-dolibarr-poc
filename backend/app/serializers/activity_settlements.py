@@ -81,6 +81,7 @@ class ReversementRead(Input):
     id: str
     activity_id: str
     request_id: str
+    reversement_request_id: str | None
     confirmation_id: str
     revision: int
     returned_amount: str

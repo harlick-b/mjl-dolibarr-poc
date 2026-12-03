@@ -17,6 +17,7 @@ from app.planning.core.models import (
 )
 from app.planning.core.service import (
     CONTEXT,
+    has_approved_transfer_history,
     is_assigned_agent,
 )
 from app.planning.finance import actor_display_names
@@ -56,7 +57,9 @@ def approved_sources(
         DisbursementRequest.activity_id == item.id,
         DisbursementRequest.state == "approved",
     )
-    if item.effective_spending_amount is None:
+    if item.effective_spending_amount is None and not has_approved_transfer_history(
+        db, item
+    ):
         statement = statement.where(
             DisbursementRequest.approved_revision_id == item.approved_revision_id
         )

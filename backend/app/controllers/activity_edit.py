@@ -17,6 +17,7 @@ from app.planning.core.service import (
     activity_item,
     assert_types,
     get_activity,
+    has_approved_transfer_history,
     locked_mutation,
     principal,
     require_agent_assignment,
@@ -56,7 +57,12 @@ def edit_activity(
             "returned_validator",
         }:
             raise AuthError(409, "activity_not_editable")
-        plan, incoming = validate_draft(payload, pta.year)
+        transferred_activity = has_approved_transfer_history(db, item)
+        plan, incoming = validate_draft(
+            payload,
+            pta.year,
+            allow_cross_year_start=transferred_activity,
+        )
         assert_types(db, incoming)
         current = {
             row.id: row

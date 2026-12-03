@@ -1,8 +1,15 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
-from app.planning.core.models import Activity, AnnualPTA, Partner, Project
+from app.planning.core.models import (
+    Activity,
+    OwnershipContext,
+    Partner,
+    Project,
+    ProjectSupervisor,
+)
 from app.planning.core.service import (
     CONTEXT,
     clean,
@@ -17,6 +24,70 @@ from app.serializers.projects import (
     ProjectEdit,
     project_item,
 )
+
+
+def _project_supervisor_ids(db: Session, project_id: str) -> set[str]:
+    return set(
+        db.scalars(
+            select(ProjectSupervisor.supervisor_id).where(
+                ProjectSupervisor.context_id == CONTEXT,
+                ProjectSupervisor.project_id == project_id,
+            )
+        )
+    )
+
+
+def _eligible_supervisors(
+    db: Session, ids: set[str], existing: set[str]
+) -> dict[str, User]:
+    users = {user.id: user for user in db.scalars(select(User).where(User.id.in_(ids)))}
+    for user_id in ids:
+        user = users.get(user_id)
+        if user_id in existing:
+            continue
+        if not user or user.state != "active" or user.role != "AGENT_VERIFICATEUR":
+            raise AuthError(409, "reviewer_ineligible")
+    return users
+
+
+def _set_project_supervisors(
+    db: Session,
+    auth: AuthService,
+    actor_id: str,
+    project: Project,
+    supervisor_ids: set[str],
+    recipient_id: str | None,
+    now,
+) -> tuple[set[str], set[str]]:
+    existing = _project_supervisor_ids(db, project.id)
+    users = _eligible_supervisors(db, supervisor_ids, existing)
+    if recipient_id is not None and recipient_id not in supervisor_ids:
+        raise AuthError(409, "reviewer_recipient_not_assigned")
+    if recipient_id is not None and recipient_id != project.supervisor_id:
+        recipient = users.get(recipient_id) or db.get(User, recipient_id)
+        if (
+            not recipient
+            or recipient.state != "active"
+            or recipient.role != "AGENT_VERIFICATEUR"
+        ):
+            raise AuthError(409, "reviewer_ineligible")
+    added = supervisor_ids - existing
+    removed = existing - supervisor_ids
+    for supervisor_id in removed:
+        db.query(ProjectSupervisor).filter_by(
+            context_id=CONTEXT, project_id=project.id, supervisor_id=supervisor_id
+        ).delete(synchronize_session=False)
+    for supervisor_id in added:
+        db.add(
+            ProjectSupervisor(
+                context_id=CONTEXT,
+                project_id=project.id,
+                supervisor_id=supervisor_id,
+                assigned_at=now,
+            )
+        )
+    project.supervisor_id = recipient_id
+    return added, removed
 
 
 def create_project(
@@ -59,14 +130,43 @@ def create_project(
         )
         db.add(item)
         db.flush()
-        payload = project_item(item, actor.role)
+        if body.supervisor_ids or body.supervisor_recipient_id:
+            _set_project_supervisors(
+                db,
+                auth,
+                actor.id,
+                item,
+                set(body.supervisor_ids),
+                body.supervisor_recipient_id,
+                now,
+            )
+        audit_payload = project_item(item, actor.role)
+        payload = dict(audit_payload)
+        payload["supervisor_id"] = item.supervisor_id
+        payload["supervisor_ids"] = sorted(_project_supervisor_ids(db, item.id))
+        payload["supervisor_recipient_id"] = item.supervisor_id
         auth.business_audit(
             db,
             "project.create",
             actor.id,
             item.id,
-            {"context_id": CONTEXT, "after": payload},
+            {"context_id": CONTEXT, "after": audit_payload},
         )
+        if body.supervisor_ids:
+            auth.business_audit(
+                db,
+                "project.supervisors.update",
+                actor.id,
+                item.id,
+                {
+                    "context_id": CONTEXT,
+                    "project_id": item.id,
+                    "added_supervisor_ids": sorted(set(body.supervisor_ids)),
+                    "removed_supervisor_ids": [],
+                    "previous_supervisor_recipient_id": None,
+                    "supervisor_recipient_id": item.supervisor_id,
+                },
+            )
         return payload
 
 
@@ -90,7 +190,82 @@ def update_project(
         if item.version != body.expected_version:
             raise AuthError(409, "project_stale")
         if isinstance(body, ProjectEdit):
-            if item.name != body.name:
+            context = None
+            if "validator_recipient_id" in body.model_fields_set:
+                context = db.get(OwnershipContext, CONTEXT, with_for_update=True)
+                if context is None:
+                    raise AuthError(409, "eligibility_unverified")
+                if body.expected_reviewer_version != context.reviewer_version:
+                    raise AuthError(409, "reviewer_settings_stale")
+                if body.validator_recipient_id != context.validator_recipient_id:
+                    if body.validator_recipient_id is not None:
+                        validator = db.get(User, body.validator_recipient_id)
+                        if (
+                            not validator
+                            or validator.state != "active"
+                            or validator.role != "VALIDATEUR_DEFINITIF"
+                        ):
+                            raise AuthError(409, "reviewer_ineligible")
+                    previous_validator = context.validator_recipient_id
+                    context.validator_recipient_id = body.validator_recipient_id
+                    context.reviewer_version += 1
+                    auth.business_audit(
+                        db,
+                        "project.reviewer_settings.update",
+                        actor.id,
+                        item.id,
+                        {
+                            "context_id": CONTEXT,
+                            "project_id": item.id,
+                            "supervisor_id": item.supervisor_id,
+                            "validator_recipient_id": context.validator_recipient_id,
+                            "previous_validator_recipient_id": previous_validator,
+                        },
+                    )
+            added: set[str] = set()
+            removed: set[str] = set()
+            assignment_changed = False
+            new_assignment = bool(
+                {
+                    "supervisor_ids",
+                    "supervisor_recipient_id",
+                    "supervisor_id",
+                }
+                & body.model_fields_set
+            )
+            if new_assignment:
+                current_ids = _project_supervisor_ids(db, item.id)
+                requested_ids = (
+                    set(body.supervisor_ids or [])
+                    if "supervisor_ids" in body.model_fields_set
+                    else (
+                        (
+                            current_ids
+                            | ({body.supervisor_id} if body.supervisor_id else set())
+                        )
+                        if "supervisor_id" in body.model_fields_set
+                        else current_ids
+                    )
+                )
+                recipient_id = (
+                    body.supervisor_recipient_id
+                    if "supervisor_recipient_id" in body.model_fields_set
+                    else (
+                        body.supervisor_id
+                        if "supervisor_id" in body.model_fields_set
+                        else item.supervisor_id
+                    )
+                )
+                previous_recipient_id = item.supervisor_id
+                added, removed = _set_project_supervisors(
+                    db, auth, actor.id, item, requested_ids, recipient_id, auth.now(db)
+                )
+                assignment_changed = bool(
+                    added or removed or previous_recipient_id != recipient_id
+                )
+                item.supervisor_id = recipient_id
+            changed = item.name != body.name or assignment_changed
+            if changed:
                 before = project_item(item, actor.role)
                 item.name = body.name
                 item.version += 1
@@ -106,14 +281,32 @@ def update_project(
                         "after": project_item(item, actor.role),
                     },
                 )
-            return project_item(item, actor.role)
+                if assignment_changed:
+                    auth.business_audit(
+                        db,
+                        "project.supervisors.update",
+                        actor.id,
+                        item.id,
+                        {
+                            "context_id": CONTEXT,
+                            "project_id": item.id,
+                            "added_supervisor_ids": sorted(added),
+                            "removed_supervisor_ids": sorted(removed),
+                            "previous_supervisor_recipient_id": previous_recipient_id,
+                            "supervisor_recipient_id": item.supervisor_id,
+                        },
+                    )
+            payload = project_item(item, actor.role)
+            payload["supervisor_id"] = item.supervisor_id
+            payload["supervisor_ids"] = sorted(_project_supervisor_ids(db, item.id))
+            payload["supervisor_recipient_id"] = item.supervisor_id
+            return payload
         if item.state != "active":
             raise AuthError(409, "project_closed")
         if db.scalar(
             select(Activity.id)
-            .join(AnnualPTA, Activity.pta_id == AnnualPTA.id)
             .where(
-                AnnualPTA.project_id == item.id,
+                Activity.request_project_id == item.id,
                 Activity.state.notin_(("closed", "withdrawn")),
             )
             .limit(1)
@@ -134,4 +327,8 @@ def update_project(
                 "after": project_item(item, actor.role),
             },
         )
-        return project_item(item, actor.role)
+        payload = project_item(item, actor.role)
+        payload["supervisor_id"] = item.supervisor_id
+        payload["supervisor_ids"] = sorted(_project_supervisor_ids(db, item.id))
+        payload["supervisor_recipient_id"] = item.supervisor_id
+        return payload

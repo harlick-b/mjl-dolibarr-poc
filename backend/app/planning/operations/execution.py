@@ -149,7 +149,6 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         zero_statement = select(ZeroSpendingDeclaration).where(
             ZeroSpendingDeclaration.activity_id == item.id,
             ZeroSpendingDeclaration.state == "approved",
-            ZeroSpendingDeclaration.approved_revision_id == item.approved_revision_id,
         )
         if lock:
             zero_statement = zero_statement.with_for_update()
@@ -161,14 +160,11 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         ):
             blockers.append("zero_spending_not_approved")
         return list(dict.fromkeys(blockers))
-    source_statement = select(DisbursementRequest).where(
-        DisbursementRequest.activity_id == item.id,
-        DisbursementRequest.state == "approved",
-    )
-    if item.effective_spending_amount is None:
-        source_statement = source_statement.where(
-            DisbursementRequest.approved_revision_id == item.approved_revision_id
-        )
+    from app.planning.finance.disbursement import approved_sources
+
+    sources = approved_sources(db, item, lock=lock)
+    source_ids = {source.id for source in sources}
+    source_total = sum(source.amount for source in sources)
     pending_source_statement = select(DisbursementRequest).where(
         DisbursementRequest.activity_id == item.id,
         DisbursementRequest.state.in_(("submitted", "prevalidated")),
@@ -182,16 +178,12 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         VirementRequest.state.in_(("submitted", "prevalidated")),
     )
     if lock:
-        source_statement = source_statement.with_for_update()
         pending_source_statement = pending_source_statement.with_for_update()
         virement_statement = virement_statement.with_for_update()
         pending_virement_statement = pending_virement_statement.with_for_update()
-    sources = list(db.scalars(source_statement))
     pending_source = db.scalar(pending_source_statement)
     virements = list(db.scalars(virement_statement))
     pending_virement = db.scalar(pending_virement_statement)
-    source_ids = {source.id for source in sources}
-    source_total = sum(source.amount for source in sources)
     effective_source_total = (
         min(spent, source_total)
         if item.effective_spending_amount is not None
@@ -300,7 +292,14 @@ def reversement_status(
 def closed_reversement_statuses(
     db: Session, items: list[Activity], *, lock: bool = False
 ) -> dict[str, Literal["not_required", "required", "declared"]]:
-    """Project immutable closed-Activity return states in bounded queries."""
+    """Project immutable closed-Activity return states in bounded queries.
+
+    Closure verifies confirmed virements == payable authority == final spending
+    (including reviewed corrections). Database closure guards enforce the same
+    equality; spending and confirmations cannot change after closure. Thus these
+    frozen confirmations also supply the final-spending total without per-row
+    execution queries. Approved zero spending has no confirmations or return.
+    """
     closed = {item.id: item for item in items if item.state == "closed"}
     if not closed:
         return {}
@@ -556,6 +555,7 @@ def execution_detail(
         and not can_start
         and not any(
             operation.execution_started_at is not None
+            or operation.manual_progress_basis_points is not None
             for operation, _fact in operations
         )
     ):
@@ -706,6 +706,7 @@ def execution_detail(
         operation.execution_started_at is not None
         or operation.actual_spent is not None
         or operation.execution_completed
+        or operation.manual_progress_basis_points is not None
         for operation, _fact in operations
     )
     realization_status = (
@@ -888,6 +889,24 @@ def assert_never_started(db: Session, item: Activity) -> None:
         or row.execution_completed
         or row.actual_spent is not None
         or bool(row.execution_observation)
+        or row.manual_progress_basis_points is not None
         for row in all_rows
+    ):
+        raise AuthError(409, "execution_already_started")
+    subtask_rows = list(
+        db.scalars(
+            select(Subtask)
+            .where(Subtask.activity_id == item.id)
+            .order_by(Subtask.id)
+            .with_for_update()
+        )
+    )
+    if any(
+        row.execution_started_at is not None
+        or row.execution_completed
+        or row.actual_spent is not None
+        or bool(row.execution_observation)
+        or row.manual_progress_basis_points is not None
+        for row in subtask_rows
     ):
         raise AuthError(409, "execution_already_started")

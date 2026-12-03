@@ -719,7 +719,7 @@ def test_blank_initial_reason_and_bounded_unicode_observation_are_accepted(plann
     assert response.status_code == 200, response.text
 
 
-def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(planning):
+def test_started_activity_blocks_withdrawal_and_operation_removal(planning):
     activity = approved_execution_activity(planning)
     operation = activity["tasks"][0]
     started = patch(
@@ -745,21 +745,6 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
         },
     )
     assert withdrawal.status_code == 409
-    transfer = post(
-        planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/transfers/",
-        {
-            "expected_version": started["version"],
-            "expected_approved_revision_id": activity["approved_revision_id"],
-            "reason": "Transfert impossible après démarrage.",
-            "planned_start": f"{int(activity['placement_year']) + 1}-01-01",
-            "planned_end": f"{int(activity['placement_year']) + 1}-06-30",
-            "tasks": shifted_transfer_tasks(
-                activity, f"{int(activity['placement_year']) + 1}-01-01"
-            ),
-        },
-    )
-    assert transfer.status_code == 409
     amendment = open_amendment(planning, started)
     remaining = amendment["tasks"][1]
     removal = patch(
@@ -783,6 +768,61 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
         },
     )
     assert removal.status_code == 409
+
+
+def test_started_activity_can_request_transfer_without_changing_started_dates(planning):
+    activity = approved_execution_activity(planning)
+    started = patch(
+        planning["agent"],
+        execution_path(activity, activity["tasks"][0]),
+        {
+            "action": "record",
+            "actual_spent": None,
+            "progress": "0",
+            "execution_completed": False,
+            "execution_observation": "Progression initiale enregistrée.",
+            "expected_version": activity["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+        },
+    ).json()
+    target_year = int(activity["placement_year"]) + 1
+    target_end = f"{target_year}-06-30"
+    pta_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
+    destination = planning["supervisor"].get(f"{pta_path}{target_year}/").json()["pta"]
+    if destination is None:
+        created = post(
+            planning["supervisor"],
+            pta_path,
+            {"year": target_year, "name": f"PTA {target_year}"},
+        )
+        assert created.status_code == 201, created.text
+        destination = created.json()
+    tasks = [
+        {
+            "id": task["id"],
+            "planned_start": (
+                task["planned_start"] if index == 0 else f"{target_year}-01-01"
+            ),
+            "planned_end": target_end,
+            "subtasks": [],
+        }
+        for index, task in enumerate(activity["tasks"])
+    ]
+    transfer = post(
+        planning["agent2"],
+        f"/api/v1/activities/{activity['id']}/transfers/",
+        {
+            "expected_version": started["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "reason": "Reporter le travail restant.",
+            "target_pta_id": destination["id"],
+            "planned_start": activity["planned_start"],
+            "planned_end": target_end,
+            "tasks": tasks,
+        },
+    )
+    assert transfer.status_code == 201, transfer.text
+    assert transfer.json()["snapshot"]["planned_start"] == activity["planned_start"]
 
 
 def test_amendment_draft_allows_execution_and_submission_pauses(planning):
@@ -1377,6 +1417,17 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
         },
     ).json()
     target_year = int(activity["placement_year"]) + 1
+    pta_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
+    destination = planning["supervisor"].get(f"{pta_path}{target_year}/").json()["pta"]
+    if destination is None:
+        created = post(
+            planning["supervisor"],
+            pta_path,
+            {"year": target_year, "name": f"PTA {target_year}"},
+        )
+        assert created.status_code == 201, created.text
+        destination = created.json()
+    approved = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     transfer = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/transfers/",
@@ -1386,6 +1437,8 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
             "reason": "Historique de transfert avant migration.",
             "planned_start": f"{target_year}-02-01",
             "planned_end": f"{target_year}-08-31",
+            "target_pta_id": destination["id"],
+            "tasks": shifted_transfer_tasks(approved, f"{target_year}-02-01"),
         },
     ).json()
     activity = post(

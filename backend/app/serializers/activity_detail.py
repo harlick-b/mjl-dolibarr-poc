@@ -111,6 +111,8 @@ class TransferOutput(Output):
     base_approved_revision_id: str
     source_pta: TransferSourceOutput
     target_year: int
+    target_pta_id: str | None = None
+    manual_dates: bool = False
     current_revision_id: str
 
 
@@ -145,6 +147,7 @@ class ActivityOutput(Output):
     withdrawal: WithdrawalOutput | None
     transfer: TransferOutput | None
     placement_year: int
+    is_multi_year: bool
     execution_paused: bool
     correction: CorrectionOutput | None
     tasks: list[TaskOutput]
