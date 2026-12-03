@@ -247,7 +247,6 @@ def activity_detail_data(
         "planned_end": str(snapshot.get("planned_end") or ""),
         "allocation": str(snapshot.get("allocation") or "0"),
         "state": "closed" if activity.state == "closed" else "approved",
-        "approved_revision": revision.revision_number,
         "context": {
             "partner": partner.name,
             "project_reference": project.reference,

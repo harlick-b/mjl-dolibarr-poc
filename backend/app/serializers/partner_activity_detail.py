@@ -64,7 +64,6 @@ class PartnerActivityDetail(Output):
     planned_end: str
     allocation: str
     state: Literal["approved", "closed"]
-    approved_revision: int
     context: ActivityContext
     tasks: list[TaskItem]
     progress: str | None
