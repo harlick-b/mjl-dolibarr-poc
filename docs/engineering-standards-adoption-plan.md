@@ -35,6 +35,51 @@ a cross-module source audit, not an exhaustive project, security or runtime audi
 Authentication, infrastructure and every report/Partner workflow were not fully
 audited. Ranking favors demonstrated simplification and the user's API priority.
 
+#### Implementation plan by module
+
+Status: planned, not started. This section turns the findings below into five
+bounded modules; it does not authorize application changes. All work stays on
+`refactor/example-guided-cleanup`. Preserve existing features, stored business
+records, exact amounts, authorization, immutable evidence and concurrency rules.
+Use the existing architecture and domain vocabulary. No migration, new framework
+or visual redesign is planned. Recheck current callers before each module because
+the project is evolving.
+
+| Order / module | Deliverable and scope | Focused completion checks | Rough effort |
+| --- | --- | --- | --- |
+| M1 — Execution API preparation | Audit finding 1: remove discarded context construction and the list-only revision-number lookup; align affected read models and callers. Keep all currently public list labels and financial calculations. | Actual list/detail/task/subtask/closure HTTP responses; list labels; paused execution and closure eligibility; evidence that removed reads/assembly are no longer used. | 2–4 hours |
+| M2 — Notification inbox | Finding 2: select the bound revision title without loading its full snapshot; stop preparing excluded inbox fields and align read models. | All inbox kinds; historical title versus current title; invalid source shape/type; recipient isolation; pagination; mark-read and repeated-read response. | 2–3 hours |
+| M3 — Funding and virement response contracts | Finding 3: strengthen existing endpoint tests around retained and omitted public data; retire redundant serializer-only assertions after equivalent coverage exists. Correct affected fixtures, without expanding into all finance modules. | Selected disposable PostgreSQL list/detail/mutation tests and replay where supported; names, states, permissions, links and Location; affected UI fixtures. | 2–4 hours |
+| M4 — Reversement UI ownership | Findings 4 and 6 together: separate request review from declaration/settlement, then isolate the evidence-upload operation in a local hook. Remove invented settlement props used solely to render request review. | Request states and actions, selected historical request, declaration/history, upload success/uncertainty/retry, navigation/session cancellation and partial-success behavior. Reuse existing tests and add demonstrated gaps only. | 4–7 hours |
+| M5 — Planning form validation | Finding 5: put draft and submission validators together with distinct names and rules; replace mutually exclusive feedback flags with one mode. | Creation/edit/amendment flows; incomplete drafts; blank versus zero; excess totals; historical weights; failed-submit then draft-save feedback; preserved draft/version pairing. | 2–4 hours |
+
+Recommended sequence: M1 → M2 → M3 → M4 → M5, keeping API work first.
+M1, M2, M3 and M5 have no required code dependency on each other. M3 is not a
+reason to defer actual endpoint verification in M1 or M2. Within M4, separate
+request review first, then extract upload ownership against that clearer
+component boundary; verify each checkpoint before proceeding. They form one
+module plan but may use separate commits for easier review.
+
+Estimates are active implementation effort, including focused tests, documentation,
+independent review and routine corrections: **12–22 hours total**, roughly
+**2–4 working days** for one implementer with reviewer availability. They are
+planning ranges, not measured durations or delivery promises. They assume the
+existing test environment is usable and exclude time waiting on external inputs
+or repairing unrelated test/environment failures. Confirm test availability at
+the start of each affected module; report blockers and revise that module's
+estimate instead of weakening a verification gate. No broad benchmark is planned.
+
+For every module: establish the preserved behavior and current consumers, implement
+the bounded change, run affected checks, then obtain a separate review-only agent's
+inspection of requirements, actual diff and evidence. The implementer fixes
+accepted findings and returns the candidate to the same reviewer. Finish only
+when blocking findings/gaps are resolved; record exact checks and limits here,
+commit the completed module when authorized, and stop at its scope boundary.
+Review does not establish user acceptance or authorize the next module.
+
+Progress: M1–M5 pending. The module estimates include their review gates; the
+source audit below supplies rationale and references, not runtime proof.
+
 1. **Finish execution projection cleanup at its source.**
    `backend/app/planning/operations/execution.py:760` builds context excluded by
    `backend/app/serializers/activity_execution.py:135`; detail and mutation callers
