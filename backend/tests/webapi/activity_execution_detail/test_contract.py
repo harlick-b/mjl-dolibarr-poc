@@ -1,4 +1,5 @@
 from app.serializers.activity_execution import ExecutionDetailOutput
+from app.serializers.pta_execution import PTAExecutionRead
 from AppMain.asgi import create_app
 
 
@@ -66,3 +67,8 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     )
     assert "pta_id" not in detail.model_dump()
     assert "project_id" not in detail.model_dump()
+    detail.approved_revision_number = 1
+    assert "approved_revision_number" not in detail.model_dump()
+
+    listing = PTAExecutionRead.model_construct(approved_revision_number=1)
+    assert "approved_revision_number" not in listing.model_dump()

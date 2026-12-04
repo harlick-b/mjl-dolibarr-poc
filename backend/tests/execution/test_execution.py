@@ -372,7 +372,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert detail.json()["partner_name"] == activity["partner_name"]
     assert detail.json()["pta_name"] == activity["pta_name"]
     assert detail.json()["description"] == activity["description"]
-    assert detail.json()["approved_revision_number"] == 1
+    assert "approved_revision_number" not in detail.json()
     assert detail.json()["agents"] == [
         row["full_name"] or row["email"] for row in activity["agents"]
     ]
@@ -383,7 +383,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert listing.json()["object"] == "list"
     assert listing.json()["count"] == 1
     assert listing.json()["data"][0]["id"] == activity["id"]
-    assert listing.json()["data"][0]["approved_revision_number"] == 1
+    assert "approved_revision_number" not in listing.json()["data"][0]
     assert listing.json()["data"][0]["project_name"] == "Projet test"
     agent = planning["agent"].get("/api/v1/auth/session").json()["user"]
     assigned = planning["supervisor"].put(

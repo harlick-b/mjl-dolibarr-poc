@@ -137,7 +137,7 @@ class ExecutionDetailOutput(Output):
     project_name: str
     partner_name: str
     pta_name: str
-    approved_revision_number: int
+    approved_revision_number: int = Field(exclude=True)
     agents: list[str]
     reference: str
     name: str
