@@ -4801,3 +4801,7 @@ settlement routing and request identifiers remain available.
 Funding request responses omit the submitter ID. The financial request UI does
 not display it, while the request snapshot, decisions and server-side review
 rules remain unchanged.
+
+Disbursement responses omit internal revision, submitter and actor IDs. The
+financial request UI uses the activity context, displayed names and request
+state; server-side authorization and audit records retain the identifiers.

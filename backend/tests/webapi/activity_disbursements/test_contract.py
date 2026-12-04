@@ -1,3 +1,8 @@
+from app.serializers.activity_disbursements import (
+    CancellationRead,
+    DecisionRead,
+    DisbursementRead,
+)
 from AppMain.asgi import create_app
 
 
@@ -35,3 +40,13 @@ def test_activity_disbursement_openapi_uses_canonical_resources() -> None:
             for parameter in paths[resource]["post"]["parameters"]
             if parameter["in"] == "header"
         } >= {"Origin", "X-CSRF-Token"}
+
+    request = DisbursementRead.model_construct(
+        approved_revision_id="revision-1", submitter_id="user-1"
+    )
+    decision = DecisionRead.model_construct(actor_id="user-1")
+    cancellation = CancellationRead.model_construct(actor_id="user-1")
+    assert "approved_revision_id" not in request.model_dump()
+    assert "submitter_id" not in request.model_dump()
+    assert "actor_id" not in decision.model_dump()
+    assert "actor_id" not in cancellation.model_dump()

@@ -56,7 +56,7 @@ class DecisionRead(Input):
     id: str
     stage: str
     outcome: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_name: str
     actor_role: str
     decided_at: str
@@ -65,7 +65,7 @@ class DecisionRead(Input):
 
 
 class CancellationRead(Input):
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     occurred_at: str
     reason: str
 
@@ -73,12 +73,12 @@ class CancellationRead(Input):
 class DisbursementRead(Input):
     id: str
     activity_id: str
-    approved_revision_id: str
+    approved_revision_id: str = Field(exclude=True)
     amount: str
     observation: str | None
     attachment: AttachmentRead | None
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitter_name: str
     submitted_at: str
     cancellation: CancellationRead | None
