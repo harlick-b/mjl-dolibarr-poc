@@ -18,7 +18,108 @@ migrations.
 
 ## Local example audit and proposed reuse — 2026-12-03
 
-Status: initial source audit and draft plan; no application changes authorized
+### Ranked follow-up from simplify-module — 2026-12-04
+
+Audit candidate: application source at `9378b1f4`; reusable skill committed as
+`9076f946` on `refactor/example-guided-cleanup`. Skill validation and independent
+standards/specification reviews passed. The skill was exercised in read-only API
+and UI audits; no application changes or runtime suites were part of this audit.
+Use `skills/simplify-module/SKILL.md`, with its separate MJL reference, for future
+inspection and selected-module work. These are proposals, not authorization to
+implement all rows. Update this section as selected work completes.
+
+Coverage: execution/detail/list projections and callers, notifications, selected
+financial response contracts, Planning form validation, Execution route ownership,
+reversement request/declaration/evidence components and their consumers. This is
+a cross-module source audit, not an exhaustive project, security or runtime audit.
+Authentication, infrastructure and every report/Partner workflow were not fully
+audited. Ranking favors demonstrated simplification and the user's API priority.
+
+1. **Finish execution projection cleanup at its source.**
+   `backend/app/planning/operations/execution.py:760` builds context excluded by
+   `backend/app/serializers/activity_execution.py:135`; detail and mutation callers
+   still enable it. `backend/app/query/pta_execution.py:305` separately loads
+   revision numbers excluded by its public serializer. Remove proven discarded
+   context reads/assembly and obsolete required/excluded schema fields together.
+   Preserve the Project lookup used by pause rules and public list Agent/project
+   names. Benefit: less discarded database work and clearer response ownership.
+   Effort small/medium; risk moderate because the projection also owns financial
+   state. Check real list/detail/task/subtask/closure responses, list labels and
+   financial/closure eligibility; inspect all callers before changing parameters.
+   Query savings are source-backed opportunities, not measured performance gains.
+
+2. **Narrow notification read preparation.**
+   `backend/app/query/notifications.py:44` loads a whole immutable snapshot for
+   its title; lines 73–78 assemble hidden scheduling/delivery fields. These
+   projections serve inbox list and read/replay, not mail delivery. Select only
+   the required title value and remove proven unused public-projection values
+   together with their obsolete schema fields. Benefit: a clearer inbox contract
+   and less unnecessary data loading. Effort small/medium; risk moderate. Preserve
+   the reminder's historical revision title, malformed-source rejection, current
+   reference, recipient isolation, links and version behavior. Check all kinds,
+   pagination and repeated reads. Stored delivery/audit data remains intact.
+
+3. **Make financial response checks exercise actual endpoints.**
+   `backend/tests/webapi/activity_funding/test_contract.py:30` and
+   `backend/tests/webapi/activity_virements/test_contract.py:43` use incomplete
+   `model_construct` objects; these prove exclusions, not HTTP serialization.
+   Reuse existing funding/virement endpoint coverage to verify omitted fields
+   alongside retained names, states, links and Location across applicable list,
+   detail and mutation/replay paths. Remove redundant serializer-only assertions
+   once equivalent boundary coverage exists. Benefit: more meaningful protection
+   for later cleanup. Effort medium; code risk low. Inventory existing assertions
+   first; run selected disposable PostgreSQL workflows and inspect corresponding
+   UI fixtures. This audit does not claim current routes are broken. Apply this
+   boundary-check principle within rows 1–2 as well, not only in this later row.
+
+4. **Separate reversement request review from recording the actual return.**
+   `frontend/src/pages/Execution/sections/financial-requests.jsx:327` invents
+   settlement state to render request review in `ReversementStep`.
+   `sections/ReversementSection.jsx:16` owns both review and declaration/evidence
+   responsibilities. Extract request details/actions for direct reuse by the
+   request modal and settlement section; keep declaration/evidence separate.
+   Benefit: readers can follow permission to return money separately from the
+   recorded return. Effort/risk medium. Preserve allowed actions, selected
+   historical request, versions, cancellation and modal completion. Run existing
+   reversement/settlement and affected finance tests for pending, approved,
+   returned/cancelled requests, declaration and history. No generic workflow engine.
+
+5. **Clarify Planning draft versus submission validation.**
+   `frontend/src/pages/Planning/components/ActivityForm.jsx:98` owns draft rules
+   while submission rules live in `lib/activity-submission-validation.js`.
+   Lines 761–762 hold two mutually exclusive feedback flags. Move draft validation
+   beside submission validation with distinct names and use one feedback mode.
+   Benefit: rules and UI feedback become easier to find and reason about.
+   Effort/risk low/medium. Preserve deliberately different draft/submission rules,
+   temporary edits and `draftBase` concurrency binding. Check incomplete drafts,
+   blank versus zero, excess totals, historical weights and switching feedback
+   after failed submission/draft save using existing planning/validation tests.
+
+6. **Give reversement evidence upload one local owner.**
+   `frontend/src/pages/Execution/ExecutionView.jsx:559` embeds upload and uncertain
+   result reconciliation in JSX props, alongside pending/controller state. Extract
+   a feature-local hook for the operation and cancellation/pending lifecycle;
+   keep editable file state where its lifetime belongs. Benefit: clearer route
+   orchestration and an inspectable recovery operation. Effort/risk medium.
+   Preserve duplicate-upload guards, navigation/session generation checks,
+   ambiguous failure reconciliation, errors and invalidation. Inspect existing
+   reversement tests for upload success/failure/retry coverage and add missing
+   navigation/cancellation assertions as needed.
+   Do not introduce a generic upload framework or alter recovery behavior here.
+
+**Keep/defer:** `ExecutionView.jsx:617` actively reads document `uploaded_by_id`
+for uncertain-upload reconciliation; retain it. Funding's old/new budget snapshot
+is displayed and already narrowed; do not remove it wholesale. Execution history
+actor ID and endpoint removal require a separate consumer/requirements decision;
+absence of a production UI reference is insufficient. Closure actor ID cleanup
+can join a future closure module slice with stored identity and Fiche behavior
+preserved, rather than starting another one-field change.
+
+Verification for this audit is documentation-only: direct source inspection,
+independent API/UI audit and skill review, skill validator, reference checks and
+`git diff --check`. No database, browser or application runtime evidence is claimed.
+
+Original reference audit (2026-12-03): initial source audit and draft plan; no application changes authorized
 by this section. The completed migration below remains complete. The new local
 `example/` folder contains `proj-ehadj-api` and `proj-ehadj-ui`, the same project
 names represented in the standards' embedded source evidence. The local copies
