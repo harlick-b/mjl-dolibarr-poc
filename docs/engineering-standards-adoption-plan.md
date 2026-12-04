@@ -4788,3 +4788,8 @@ and review.
 Virement responses omit the internal approved-revision and submitter IDs. The
 UI already has the activity revision context and displays the submitter name;
 authorization and concurrency checks continue to use the values internally.
+
+Reversement request responses also omit internal activity, revision and
+submitter IDs plus the stored review snapshot. The server still uses those
+values for authorization and decision rules; the execution UI only receives the
+request information it displays.

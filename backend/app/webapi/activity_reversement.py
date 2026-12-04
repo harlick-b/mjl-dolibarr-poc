@@ -45,10 +45,11 @@ def mutation_response(
 ):
     for notification_id in result.notification_ids:
         background_tasks.add_task(deliver_financial_notification, auth, notification_id)
-    payload = result.payload
+    activity_id = result.payload["activity_id"]
+    payload = MutationRead.model_validate(result.payload).model_dump()
     return created(
         request,
-        f"/api/v1/activities/{payload['activity_id']}/reversement-requests/{payload['id']}/",
+        f"/api/v1/activities/{activity_id}/reversement-requests/{payload['id']}/",
         payload,
     )
 

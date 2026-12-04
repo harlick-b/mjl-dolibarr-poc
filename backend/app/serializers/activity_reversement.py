@@ -41,15 +41,15 @@ class Cancellation(Input):
 
 class RequestRead(Input):
     id: str
-    activity_id: str
-    approved_revision_id: str
+    activity_id: str = Field(exclude=True)
+    approved_revision_id: str = Field(exclude=True)
     amount: str
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitted_at: str
     observation: str | None
     attachment: dict[str, object] | None
-    snapshot: dict[str, object]
+    snapshot: dict[str, object] = Field(exclude=True)
     decisions: list[dict[str, object]]
     cancellation: dict[str, object] | None
     allowed_actions: list[str]
