@@ -12,7 +12,10 @@ def partner_pta_item(
     return {
         "id": item.id,
         "year": item.year,
-        "metrics": metrics,
+        "metrics": {
+            "physical": metrics["physical"],
+            "financial": metrics["financial"],
+        },
     }
 
 
@@ -33,8 +36,6 @@ class PartnerPTAFinancialMetrics(BaseModel):
 class PartnerPTAMetrics(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    pta_id: str
-    as_of: str
     physical: PartnerPTAPhysicalMetrics
     financial: PartnerPTAFinancialMetrics
 
