@@ -4797,3 +4797,7 @@ request information it displays.
 Settlement confirmation and reversement responses omit actor IDs. The UI
 already displays the actor name in history and does not need the internal ID;
 settlement routing and request identifiers remain available.
+
+Funding request responses omit the submitter ID. The financial request UI does
+not display it, while the request snapshot, decisions and server-side review
+rules remain unchanged.

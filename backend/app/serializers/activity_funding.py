@@ -63,7 +63,7 @@ class FundingRequestRead(FundingInput):
     approved_revision_id: str
     amount: str
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitted_at: str
     snapshot: dict[str, object]
     cancellation: FundingCancellationRead | None
