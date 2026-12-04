@@ -4665,6 +4665,15 @@ activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
 assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
 
+The Partner Portal PTA metrics response now exposes only the physical and
+financial groups consumed by the portal. The shared annual metrics calculation
+still computes its full internal `pta_id` and `as_of` metadata for other
+consumers; the portal adapter explicitly projects the smaller response. Ruff,
+the Partner Portal UI tests (17 passed), the OpenAPI test, direct serializer
+validation and `git diff --check` passed. PostgreSQL workflows were not run
+because `TEST_DATABASE_URL` is not configured. Independent review found no
+remaining blocking issue.
+
 The nested PTA object in the context response now has its own narrow projection:
 `id`, `project_id`, `year`, `name`, `description`, `version` and
 `allowed_actions`. Redundant project/partner/summary fields remain available
