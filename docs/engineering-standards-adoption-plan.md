@@ -4775,3 +4775,8 @@ activity identity, state and task data.
 Execution detail responses also omit the unused activity `description` and
 `planned_start`; task-level execution data remains available for work details,
 and planning/partner activity responses retain their own display fields.
+
+Execution task responses now omit the server ordering `position` and the
+derived `variance`. The UI already receives task allocation and recorded spend,
+so it can derive the difference when needed; server-side ordering and variance
+calculation remain unchanged for internal logic.

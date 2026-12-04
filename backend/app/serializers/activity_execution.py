@@ -107,12 +107,12 @@ class ExecutionTaskOutput(Output):
     planned_start: str | None
     planned_end: str | None
     progress: str | None
-    position: int
+    position: int = Field(exclude=True)
     execution_started_at: str | None
     execution_completed: bool
     actual_spent: str | None
     execution_observation: str
-    variance: str | None
+    variance: str | None = Field(exclude=True)
     allowed_actions: list[str]
     subtasks: list[ExecutionSubtaskOutput]
 

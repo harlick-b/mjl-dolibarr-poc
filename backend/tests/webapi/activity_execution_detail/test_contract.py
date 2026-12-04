@@ -1,4 +1,7 @@
-from app.serializers.activity_execution import ExecutionDetailOutput
+from app.serializers.activity_execution import (
+    ExecutionDetailOutput,
+    ExecutionTaskOutput,
+)
 from app.serializers.pta_execution import PTAExecutionRead
 from AppMain.asgi import create_app
 
@@ -90,3 +93,7 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
 
     listing = PTAExecutionRead.model_construct(approved_revision_number=1)
     assert "approved_revision_number" not in listing.model_dump()
+
+    task = ExecutionTaskOutput.model_construct(position=2, variance="-100")
+    assert "position" not in task.model_dump()
+    assert "variance" not in task.model_dump()

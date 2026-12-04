@@ -665,7 +665,7 @@ def test_zero_overspend_and_optional_observation_rules(planning):
     )
     assert zero.status_code == 200, zero.text
     assert zero.json()["tasks"][0]["actual_spent"] == "0"
-    assert zero.json()["tasks"][0]["variance"] == "-100000"
+    assert "variance" not in zero.json()["tasks"][0]
     overflow = patch(
         planning["agent"],
         execution_path(activity, activity["tasks"][1]),
