@@ -1,0 +1,12 @@
+Bonjour{% if recipient_name %} {{ recipient_name }}{% endif %},
+
+Voici les demandes qui attendent encore votre décision au {{ summary_date }}.
+{{ total_count }} demande(s) sont en attente.
+{% for item in items %}- {{ item.project_name }} - {{ item.activity_name }} ({{ item.activity_reference }}) - {{ item.request_label }} - PTA : {{ item.pta_name }} - {{ item.action_url }}
+{% endfor %}{% if omitted_count %}
+{{ omitted_count }} demande(s) supplémentaire(s) restent accessibles dans votre espace.
+{% endif %}
+
+Ouvrez SIGRE pour consulter les demandes et prendre une décision.
+
+Message automatique envoyé par {{ app_name }}. Merci de ne pas y répondre.

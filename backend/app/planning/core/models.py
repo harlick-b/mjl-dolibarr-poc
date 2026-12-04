@@ -689,6 +689,30 @@ class FinancialWorkflowNotification(Base):
     version: Mapped[int] = mapped_column(default=1)
 
 
+class ReviewerSummaryDelivery(Base):
+    __tablename__ = "pta_reviewer_summary_delivery"
+    __table_args__ = (
+        UniqueConstraint(
+            "recipient_id", "local_date", name="reviewer_summary_recipient_day_once"
+        ),
+        CheckConstraint(
+            "status IN ('unconfirmed','delivered','failed','uncertain','skipped')",
+            name="reviewer_summary_status_allowed",
+        ),
+        Index("reviewer_summary_recipient_created", "recipient_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    context_id: Mapped[str] = mapped_column(String(3))
+    recipient_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
+    local_date: Mapped[date] = mapped_column(Date)
+    item_ids: Mapped[list[str]] = mapped_column(JSONB)
+    item_count: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="unconfirmed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(default=1)
+
+
 class ActivityDocument(Base):
     __tablename__ = "pta_activity_document"
     __table_args__ = (

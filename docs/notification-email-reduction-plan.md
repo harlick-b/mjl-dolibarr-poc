@@ -1,10 +1,8 @@
 # Targeted notification emails — implementation plan
 
 Date: 2026-12-03
-Status: Slice 1 review findings corrected and independently rechecked. Focused
-verification passed on an isolated migration-0057 candidate. The shared worktree
-now also contains concurrent migration 0058; its combined schema verification is
-outstanding. Email delivery slices and production scheduling have not started.
+Status: Reviewer summary delivery implemented on main; production scheduling and
+live delivery acceptance remain pending.
 
 ## Outcome and invariants
 
@@ -86,8 +84,8 @@ another broadcast email or changing the notification inbox.
 - Authorization is checked again when a link is opened. An action can be completed
   between email preparation and reading; the destination must show current state.
 
-The recap template does not exist yet. Slice 3 creates its HTML and plain-text
-versions using the existing SIGRE email shell. Before enabling delivery, review
+The recap template is implemented in the existing SIGRE email shell. Before
+enabling delivery, review
 rendered examples with one request, several Projects and an overflow list, on
 narrow and desktop widths. Check natural French wording, accurate totals, useful
 links and readable grouping; automated rendering alone does not establish visual
@@ -96,7 +94,9 @@ acceptance.
 ## Delivery and historical integrity
 
 Use a focused operational command under `backend/app/tasks`, the existing Resend
-adapter and bounded delivery helper. A scheduler invokes the command; do not attach
+adapter and bounded delivery helper. Set `MJL_REVIEWER_SUMMARY_ENABLED=true` in the
+same deployment change that starts the scheduler; both the command and legacy
+review-email suppression remain disabled until this flag is enabled. A scheduler invokes the command; do not attach
 it to web-worker startup or rely on an open browser. Production scheduler setup is
 a separate authorized operation, not part of drafting or local implementation.
 
@@ -140,7 +140,7 @@ rollout checks below pass. A local intermediate commit is not rollout readiness.
 | --- | --- | --- | --- |
 | 1 | Recipient configuration: multiple Project Supervisors, one explicit Supervisor email recipient per Project and one shared Validator recipient; Validator-only creation/editing, optimistic conflict handling and atomic audit. | Assignment preservation, search/selection, role/state checks, concurrent edits, readable audit, migration compatibility and final-candidate tests. | Findings corrected; isolated 0057 verified; combined 0058 check pending |
 | 2 | Immediate Agent emails: correction submitter selection/fallback and single-recipient deadline delivery; preserve assignment emails and all in-app records. Adapt `workflow_notifications.py`, `financial_notifications.py`, `activity_reminders.py` and existing delivery seams. | Specific request submitter vs Activity creator, active/unassigned fallback, reviewer-created Activity, tied/re-added assignments, no recipient, unchanged in-app recipient counts, date/closure exclusions, legacy cycles including a claimed unconfirmed attempt, and repeated/concurrent dispatch. | Pending |
-| 3 | Daily reviewer summaries: current pending-work query, durable claims/item records, scheduled command and human-readable HTML/plain-text template. Replace individual reviewer email attempts without suppressing in-app creation. | Combined Projects/types, both stages, no-self-review, changed designations, no eligible recipient, handled items, weekend/08:00 boundary, empty summary, concurrent commands, failed/uncertain delivery, next-day pending work, same-day designation changes, new labels after failed/uncertain attempts or overflow omission, bounded content and escaped values. | Pending |
+| 3 | Daily reviewer summaries: current pending-work query, durable claims/item records, scheduled command and human-readable HTML/plain-text template. Replace individual reviewer email attempts without suppressing in-app creation. | Combined Projects/types, both stages, no-self-review, changed designations, no eligible recipient, handled items, weekend/08:00 boundary, empty summary, concurrent commands, failed/uncertain delivery, next-day pending work, same-day designation changes, new labels after failed/uncertain attempts or overflow omission, bounded content and escaped values. | Implemented on `main`; focused checks pass |
 | 4 | Integration and rollout preparation: configure/validate recipients, verify all workflows together, reconcile docs and provide scheduler invocation/operating instructions in README. Preserve old records and disable legacy reviewer delivery at the same cutover that enables summaries. | Fresh/upgrade migrations and final schema hash, no duplicate old/new delivery, historical attempts not replayed, unchanged authentication/assignment/in-app behavior, rendered mail review, full changed-workflow checks and independent final review. | Pending |
 
 Use existing controller/query/serializer/API ownership and RestClient/useAPI,

@@ -47,6 +47,7 @@ MAILS = {
         "financial-correction",
         "Demande retournée pour correction",
     ),
+    "reviewer_summary": ("reviewer-summary", "Résumé des demandes à traiter"),
 }
 
 

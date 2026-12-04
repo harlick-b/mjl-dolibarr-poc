@@ -21,6 +21,7 @@ from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     activity_action_url,
     attempt_notification_email,
+    reviewer_summary_enabled,
 )
 
 
@@ -248,6 +249,22 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
             or item.email_completed_at is not None
         ):
             return None
+        if (
+            reviewer_summary_enabled()
+            and item.kind == "activity_review"
+            and item.stage in {"supervisor", "validator"}
+        ):
+            item.email_completed_at = auth.now(db)
+            item.email_status = "skipped"
+            auth.audit(
+                db,
+                "activity_notification.email_delivery",
+                "system:activity-notification",
+                item.id,
+                outcome="skipped",
+                details={"email_status": "skipped", "reason": "review_summary"},
+            )
+            return "skipped"
         recipient = db.get(User, item.recipient_id)
         activity = db.get(Activity, item.activity_id)
         revision = db.get(ActivityRevision, item.revision_id)

@@ -27,6 +27,7 @@ from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     activity_action_url,
     attempt_notification_email,
+    reviewer_summary_enabled,
 )
 
 FinancialRequest = (
@@ -272,6 +273,22 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             or item.email_completed_at is not None
         ):
             return None
+        if (
+            reviewer_summary_enabled()
+            and item.kind == "financial_review"
+            and item.stage in {"supervisor", "validator"}
+        ):
+            item.email_completed_at = auth.now(db)
+            item.email_status = "skipped"
+            auth.audit(
+                db,
+                "financial_notification.email_delivery",
+                "system:financial-notification",
+                item.id,
+                outcome="skipped",
+                details={"email_status": "skipped", "reason": "review_summary"},
+            )
+            return "skipped"
         if item.kind == "financial_review" and item.handled_at is not None:
             item.email_completed_at = auth.now(db)
             item.email_status = "skipped"
