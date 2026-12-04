@@ -748,7 +748,6 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
             ),
         )
         block_start = len(story)
-        section("07" if documents else "06", "Signatures", 12)
         signature_cells = [
             [Paragraph(role, label) for role in roles],
             [Spacer(1, 102) for _ in roles],
@@ -773,7 +772,7 @@ def render_activity_fiche(fiche: dict[str, Any]) -> bytes:
 
         block = story[block_start:]
         del story[block_start:]
-        # Measure the actual section heading, gap and signature table together.
+        # Keep the signature table anchored above the footer without a heading.
         block_height = sum(item.wrap(CONTENT_WIDTH, 1000)[1] for item in block) + 2
         story.extend(
             [

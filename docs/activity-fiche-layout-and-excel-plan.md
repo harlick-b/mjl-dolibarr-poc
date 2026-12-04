@@ -380,3 +380,10 @@ icon, zero horizontal padding and a visible continuous outline. Targeted ESLint,
 Prettier, frontend build and `git diff --check` pass (build retains its large-chunk
 warning). Independent read-only review found no issue in this correction. No new
 runtime tests were added for the class-only adjustment.
+
+PDF-only signature follow-up (2026-12-04): removed the numbered “Signatures”
+heading. The same three-column signature table remains anchored above the footer
+on the last page; Excel retains its heading and formatting. Updated the existing
+PDF assertion to require the roles/names and absence of the heading.
+`cd backend && .venv/bin/pytest -q tests/reports/test_activity_fiche_pdf.py`:
+**10 passed**. No API or data changes.

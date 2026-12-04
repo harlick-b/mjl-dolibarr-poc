@@ -122,6 +122,7 @@ def test_internal_fiche_omits_empty_documents_and_includes_signatures():
         (page.extract_text() or "") for page in PdfReader(BytesIO(document)).pages
     )
     assert "Pièces justificatives" not in extracted
+    assert "Signatures" not in extracted
     assert "Agent Exemple" in extracted
     assert "Superviseur Exemple" in extracted
     assert "Validateur Exemple" in extracted
@@ -129,7 +130,9 @@ def test_internal_fiche_omits_empty_documents_and_includes_signatures():
     assert all(
         value in last_page
         for value in (
-            "Signatures",
+            "Agent de saisie",
+            "Superviseur",
+            "Validateur",
             "Agent Exemple",
             "Superviseur Exemple",
             "Validateur Exemple",

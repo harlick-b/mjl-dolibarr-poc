@@ -39,6 +39,10 @@ and cancels when leaving the Activity; chronology headings stay with their first
 event. Regression checks and the independent review are recorded in
 [the fiche plan](activity-fiche-layout-and-excel-plan.md).
 
+2026-12-04 follow-up: the PDF signature area also omits its numbered heading,
+preserving the signature table above the footer. Excel is unchanged. The focused
+renderer suite passed 10 tests.
+
 ## Transfer follow-up corrections — 2026-12-03
 
 After an approved transfer, an already approved reversement request remains usable
