@@ -1,4 +1,10 @@
-from app.serializers.activity_virements import VirementRead
+from app.serializers.activity_virements import (
+    CancellationRead,
+    ConfirmationRead,
+    DecisionRead,
+    ReversementDeclarationRead,
+    VirementRead,
+)
 from AppMain.asgi import create_app
 
 
@@ -39,3 +45,12 @@ def test_activity_virement_routes_use_canonical_resources_and_location_headers()
     )
     assert "approved_revision_id" not in request.model_dump()
     assert "submitter_id" not in request.model_dump()
+
+    for serializer in (
+        DecisionRead,
+        CancellationRead,
+        ConfirmationRead,
+        ReversementDeclarationRead,
+    ):
+        response = serializer.model_construct(actor_id="user-1")
+        assert "actor_id" not in response.model_dump()

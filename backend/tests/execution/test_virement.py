@@ -149,10 +149,7 @@ def approved_virement(clients, *, amounts=(100_000, 200_000), allocations=None):
     assert approved.headers["location"].endswith(
         f"{virement_collection(activity)}{request['id']}/"
     )
-    assert all(
-        row["actor_name"] and row["actor_name"] != row["actor_id"]
-        for row in approved.json()["decisions"]
-    )
+    assert all(row["actor_name"] for row in approved.json()["decisions"])
     assert [row["reason"] for row in approved.json()["decisions"]] == [
         "Virement vérifié.",
         "Virement autorisé.",

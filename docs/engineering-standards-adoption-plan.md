@@ -4823,3 +4823,7 @@ the decision role, outcome, date and reason; the review audit retains identity.
 
 Funding request responses also omit reviewer and cancellation actor IDs. The UI
 uses the actor name and workflow details; audit records retain the identity.
+
+Virement request responses also omit decision, cancellation, confirmation and
+reversement actor IDs. The UI uses actor names and transaction details; audit
+records retain the identity.

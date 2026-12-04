@@ -56,7 +56,7 @@ class DecisionRead(Input):
     id: str
     stage: str
     outcome: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_name: str
     actor_role: str
     decided_at: str
@@ -66,7 +66,7 @@ class DecisionRead(Input):
 
 class CancellationRead(Input):
     correction_revision_id: str | None = None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     occurred_at: str
     reason: str
 
@@ -77,7 +77,7 @@ class ConfirmationRead(Input):
     amount: str
     transfer_date: str
     note: str | None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     recorded_at: str
     correction_reason: str | None
 
@@ -89,7 +89,7 @@ class ReversementDeclarationRead(Input):
     returned_amount: str
     return_date: str
     note: str | None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     recorded_at: str
     correction_reason: str | None
 
