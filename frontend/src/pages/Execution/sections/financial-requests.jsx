@@ -18,7 +18,7 @@ import {
   FinancialRequestSummary,
 } from '../FinancialRequestDetails'
 import { activeCorrection } from './financial-request-utils'
-import { ReversementStep } from './ReversementSection'
+import { ReversementRequestReview, ReversementStep } from './ReversementSection'
 
 function submitFinancialRequest(
   mutate,
@@ -157,54 +157,6 @@ function FinancialDecisionForm({
   )
 }
 
-function ReversementRequestReadOnly({ request, detail }) {
-  return (
-    <div className="grid gap-4 text-sm">
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">Montant demandé</dt>
-          <dd className="font-medium">{formatXof(request.amount)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Statut</dt>
-          <dd className="font-medium">
-            {administrativeStates[request.state] || request.state}
-          </dd>
-        </div>
-      </dl>
-      <div>
-        <h3 className="font-medium text-navy">Observation</h3>
-        <p className="mt-1 whitespace-pre-wrap break-words">
-          {request.observation || 'Aucune observation.'}
-        </p>
-      </div>
-      {request.attachment && (
-        <a
-          className="text-primary underline"
-          href={ApiUrls.activityReversementAttachment(detail.id, request.id)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Télécharger la pièce jointe
-        </a>
-      )}
-      {request.decisions?.length > 0 && (
-        <ol className="grid gap-2 border-l border-border pl-4">
-          {request.decisions.map((decision) => (
-            <li key={decision.id}>
-              {decision.stage} · {decision.outcome} · {decision.actor_name}
-              {decision.reason ? ` - ${decision.reason}` : ''}
-            </li>
-          ))}
-        </ol>
-      )}
-      {request.cancellation?.reason && (
-        <p>Motif d’annulation : {request.cancellation.reason}</p>
-      )}
-    </div>
-  )
-}
-
 export function FinancialRequestTableRow({
   request,
   detail,
@@ -311,7 +263,15 @@ export function FinancialRequestTableRow({
                     action,
                   ),
                 )) ? (
-                <ReversementRequestReadOnly request={request} detail={detail} />
+                <ReversementRequestReview
+                  request={request}
+                  detail={detail}
+                  showSummary
+                  statusLabel={
+                    administrativeStates[request.state] || request.state
+                  }
+                  heading="Observation"
+                />
               ) : request.drawer === 'reversement' ? (
                 <ReversementStep
                   detail={detail}

@@ -12,6 +12,58 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { AdministrativeStep } from './settlement'
 
+export function ReversementRequestReview({
+  request,
+  detail,
+  showSummary = false,
+  statusLabel,
+  heading = 'Détails de la demande',
+}) {
+  return (
+    <section className="grid gap-3 rounded-card border border-border p-4 text-sm">
+      {showSummary && (
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Montant demandé</dt>
+            <dd className="font-medium">{formatXof(request.amount)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Statut</dt>
+            <dd className="font-medium">{statusLabel || request.state}</dd>
+          </div>
+        </dl>
+      )}
+      <h3 className="font-medium text-navy">{heading}</h3>
+      <p className="whitespace-pre-wrap break-words">
+        {request.observation || 'Aucune observation.'}
+      </p>
+      {request.attachment && (
+        <a
+          className="text-primary underline"
+          href={ApiUrls.activityReversementAttachment(detail.id, request.id)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Télécharger la pièce jointe
+        </a>
+      )}
+      {request.decisions?.length > 0 && (
+        <ol className="grid gap-2 border-l border-border pl-4">
+          {request.decisions.map((decision) => (
+            <li key={decision.id}>
+              {decision.stage} · {decision.outcome} · {decision.actor_name}{' '}
+              {decision.reason ? ` - ${decision.reason}` : ''}
+            </li>
+          ))}
+        </ol>
+      )}
+      {request.cancellation?.reason && (
+        <p>Motif d’annulation : {request.cancellation.reason}</p>
+      )}
+    </section>
+  )
+}
+
 export function ReversementStep({
   detail,
   current,
@@ -92,39 +144,10 @@ export function ReversementStep({
       {(close) => (
         <>
           {currentRequest && (
-            <section className="grid gap-3 rounded-card border border-border p-4 text-sm">
-              <h3 className="font-medium text-navy">Détails de la demande</h3>
-              <p className="whitespace-pre-wrap break-words">
-                {currentRequest.observation || 'Aucune observation.'}
-              </p>
-              {currentRequest.attachment && (
-                <a
-                  className="text-primary underline"
-                  href={ApiUrls.activityReversementAttachment(
-                    detail.id,
-                    currentRequest.id,
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Télécharger la pièce jointe
-                </a>
-              )}
-              {currentRequest.decisions?.length > 0 && (
-                <ol className="grid gap-2 border-l border-border pl-4">
-                  {currentRequest.decisions.map((decision) => (
-                    <li key={decision.id}>
-                      {decision.stage} · {decision.outcome} ·{' '}
-                      {decision.actor_name}
-                      {decision.reason ? ` - ${decision.reason}` : ''}
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {currentRequest.cancellation?.reason && (
-                <p>Motif d’annulation : {currentRequest.cancellation.reason}</p>
-              )}
-            </section>
+            <ReversementRequestReview
+              request={currentRequest}
+              detail={detail}
+            />
           )}
           {currentRequest &&
             currentRequest.allowed_actions?.some((action) =>
