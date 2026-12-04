@@ -32,6 +32,7 @@ from app.planning.core.task_hierarchy import (
     manual_task_progress,
     percentage,
 )
+from app.planning.operations.execution_read_facts import ExecutionReadFacts
 
 
 def execution_facts(operation: Operation | Subtask) -> dict[str, object]:
@@ -51,11 +52,20 @@ def execution_facts(operation: Operation | Subtask) -> dict[str, object]:
 
 
 def approved_operations(
-    db: Session, item: Activity, *, lock: bool = False
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> tuple[ActivityRevision, list[tuple[Operation, dict[str, Any]]]]:
     if not item.approved_revision_id:
         raise AuthError(409, "execution_ineligible")
-    revision = db.get(ActivityRevision, item.approved_revision_id)
+    assert not (lock and read_facts is not None)
+    revision = (
+        read_facts.revisions.get(item.approved_revision_id)
+        if read_facts is not None
+        else db.get(ActivityRevision, item.approved_revision_id)
+    )
     if not revision or revision.activity_id != item.id:
         raise AuthError(409, "execution_ineligible")
     snapshot = revision.snapshot
@@ -71,7 +81,11 @@ def approved_operations(
     )
     if lock:
         statement = statement.order_by(Operation.id).with_for_update()
-    rows = {row.id: row for row in db.scalars(statement)}
+    rows = (
+        {row.id: row for row in read_facts.operations if row.id in ids}
+        if read_facts is not None
+        else {row.id: row for row in db.scalars(statement)}
+    )
     if len(rows) != len(ids) or len(set(ids)) != len(ids):
         raise AuthError(409, "execution_ineligible")
     result: list[tuple[Operation, dict[str, Any]]] = []
@@ -100,6 +114,7 @@ def pause_reason(
     *,
     funding: bool = True,
     allow_amendment_draft: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> str | None:
     if not project or project.state != "active":
         return "project_inactive"
@@ -122,23 +137,34 @@ def pause_reason(
     if funding:
         from app.planning.finance.funding_basis import funding_reason
 
-        return funding_reason(db, item)
+        return funding_reason(db, item, read_facts=read_facts)
     return None
 
 
-def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list[str]:
+def closure_blockers(
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
+) -> list[str]:
     """Return server-owned closure blockers; every uncertainty fails closed."""
     if item.state == "closed":
         return []
     blockers: list[str] = []
-    project = db.get(Project, item.request_project_id, with_for_update=lock)
-    if pause_reason(db, item, project) is not None:
+    assert not (lock and read_facts is not None)
+    project = (
+        read_facts.project
+        if read_facts is not None
+        else db.get(Project, item.request_project_id, with_for_update=lock)
+    )
+    if pause_reason(db, item, project, read_facts=read_facts) is not None:
         blockers.append("planning_not_approved")
     try:
         from app.planning.finance.disbursement import verified_financial_basis
 
         spent, operation_facts, _authors = verified_financial_basis(
-            db, item, lock=lock, allow_zero=True
+            db, item, lock=lock, allow_zero=True, read_facts=read_facts
         )
     except AuthError as error:
         blockers.append(error.code)
@@ -152,7 +178,14 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         )
         if lock:
             zero_statement = zero_statement.with_for_update()
-        zero_declaration = db.scalar(zero_statement)
+        zero_declaration = (
+            next(
+                (row for row in read_facts.zero_spending if row.state == "approved"),
+                None,
+            )
+            if read_facts is not None
+            else db.scalar(zero_statement)
+        )
         if (
             zero_declaration is None
             or zero_declaration.snapshot.get("total") != "0"
@@ -162,7 +195,7 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         return list(dict.fromkeys(blockers))
     from app.planning.finance.disbursement import approved_sources
 
-    sources = approved_sources(db, item, lock=lock)
+    sources = approved_sources(db, item, lock=lock, read_facts=read_facts)
     source_ids = {source.id for source in sources}
     source_total = sum(source.amount for source in sources)
     pending_source_statement = select(DisbursementRequest).where(
@@ -181,9 +214,35 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         pending_source_statement = pending_source_statement.with_for_update()
         virement_statement = virement_statement.with_for_update()
         pending_virement_statement = pending_virement_statement.with_for_update()
-    pending_source = db.scalar(pending_source_statement)
-    virements = list(db.scalars(virement_statement))
-    pending_virement = db.scalar(pending_virement_statement)
+    pending_source = (
+        next(
+            (
+                row
+                for row in read_facts.disbursements
+                if row.state in {"submitted", "prevalidated"}
+            ),
+            None,
+        )
+        if read_facts is not None
+        else db.scalar(pending_source_statement)
+    )
+    virements = (
+        [row for row in read_facts.virements if row.state == "approved"]
+        if read_facts is not None
+        else list(db.scalars(virement_statement))
+    )
+    pending_virement = (
+        next(
+            (
+                row
+                for row in read_facts.virements
+                if row.state in {"submitted", "prevalidated"}
+            ),
+            None,
+        )
+        if read_facts is not None
+        else db.scalar(pending_virement_statement)
+    )
     effective_source_total = (
         min(spent, source_total)
         if item.effective_spending_amount is not None
@@ -209,7 +268,11 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         )
         if lock:
             confirmation_statement = confirmation_statement.with_for_update()
-        confirmation = db.scalar(confirmation_statement)
+        confirmation = (
+            read_facts.confirmations.get(financial.id)
+            if read_facts is not None
+            else db.scalar(confirmation_statement)
+        )
         if not confirmation or confirmation.amount != financial.amount:
             blockers.append("virement_confirmation_required")
             return list(dict.fromkeys(blockers))
@@ -229,6 +292,7 @@ def reversement_status(
     blockers: list[str] | None = None,
     spent: int | None = None,
     confirmation_ids: dict[str, str] | None = None,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> Literal["not_required", "required", "declared"] | None:
     """Return the external-return state once every prerequisite is settled."""
     if item.state == "closed":
@@ -279,7 +343,12 @@ def reversement_status(
     )
     if lock:
         declaration_statement = declaration_statement.with_for_update()
-    declaration = db.scalar(declaration_statement)
+    assert not (lock and read_facts is not None)
+    declaration = (
+        read_facts.reversement
+        if read_facts is not None
+        else db.scalar(declaration_statement)
+    )
     if (
         declaration is not None
         and confirmation_ids.get(declaration.request_id) == declaration.confirmation_id

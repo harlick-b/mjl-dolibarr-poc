@@ -469,6 +469,24 @@ export evidence remains protected internally and outside visible business Histor
 Routine authentication, navigation and notification interactions are not business
 History. Security events use protected backend logs with bounded volume; production
 retention and hosting configuration remain a separate pending decision.
+
+Validator History groups meaningful business events; Admin retains chronological
+events. Both use readable details and the supplied drawer/filter presentation.
+Draft `activity.replace`
+saves are still visible in an Activity's own timeline, but not in global History
+or its CSV; an amendment change, submission, decision, execution, settlement or
+closure remains meaningful. A group is the actual persisted record: an Activity,
+PTA or one distinct financial request (including zero-spending declarations).
+Virement confirmations stay with their Virement request; recorded reversements
+stay with their linked Reversement request. Admin's wider authorized event scope
+remains unchanged. The
+technical request identifier used for tracing is not a business record. Current
+status is read from the current record and is separate from the old event's state;
+Activity situation reuses existing programming/execution/financial rules; PTA
+status is not applicable. Settlement events retain their own facts within the
+request's history. Use readable names, direct initial values and meaningful
+before/after changes; do not expose internal IDs as labels. Missing
+legacy links stay visibly unavailable rather than being guessed or merged.
 Exports capture bounded coherent complete snapshots, reauthorize under lifecycle
 serialization and atomically audit relevant IDs/time/rows/bytes/hash before delivery.
 Audit export excludes its own generation event. No stored artifact/report job.

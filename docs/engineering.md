@@ -518,6 +518,20 @@ Ordering is timestamp then event ID, newest first. Details include recorded
 reasons, exact financial values and safe field changes. Revision navigation still
 uses the immutable revision endpoints; old rows are not rewritten.
 
+The planned grouped Validator view has a separate identity contract: resolve the
+typed business record from validated audit business facts and persisted foreign
+keys before aggregation. Do not use `Audit.request_id`, labels, timestamps or
+current values as identity. Distinct financial requests remain distinct groups;
+Virement confirmations belong to their Virement request group. Reversement
+declarations belong to their Reversement request group only when the persisted
+link exists. Current status comes from authorized record/workflow projections;
+reuse existing Activity situation calculations and keep PTA status not applicable.
+Routine draft `activity.replace` is excluded from general History and CSV only;
+the Activity timeline keeps its existing evidence. Legacy rows with no trusted
+link remain individually identified, ungrouped and status-unknown. These rules
+are recorded in `docs/general-history-plan.md` and are prerequisites for any
+group query or presentation implementation.
+
 Planning command validation precedes compact audit projection. New planning
 records omit repeated API capabilities and approved/candidate snapshots; they
 retain changed business fields and evidence links required by workflow consumers.

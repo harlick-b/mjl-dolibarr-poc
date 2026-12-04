@@ -5,7 +5,11 @@ from urllib.parse import urlencode
 from sqlalchemy import or_, tuple_
 from sqlalchemy.orm import Session
 
-from app.audit.filters import filter_scope, history_conditions
+from app.audit.filters import (
+    filter_scope,
+    history_conditions,
+    significant_history_condition,
+)
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, BUSINESS_ACTIONS, visible_actions
 from app.auth.models import Audit
@@ -50,6 +54,8 @@ def history_page(
         )
         marker, direction = cursor.decode(token)
         base_conditions = history_conditions(filters, ACTION_LABELS, actions)
+        if not activity_id:
+            base_conditions.append(significant_history_condition())
         if activity_id:
             base_conditions.append(
                 or_(
@@ -104,7 +110,9 @@ def history_page(
             )
             return f"{auth.policy.origin}/api/v1{path}?{query}"
 
-        data = projected_rows(db, rows, include_actor_role=bool(activity_id))
+        data = projected_rows(
+            db, rows, include_actor_role=bool(activity_id), human_details=True
+        )
         if activity_id:
             data = [
                 {key: value for key, value in row.items() if key != "activity"}

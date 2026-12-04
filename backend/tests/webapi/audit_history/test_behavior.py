@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.models import Audit, User
 from tests.auth.test_access import admin as admin_fixture
 from tests.auth.test_access import headers
 from tests.planning.test_planning import plan, post, references
@@ -11,6 +11,45 @@ from tests.planning.test_planning import planning as planning_fixture
 
 planning = planning_fixture
 admin = admin_fixture
+
+
+def test_record_type_filter_matches_flat_history_and_export(planning):
+    import csv
+    from io import StringIO
+
+    references(planning)
+    client = planning["admin"]
+    page = client.get("/api/v1/audit-events/?record_type=pta")
+    assert page.status_code == 200, page.text
+    assert page.json()["data"]
+    assert all(row["action"].startswith("pta.") for row in page.json()["data"])
+    exported = client.post(
+        "/api/v1/reports/audit/exports/?record_type=pta",
+        headers=headers(client),
+        json={"format": "csv"},
+    )
+    assert exported.status_code == 200, exported.text
+    rows = list(
+        csv.reader(StringIO(exported.content.decode("utf-8-sig")), delimiter=";")
+    )
+    header = next(
+        index
+        for index, row in enumerate(rows)
+        if row and row[0] == "Identifiant événement"
+    )
+    records = rows[header + 1 :]
+    assert {int(row[0]) for row in records} == {
+        row["id"] for row in page.json()["data"]
+    }
+    assert client.get("/api/v1/audit-events/?record_type=unknown").status_code == 422
+    assert (
+        client.post(
+            "/api/v1/reports/audit/exports/?record_type=unknown",
+            headers=headers(client),
+            json={"format": "csv"},
+        ).status_code
+        == 422
+    )
 
 
 def test_global_history_is_bounded_newest_first_and_activity_aware(planning):
@@ -106,6 +145,130 @@ def test_global_history_allows_only_validator_and_admin(planning):
     assert planning["supervisor"].get("/api/v1/audit-events/").status_code == 403
 
 
+def test_validator_history_groups_visible_activity_without_raw_audit_payload(planning):
+    _partner, operation_type, project = references(planning)
+    created = post(
+        planning["agent"],
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
+        {
+            **plan(
+                operation_type,
+                name="Dossier lisible",
+                description="Regrouper les événements métier.",
+                planned_start="2027-03-01",
+                planned_end="2027-03-02",
+                allocation="1000",
+                tasks=[
+                    {
+                        "type_id": operation_type["id"],
+                        "name": "Action",
+                        "allocation": "1000",
+                    }
+                ],
+            ),
+            "request_key": "a9f9a7fd-67cf-4d1d-a8a0-84b83c28d53c",
+        },
+    )
+    assert created.status_code == 201, created.text
+    hidden = planning["validator"].get("/api/v1/audit-groups/?record_type=activity")
+    assert hidden.json()["count"] == 0
+    submitted = post(
+        planning["agent"],
+        f"/api/v1/activities/{created.json()['id']}/submissions/",
+        {"expected_version": created.json()["version"]},
+    )
+    assert submitted.status_code == 201, submitted.text
+    response = planning["validator"].get(
+        "/api/v1/audit-groups/", params={"record_type": "activity"}
+    )
+    assert response.status_code == 200, response.text
+    group = next(
+        row
+        for row in response.json()["data"]
+        if row["record_id"] == created.json()["id"]
+    )
+    assert group["name"] == "Dossier lisible"
+    assert group["activity"]["reference"] == created.json()["reference"]
+    assert group["event_count"] >= 1
+    assert "business" not in group and "details" not in group
+    details = planning["validator"].get(
+        f"/api/v1/audit-groups/activity/{created.json()['id']}/events/"
+    )
+    assert details.status_code == 200, details.text
+    assert all(
+        "business" not in row and "details" not in row for row in details.json()["data"]
+    )
+    creation = next(
+        row for row in details.json()["data"] if row["action"] == "activity.create"
+    )
+    assert any(change["after"] == "Dossier lisible" for change in creation["changes"])
+    assert any(
+        change["field"] == "Tâche Action · Nom" for change in creation["changes"]
+    )
+    assert not any(
+        created.json()["tasks"][0]["id"] in change["field"]
+        for change in creation["changes"]
+    )
+
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    with Session(planning["auth"].engine) as db, db.begin():
+        actor_id = db.scalar(select(User.id).where(User.email == "agent@example.test"))
+        routine_actor = db.scalar(
+            select(User.id).where(User.role == "AGENT_VERIFICATEUR")
+        )
+        for facts in ({}, {"amendment": {"id": str(uuid4())}}):
+            db.add(
+                Audit(
+                    action="activity.replace",
+                    actor=actor_id if facts else routine_actor,
+                    target=created.json()["id"],
+                    occurred_at=datetime(2026, 12, 2, tzinfo=UTC),
+                    outcome="ok",
+                    request_id=str(uuid4()),
+                    business={"activity_id": created.json()["id"], **facts},
+                )
+            )
+    for viewer in (planning["admin"], planning["validator"]):
+        options = viewer.get("/api/v1/audit-events/filter-options/?kind=actor").json()
+        assert routine_actor not in {row["id"] for row in options["data"]}
+    path = f"/api/v1/audit-groups/activity/{created.json()['id']}/events/"
+    group_events = planning["validator"].get(path).json()["data"]
+    assert sum(row["action"] == "activity.replace" for row in group_events) == 1
+    assert (
+        sum(
+            row["action"] == "activity.replace"
+            for row in planning["admin"]
+            .get("/api/v1/audit-events/", params={"activity": created.json()["id"]})
+            .json()["data"]
+        )
+        == 1
+    )
+    timeline = planning["agent"].get(
+        f"/api/v1/activities/{created.json()['id']}/history/"
+    )
+    assert timeline.status_code == 200, timeline.text
+    assert (
+        sum(row["action"] == "activity.replace" for row in timeline.json()["data"]) == 2
+    )
+
+
+def test_grouped_history_is_validator_only_and_rejects_unknown_group(planning):
+    assert planning["admin"].get("/api/v1/audit-groups/").status_code == 403
+    assert planning["agent"].get("/api/v1/audit-groups/").status_code == 403
+    assert (
+        planning["validator"].get("/api/v1/audit-groups/not-a-record-type/").status_code
+        == 404
+    )
+    assert (
+        planning["validator"]
+        .get("/api/v1/audit-groups/activity/not-a-real-id/events/")
+        .status_code
+        == 404
+    )
+
+
 def test_global_history_rejects_invalid_pagination(planning):
     assert planning["validator"].get("/api/v1/audit-events/?limit=0").status_code == 422
     assert (
@@ -167,6 +330,29 @@ def test_openapi_exposes_only_the_sanitized_history_shape(planning):
 
 def test_history_filters_apply_before_pagination_and_bind_cursors(planning):
     client = planning["admin"]
+    options = client.get(
+        "/api/v1/audit-events/filter-options/",
+        params={"kind": "action", "q": "Activité créée"},
+    )
+    assert options.status_code == 200, options.text
+    assert options.json()["count"] == 1
+    assert options.json()["data"] == [
+        {"id": "activity.create", "label": "Activité créée"}
+    ]
+    options = client.get(
+        "/api/v1/audit-events/filter-options/",
+        params={"kind": "action", "q": "Activité", "limit": 1},
+    )
+    assert options.json()["next"]
+    changed = parse_qs(urlsplit(options.json()["next"]).query)
+    changed["q"] = ["Projet"]
+    assert (
+        client.get(
+            "/api/v1/audit-events/filter-options/",
+            params={key: value[0] for key, value in changed.items()},
+        ).status_code
+        == 422
+    )
     for name in ["Recherche cible A", "Recherche cible B", "Sans rapport"]:
         assert (
             post(planning["validator"], "/api/v1/partners/", {"name": name}).status_code

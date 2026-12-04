@@ -503,6 +503,7 @@ export function makeRouter(history, componentOverrides = {}) {
           activity: '',
           action: '',
           project: '',
+          record_type: '',
           date_from: '',
           date_to: '',
         }),
@@ -517,6 +518,7 @@ export function makeRouter(history, componentOverrides = {}) {
           'activity',
           'action',
           'project',
+          'record_type',
           'date_from',
           'date_to',
         ].map((key) => [

@@ -28,6 +28,9 @@ export const strings = new LocalizedStrings({
     closed: 'Clôturée',
     unavailable: 'Choix indisponibles',
     noAgentMatch: 'Aucun Agent ne correspond à votre recherche.',
+    noOptionMatch: 'Aucun résultat ne correspond à votre recherche.',
+    invalidDateRange:
+      'La date de fin doit être égale ou postérieure à la date de début.',
     refineResults: 'Affiner les résultats',
     activityPeriod: 'Période de l’activité',
     overlappingDates: 'Activités dont les dates croisent cette période.',
