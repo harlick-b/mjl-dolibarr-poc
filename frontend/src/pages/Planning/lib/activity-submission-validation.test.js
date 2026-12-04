@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { activitySubmissionProblems } from './activity-submission-validation'
+import {
+  activitySubmissionProblems,
+  draftProblems,
+} from './activity-submission-validation'
 
 const completeTask = {
   name: 'Préparer la session',
@@ -137,5 +140,17 @@ describe('Activity submission validation', () => {
         expect.stringContaining('100 %'),
       ]),
     )
+  })
+
+  it('keeps draft-only budget checks in the shared validation module', () => {
+    expect(
+      draftProblems({
+        name: 'Formation',
+        start: '2027-01-01',
+        end: '2027-01-31',
+        amount: '100000',
+        tasks: [{ ...completeTask, allocation: '100001' }],
+      }),
+    ).toEqual(['Le total des tâches dépasse le budget de l’activité.'])
   })
 })

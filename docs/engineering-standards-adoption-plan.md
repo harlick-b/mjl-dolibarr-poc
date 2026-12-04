@@ -37,7 +37,7 @@ audited. Ranking favors demonstrated simplification and the user's API priority.
 
 #### Implementation plan by module
 
-Status: M1 complete; M2–M5 planned. This section turns the findings below into five
+Status: M1–M5 implemented. This section turns the findings below into five
 bounded modules; it does not authorize application changes. All work stays on
 `refactor/example-guided-cleanup`. Preserve existing features, stored business
 records, exact amounts, authorization, immutable evidence and concurrency rules.
@@ -51,7 +51,7 @@ the project is evolving.
 | M2 — Notification inbox | **Implemented; runtime verification pending:** select the bound revision title and JSON type without loading its full snapshot; stop preparing excluded inbox fields and align read models. | Ruff, notification contract, and malformed-title projection checks passed (3 tests). Full inbox workflow checks remain pending because `TEST_DATABASE_URL` is unset in this environment; run them when the disposable PostgreSQL test environment is available. | 2–3 hours |
 | M3 — Funding and virement response contracts | **Implemented; runtime verification pending:** moved internal-ID omission checks from serializer-only constructions into existing funding, virement, confirmation and reversement HTTP workflow assertions. Preserved retained fields, permissions, links and Location; no application behavior changed. | Ruff and funding/virement contract tests passed (2 tests). Database-backed workflow checks remain pending because `TEST_DATABASE_URL` is unset in this environment. | 2–4 hours |
 | M4 — Reversement UI ownership | **Implemented:** shared request evidence/decision rendering between the request drawer and settlement step, then moved evidence-upload state, cancellation, uncertain-upload reconciliation and invalidation into a local hook. Preserved amount, localized status, headings, actions and upload/declaration behavior. | ESLint, Prettier and focused reversement/settlement UI tests passed (4 tests). Independent reviews found and resolved the lost amount/status regression; upload review found no behavior findings. Optional future coverage could exercise unmount cancellation and duplicate concurrent uploads. | 4–7 hours |
-| M5 — Planning form validation | Finding 5: put draft and submission validators together with distinct names and rules; replace mutually exclusive feedback flags with one mode. | Creation/edit/amendment flows; incomplete drafts; blank versus zero; excess totals; historical weights; failed-submit then draft-save feedback; preserved draft/version pairing. | 2–4 hours |
+| M5 — Planning form validation | **Implemented:** moved draft validation beside submission validation, preserved their distinct rules, and replaced two mutually exclusive feedback flags with one validation mode. | Focused validation and activity-detail tests passed (51 tests); direct draft-only budget coverage added. Existing broader Planning workflow failures remain in unrelated project/partner setup. | 2–4 hours |
 
 Recommended sequence: M1 → M2 → M3 → M4 → M5, keeping API work first.
 M1, M2, M3 and M5 have no required code dependency on each other. M3 is not a
@@ -77,7 +77,7 @@ when blocking findings/gaps are resolved; record exact checks and limits here,
 commit the completed module when authorized, and stop at its scope boundary.
 Review does not establish user acceptance or authorize the next module.
 
-Progress: M1–M4 implemented; M5 pending. The completed slices passed independent
+Progress: M1–M5 implemented. The completed slices passed independent
 review with no findings. Their contract checks passed, while database-backed HTTP
 verification is pending the test environment described in the rows above. The module estimates include their review gates; the
 source audit below supplies rationale and references, not runtime proof.

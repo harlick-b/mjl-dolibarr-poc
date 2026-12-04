@@ -27,7 +27,7 @@ import { missingRequiredFieldProps } from '@/components/ui/required-field-feedba
 import { RequiredFieldError } from '@/components/shared/RequiredFieldError'
 import {
   activitySubmissionProblems,
-  percentagePattern,
+  draftProblems,
   percentagePoints,
   nonnegativeAmount,
   positivePercentage,
@@ -93,75 +93,6 @@ function persistedTasks(tasks) {
       planned_end: child.planned_end || null,
     })),
   }))
-}
-
-function draftProblems({ name, start, end, amount, tasks }) {
-  const problems = []
-  if (!name.trim()) problems.push(strings.submissionActivityName)
-  if (start && end && end < start) problems.push(strings.draftActivityPeriod)
-  if (nonnegativeAmount(amount) && sumAmounts(tasks) > BigInt(amount))
-    problems.push(strings.draftTaskAmountExceeded)
-  if (
-    tasks.reduce((sum, task) => sum + percentagePoints(task.weight), 0) > 10000
-  )
-    problems.push(strings.draftTaskWeightExceeded)
-  tasks.forEach((task, taskIndex) => {
-    const label = strings.formatString(
-      strings.submissionTaskLabel,
-      taskIndex + 1,
-      task.name || strings.submissionUntitled,
-    )
-    const children = task.subtasks || []
-    if (
-      String(task.weight || '') &&
-      !percentagePattern.test(String(task.weight))
-    )
-      problems.push(`${label} : ${strings.draftTaskWeightInvalid}`)
-    if (
-      (start && task.planned_start && task.planned_start < start) ||
-      (end && task.planned_end && task.planned_end > end) ||
-      (task.planned_start &&
-        task.planned_end &&
-        task.planned_end < task.planned_start)
-    )
-      problems.push(`${label} : ${strings.submissionTaskDates}`)
-    if (
-      nonnegativeAmount(task.allocation) &&
-      sumAmounts(children) > BigInt(task.allocation)
-    )
-      problems.push(`${label} : ${strings.draftSubtaskAmountExceeded}`)
-    if (
-      children.reduce((sum, child) => sum + percentagePoints(child.weight), 0) >
-      10000
-    )
-      problems.push(`${label} : ${strings.draftSubtaskWeightExceeded}`)
-    children.forEach((child, childIndex) => {
-      const childLabel = strings.formatString(
-        strings.submissionSubtaskLabel,
-        label,
-        childIndex + 1,
-        child.name || strings.submissionUntitled,
-      )
-      if (
-        String(child.weight || '') &&
-        !percentagePattern.test(String(child.weight))
-      )
-        problems.push(`${childLabel} : ${strings.draftSubtaskWeightInvalid}`)
-      if (
-        (task.planned_start &&
-          child.planned_start &&
-          child.planned_start < task.planned_start) ||
-        (task.planned_end &&
-          child.planned_end &&
-          child.planned_end > task.planned_end) ||
-        (child.planned_start &&
-          child.planned_end &&
-          child.planned_end < child.planned_start)
-      )
-        problems.push(`${childLabel} : ${strings.submissionSubtaskDates}`)
-    })
-  })
-  return problems
 }
 
 function ConfirmRemoval({ removal, onClose, onConfirm }) {
@@ -758,8 +689,9 @@ export function ActivityForm({
   const taskSectionHeading = useRef(null)
   const [removal, setRemoval] = useState(null)
   const [file, setFile] = useState(null)
-  const [attemptedSubmission, setAttemptedSubmission] = useState(false)
-  const [attemptedDraft, setAttemptedDraft] = useState(false)
+  const [validationMode, setValidationMode] = useState(null)
+  const attemptedSubmission = validationMode === 'submission'
+  const attemptedDraft = validationMode === 'draft'
   const requestKey = useRef(initial ? null : crypto.randomUUID())
   const total = sumAmounts(tasks)
   const taskWeightTotal = tasks.reduce(
@@ -845,13 +777,11 @@ export function ActivityForm({
         const intent = event.nativeEvent.submitter?.value || 'draft'
         if (intent === 'submit' && optionsUnavailable) return false
         if (intent === 'submit' && problems.length) {
-          setAttemptedSubmission(true)
-          setAttemptedDraft(false)
+          setValidationMode('submission')
           return false
         }
         if (intent === 'draft' && incompleteDraftProblems.length) {
-          setAttemptedDraft(true)
-          setAttemptedSubmission(false)
+          setValidationMode('draft')
           return false
         }
         const body = {

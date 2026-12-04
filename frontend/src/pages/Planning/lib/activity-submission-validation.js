@@ -107,3 +107,72 @@ export function activitySubmissionProblems({
   })
   return problems
 }
+
+export function draftProblems({ name, start, end, amount, tasks }) {
+  const problems = []
+  if (!name.trim()) problems.push(strings.submissionActivityName)
+  if (start && end && end < start) problems.push(strings.draftActivityPeriod)
+  if (nonnegativeAmount(amount) && sumAmounts(tasks) > BigInt(amount))
+    problems.push(strings.draftTaskAmountExceeded)
+  if (
+    tasks.reduce((sum, task) => sum + percentagePoints(task.weight), 0) > 10000
+  )
+    problems.push(strings.draftTaskWeightExceeded)
+  tasks.forEach((task, taskIndex) => {
+    const label = strings.formatString(
+      strings.submissionTaskLabel,
+      taskIndex + 1,
+      task.name || strings.submissionUntitled,
+    )
+    const children = task.subtasks || []
+    if (
+      String(task.weight || '') &&
+      !percentagePattern.test(String(task.weight))
+    )
+      problems.push(`${label} : ${strings.draftTaskWeightInvalid}`)
+    if (
+      (start && task.planned_start && task.planned_start < start) ||
+      (end && task.planned_end && task.planned_end > end) ||
+      (task.planned_start &&
+        task.planned_end &&
+        task.planned_end < task.planned_start)
+    )
+      problems.push(`${label} : ${strings.submissionTaskDates}`)
+    if (
+      nonnegativeAmount(task.allocation) &&
+      sumAmounts(children) > BigInt(task.allocation)
+    )
+      problems.push(`${label} : ${strings.draftSubtaskAmountExceeded}`)
+    if (
+      children.reduce((sum, child) => sum + percentagePoints(child.weight), 0) >
+      10000
+    )
+      problems.push(`${label} : ${strings.draftSubtaskWeightExceeded}`)
+    children.forEach((child, childIndex) => {
+      const childLabel = strings.formatString(
+        strings.submissionSubtaskLabel,
+        label,
+        childIndex + 1,
+        child.name || strings.submissionUntitled,
+      )
+      if (
+        String(child.weight || '') &&
+        !percentagePattern.test(String(child.weight))
+      )
+        problems.push(`${childLabel} : ${strings.draftSubtaskWeightInvalid}`)
+      if (
+        (task.planned_start &&
+          child.planned_start &&
+          child.planned_start < task.planned_start) ||
+        (task.planned_end &&
+          child.planned_end &&
+          child.planned_end > task.planned_end) ||
+        (child.planned_start &&
+          child.planned_end &&
+          child.planned_end < child.planned_start)
+      )
+        problems.push(`${childLabel} : ${strings.submissionSubtaskDates}`)
+    })
+  })
+  return problems
+}
