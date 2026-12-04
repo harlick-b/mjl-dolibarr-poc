@@ -4784,3 +4784,7 @@ calculation remain unchanged for internal logic.
 Execution task and subtask responses also omit descriptions, which the
 execution screen does not display; planning responses retain them for editing
 and review.
+
+Virement responses omit the internal approved-revision and submitter IDs. The
+UI already has the activity revision context and displays the submitter name;
+authorization and concurrency checks continue to use the values internally.

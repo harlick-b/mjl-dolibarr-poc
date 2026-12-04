@@ -69,7 +69,7 @@ def mutation_response(
 ) -> Response:
     for notification_id in result.notification_ids:
         background_tasks.add_task(deliver_financial_notification, auth, notification_id)
-    payload = result.payload
+    payload = VirementMutationRead.model_validate(result.payload).model_dump()
     return created(
         request,
         f"/api/v1/activities/{payload['activity_id']}/virement-requests/{payload['id']}/",

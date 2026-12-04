@@ -717,7 +717,7 @@ def test_agent_submits_locked_amount_and_fresh_reviewers_authorize_virement(plan
     assert submitted.status_code == 201, submitted.text
     request = submitted.json()
     assert request["amount"] == "300000"
-    assert request["approved_revision_id"] == source["approved_revision_id"]
+    assert "approved_revision_id" not in request
     assert request["disbursement_request_id"] == source["id"]
     assert request["state"] == "submitted"
 

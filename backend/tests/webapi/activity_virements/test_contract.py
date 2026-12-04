@@ -1,3 +1,4 @@
+from app.serializers.activity_virements import VirementRead
 from AppMain.asgi import create_app
 
 
@@ -32,3 +33,9 @@ def test_activity_virement_routes_use_canonical_resources_and_location_headers()
         "/api/v1/activities/{identifier}/virement-requests/{request_id}/cancellation",
     )
     assert all(resource not in paths for resource in retired)
+
+    request = VirementRead.model_construct(
+        approved_revision_id="revision-1", submitter_id="user-1"
+    )
+    assert "approved_revision_id" not in request.model_dump()
+    assert "submitter_id" not in request.model_dump()

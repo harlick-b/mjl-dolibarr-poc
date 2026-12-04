@@ -106,12 +106,12 @@ class VirementRead(Input):
     id: str
     activity_id: str
     disbursement_request_id: str
-    approved_revision_id: str
+    approved_revision_id: str = Field(exclude=True)
     amount: str
     observation: str | None
     attachment: AttachmentRead | None
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitter_name: str
     submitted_at: str
     cancellation: CancellationRead | None
