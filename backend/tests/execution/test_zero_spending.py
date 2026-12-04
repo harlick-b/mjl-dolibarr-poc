@@ -54,6 +54,13 @@ def persisted_email_status(planning, item):
         return notification.email_status
 
 
+def persisted_request_id(planning, item):
+    with Session(planning["auth"].engine) as db:
+        notification = db.get(FinancialWorkflowNotification, item["id"])
+        assert notification is not None
+        return notification.request_id
+
+
 def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(planning):
     activity = finish_zero_activity(planning)
     submitted = post(
@@ -107,7 +114,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
         row
         for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
         if row["kind"] == "financial_approved"
-        and row["request_id"] == declaration["id"]
+        and persisted_request_id(planning, row) == declaration["id"]
     )
     assert approval_notice["request_kind"] == "zero_spending"
     assert persisted_email_status(planning, approval_notice) == "skipped"
@@ -298,7 +305,8 @@ def test_agent_cancels_pending_zero_declaration_and_can_submit_fresh(planning):
     review_notice = next(
         row
         for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_review" and row["request_id"] == submitted["id"]
+        if row["kind"] == "financial_review"
+        and persisted_request_id(planning, row) == submitted["id"]
     )
     delivered_mail_count = len(messages(planning["auth"].mail.directory))
     with Session(planning["auth"].engine) as db, db.begin():

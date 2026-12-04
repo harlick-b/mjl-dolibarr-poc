@@ -4679,6 +4679,12 @@ and does not consume the duplicate scheduling value. The OpenAPI contract test
 covers both omitted fields; PostgreSQL workflow verification remains unrun
 because `TEST_DATABASE_URL` is not configured.
 
+Financial notification responses also omit the underlying `request_id`. The
+activity link and request kind remain available to the UI; server-side
+financial workflow validation still uses the stored request relationship.
+Workflow tests inspect that persisted relationship directly rather than
+requiring the internal identifier in the public response.
+
 The Dashboard response now omits inherited `pta_id` and `as_of` metadata that
 the Dashboard UI does not consume. The shared annual metrics response retains
 those fields for its other reporting consumers; only the Dashboard projection

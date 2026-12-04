@@ -39,7 +39,9 @@ class NotificationRead(BaseModel):
     reason: str | None = None
     handled_at: str | None = None
     request_kind: str | None = None
-    request_id: str | None = None
+    # The UI links to the activity; the underlying financial request remains
+    # available to internal validation and workflow code.
+    request_id: str | None = Field(default=None, exclude=True)
     created_at: str
     read_at: str | None
     # Delivery state is retained internally for delivery/audit logic, but it is

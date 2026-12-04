@@ -1,6 +1,8 @@
 # ruff: noqa: F401, F811
 import pytest
+from sqlalchemy.orm import Session
 
+from app.planning.core.models import FinancialWorkflowNotification
 from tests.auth.test_access import admin
 from tests.auth.test_auth import messages
 from tests.execution.test_execution import approved_execution_activity
@@ -168,29 +170,49 @@ def execution(clients, activity):
     return response.json()
 
 
+def notification_for_request(planning, actor, kind, request_id):
+    rows = planning[actor].get("/api/v1/notifications/").json()["data"]
+    with Session(planning["auth"].engine) as db:
+        for row in rows:
+            if row["kind"] != kind:
+                continue
+            notification = db.get(FinancialWorkflowNotification, row["id"])
+            if notification is not None and notification.request_id == request_id:
+                return row
+    raise AssertionError(f"missing {kind} notification for request {request_id}")
+
+
+def has_notification_for_request(planning, actor, kind, request_id):
+    rows = planning[actor].get("/api/v1/notifications/").json()["data"]
+    with Session(planning["auth"].engine) as db:
+        return any(
+            row["kind"] == kind
+            and (
+                notification := db.get(FinancialWorkflowNotification, row["id"])
+            ) is not None
+            and notification.request_id == request_id
+            for row in rows
+        )
+
+
 def test_funding_notifications_follow_the_available_reviewer(planning):
     activity = increase(planning, approved_execution_activity(planning))
     request = submit(planning, activity)
 
-    supervisor_notice = next(
-        row
-        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_review" and row["request_id"] == request["id"]
+    supervisor_notice = notification_for_request(
+        planning, "supervisor", "financial_review", request["id"]
     )
     assert supervisor_notice["request_kind"] == "funding"
     assert supervisor_notice["stage"] == "supervisor"
-    assert not any(
-        row.get("request_id") == request["id"]
-        for row in planning["validator"].get("/api/v1/notifications/").json()["data"]
+    assert not has_notification_for_request(
+        planning, "validator", "financial_review", request["id"]
     )
 
     prevalidated = decide(planning, activity, request, "supervisor", "prevalidate")
     assert prevalidated.status_code == 201, prevalidated.text
     request = prevalidated.json()
-    validator_notice = next(
-        row
-        for row in planning["validator"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_review" and row["request_id"] == request["id"]
+    validator_notice = notification_for_request(
+        planning, "validator", "financial_review", request["id"]
     )
     assert validator_notice["stage"] == "validator"
 
@@ -203,10 +225,8 @@ def test_funding_notifications_follow_the_available_reviewer(planning):
         reason="Justification du financement à préciser.",
     )
     assert returned.status_code == 201, returned.text
-    correction = next(
-        row
-        for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_correction" and row["request_id"] == request["id"]
+    correction = notification_for_request(
+        planning, "agent", "financial_correction", request["id"]
     )
     assert correction["reason"] == "Justification du financement à préciser."
     mail_kinds = {row["kind"] for row in messages(planning["auth"].mail.directory)}
@@ -255,10 +275,8 @@ def test_return_cancel_retains_pause_and_requires_fresh_decisions(planning, rele
             f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
         )
     assert execution(planning, activity)["pause_reason"] == "funding_required"
-    notice = next(
-        row
-        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
-        if row.get("request_id") == request["id"]
+    notice = notification_for_request(
+        planning, "supervisor", "financial_review", request["id"]
     )
     assert notice["handled_at"] is not None
     assert notice["read_at"] is None
