@@ -18,6 +18,7 @@ import { AccessDeniedState } from '@/components/shared/AccessDeniedState'
 import { useScopedPagination } from '@/hooks/useScopedPagination'
 import { ExecutionList } from './sections/ExecutionList'
 import { ExecutionDetail } from './sections/ExecutionDetail'
+import { useReversementEvidenceUpload } from './useReversementEvidenceUpload'
 import {
   cursorPath,
   cursorResourcePath,
@@ -63,7 +64,6 @@ function ExecutionWorkspace({
   const [error, setError] = useState('')
   const [reversementFile, setReversementFile] = useState(null)
   const [reversementUploadError, setReversementUploadError] = useState(null)
-  const [uploadPending, setUploadPending] = useState(false)
   const [cursors, setCursors] = useState({
     funding: '',
     finance: '',
@@ -77,9 +77,15 @@ function ExecutionWorkspace({
       [key]: cursorFrom(link, path),
     }))
   const financeSection = section !== 'realization'
-  const uploadController = useRef(null)
   const generation = useRef(0)
   const controller = useRef(null)
+  const reversementUpload = useReversementEvidenceUpload({
+    api,
+    activityId: params.activityId,
+    csrf: session.csrf,
+    userId: session.user.id,
+    generation,
+  })
   const detail = useQuery({
     ...executionQuery(
       api,
@@ -238,7 +244,6 @@ function ExecutionWorkspace({
     () => () => {
       generation.current += 1
       controller.current?.abort()
-      uploadController.current?.abort()
     },
     [],
   )
@@ -534,7 +539,7 @@ function ExecutionWorkspace({
           relevant.some((query) => query.isError || query.isPending) ||
           mutation.isPending ||
           financeMutation.isPending ||
-          uploadPending ||
+          reversementUpload.pending ||
           detail.isFetching ||
           finance.isFetching ||
           zeroSpending.isFetching ||
@@ -556,79 +561,7 @@ function ExecutionWorkspace({
             .catch(() => false)
           return activeGeneration === generation.current ? result : false
         }}
-        uploadReversementEvidence={async (file) => {
-          if (uploadController.current)
-            throw new DOMException('Upload pending', 'AbortError')
-          const requestController = new AbortController()
-          const activeGeneration = generation.current
-          uploadController.current = requestController
-          setUploadPending(true)
-          const ensureCurrent = () => {
-            if (
-              requestController.signal.aborted ||
-              activeGeneration !== generation.current
-            )
-              throw new DOMException('Cancelled upload', 'AbortError')
-          }
-          try {
-            const path = ApiUrls.activityDocuments(params.activityId)
-            const before = await api.request(`${path}?limit=100`, {
-              signal: requestController.signal,
-            })
-            const baseline = new Set(
-              (before.data || []).map((document) => document.id),
-            )
-            ensureCurrent()
-            try {
-              await api.request(path, {
-                method: 'POST',
-                signal: requestController.signal,
-                csrf: session.csrf,
-                rawBody: file,
-                headers: {
-                  'Content-Type': file.type,
-                  'X-File-Name': file.name,
-                  'X-Document-Purpose': 'reversement',
-                },
-              })
-            } catch (error) {
-              ensureCurrent()
-              if (
-                !['network', 'malformed'].includes(error.kind) &&
-                !(error.status >= 500)
-              )
-                throw error
-              let after
-              try {
-                after = await api.request(`${path}?limit=100`, {
-                  signal: requestController.signal,
-                })
-              } catch {
-                ensureCurrent()
-                const uncertain = new Error('reversement_upload_uncertain')
-                uncertain.kind = 'uncertain_upload'
-                throw uncertain
-              }
-              ensureCurrent()
-              const recorded = (after.data || []).some(
-                (document) =>
-                  !baseline.has(document.id) &&
-                  document.name === file.name &&
-                  document.size === file.size &&
-                  document.uploaded_by_id === session.user.id,
-              )
-              if (!recorded) throw error
-            }
-            ensureCurrent()
-            await client.invalidateQueries({
-              queryKey: ['planning', session.user.id, 'activity'],
-            })
-            ensureCurrent()
-          } finally {
-            uploadController.current = null
-            if (activeGeneration === generation.current) setUploadPending(false)
-          }
-        }}
+        uploadReversementEvidence={reversementUpload.upload}
         reversementFile={reversementFile}
         setReversementFile={setReversementFile}
         reversementUploadError={reversementUploadError}
