@@ -367,3 +367,104 @@ test.each(['read', 'export', 'options'])(
     expect(createObjectURL).not.toHaveBeenCalled()
   },
 )
+
+test('validator uses dossier rows and opens the paginated dossier drawer', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url) => {
+      const path = String(url)
+      if (path.includes('/auth/session'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              state: 'verified',
+              csrf: 'csrf',
+              user: {
+                id: 'validator',
+                email: 'validator@example.test',
+                role: 'VALIDATEUR_DEFINITIF',
+              },
+              expires_at: new Date(Date.now() + 60000).toISOString(),
+            }),
+          ),
+        )
+      if (path.includes('/audit-groups/activity/activity-1/events/'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              object: 'list',
+              count: 1,
+              data: [
+                {
+                  id: 21,
+                  action: 'activity.submitted',
+                  label: 'Activité soumise',
+                  occurred_at: '2028-02-08T09:00:00Z',
+                  outcome: 'ok',
+                  actor: { full_name: 'Aïcha Agent' },
+                  facts: [
+                    { field: 'Montant (F CFA)', before: null, after: '900000' },
+                  ],
+                  changes: [],
+                },
+              ],
+              next: null,
+              previous: null,
+            }),
+          ),
+        )
+      if (path.includes('/audit-groups/'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              object: 'list',
+              count: 1,
+              data: [
+                {
+                  record_type: 'activity',
+                  record_id: 'activity-1',
+                  label: 'Activité',
+                  name: 'Sessions communales',
+                  reference: 'MJL-A013',
+                  current_status: 'execution_pending_validation',
+                  current_status_label: 'Réalisation à prévalider',
+                  project: { id: 'project-1', name: 'Protection de l’enfant' },
+                  pta: null,
+                  activity: null,
+                  latest_event: {
+                    id: 21,
+                    label: 'Activité soumise',
+                    occurred_at: '2028-02-08T09:00:00Z',
+                  },
+                  event_count: 1,
+                },
+              ],
+              next: null,
+              previous: null,
+            }),
+          ),
+        )
+      return Promise.resolve(
+        new Response(JSON.stringify({ object: 'list', count: 0, data: [] })),
+      )
+    }),
+  )
+  render(
+    <App
+      router={makeRouter(createMemoryHistory({ initialEntries: ['/history'] }))}
+    />,
+  )
+  expect(await screen.findByText('Sessions communales')).toBeVisible()
+  expect(screen.getByText('Réalisation à prévalider')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Consulter' }))
+  expect(
+    (await screen.findAllByText('Activité soumise')).length,
+  ).toBeGreaterThan(1)
+  expect(screen.getByText(/900.*000 F CFA/)).toBeVisible()
+})

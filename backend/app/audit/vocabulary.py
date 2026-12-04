@@ -111,6 +111,7 @@ BUSINESS_ACTIONS = tuple(
         (
             "activity.",
             "operation.",
+            "subtask.",
             "operation_type.",
             "partner.",
             "project.",
@@ -151,6 +152,7 @@ def visible_actions(role: str) -> tuple[str, ...]:
                 "pta.",
                 "activity.",
                 "operation.",
+                "subtask.",
                 "funding.",
                 "disbursement.",
                 "virement.",

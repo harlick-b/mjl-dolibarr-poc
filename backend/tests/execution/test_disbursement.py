@@ -396,6 +396,8 @@ def test_submission_rejects_incomplete_zero_and_overspent_activity(planning):
         == 409
     )
     zero = finish_activity(planning, amounts=(0, 0))
+    # Keep the payload valid so this tests the zero-spending workflow guard,
+    # not the serializer's independent rejection of a zero request amount.
     assert (
         post(
             planning["agent"],
@@ -403,7 +405,7 @@ def test_submission_rejects_incomplete_zero_and_overspent_activity(planning):
             {
                 "expected_version": zero["version"],
                 "expected_approved_revision_id": zero["approved_revision_id"],
-                "amount": str(zero.get("spending_total") or 1),
+                "amount": "1",
             },
         ).status_code
         == 409

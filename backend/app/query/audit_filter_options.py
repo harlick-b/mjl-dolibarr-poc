@@ -5,10 +5,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.audit.filters import activity_match
+from app.audit.filters import (
+    activity_match,
+    filter_scope,
+    significant_history_condition,
+)
 from app.auth.models import Audit, User
 from app.controllers.authentication import AuthService
-from app.planning.core.models import Activity, Project
+from app.planning.core.models import Activity, AnnualPTA, Project
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -40,17 +44,33 @@ def filter_options_page(
     pagination: tuple[int, str | None],
     actions: tuple[str, ...],
     action_labels: dict[str, str],
+    q: str = "",
+    selected: str = "",
 ) -> dict[str, Any]:
     limit, token = pagination
     cursor = Cursor(
         auth,
         "audit-filter-options",
-        CONTEXT + ":" + kind + ":" + actor.role + ":" + actor.id,
+        filter_scope({"kind": kind, "q": q, "selected": selected})
+        + ":"
+        + actor.role
+        + ":"
+        + actor.id,
         limit,
     )
     marker, direction = cursor.decode(token)
     if kind == "action":
         options = [{"id": key, "label": action_labels[key]} for key in actions]
+        if q:
+            needle = q.casefold()
+            options = [
+                row
+                for row in options
+                if needle in row["label"].casefold() or needle in row["id"].casefold()
+            ]
+        if selected:
+            options = [row for row in options if row["id"] == selected]
+        total = len(options)
         options.sort(key=lambda row: row["id"])
         if marker:
             options = [
@@ -60,7 +80,6 @@ def filter_options_page(
             ]
         if direction == "previous":
             options.reverse()
-        total = len(actions)
     else:
         model: Any = {"actor": User, "activity": Activity, "project": Project}[kind]
         exists: ColumnElement[bool]
@@ -69,6 +88,7 @@ def filter_options_page(
                 select(Audit.id)
                 .where(
                     Audit.action.in_(actions),
+                    significant_history_condition(),
                     Audit.actor == model.id,
                     *(
                         [visible_audit_condition(actor)]
@@ -81,13 +101,21 @@ def filter_options_page(
         elif kind == "activity":
             exists = (
                 select(Audit.id)
-                .where(Audit.action.in_(actions), activity_match())
+                .where(
+                    Audit.action.in_(actions),
+                    significant_history_condition(),
+                    activity_match(),
+                )
                 .exists()
             )
         else:
             exists = (
                 select(Audit.id)
-                .where(Audit.action.in_(actions), Audit.target == model.id)
+                .where(
+                    Audit.action.in_(actions),
+                    significant_history_condition(),
+                    Audit.target == model.id,
+                )
                 .exists()
             )
             activity_exists = (
@@ -95,13 +123,49 @@ def filter_options_page(
                 .where(
                     Activity.request_project_id == model.id,
                     select(Audit.id)
-                    .where(Audit.action.in_(actions), activity_match())
+                    .where(
+                        Audit.action.in_(actions),
+                        significant_history_condition(),
+                        activity_match(),
+                        *(
+                            [visible_audit_condition(actor)]
+                            if actor.role == "VALIDATEUR_DEFINITIF"
+                            else []
+                        ),
+                    )
                     .exists(),
                 )
                 .exists()
             )
-            exists = exists | activity_exists
+            pta_exists = (
+                select(AnnualPTA.id)
+                .where(
+                    AnnualPTA.project_id == model.id,
+                    AnnualPTA.context_id == CONTEXT,
+                    select(Audit.id)
+                    .where(
+                        Audit.action.in_(actions),
+                        Audit.action.startswith("pta."),
+                        Audit.target == AnnualPTA.id,
+                        significant_history_condition(),
+                    )
+                    .exists(),
+                )
+                .exists()
+            )
+            exists = exists | activity_exists | pta_exists
         conditions = [exists]
+        if q:
+            needle = q.strip()
+            if kind == "actor":
+                conditions.append(
+                    (model.full_name.icontains(needle, autoescape=True))
+                    | (model.email.icontains(needle, autoescape=True))
+                )
+            else:
+                conditions.append(model.name.icontains(needle, autoescape=True))
+        if selected:
+            conditions.append(model.id == selected)
         if kind != "actor":
             conditions.append(model.context_id == CONTEXT)
         if kind == "activity" and actor.role == "VALIDATEUR_DEFINITIF":
@@ -137,6 +201,8 @@ def filter_options_page(
                 "kind": kind,
                 "limit": limit,
                 "cursor": cursor.encode(row["id"], move),
+                **({"q": q} if q else {}),
+                **({"selected": selected} if selected else {}),
             }
         )
 

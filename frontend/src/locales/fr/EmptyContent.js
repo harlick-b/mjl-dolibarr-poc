@@ -43,6 +43,10 @@ export const strings = new LocalizedStrings({
       'Aucun événement',
       'Aucun événement n’est enregistré pour le moment.',
     ],
+    filtered: [
+      'Aucun événement',
+      'Aucun événement ne correspond à votre recherche ou aux filtres sélectionnés.',
+    ],
     activityHistory: [
       'Aucun événement',
       'Aucun événement n’est enregistré pour cette activité.',

@@ -138,6 +138,10 @@ export const ApiUrls = Object.freeze({
   auditExports: '/api/v1/reports/audit/exports',
   auditFilterOptions: '/api/v1/audit-events/filter-options',
   auditEvents: '/api/v1/audit-events',
+  auditGroups: '/api/v1/audit-groups',
+  auditGroupEvents: (recordType, recordId) =>
+    `/api/v1/audit-groups/${encodeURIComponent(recordType)}/${encodeURIComponent(recordId)}/events/`,
+  auditGroupFilterOptions: '/api/v1/audit-groups/filter-options',
   notifications: '/api/v1/notifications',
   partners: '/api/v1/partners',
   partnerPortalProfile: '/api/v1/partner-portal/profile',

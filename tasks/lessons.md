@@ -303,3 +303,6 @@ implementation boundaries; [README](../README.md) owns setup.
 - When a query handles its own denial, preserve its active observer while clearing
   protected data; cancelling that same query can suppress the error its recovery
   UI needs. Verify the denied route through recovery, not only a missing-row result.
+- A backend milestone does not complete an approved UI feature. Keep remaining
+  screens explicit, connect the actual frontend to the new API, and compare the
+  rendered role journeys with supplied designs before reporting feature completion.

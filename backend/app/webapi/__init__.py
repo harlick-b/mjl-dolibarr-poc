@@ -9,9 +9,9 @@ from app.webapi.activity_edit import router as activity_edit_router
 from app.webapi.activity_execution import router as activity_execution_router
 from app.webapi.activity_fiche import router as activity_fiche_router
 from app.webapi.activity_funding import router as activity_funding_router
-from app.webapi.activity_reversement import router as activity_reversement_router
 from app.webapi.activity_history import router as activity_history_router
 from app.webapi.activity_planning import router as activity_planning_router
+from app.webapi.activity_reversement import router as activity_reversement_router
 from app.webapi.activity_review_decision import (
     router as activity_review_decision_router,
 )
@@ -23,6 +23,7 @@ from app.webapi.annual_pta_export import router as annual_pta_export_router
 from app.webapi.assignment_agents import router as assignment_agents_router
 from app.webapi.audit_export import router as audit_export_router
 from app.webapi.audit_filter_options import router as audit_filter_options_router
+from app.webapi.audit_groups import router as audit_groups_router
 from app.webapi.audit_history import router as audit_history_router
 from app.webapi.authentication import router as authentication_router
 from app.webapi.notifications import router as notifications_router
@@ -68,6 +69,7 @@ router.include_router(annual_pta_export_router)
 router.include_router(audit_export_router)
 router.include_router(audit_filter_options_router)
 router.include_router(audit_history_router)
+router.include_router(audit_groups_router)
 router.include_router(notifications_router)
 router.include_router(partner_activities_router)
 router.include_router(partner_activity_detail_router)

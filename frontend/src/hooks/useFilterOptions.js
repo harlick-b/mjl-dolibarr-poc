@@ -35,7 +35,11 @@ export function useFilterOptions({
   })
   const selectedQuery = useQuery({
     queryKey: ['filter-option', userId, path, kind, selected],
-    queryFn: load({ limit: 1, selected }),
+    queryFn: load({
+      limit: 1,
+      ...(path === '/audit-events/filter-options' ? { kind } : {}),
+      selected,
+    }),
     enabled: searchable && Boolean(selected),
   })
   return { query, selectedQuery }

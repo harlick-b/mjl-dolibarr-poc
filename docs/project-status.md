@@ -6,6 +6,26 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## General History H2 — review corrections, 2026-12-04
+
+The isolated `plan/general-history` candidate adds Validator dossier queries,
+SQL grouping/pagination and readable event projection while retaining Admin's
+chronological contract and Activity-tab history. Review corrections cover legacy
+fallbacks, request/completion grouping, PTA filtering and current situations.
+Current Activity situations are displayed on dossier rows; the situation filter
+was removed because deriving it for all candidates before pagination added
+unbounded work. The isolated candidate now includes the reviewed filter/drawer
+presentation, Admin table structure and long-content containment corrections.
+Page-level execution evidence avoids per-Activity status queries without changing
+financial rules. Focused browser checks cover both roles, reset/removal and long
+mobile content; user visual acceptance and the full CSV journey remain pending.
+Current verification and review boundaries are in `general-history-plan.md`.
+The follow-up corrects shared search/filter drafts, invalid-filter recovery,
+pending programming-change context, selector wording and record-type list/CSV
+parity. Admin retains exact Action/Activity filters; broader category/record
+filtering has not been delivered.
+This candidate is not merged or deployed.
+
 ## PTA selector memory and recovery — 2026-12-04
 
 Planning and Réalisation remember each account's last Project/PTA separately in

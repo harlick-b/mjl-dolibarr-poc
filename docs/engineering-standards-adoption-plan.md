@@ -1,5 +1,31 @@
 # Engineering standards adoption plan
 
+### History H2 query adaptation — 2026-12-04
+
+The grouped Validator read uses typed recorded identities, SQL window aggregation,
+signed role/user/filter-bound cursors and a repeatable-read response snapshot.
+Context and safe event projections are batched for the selected page; routes keep
+the existing role authorization and error contract. No schema change is required.
+Current Activity situations reuse execution calculations rather than duplicating
+financial rules. The situation filter was removed because deriving it for all
+candidates before pagination violates bounded-read behavior; situations remain
+displayed on the selected page. See
+[the History plan](general-history-plan.md#h2-progress--review-corrections-2026-12-04)
+for evidence, remaining scope and the independent review boundary.
+
+History correction adaptation: explicit `ExecutionReadFacts` batches only the
+authorized page's financial evidence and supplies existing execution/funding
+checks; financial mutations keep their original locked reads. A query-growth and
+status-parity regression guards that seam. Shared Popover/Select/DatePicker and
+the existing Modal own filter/drawer keyboard behavior; History-specific width
+and comparison wrapping stay local. Browser checks use a freshly built preview,
+including Admin reset/empty states and long mobile comparisons.
+
+Five-finding follow-up: search entry and panel draft have independent local state;
+only explicit Apply publishes panel changes. Invalid applied filters retain a
+reset path. The shared History predicate owns record-type validation and filtering
+for list/group/CSV callers, preventing divergent contract behavior.
+
 ## PTA selection memory — 2026-12-04
 
 FE-004/FE-008: the approved browser-only preference stores just Project/PTA IDs

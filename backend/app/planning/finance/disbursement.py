@@ -28,6 +28,7 @@ from app.planning.operations.execution import (
     approved_operations,
     execution_facts,
 )
+from app.planning.operations.execution_read_facts import ExecutionReadFacts
 
 
 def active_request(
@@ -50,8 +51,31 @@ def active_request(
 
 
 def approved_sources(
-    db: Session, item: Activity, *, lock: bool = False
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> list[DisbursementRequest]:
+    if read_facts is not None:
+        assert not lock
+        transferred = any(
+            "transfer" in read_facts.revisions[key].snapshot
+            for key in read_facts.approved_revision_ids
+        )
+        return sorted(
+            (
+                row
+                for row in read_facts.disbursements
+                if row.state == "approved"
+                and (
+                    item.effective_spending_amount is not None
+                    or transferred
+                    or row.approved_revision_id == item.approved_revision_id
+                )
+            ),
+            key=lambda row: row.submitted_at,
+        )
     statement = select(DisbursementRequest).where(
         DisbursementRequest.activity_id == item.id,
         DisbursementRequest.state == "approved",
@@ -138,20 +162,30 @@ def decisions(db: Session, request_id: str) -> list[DisbursementDecision]:
 
 
 def verified_financial_basis(
-    db: Session, item: Activity, *, lock: bool = True, allow_zero: bool = False
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = True,
+    allow_zero: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> tuple[int, list[dict[str, object]], set[str]]:
     from app.planning.finance.funding_basis import funding_reason
 
-    reason = funding_reason(db, item)
+    assert not (lock and read_facts is not None)
+    reason = funding_reason(db, item, read_facts=read_facts)
     if reason:
         raise AuthError(409, reason)
-    revision, approved = approved_operations(db, item, lock=lock)
+    revision, approved = approved_operations(db, item, lock=lock, read_facts=read_facts)
     operation_statement = (
         select(Operation).where(Operation.activity_id == item.id).order_by(Operation.id)
     )
     if lock:
         operation_statement = operation_statement.with_for_update()
-    all_rows = list(db.scalars(operation_statement))
+    all_rows = (
+        read_facts.operations
+        if read_facts is not None
+        else list(db.scalars(operation_statement))
+    )
     active_ids = {row.id for row in all_rows if row.removed_at is None}
     approved_ids = {row.id for row, _ in approved}
     approved_child_ids = {
@@ -165,7 +199,11 @@ def verified_financial_basis(
     )
     if lock:
         subtask_statement = subtask_statement.with_for_update()
-    all_children = list(db.scalars(subtask_statement))
+    all_children = (
+        read_facts.subtasks
+        if read_facts is not None
+        else list(db.scalars(subtask_statement))
+    )
     active_child_ids = {child.id for child in all_children if child.removed_at is None}
     removed_children = [child for child in all_children if child.removed_at is not None]
     removed = [row for row in all_rows if row.removed_at is not None]
@@ -210,51 +248,59 @@ def verified_financial_basis(
     if total < 0 or total > allocation or (total == 0 and not allow_zero):
         raise AuthError(409, "spending_ineligible")
 
-    events = list(
-        db.scalars(
-            select(Audit)
-            .where(
-                or_(
-                    and_(
-                        Audit.target == item.id,
-                        Audit.action.in_(
-                            {"activity.approve", "activity.transfer_approve"}
+    events = (
+        read_facts.events
+        if read_facts is not None
+        else list(
+            db.scalars(
+                select(Audit)
+                .where(
+                    or_(
+                        and_(
+                            Audit.target == item.id,
+                            Audit.action.in_(
+                                {"activity.approve", "activity.transfer_approve"}
+                            ),
+                        ),
+                        and_(
+                            Audit.business["activity_id"].as_string() == item.id,
+                            Audit.action.in_(
+                                {
+                                    "operation.execution_started",
+                                    "operation.execution_recorded",
+                                    "operation.execution_corrected",
+                                    "subtask.execution_recorded",
+                                    "subtask.execution_corrected",
+                                }
+                            ),
                         ),
                     ),
-                    and_(
-                        Audit.business["activity_id"].as_string() == item.id,
-                        Audit.action.in_(
-                            {
-                                "operation.execution_started",
-                                "operation.execution_recorded",
-                                "operation.execution_corrected",
-                                "subtask.execution_recorded",
-                                "subtask.execution_corrected",
-                            }
-                        ),
-                    ),
-                ),
+                )
+                .order_by(Audit.id)
             )
-            .order_by(Audit.id)
         )
     )
     if not events:
         raise AuthError(409, "execution_history_unverified")
-    approved_revision_ids = list(
-        db.scalars(
-            select(ActivityRevisionDecision.revision_id)
-            .join(
-                ActivityRevision,
-                ActivityRevision.id == ActivityRevisionDecision.revision_id,
-            )
-            .where(
-                ActivityRevision.activity_id == item.id,
-                ActivityRevisionDecision.stage == "validator",
-                ActivityRevisionDecision.outcome == "approved",
-            )
-            .order_by(
-                ActivityRevisionDecision.decided_at,
-                ActivityRevisionDecision.id,
+    approved_revision_ids = (
+        read_facts.approved_revision_ids
+        if read_facts is not None
+        else list(
+            db.scalars(
+                select(ActivityRevisionDecision.revision_id)
+                .join(
+                    ActivityRevision,
+                    ActivityRevision.id == ActivityRevisionDecision.revision_id,
+                )
+                .where(
+                    ActivityRevision.activity_id == item.id,
+                    ActivityRevisionDecision.stage == "validator",
+                    ActivityRevisionDecision.outcome == "approved",
+                )
+                .order_by(
+                    ActivityRevisionDecision.decided_at,
+                    ActivityRevisionDecision.id,
+                )
             )
         )
     )
@@ -422,7 +468,11 @@ def verified_financial_basis(
                 revision_facts.get("id"), str
             ):
                 raise AuthError(409, "execution_history_unverified")
-            approved_revision = db.get(ActivityRevision, revision_facts["id"])
+            approved_revision = (
+                read_facts.revisions.get(revision_facts["id"])
+                if read_facts is not None
+                else db.get(ActivityRevision, revision_facts["id"])
+            )
             if not approved_revision or approved_revision.activity_id != item.id:
                 raise AuthError(409, "execution_history_unverified")
             audited_revision_ids.append(approved_revision.id)

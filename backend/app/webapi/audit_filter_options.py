@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
@@ -37,6 +37,8 @@ def listing(
     auth: Auth,
     pagination: Annotated[tuple[int, str | None], Depends(list_args)],
     kind: FilterKind,
+    q: Annotated[str, Query(max_length=200)] = "",
+    selected: Annotated[str, Query(max_length=80)] = "",
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         actor = principal(
@@ -55,4 +57,6 @@ def listing(
             pagination,
             actions,
             ACTION_LABELS,
+            q=q,
+            selected=selected,
         )

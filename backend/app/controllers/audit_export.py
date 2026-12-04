@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.audit.filters import (
     history_conditions,
+    significant_history_condition,
 )
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
@@ -120,6 +121,7 @@ def create_audit_export(
         export_conditions = history_conditions(
             filters, ACTION_LABELS, visible_actions(actor.role)
         )
+        export_conditions.append(significant_history_condition())
         if actor.role == "VALIDATEUR_DEFINITIF":
             export_conditions.append(visible_audit_condition(actor))
         selected = (
@@ -156,7 +158,7 @@ def create_audit_export(
         export_id = str(uuid4())
         generated_at = auth.now(db).isoformat()
         artifact = export_csv(
-            projected_rows(db, rows),
+            projected_rows(db, rows, human_details=True),
             export_id,
             snapshot_at,
             generated_at,

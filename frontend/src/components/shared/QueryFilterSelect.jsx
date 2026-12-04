@@ -121,7 +121,7 @@ export function QueryFilterSelect({
                 className="z-50"
               >
                 <AgentSearchPanel
-                  title={strings.agent}
+                  title={strings[kind]}
                   searchLabel={`Rechercher un ${strings[kind]}…`}
                   value={draft}
                   onChange={setDraft}
@@ -130,7 +130,9 @@ export function QueryFilterSelect({
                   footer={
                     !query.isPending && !query.data?.length ? (
                       <p className="px-3 py-2 text-sm text-muted-foreground">
-                        {strings.noAgentMatch}
+                        {kind === 'agent'
+                          ? strings.noAgentMatch
+                          : strings.noOptionMatch}
                       </p>
                     ) : null
                   }
