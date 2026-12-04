@@ -4093,3 +4093,13 @@ Independent specification and standards re-review found no remaining scoped
 source blocker. Exact commands, migration hashes, interrupted-run limits and
 final transfer results are maintained in `reversement-request-plan.md`. This is
 focused local verification, not a full-suite or production-readiness claim.
+
+### Virement list/detail response correction — 2026-12-04
+
+The confirmed-virement response now declares the nullable reversement request
+state already produced by the query, fixing a strict response-validation failure
+on list and detail reads. Real HTTP regressions cover both endpoints before a
+reversement request and through its two-stage review. Seven focused PostgreSQL 17
+tests and scoped Ruff checks pass; independent source review found no findings.
+No migration or business-rule change. Staging still requires deployment and a
+post-deployment recheck; evidence is in `reversement-request-plan.md`.
