@@ -47,7 +47,10 @@ from app.planning.core.service import (
 )
 from app.planning.finance.disbursement import audit as audit_disbursement
 from app.planning.finance.funding import audit as audit_funding
-from app.planning.finance.reviewer_eligibility import financial_review_exclusions
+from app.planning.finance.reviewer_eligibility import (
+    expense_correction_excludes,
+    financial_review_exclusions,
+)
 from app.planning.finance.virement import audit as audit_virement
 from app.planning.finance.zero_spending import audit as audit_zero_spending
 from app.planning.notifications.financial_notifications import (
@@ -400,10 +403,8 @@ def decide_activity(
             )
         ):
             raise AuthError(409, "reviewer_contributed")
-        if item.amendment_correction_amount is not None:
-            excluded = set(snapshot["expense_correction"]["excluded_reviewer_ids"])
-            if actor.id in excluded:
-                raise AuthError(409, "reviewer_contributed")
+        if expense_correction_excludes(item, snapshot, actor.id):
+            raise AuthError(409, "reviewer_contributed")
         if decision_value == "return" and not reason:
             raise AuthError(422, "reason_required")
         if reason is not None and not reason.strip():

@@ -291,3 +291,12 @@ implementation boundaries; [README](../README.md) owns setup.
 - Pagination tests must assert that a heading accompanies its first content near
   a page boundary. Checking only that a heading appears on an earlier page can
   reward an orphaned heading instead of proving a better layout.
+- For scheduled notification work, test the actual command in a separate process
+  and enable its delivery flag in behavioral tests. A cutoff test with delivery
+  disabled proves only the flag guard. Build summaries from current requests,
+  not delivery history; track only the identities actually shown in accepted
+  messages, including overflow and failed-delivery regressions.
+- A summary promising an available decision must share special-case exclusions
+  with that decision, including frozen expense-correction authorship. For work
+  performed under the global lock, test query growth with nonpending history and
+  repeated invocations; a small populated happy-path fixture misses this cost.

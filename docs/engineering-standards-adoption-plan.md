@@ -4370,3 +4370,21 @@ cancellation and blob delivery. `ProtectedDownload` and the fiche format selecto
 reuse it; the selector owns its hook outside transient popover content. This
 preserves the transport contract while allowing menu presentation to unmount.
 Focused lifecycle and export evidence is in `activity-fiche-layout-and-excel-plan.md`.
+
+### Reviewer summary corrections - 2026-12-04
+
+BE-006/BE-009 adaptation: the existing standalone task retains transaction-owned
+claims and sends through the existing mail adapter outside transactions. The
+query reuses SQLAlchemy workflow permissions rather than notification recipient
+history. Domain financial code refers to AuthService directly, avoiding a runtime
+import of FastAPI routing solely for a type annotation. Real disposable PostgreSQL
+and synthetic mail exercise enabled dispatch and a separate-process CLI, including
+0058-to-0059 compatibility without bypassing the schema guard. No new persistence
+or integration framework is introduced. Evidence and remaining rollout gates are
+in `notification-email-reduction-plan.md`.
+
+Reviewer summary follow-up: pending revisions use SQL eligibility predicates;
+financial requests and their decisions are loaded in batches per type. Already
+claimed recipients skip candidate reads. The expense-correction exclusion is
+shared with the existing decision controller, preserving its frozen authorship
+rule. Query-growth and both-role exclusion regressions guard these corrections.

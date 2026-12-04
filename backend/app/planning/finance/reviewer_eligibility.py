@@ -1,8 +1,10 @@
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from app.planning.core.models import ActivityContributor
+from app.planning.core.models import Activity, ActivityContributor
 
 EXECUTION_AUTHOR_ACTIONS = {
     "operation.execution_started",
@@ -35,3 +37,13 @@ def financial_review_exclusions(
         )
     )
     return excluded
+
+
+def expense_correction_excludes(
+    activity: Activity, snapshot: dict[str, Any], actor_id: str
+) -> bool:
+    """Apply the correction's frozen authorship exclusions at review time."""
+    return (
+        activity.amendment_correction_amount is not None
+        and actor_id in snapshot["expense_correction"]["excluded_reviewer_ids"]
+    )

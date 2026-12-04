@@ -4103,3 +4103,23 @@ reversement request and through its two-stage review. Seven focused PostgreSQL 1
 tests and scoped Ruff checks pass; independent source review found no findings.
 No migration or business-rule change. Staging still requires deployment and a
 post-deployment recheck; evidence is in `reversement-request-plan.md`.
+
+## Reviewer summary review corrections - 2026-12-04
+
+Daily summaries now include current pending work even when historical submissions
+created no notification. Existing review permissions govern eligibility, including
+reversements on closed Activities and financial pauses during transfer. French
+request labels, exact financial amounts and delivered-only item newness replace
+generic labels and notification-history selection. The standalone command's policy
+loading is corrected. Migration 0059 and deployment settings are unchanged.
+
+Focused verification and rollout boundaries are recorded in
+`notification-email-reduction-plan.md`. Production scheduling/live delivery and
+email-client visual acceptance remain pending; the separate Agent outcome/deadline
+email slice is outside this correction.
+
+Follow-up review also corrected expense-correction reviewer exclusions and removed
+per-historical-Activity financial queries from summary generation. The approval
+controller and summary now share the frozen correction-author rule. Repeated
+same-day dispatch skips already-attempted recipients before loading requests.
+Final focused evidence is maintained in the notification plan above.
