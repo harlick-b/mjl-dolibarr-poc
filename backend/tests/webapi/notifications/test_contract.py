@@ -9,3 +9,6 @@ def test_notification_openapi_uses_collection_and_item_resource_contracts() -> N
     assert set(paths["/api/v1/notifications/{identifier}/"]) == {"patch"}
     assert "/api/v1/notifications" not in paths
     assert "/api/v1/notifications/{identifier}" not in paths
+
+    notification_schema = app.openapi()["components"]["schemas"]["NotificationRead"]
+    assert "email_status" not in notification_schema["properties"]

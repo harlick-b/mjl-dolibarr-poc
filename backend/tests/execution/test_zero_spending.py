@@ -47,6 +47,13 @@ def finish_zero_activity(planning):
     )
 
 
+def persisted_email_status(planning, item):
+    with Session(planning["auth"].engine) as db:
+        notification = db.get(FinancialWorkflowNotification, item["id"])
+        assert notification is not None
+        return notification.email_status
+
+
 def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(planning):
     activity = finish_zero_activity(planning)
     submitted = post(
@@ -103,7 +110,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
         and row["request_id"] == declaration["id"]
     )
     assert approval_notice["request_kind"] == "zero_spending"
-    assert approval_notice["email_status"] == "skipped"
+    assert persisted_email_status(planning, approval_notice) == "skipped"
 
     detail = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()

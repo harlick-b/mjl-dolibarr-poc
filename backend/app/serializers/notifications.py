@@ -40,7 +40,9 @@ class NotificationRead(BaseModel):
     request_id: str | None = None
     created_at: str
     read_at: str | None
-    email_status: str
+    # Delivery state is retained internally for delivery/audit logic, but it is
+    # not part of the notification contract consumed by the UI.
+    email_status: str = Field(exclude=True)
     version: int
 
 

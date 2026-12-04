@@ -4665,6 +4665,14 @@ activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
 assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
 
+Notification responses now omit `email_status`, which is delivery bookkeeping
+used by delivery and audit logic but not consumed by the UI. The value
+remains available to internal delivery code and existing workflow checks; only
+the public serializer excludes it. The notification contract test confirms it
+is absent from the OpenAPI schema. PostgreSQL workflow verification remains
+unrun because `TEST_DATABASE_URL` is not configured; independent review is
+required before commit.
+
 The Dashboard response now omits inherited `pta_id` and `as_of` metadata that
 the Dashboard UI does not consume. The shared annual metrics response retains
 those fields for its other reporting consumers; only the Dashboard projection
