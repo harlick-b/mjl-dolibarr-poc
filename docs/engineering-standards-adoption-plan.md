@@ -4665,6 +4665,13 @@ activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
 assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
 
+The Dashboard response now omits inherited `pta_id` and `as_of` metadata that
+the Dashboard UI does not consume. The shared annual metrics response retains
+those fields for its other reporting consumers; only the Dashboard projection
+is narrowed. Five Dashboard UI tests, the OpenAPI test, direct serialization
+checks, Ruff and `git diff --check` passed. PostgreSQL workflows and browser
+journeys were not run because `TEST_DATABASE_URL` is not configured.
+
 The Partner Portal PTA metrics response now exposes only the physical and
 financial groups consumed by the portal. The shared annual metrics calculation
 still computes its full internal `pta_id` and `as_of` metadata for other
