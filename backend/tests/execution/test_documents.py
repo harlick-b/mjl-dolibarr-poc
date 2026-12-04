@@ -187,7 +187,7 @@ def test_agent_withdraws_own_document_and_links_active_correction(planning):
     assert result["id"] == original["id"]
     assert result["allowed_actions"] == []
     assert result["withdrawal"]["reason"] == "Le fichier initial était incorrect."
-    assert result["withdrawal"]["replacement_document_id"] == correction["id"]
+    assert "replacement_document_id" not in result["withdrawal"]
     assert result["withdrawal"]["replacement_document_name"] == "preuve-corrigee.png"
 
     statements = []
@@ -248,7 +248,7 @@ def test_withdrawal_roles_ownership_and_plain_history(planning):
 
     result = withdraw(planning["validator"], item["id"], foreign["id"])
     assert result.status_code == 201, result.text
-    assert result.json()["withdrawal"]["replacement_document_id"] is None
+    assert "replacement_document_id" not in result.json()["withdrawal"]
     assert result.json()["allowed_actions"] == []
     replay = withdraw(planning["validator"], item["id"], foreign["id"])
     assert replay.status_code == 409

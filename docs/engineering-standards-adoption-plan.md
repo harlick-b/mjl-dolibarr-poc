@@ -4809,3 +4809,8 @@ state; server-side authorization and audit records retain the identifiers.
 Zero-spending declaration responses likewise omit activity, revision, submitter
 and actor IDs. The execution screen uses the declaration state, reason and
 decision dates; server-side validation and audit records retain the identifiers.
+
+Activity document responses omit the parent activity ID and withdrawal actor
+and replacement IDs. The documents screen already has the activity route and
+uses the replacement name; document authorization and storage records remain
+unchanged.

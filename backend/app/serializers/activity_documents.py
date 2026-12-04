@@ -10,15 +10,15 @@ class ActivityDocumentInput(BaseModel):
 
 class ActivityDocumentWithdrawalRead(ActivityDocumentInput):
     reason: str
-    withdrawn_by_id: str
+    withdrawn_by_id: str = Field(exclude=True)
     withdrawn_at: str
-    replacement_document_id: str | None
+    replacement_document_id: str | None = Field(exclude=True)
     replacement_document_name: str | None
 
 
 class ActivityDocumentRead(ActivityDocumentInput):
     id: str
-    activity_id: str
+    activity_id: str = Field(exclude=True)
     name: str
     media_type: str
     size: int

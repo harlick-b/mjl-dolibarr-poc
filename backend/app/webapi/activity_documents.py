@@ -122,10 +122,11 @@ async def upload(
         body,
         x_document_purpose,
     )
+    payload = ActivityDocumentRead.model_validate(result.payload).model_dump()
     return created(
         request,
         f"/api/v1/activities/{activity_id}/documents/{result.document_id}/",
-        result.payload,
+        payload,
     )
 
 
@@ -146,10 +147,11 @@ def withdraw(
     payload = withdraw_activity_document(
         auth, evidence(request, auth), activity_id, document_id, body
     )
+    response_payload = ActivityDocumentRead.model_validate(payload).model_dump()
     return created(
         request,
         f"/api/v1/activities/{activity_id}/documents/{document_id}/",
-        payload,
+        response_payload,
     )
 
 
