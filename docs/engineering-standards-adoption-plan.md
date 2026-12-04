@@ -4665,6 +4665,15 @@ activity OpenAPI test and `git diff --check` passed; the PostgreSQL response
 assertion and browser checks remain unrun because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
 
+The nested PTA object in the context response now has its own narrow projection:
+`id`, `project_id`, `year`, `name`, `description`, `version` and
+`allowed_actions`. Redundant project/partner/summary fields remain available
+through the surrounding context where they are actually consumed. The full PTA
+read and list contracts are unchanged. Ruff, the PTA OpenAPI test, 11 focused UI
+tests, direct serialization checks and `git diff --check` passed; PostgreSQL
+context workflows and browser journeys were not run because `TEST_DATABASE_URL`
+is not configured. Independent review found no blocking issue.
+
 The internal Activity detail response now omits the duplicate `agent_ids` list;
 the UI derives those IDs from the returned `agents` objects. Shared activity
 creation, editing and audit responses retain `agent_ids`, so command contracts
