@@ -4756,3 +4756,8 @@ name and activity context it displays, so the duplicate numeric year is not
 needed in this contract. The underlying activity and PTA records remain
 unchanged. Direct serializer and response-schema checks cover the omitted
 fields.
+
+Execution detail responses now omit duplicate `pta_id` and `project_id` values.
+The execution UI already has the activity identifier for navigation and does
+not consume either parent identifier; server-side execution and authorization
+lookups remain unchanged. Direct serializer checks cover the narrowed response.

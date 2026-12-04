@@ -67,6 +67,10 @@ def finish_activity(
         )
         assert recorded.status_code == 200, recorded.text
         detail = recorded.json()
+        # Execution responses intentionally omit parent identifiers; retain
+        # the original activity context for helpers that build PTA URLs.
+        detail["pta_id"] = activity["pta_id"]
+        detail["project_id"] = activity["project_id"]
     return detail
 
 

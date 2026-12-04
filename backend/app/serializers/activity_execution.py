@@ -132,8 +132,8 @@ class VirementContextOutput(Output):
 
 class ExecutionDetailOutput(Output):
     id: str
-    pta_id: str
-    project_id: str
+    pta_id: str = Field(exclude=True)
+    project_id: str = Field(exclude=True)
     project_name: str
     partner_name: str
     pta_name: str

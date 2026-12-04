@@ -1,3 +1,4 @@
+from app.serializers.activity_execution import ExecutionDetailOutput
 from AppMain.asgi import create_app
 
 
@@ -59,3 +60,9 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
         if parameter["in"] == "header"
     } == {"Origin", "X-CSRF-Token"}
     assert closure.removesuffix("/") not in paths
+
+    detail = ExecutionDetailOutput.model_construct(
+        pta_id="pta-1", project_id="project-1"
+    )
+    assert "pta_id" not in detail.model_dump()
+    assert "project_id" not in detail.model_dump()
