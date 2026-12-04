@@ -46,7 +46,6 @@ def test_partner_activity_detail_uses_approved_content_and_partner_scope(
                 "planned_end",
                 "allocation",
                 "state",
-                "context",
                 "progress",
                 "finance",
             )
@@ -59,12 +58,6 @@ def test_partner_activity_detail_uses_approved_content_and_partner_scope(
             "planned_end": "2028-02-29",
             "allocation": "300000",
             "state": "approved",
-            "context": {
-                "partner": partner_row["name"],
-                "project_reference": project["reference"],
-                "project": project["name"],
-                "year": 2027,
-            },
             "progress": "0.00",
             "finance": None,
         }

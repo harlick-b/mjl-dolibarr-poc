@@ -567,7 +567,6 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
 
         detail = portal.get(f"/api/v1/partner-portal/activities/{moved['id']}/")
         assert detail.status_code == 200, detail.text
-        assert detail.json()["context"]["year"] == 2028
         assert detail.json()["planned_start"] == "2028-02-01"
         assert detail.json()["planned_end"] == "2028-08-31"
         assert [decision["kind"] for decision in detail.json()["decisions"]] == [
