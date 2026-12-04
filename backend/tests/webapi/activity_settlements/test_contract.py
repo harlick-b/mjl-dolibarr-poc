@@ -1,3 +1,7 @@
+from app.serializers.activity_settlements import (
+    ReversementRead,
+    VirementConfirmationRead,
+)
 from AppMain.asgi import create_app
 
 
@@ -33,3 +37,8 @@ def test_activity_settlement_routes_use_canonical_resources_and_location_headers
         f"{reversement}history".replace("//", "/"),
     )
     assert all(resource not in paths for resource in retired)
+
+    confirmation = VirementConfirmationRead.model_construct(actor_id="user-1")
+    reversement = ReversementRead.model_construct(actor_id="user-1")
+    assert "actor_id" not in confirmation.model_dump()
+    assert "actor_id" not in reversement.model_dump()

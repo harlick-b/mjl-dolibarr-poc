@@ -4793,3 +4793,7 @@ Reversement request responses also omit internal activity, revision and
 submitter IDs plus the stored review snapshot. The server still uses those
 values for authorization and decision rules; the execution UI only receives the
 request information it displays.
+
+Settlement confirmation and reversement responses omit actor IDs. The UI
+already displays the actor name in history and does not need the internal ID;
+settlement routing and request identifiers remain available.
