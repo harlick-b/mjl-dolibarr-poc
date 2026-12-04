@@ -4771,3 +4771,7 @@ Execution detail responses now omit list-only context (`project_name`,
 `partner_name`, `pta_name` and `agents`). The execution list keeps the fields it
 uses for row labels and agent display; detail actions continue to use the
 activity identity, state and task data.
+
+Execution detail responses also omit the unused activity `description` and
+`planned_start`; task-level execution data remains available for work details,
+and planning/partner activity responses retain their own display fields.

@@ -371,7 +371,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert "project_name" not in detail.json()
     assert "partner_name" not in detail.json()
     assert "pta_name" not in detail.json()
-    assert detail.json()["description"] == activity["description"]
+    assert "description" not in detail.json()
     assert "approved_revision_number" not in detail.json()
     assert "agents" not in detail.json()
     listing = planning["validator"].get(

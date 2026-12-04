@@ -69,6 +69,8 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
         partner_name="Partner",
         pta_name="PTA",
         agents=["Agent"],
+        description="Description",
+        planned_start="2028-01-01",
         approved_revision_number=1,
     )
     assert "pta_id" not in detail.model_dump()
@@ -76,7 +78,14 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     assert "approved_revision_number" not in detail.model_dump()
     assert all(
         field not in detail.model_dump()
-        for field in ("project_name", "partner_name", "pta_name", "agents")
+        for field in (
+            "project_name",
+            "partner_name",
+            "pta_name",
+            "agents",
+            "description",
+            "planned_start",
+        )
     )
 
     listing = PTAExecutionRead.model_construct(approved_revision_number=1)

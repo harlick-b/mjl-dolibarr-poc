@@ -141,8 +141,8 @@ class ExecutionDetailOutput(Output):
     agents: list[str] = Field(exclude=True)
     reference: str
     name: str
-    description: str
-    planned_start: str
+    description: str = Field(exclude=True)
+    planned_start: str = Field(exclude=True)
     planned_end: str
     approved_allocation: str
     approved_revision_id: str
