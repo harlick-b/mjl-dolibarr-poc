@@ -48,7 +48,7 @@ the project is evolving.
 | Order / module | Deliverable and scope | Focused completion checks | Rough effort |
 | --- | --- | --- | --- |
 | M1 — Execution API preparation | **Implemented; runtime verification pending:** removed discarded context construction and the list-only revision-number lookup; aligned read models and callers. Kept all currently public list labels and financial calculations. | Ruff and activity-detail/PTA-execution contract checks passed (2 tests). Source inspection found no remaining `include_context` or `approved_revision_number` application references. Full execution HTTP checks were blocked because `TEST_DATABASE_URL` is unset in this environment; run them when the disposable PostgreSQL test environment is available before treating M1 as fully verified. | 2–4 hours |
-| M2 — Notification inbox | Finding 2: select the bound revision title without loading its full snapshot; stop preparing excluded inbox fields and align read models. | All inbox kinds; historical title versus current title; invalid source shape/type; recipient isolation; pagination; mark-read and repeated-read response. | 2–3 hours |
+| M2 — Notification inbox | **Implemented; runtime verification pending:** select the bound revision title and JSON type without loading its full snapshot; stop preparing excluded inbox fields and align read models. | Ruff, notification contract, and malformed-title projection checks passed (3 tests). Full inbox workflow checks remain pending because `TEST_DATABASE_URL` is unset in this environment; run them when the disposable PostgreSQL test environment is available. | 2–3 hours |
 | M3 — Funding and virement response contracts | Finding 3: strengthen existing endpoint tests around retained and omitted public data; retire redundant serializer-only assertions after equivalent coverage exists. Correct affected fixtures, without expanding into all finance modules. | Selected disposable PostgreSQL list/detail/mutation tests and replay where supported; names, states, permissions, links and Location; affected UI fixtures. | 2–4 hours |
 | M4 — Reversement UI ownership | Findings 4 and 6 together: separate request review from declaration/settlement, then isolate the evidence-upload operation in a local hook. Remove invented settlement props used solely to render request review. | Request states and actions, selected historical request, declaration/history, upload success/uncertainty/retry, navigation/session cancellation and partial-success behavior. Reuse existing tests and add demonstrated gaps only. | 4–7 hours |
 | M5 — Planning form validation | Finding 5: put draft and submission validators together with distinct names and rules; replace mutually exclusive feedback flags with one mode. | Creation/edit/amendment flows; incomplete drafts; blank versus zero; excess totals; historical weights; failed-submit then draft-save feedback; preserved draft/version pairing. | 2–4 hours |
@@ -77,9 +77,9 @@ when blocking findings/gaps are resolved; record exact checks and limits here,
 commit the completed module when authorized, and stop at its scope boundary.
 Review does not establish user acceptance or authorize the next module.
 
-Progress: M1 implemented; M2–M5 pending. M1 passed independent review with no
-findings. Its contract checks passed, while database-backed HTTP verification is
-pending the test environment described in the row above. The module estimates include their review gates; the
+Progress: M1 and M2 implemented; M3–M5 pending. Both slices passed independent
+review with no findings. Their contract checks passed, while database-backed HTTP
+verification is pending the test environment described in the rows above. The module estimates include their review gates; the
 source audit below supplies rationale and references, not runtime proof.
 
 1. **Finish execution projection cleanup at its source.**

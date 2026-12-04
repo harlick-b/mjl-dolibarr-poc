@@ -117,7 +117,13 @@ def test_missing_decision_actor_uses_neutral_mail_context():
     )
 
 
-def test_reminder_projection_rejects_a_missing_activity_name():
+@pytest.mark.parametrize(
+    ("activity_name", "activity_name_type"),
+    [(None, "null"), ("123", "number")],
+)
+def test_reminder_projection_rejects_an_invalid_activity_name(
+    activity_name, activity_name_type
+):
     class InvalidSnapshotSession:
         def execute(self, _statement):
             return [
@@ -125,8 +131,8 @@ def test_reminder_projection_rejects_a_missing_activity_name():
                     notification_id="notice-id",
                     activity_reference="ACT-1",
                     approved_revision_id="approved-revision-1",
-                    pta_year=2027,
-                    revision_snapshot={"name": None},
+                    activity_name=activity_name,
+                    activity_name_type=activity_name_type,
                 )
             ]
 

@@ -27,12 +27,7 @@ class NotificationRead(BaseModel):
     activity_reference: str
     activity_name: str
     approved_revision_id: str | None
-    # The UI already receives the PTA label and activity context.
-    pta_year: int = Field(exclude=True)
     planned_end: str | None
-    # Scheduling uses this internally; the notification UI displays the
-    # activity period instead.
-    due_on: str | None = Field(exclude=True)
     pta_name: str | None = None
     project_name: str | None = None
     assigned_by: str | None = None
@@ -40,14 +35,8 @@ class NotificationRead(BaseModel):
     reason: str | None = None
     handled_at: str | None = None
     request_kind: str | None = None
-    # The UI links to the activity; the underlying financial request remains
-    # available to internal validation and workflow code.
-    request_id: str | None = Field(default=None, exclude=True)
     created_at: str
     read_at: str | None
-    # Delivery state is retained internally for delivery/audit logic, but it is
-    # not part of the notification contract consumed by the UI.
-    email_status: str = Field(exclude=True)
     version: int
 
 

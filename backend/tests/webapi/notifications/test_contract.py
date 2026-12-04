@@ -19,18 +19,29 @@ def test_notification_openapi_uses_collection_and_item_resource_contracts() -> N
             "activity_reference": "ACT-001",
             "activity_name": "Activity",
             "approved_revision_id": None,
-            "pta_year": 2028,
             "planned_end": "2028-02-28",
-            "due_on": "2028-02-08",
-            "request_id": None,
             "created_at": "2028-01-01T00:00:00",
             "read_at": None,
-            "email_status": "failed",
             "version": 1,
         }
     )
     serialized = item.model_dump()
-    assert all(
-        field not in serialized
-        for field in ("email_status", "due_on", "request_id", "pta_year")
-    )
+    assert set(serialized) == {
+        "kind",
+        "id",
+        "activity_id",
+        "activity_reference",
+        "activity_name",
+        "approved_revision_id",
+        "planned_end",
+        "pta_name",
+        "project_name",
+        "assigned_by",
+        "stage",
+        "reason",
+        "handled_at",
+        "request_kind",
+        "created_at",
+        "read_at",
+        "version",
+    }

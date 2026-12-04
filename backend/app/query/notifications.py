@@ -41,8 +41,10 @@ def _reminder_outputs(
                 ActivityReminder.id.label("notification_id"),
                 Activity.reference.label("activity_reference"),
                 Activity.approved_revision_id.label("approved_revision_id"),
-                Activity.placement_year.label("pta_year"),
-                ActivityRevision.snapshot.label("revision_snapshot"),
+                ActivityRevision.snapshot["name"].astext.label("activity_name"),
+                func.jsonb_typeof(ActivityRevision.snapshot["name"]).label(
+                    "activity_name_type"
+                ),
             )
             .select_from(ActivityReminder)
             .join(Activity, Activity.id == ActivityReminder.activity_id)
@@ -57,11 +59,11 @@ def _reminder_outputs(
         raise AuthError(409, "reminder_source_invalid")
     names: dict[str, str] = {}
     for notification_id, context in contexts.items():
-        snapshot = context.revision_snapshot
-        name = snapshot.get("name") if isinstance(snapshot, dict) else None
-        if not isinstance(name, str):
+        if context.activity_name_type != "string" or not isinstance(
+            context.activity_name, str
+        ):
             raise AuthError(409, "reminder_source_invalid")
-        names[notification_id] = name
+        names[notification_id] = context.activity_name
     return {
         item.id: {
             "kind": "deadline",
@@ -70,12 +72,9 @@ def _reminder_outputs(
             "activity_reference": contexts[item.id].activity_reference,
             "activity_name": names[item.id],
             "approved_revision_id": contexts[item.id].approved_revision_id,
-            "pta_year": contexts[item.id].pta_year,
             "planned_end": item.planned_end.isoformat(),
-            "due_on": item.due_on.isoformat(),
             "created_at": item.created_at.isoformat(),
             "read_at": item.read_at.isoformat() if item.read_at else None,
-            "email_status": item.email_status,
             "version": item.version,
         }
         for item in items
@@ -95,7 +94,6 @@ def _assignment_outputs(
                 Activity.reference.label("activity_reference"),
                 Activity.name.label("activity_name"),
                 Activity.approved_revision_id.label("approved_revision_id"),
-                Activity.placement_year.label("pta_year"),
                 User.full_name.label("assigner_name"),
                 User.email.label("assigner_email"),
                 AnnualPTA.name.label("pta_name"),
@@ -119,16 +117,13 @@ def _assignment_outputs(
             "activity_reference": contexts[item.id].activity_reference,
             "activity_name": contexts[item.id].activity_name,
             "approved_revision_id": contexts[item.id].approved_revision_id,
-            "pta_year": contexts[item.id].pta_year,
             "planned_end": None,
-            "due_on": None,
             "pta_name": contexts[item.id].pta_name,
             "project_name": contexts[item.id].project_name,
             "assigned_by": contexts[item.id].assigner_name
             or contexts[item.id].assigner_email,
             "created_at": item.created_at.isoformat(),
             "read_at": item.read_at.isoformat() if item.read_at else None,
-            "email_status": item.email_status,
             "version": item.version,
         }
         for item in items
@@ -158,15 +153,12 @@ def _workflow_outputs(
             "activity_reference": activities[item.activity_id].reference,
             "activity_name": activities[item.activity_id].name,
             "approved_revision_id": activities[item.activity_id].approved_revision_id,
-            "pta_year": activities[item.activity_id].placement_year,
             "planned_end": None,
-            "due_on": None,
             "stage": item.stage,
             "reason": item.reason,
             "handled_at": item.handled_at.isoformat() if item.handled_at else None,
             "created_at": item.created_at.isoformat(),
             "read_at": item.read_at.isoformat() if item.read_at else None,
-            "email_status": item.email_status,
             "version": item.version,
         }
         for item in items
@@ -212,17 +204,13 @@ def _financial_outputs(
             "activity_reference": activities[item.activity_id].reference,
             "activity_name": activities[item.activity_id].name,
             "approved_revision_id": activities[item.activity_id].approved_revision_id,
-            "pta_year": activities[item.activity_id].placement_year,
             "planned_end": None,
-            "due_on": None,
             "stage": item.stage,
             "reason": item.reason,
             "handled_at": item.handled_at.isoformat() if item.handled_at else None,
             "request_kind": item.request_kind,
-            "request_id": item.request_id,
             "created_at": item.created_at.isoformat(),
             "read_at": item.read_at.isoformat() if item.read_at else None,
-            "email_status": item.email_status,
             "version": item.version,
         }
         for item in items
