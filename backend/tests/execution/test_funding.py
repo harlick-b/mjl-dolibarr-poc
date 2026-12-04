@@ -158,7 +158,7 @@ def authorize(clients, activity):
         assert response.status_code == 201, response.text
         request = response.json()
     assert all(
-        row["actor_name"] and row["actor_name"] != row["actor_id"]
+        row["actor_name"]
         for row in request["decisions"]
     )
     return request

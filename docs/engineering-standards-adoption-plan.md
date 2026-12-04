@@ -4820,3 +4820,6 @@ uses the correction role and reason; audit records still retain the actor.
 
 Planning revision decision responses also omit reviewer actor IDs. The UI uses
 the decision role, outcome, date and reason; the review audit retains identity.
+
+Funding request responses also omit reviewer and cancellation actor IDs. The UI
+uses the actor name and workflow details; audit records retain the identity.

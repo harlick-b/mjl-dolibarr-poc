@@ -43,7 +43,7 @@ class FundingDecisionRead(FundingInput):
     id: str
     stage: str
     outcome: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_name: str
     actor_role: str
     decided_at: str
@@ -52,7 +52,7 @@ class FundingDecisionRead(FundingInput):
 
 
 class FundingCancellationRead(FundingInput):
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     occurred_at: str
     reason: str
 

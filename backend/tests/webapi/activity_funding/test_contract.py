@@ -1,4 +1,8 @@
-from app.serializers.activity_funding import FundingRequestRead
+from app.serializers.activity_funding import (
+    FundingCancellationRead,
+    FundingDecisionRead,
+    FundingRequestRead,
+)
 from AppMain.asgi import create_app
 
 
@@ -25,3 +29,8 @@ def test_activity_funding_uses_canonical_resource_contract() -> None:
 
     request = FundingRequestRead.model_construct(submitter_id="user-1")
     assert "submitter_id" not in request.model_dump()
+
+    decision = FundingDecisionRead.model_construct(actor_id="user-1")
+    cancellation = FundingCancellationRead.model_construct(actor_id="user-1")
+    assert "actor_id" not in decision.model_dump()
+    assert "actor_id" not in cancellation.model_dump()
