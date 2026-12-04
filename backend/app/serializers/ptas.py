@@ -67,6 +67,18 @@ class PTARead(BaseModel):
     allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
 
 
+class PTAMetadataContextRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str | None
+    version: int
+    id: str
+    project_id: str
+    year: int
+    allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
+
+
 class PTAListRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -123,7 +135,7 @@ class PTAContextRead(BaseModel):
     summary: dict[str, int | str]
     project: ProjectContextRead
     year: int
-    pta: PTARead | None
+    pta: PTAMetadataContextRead | None
     allowed_actions: list[str]
     approved_plan: ApprovedPlanRead
 

@@ -39,10 +39,6 @@ def test_pta_resource_preserves_nested_identity_authorization_and_versioning(
     assert context.json()["pta"] == {
         **pta,
         "allowed_actions": ["read"],
-        "project_name": None,
-        "partner_name": None,
-        "project_state": None,
-        "summary": None,
     }
     assert planning["admin"].get("/api/v1/ptas/").status_code == 403
 
