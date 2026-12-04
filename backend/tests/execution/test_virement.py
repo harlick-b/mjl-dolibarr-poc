@@ -150,6 +150,7 @@ def approved_virement(clients, *, amounts=(100_000, 200_000), allocations=None):
         f"{virement_collection(activity)}{request['id']}/"
     )
     assert all(row["actor_name"] for row in approved.json()["decisions"])
+    assert all("actor_id" not in row for row in approved.json()["decisions"])
     assert [row["reason"] for row in approved.json()["decisions"]] == [
         "Virement vérifié.",
         "Virement autorisé.",
@@ -185,6 +186,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
     assert declared.json()["revision"] == 1
     assert declared.json()["transfer_date"] == "2026-10-28"
     assert declared.json()["correction_reason"] is None
+    assert "actor_id" not in declared.json()
 
     corrected = post(
         planning["agent2"],
@@ -200,6 +202,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
     assert corrected.headers["location"] == f"http://localhost{path}"
     assert corrected.json()["revision"] == 2
     assert corrected.json()["amount"] == "300000"
+    assert "actor_id" not in corrected.json()
 
     history = planning["supervisor"].get(path + "history/")
     assert history.status_code == 200, history.text
@@ -210,6 +213,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
         "Test User",
     ]
     assert history.json()["data"][1]["note"] == "Référence banque TEST-001"
+    assert all("actor_id" not in row for row in history.json()["data"])
 
 
 def test_execution_advances_external_confirmation_across_partial_virements(planning):
@@ -715,6 +719,8 @@ def test_agent_submits_locked_amount_and_fresh_reviewers_authorize_virement(plan
     request = submitted.json()
     assert request["amount"] == "300000"
     assert "approved_revision_id" not in request
+    assert "submitter_id" not in request
+    assert all("actor_id" not in decision for decision in request["decisions"])
     assert request["disbursement_request_id"] == source["id"]
     assert request["state"] == "submitted"
 
@@ -1232,6 +1238,7 @@ def test_database_rejects_equal_chronology_and_preserves_final_rows(planning):
         },
     )
     assert cancelled.status_code == 201, cancelled.text
+    assert "actor_id" not in cancelled.json()["cancellation"]
     with pytest.raises(DBAPIError, match="immutable"):
         with Session(auth.engine) as db, db.begin():
             db.execute(

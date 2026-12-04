@@ -94,6 +94,8 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
     )
     assert set(request["snapshot"]) == {"old_allocation", "new_allocation"}
     assert request["amount"] == "20000"
+    assert "submitter_id" not in request
+    assert all("actor_id" not in decision for decision in request["decisions"])
     for role, decision in [("supervisor", "prevalidate"), ("validator", "approve")]:
         approved = post(
             planning[role],
@@ -102,6 +104,8 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
         )
         assert approved.status_code == 201, approved.text
         request = approved.json()
+        assert "submitter_id" not in request
+        assert all("actor_id" not in decision for decision in request["decisions"])
         assert approved.headers["location"].endswith(
             f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
         )
@@ -274,6 +278,7 @@ def test_return_cancel_retains_pause_and_requires_fresh_decisions(planning, rele
         assert response.headers["location"].endswith(
             f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
         )
+        assert "actor_id" not in response.json()["cancellation"]
     assert execution(planning, activity)["pause_reason"] == "funding_required"
     notice = notification_for_request(
         planning, "supervisor", "financial_review", request["id"]

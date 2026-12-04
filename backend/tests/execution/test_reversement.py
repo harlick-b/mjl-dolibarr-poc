@@ -227,6 +227,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
     assert declared.headers["location"] == f"http://localhost{path}"
     assert declared.json()["returned_amount"] == "100000"
     assert declared.json()["revision"] == 1
+    assert "actor_id" not in declared.json()
 
     corrected = post(
         planning["agent2"],
@@ -239,6 +240,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
         },
     )
     assert corrected.status_code == 201, corrected.text
+    assert "actor_id" not in corrected.json()
     assert corrected.headers["location"] == f"http://localhost{path}"
     assert corrected.json()["revision"] == 2
     assert corrected.json()["confirmation_id"] == confirmation["id"]
