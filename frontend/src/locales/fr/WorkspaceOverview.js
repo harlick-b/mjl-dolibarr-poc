@@ -62,6 +62,14 @@ export const strings = new LocalizedStrings({
     project: 'Projet',
     selectProject: 'Choisir un projet',
     selectPta: 'Choisir un PTA',
+    selectionRecovered:
+      'Votre sélection mémorisée est indisponible. Vous pouvez choisir un autre projet ou PTA.',
+    selectedPtaUnavailable:
+      'Le PTA sélectionné n’est plus disponible pour ce projet. Choisissez un autre PTA.',
+    noPtaForProject:
+      'Aucun PTA n’est créé pour ce projet. Un Superviseur ou un Validateur doit d’abord en créer un.',
+    openPlanningToCreatePta: 'Ouvrir Prévisions (PTA)',
+    cancelProjectChange: 'Conserver le projet actuel',
     pta: 'PTA annuel',
     empty: 'Aucun PTA pour ce projet.',
     noProjects: 'Aucun projet disponible.',

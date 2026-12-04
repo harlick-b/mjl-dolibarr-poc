@@ -2,8 +2,10 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.orm import Session
 
 import app.webapi.activity_creation as activity_creation_webapi
+from app.auth.models import User
 from app.planning.notifications.assignment_notifications import (
     deliver_assignment_notification,
 )
@@ -931,14 +933,9 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     url = f"/api/v1/activities/{created['id']}"
 
     def change_role(role):
-        accounts = planning["admin"].get("/api/v1/access/users").json()["items"]
-        account = next(row for row in accounts if row["id"] == reviewer_id)
-        changed = patch(
-            planning["admin"],
-            f"/api/v1/access/users/{reviewer_id}",
-            {"expected_version": account["version"], "role": role},
-        )
-        assert changed.status_code == 200, changed.text
+        # Historical role fixture; the public role-change API is disabled.
+        with Session(planning["auth"].engine) as db, db.begin():
+            db.get(User, reviewer_id).role = role
         planning["auth"].policy = planning["auth"].policy.model_copy(
             update={"resend_seconds": 0}
         )

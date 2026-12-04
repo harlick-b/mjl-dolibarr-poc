@@ -587,6 +587,7 @@ function AccountActions({
         user.role !== 'ADMIN_PLATEFORME' &&
         user.id !== actorId && (
           <>
+            {/* Role changes are disabled; keep the control for reactivation.
             {user.role !== 'PARTENAIRE' && (
               <Button
                 variant="outline"
@@ -598,6 +599,7 @@ function AccountActions({
                 Modifier le rôle
               </Button>
             )}
+            */}
             <Button
               variant="outline"
               size="sm"

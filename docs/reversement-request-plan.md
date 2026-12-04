@@ -237,3 +237,34 @@ run had **17 passed, 1 failed**, then a transfer-only attempt had **7 passed,
 1 failed** because two old single-year scenarios inherited cross-year fixture
 dates. These were corrected without weakening the missing-PTA rule. Those partial
 runs are not full-suite passes. No full backend or frontend suite is claimed.
+
+## Confirmed-virement read contract correction — 2026-12-04
+
+Staging list and detail reads failed because the reversement projection emitted
+`request_state` but the strict response serializer did not declare it. Declare
+that field as nullable, limited to the active request states selected by the
+projection: submitted, prevalidated and approved. Returned/cancelled requests
+are excluded by the existing query. No migration, permission, financial rule or
+frontend change is needed; strict extra-field rejection remains enabled.
+
+Regression coverage uses the real list and detail HTTP endpoints after external
+virement confirmation, then after reversement submission, prevalidation and
+approval. It checks the exact remaining amount and that declaration is exposed
+only after approval. The two cases failed before the fix with the same
+`ResponseValidationError: extra_forbidden` as staging. They run in the existing
+backend pytest/CI suite with disposable PostgreSQL, not staging records.
+
+Final focused verification on disposable PostgreSQL 17, upgraded to 0058:
+`cd backend && TEST_DATABASE_URL=<isolated-test-url> .venv/bin/pytest -q
+tests/execution/test_reversement_requests.py
+tests/webapi/activity_virements/test_contract.py --tb=short --show-capture=no`
+passed **7 tests** (one existing Starlette/httpx deprecation warning). Ruff check,
+Ruff format check on the two changed Python files, and `git diff --check` passed.
+Independent source review found no scoped findings. No full suite is claimed.
+Deployment and the subsequent staging recheck are outside this local correction.
+
+Pre-commit review also ran the same seven tests against a clean worktree of
+`main` at `e522599d` plus only this correction (including main's migration 0059):
+**7 passed**, one existing deprecation warning, in 105.44 seconds. Scoped Ruff
+check/format and diff checks passed; separate standards/specification reviewers
+reported no findings. Concurrent uncommitted work was excluded from this run.

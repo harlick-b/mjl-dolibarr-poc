@@ -39,6 +39,7 @@ import { Breadcrumbs } from '@/components/shared/Breadcrumbs'
 import { cursorFrom } from '@/helpers/pagination'
 import { deliverBlobDownload } from '@/helpers/download'
 import { useScopedPagination } from '@/hooks/useScopedPagination'
+import { clearPTASelection } from '@/helpers/pta-selection'
 import {
   activityLocation,
   activityRoute,
@@ -67,7 +68,9 @@ const labels = {
 
 export function PlanningView({ screen }) {
   const params = useParams({ strict: false })
+  const search = useSearch({ strict: false })
   const session = useGetUser()
+  const navigate = useNavigate()
   if (session.isPending) return <PlanningLoading screen={screen} />
   if (!authorization(session.data).can('business'))
     return <AccessDeniedState role={session.data?.user?.role} />
@@ -76,12 +79,22 @@ export function PlanningView({ screen }) {
       key={`${screen}:${params.activityId || params.projectId || ''}:${params.year || ''}`}
       screen={screen}
       session={session.data}
+      onContextDenied={() => {
+        if (screen === 'pta' && search.restored === '1') {
+          clearPTASelection(session.data.user, 'planning')
+          void navigate({
+            to: Urls.planning,
+            search: { all: '1' },
+            replace: true,
+          })
+        }
+      }}
       onDenied={() => {}}
     />
   )
 }
 
-function Workspace({ screen, session, onDenied }) {
+function Workspace({ screen, session, onDenied, onContextDenied }) {
   const { api } = useAPI()
   const client = useQueryClient()
   const params = useParams({ strict: false })
@@ -266,11 +279,33 @@ function Workspace({ screen, session, onDenied }) {
       user.id,
       ['pta', projectId, year],
       `/projects/${projectId}/ptas/${year}/`,
-      onDenied,
+      screen === 'pta' ? onContextDenied : onDenied,
     ),
     enabled:
       ['pta', 'activityNew'].includes(screen) && Boolean(projectId && year),
   })
+  useEffect(() => {
+    if (
+      screen !== 'pta' ||
+      search.restored !== '1' ||
+      !context.isSuccess ||
+      !context.data ||
+      context.data.pta
+    )
+      return
+    clearPTASelection(user, 'planning')
+    void navigate({ to: Urls.planning, search: { all: '1' }, replace: true })
+  }, [context.data, context.isSuccess, navigate, screen, search.restored, user])
+  useEffect(() => {
+    if (screen !== 'pta' || search.restored !== '1' || !context.data?.pta)
+      return
+    void navigate({
+      to: Urls.pta,
+      params: { projectId, year: String(year) },
+      search: { ...search, restored: undefined },
+      replace: true,
+    })
+  }, [context.data?.pta, navigate, projectId, screen, search, year])
   const activity = useActivity({
     userId: user.id,
     activityId: params.activityId,

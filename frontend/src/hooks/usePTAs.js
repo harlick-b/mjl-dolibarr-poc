@@ -53,9 +53,16 @@ export function usePTAList({
         })(context)
       } catch (problem) {
         if ([403, 404].includes(problem.status)) {
-          const ptaData = { queryKey: [ApiUrls.ptas, userId] }
+          // Keep this observer alive so it can publish the denial after redaction.
+          const ptaData = {
+            queryKey: [ApiUrls.ptas, userId],
+            predicate: (query) =>
+              JSON.stringify(query.queryKey) !==
+              JSON.stringify(context.queryKey),
+          }
           await client.cancelQueries(ptaData)
           client.removeQueries(ptaData)
+          client.setQueryData(context.queryKey, null)
           onDenied(problem.status)
         }
         throw problem

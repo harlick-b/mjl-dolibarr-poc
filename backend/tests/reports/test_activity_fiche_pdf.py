@@ -4,6 +4,7 @@ from io import BytesIO
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+import pytest
 from pypdf import PdfReader
 
 from app.planning.reports.activity_fiche_pdf import (
@@ -121,6 +122,7 @@ def test_internal_fiche_omits_empty_documents_and_includes_signatures():
         (page.extract_text() or "") for page in PdfReader(BytesIO(document)).pages
     )
     assert "Pièces justificatives" not in extracted
+    assert "Signatures" not in extracted
     assert "Agent Exemple" in extracted
     assert "Superviseur Exemple" in extracted
     assert "Validateur Exemple" in extracted
@@ -128,12 +130,53 @@ def test_internal_fiche_omits_empty_documents_and_includes_signatures():
     assert all(
         value in last_page
         for value in (
-            "Signatures",
+            "Agent de saisie",
+            "Superviseur",
+            "Validateur",
             "Agent Exemple",
             "Superviseur Exemple",
             "Validateur Exemple",
         )
     )
+
+
+@pytest.mark.parametrize("request_count", [0, 2, 4, 8])
+def test_short_fiche_keeps_chronology_with_its_first_event(request_count):
+    fiche = {
+        "reference": "ACT-2026-006",
+        "name": "Activité courte",
+        "subtitle": "Projet / PTA / Partenaire",
+        "version": "interne",
+        "programming": "Approuvée",
+        "realization": "En cours",
+        "period_start": "2026-01-01",
+        "period_end": "2026-12-31",
+        "budget": "100",
+        "authorized": "100",
+        "spent": "0",
+        "balance": "100",
+        "returned": None,
+        "operations": [],
+        "requests": [
+            {"date": "2026-01-01", "label": f"Demande {i}", "state": "Autorisée"}
+            for i in range(request_count)
+        ],
+        "events": [{"date": "2026-01-01", "title": "Création", "detail": ""}],
+        "documents": [],
+        "signatories": {
+            "Agent de saisie": "Agent Exemple",
+            "Superviseur": "Superviseur Exemple",
+            "Validateur": "Validateur Exemple",
+        },
+        "generated_at": "2026-11-12T14:30:00+00:00",
+    }
+    pages = PdfReader(BytesIO(render_activity_fiche(fiche))).pages
+    text = [page.extract_text() or "" for page in pages]
+    if request_count == 0:
+        assert "Chronologie de l’activité" in text[0]
+    chronology_page = next(page for page in text if "Chronologie de l’activité" in page)
+    assert "Événements significatifs" in chronology_page
+    assert "Création" in chronology_page
 
 
 def test_internal_fiche_xlsx_is_a_workbook_with_literal_text():
@@ -152,7 +195,19 @@ def test_internal_fiche_xlsx_is_a_workbook_with_literal_text():
             "spent": None,
             "balance": "-100",
             "returned": None,
-            "operations": [],
+            "operations": [
+                {
+                    "name": task_fiche_label(
+                        {
+                            "name": "Préparation",
+                            "planned_start": "2026-02-01",
+                            "planned_end": "2026-03-31",
+                        }
+                    ),
+                    "authorized": "100",
+                    "spent": "0",
+                }
+            ],
             "requests": [],
             "events": [],
             "documents": [],
@@ -167,6 +222,10 @@ def test_internal_fiche_xlsx_is_a_workbook_with_literal_text():
         strings = " ".join(
             ElementTree.fromstring(archive.read("xl/sharedStrings.xml")).itertext()
         )
+        assert "01/01/2026 - 31/12/2026" in strings
+        assert "01/02/2026 au 31/03/2026" in strings
+        assert "2026-01-01" not in strings
+        assert "2026-02-01" not in strings
         assert "=Ne pas calculer" in strings
         assert "9223372036854775807 F CFA" in strings
         negative = next(
@@ -248,10 +307,16 @@ def test_xlsx_sizes_long_merged_detail_rows_and_uses_generation_time():
             "balance": "100",
             "returned": None,
             "operations": [],
-            "requests": [],
+            "requests": [
+                {
+                    "date": "2026-01-02",
+                    "label": "Demande de test",
+                    "state": "Autorisée",
+                }
+            ],
             "events": [
                 {
-                    "date": "2026-01-01",
+                    "date": "2026-01-01T14:06:04.099304+00:00",
                     "title": "Événement",
                     "detail": "Ligne conservée\n" * 30 + "Dernière ligne",
                 }
@@ -278,4 +343,6 @@ def test_xlsx_sizes_long_merged_detail_rows_and_uses_generation_time():
         xml = b"".join(
             archive.read(name) for name in archive.namelist() if name.endswith(".xml")
         )
-        assert b"12/11/2026" in xml
+        assert b"01/01/2026 \xc3\xa0 15:06" in xml
+        assert b"02/01/2026" in xml
+        assert b"12/11/2026 \xc3\xa0 15:30" in xml

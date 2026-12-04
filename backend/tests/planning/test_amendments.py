@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, event, func, inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
-from app.auth.models import Audit
+from app.auth.models import Audit, User
 from app.planning.core.models import (
     Activity,
     ActivityContributor,
@@ -1560,15 +1560,9 @@ def test_m06_cancelled_candidate_contributor_cannot_later_review(planning, auth_
 
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     agent2 = next(row for row in users if row["email"] == "agent2@example.test")
-    role_change = planning["admin"].patch(
-        f"/api/v1/access/users/{agent2['id']}",
-        headers=headers(planning["admin"]),
-        json={
-            "expected_version": agent2["version"],
-            "role": "AGENT_VERIFICATEUR",
-        },
-    )
-    assert role_change.status_code == 200, role_change.text
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, agent2["id"]).role = "AGENT_VERIFICATEUR"
 
     with TestClient(planning["admin"].app, base_url="http://localhost") as reviewer:
         reviewer.app.state.auth.policy = reviewer.app.state.auth.policy.model_copy(

@@ -96,6 +96,7 @@ class ReversementDeclarationRead(Input):
 
 class ReversementRead(Input):
     required_amount: str
+    request_state: Literal["submitted", "prevalidated", "approved"] | None
     declared_amount: str
     status: Literal["not_required", "required", "declared"]
     current_declaration: ReversementDeclarationRead | None

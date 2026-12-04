@@ -1,5 +1,6 @@
 """One bounded email attempt shared by durable planning notifications."""
 
+import os
 from typing import Literal
 
 from jinja2 import UndefinedError
@@ -9,6 +10,10 @@ from app.planning.core.models import Activity
 from app.xlib.mail import MailDeliveryUncertain
 
 EmailAttemptStatus = Literal["delivered", "failed", "uncertain"]
+
+
+def reviewer_summary_enabled() -> bool:
+    return os.environ.get("MJL_REVIEWER_SUMMARY_ENABLED", "false").lower() == "true"
 
 
 def activity_action_url(auth: AuthService, activity: Activity) -> str:

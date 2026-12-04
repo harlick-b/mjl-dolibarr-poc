@@ -469,7 +469,7 @@ def test_partner_invitation_binding_constraints_and_deactivation(planning, auth_
             headers=headers(planning["admin"]),
             json={"expected_version": account["version"], "role": "AGENT_SAISIE"},
         )
-        assert role_change.status_code == 409, role_change.text
+        assert role_change.status_code == 422, role_change.text
         login_headers = headers(partner)
         deactivated, denied_detail = ordered_advisory_race(
             planning["auth"],

@@ -284,3 +284,22 @@ implementation boundaries; [README](../README.md) owns setup.
   final integration checks. Even SQL formatting changes function definitions.
   Verify both fresh upgrade and predecessor upgrade against that same candidate;
   never bypass the eligibility guard to turn setup failures into apparent passes.
+
+- A download started from a transient menu must have an owner that survives menu
+  closure but leaves with its resource page. Test delayed success and denial after
+  navigation; menu visibility and a successful immediate response miss this race.
+- Pagination tests must assert that a heading accompanies its first content near
+  a page boundary. Checking only that a heading appears on an earlier page can
+  reward an orphaned heading instead of proving a better layout.
+- For scheduled notification work, test the actual command in a separate process
+  and enable its delivery flag in behavioral tests. A cutoff test with delivery
+  disabled proves only the flag guard. Build summaries from current requests,
+  not delivery history; track only the identities actually shown in accepted
+  messages, including overflow and failed-delivery regressions.
+- A summary promising an available decision must share special-case exclusions
+  with that decision, including frozen expense-correction authorship. For work
+  performed under the global lock, test query growth with nonpending history and
+  repeated invocations; a small populated happy-path fixture misses this cost.
+- When a query handles its own denial, preserve its active observer while clearing
+  protected data; cancelling that same query can suppress the error its recovery
+  UI needs. Verify the denied route through recovery, not only a missing-row result.

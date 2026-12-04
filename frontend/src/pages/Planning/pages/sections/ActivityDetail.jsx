@@ -4,7 +4,6 @@ import { CorrectionNotice } from '@/components/shared/CorrectionNotice'
 import { EmptyContent } from '@/components/shared/EmptyContent'
 import { LoadingPlaceholder } from '@/components/shared/PageLoading'
 import { Panel } from '@/components/shared/layout'
-import { ProtectedDownload } from '@/components/shared/ProtectedDownload'
 import { RetryableError } from '@/components/shared/RetryableError'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -23,7 +22,6 @@ import { ExecutionView } from '@/pages/Execution/ExecutionView'
 import { executionAdministrativeStatus } from '@/pages/Execution/lib/administrative-status'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Download } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ActivityForm } from '../../components/ActivityForm'
@@ -34,6 +32,7 @@ import { administrativeReminderSchedule } from '../../lib/administrative-reminde
 import { activitySubmissionProblems } from '../../lib/activity-submission-validation'
 import { physicalExecutionLabel } from '../../lib/physical-execution'
 import { ActivityDocuments } from './ActivityDocuments'
+import { ActivityFicheDownload } from './ActivityFicheDownload'
 import { AssignmentModal } from './AssignmentModal'
 import { useActivityWorkflowActions } from './ActivityWorkflowActions'
 import { Pager } from './Pager'
@@ -438,24 +437,7 @@ export function ActivityDetail({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {item.approved_revision_id && (
-            <>
-              <ProtectedDownload
-                path={ApiUrls.activityFiche(item.id)}
-                onDenied={onDenied}
-                variant="activityHeader"
-              >
-                <Download aria-hidden="true" size={16} />
-                {strings.downloadActivityFiche}
-              </ProtectedDownload>
-              <ProtectedDownload
-                path={ApiUrls.activityFicheXlsx(item.id)}
-                onDenied={onDenied}
-                variant="activityHeader"
-              >
-                <Download aria-hidden="true" size={16} />
-                {strings.downloadActivityFicheXlsx}
-              </ProtectedDownload>
-            </>
+            <ActivityFicheDownload activityId={item.id} onDenied={onDenied} />
           )}
         </div>
       </div>

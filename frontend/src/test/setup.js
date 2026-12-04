@@ -16,5 +16,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   sessionStorage.clear()
+  localStorage.clear()
   window.dispatchEvent(new Event('online'))
 })

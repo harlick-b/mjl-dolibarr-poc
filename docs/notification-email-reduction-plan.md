@@ -1,10 +1,8 @@
 # Targeted notification emails — implementation plan
 
 Date: 2026-12-03
-Status: Slice 1 review findings corrected and independently rechecked. Focused
-verification passed on an isolated migration-0057 candidate. The shared worktree
-now also contains concurrent migration 0058; its combined schema verification is
-outstanding. Email delivery slices and production scheduling have not started.
+Status: Reviewer summary delivery implemented on main; production scheduling and
+live delivery acceptance remain pending.
 
 ## Outcome and invariants
 
@@ -86,8 +84,8 @@ another broadcast email or changing the notification inbox.
 - Authorization is checked again when a link is opened. An action can be completed
   between email preparation and reading; the destination must show current state.
 
-The recap template does not exist yet. Slice 3 creates its HTML and plain-text
-versions using the existing SIGRE email shell. Before enabling delivery, review
+The recap template is implemented in the existing SIGRE email shell. Before
+enabling delivery, review
 rendered examples with one request, several Projects and an overflow list, on
 narrow and desktop widths. Check natural French wording, accurate totals, useful
 links and readable grouping; automated rendering alone does not establish visual
@@ -96,7 +94,9 @@ acceptance.
 ## Delivery and historical integrity
 
 Use a focused operational command under `backend/app/tasks`, the existing Resend
-adapter and bounded delivery helper. A scheduler invokes the command; do not attach
+adapter and bounded delivery helper. Set `MJL_REVIEWER_SUMMARY_ENABLED=true` in the
+same deployment change that starts the scheduler; both the command and legacy
+review-email suppression remain disabled until this flag is enabled. A scheduler invokes the command; do not attach
 it to web-worker startup or rely on an open browser. Production scheduler setup is
 a separate authorized operation, not part of drafting or local implementation.
 
@@ -140,7 +140,7 @@ rollout checks below pass. A local intermediate commit is not rollout readiness.
 | --- | --- | --- | --- |
 | 1 | Recipient configuration: multiple Project Supervisors, one explicit Supervisor email recipient per Project and one shared Validator recipient; Validator-only creation/editing, optimistic conflict handling and atomic audit. | Assignment preservation, search/selection, role/state checks, concurrent edits, readable audit, migration compatibility and final-candidate tests. | Findings corrected; isolated 0057 verified; combined 0058 check pending |
 | 2 | Immediate Agent emails: correction submitter selection/fallback and single-recipient deadline delivery; preserve assignment emails and all in-app records. Adapt `workflow_notifications.py`, `financial_notifications.py`, `activity_reminders.py` and existing delivery seams. | Specific request submitter vs Activity creator, active/unassigned fallback, reviewer-created Activity, tied/re-added assignments, no recipient, unchanged in-app recipient counts, date/closure exclusions, legacy cycles including a claimed unconfirmed attempt, and repeated/concurrent dispatch. | Pending |
-| 3 | Daily reviewer summaries: current pending-work query, durable claims/item records, scheduled command and human-readable HTML/plain-text template. Replace individual reviewer email attempts without suppressing in-app creation. | Combined Projects/types, both stages, no-self-review, changed designations, no eligible recipient, handled items, weekend/08:00 boundary, empty summary, concurrent commands, failed/uncertain delivery, next-day pending work, same-day designation changes, new labels after failed/uncertain attempts or overflow omission, bounded content and escaped values. | Pending |
+| 3 | Daily reviewer summaries: current pending-work query, durable claims/item records, scheduled command and human-readable HTML/plain-text template. Replace individual reviewer email attempts without suppressing in-app creation. | Combined Projects/types, both stages, no-self-review, changed designations, no eligible recipient, handled items, weekend/08:00 boundary, empty summary, concurrent commands, failed/uncertain delivery, next-day pending work, same-day designation changes, new labels after failed/uncertain attempts or overflow omission, bounded content and escaped values. | Implemented on `main`; focused checks pass |
 | 4 | Integration and rollout preparation: configure/validate recipients, verify all workflows together, reconcile docs and provide scheduler invocation/operating instructions in README. Preserve old records and disable legacy reviewer delivery at the same cutover that enables summaries. | Fresh/upgrade migrations and final schema hash, no duplicate old/new delivery, historical attempts not replayed, unchanged authentication/assignment/in-app behavior, rendered mail review, full changed-workflow checks and independent final review. | Pending |
 
 Use existing controller/query/serializer/API ownership and RestClient/useAPI,
@@ -350,3 +350,99 @@ four reviewer-settings tests and the predecessor-upgrade preservation test,
 alongside transfer/reversement integration checks. This supersedes the combined
 schema blocker above, without claiming email-delivery or production acceptance.
 Exact candidate hashes and commands are in `reversement-request-plan.md`.
+
+## Reviewer summary review corrections - 2026-12-04
+
+The summary now reads current Activity revisions and financial requests directly,
+independently of historical notification rows or their old recipient lists. It
+reuses workflow review permissions and frozen financial reviewer exclusions.
+Closed Activities remain eligible for reversement review; financial work paused
+by a transfer is excluded until it becomes actionable again. Activity request
+labels distinguish withdrawal, transfer and amendment; financial labels include
+exact XOF amounts.
+
+The daily claim stores only the request/stage identities actually displayed.
+Only provider-accepted summaries mark those identities as previously presented;
+overflow, failed and uncertain attempts remain new on a later eligible day.
+New items receive priority within the twenty-item limit. Failed or uncertain
+attempts retain their daily claim, preventing same-day retries.
+
+The command loads policy with its database URL and refuses disabled authentication
+cleanly. A type-only dependency on the web routing layer was replaced with the
+existing AuthService type so the standalone command can import financial rules.
+No migration, schema fingerprint, new environment setting, delivery provider or
+scheduler configuration was changed by these corrections.
+
+Verification candidate: uncommitted correction on `main` at base `e522599d`, in
+`/tmp/sigre-summary-fix`. Tests use disposable PostgreSQL 14 databases and the
+synthetic mailbox, with the real fresh-0059 schema guard. The command regression
+also downgrades an empty delivery table to 0058, upgrades to 0059 and dispatches
+in a separate Python process. No shared database or real recipient was used.
+
+Regression coverage exercises enabled weekday delivery, pre-cutoff/weekend skips,
+old requests without notification rows, concurrent daily claims, subsequent-day
+pending work, overflow, both review stages, failed/uncertain delivery, closed and
+transfer-paused reversements, escaped template values and command policy loading.
+The existing CI `pytest -q` command discovers these tests automatically.
+
+Final checks from the correction worktree (backend commands run in `backend/`):
+
+- `TEST_DATABASE_URL=<disposable PostgreSQL URL> pytest tests/tasks -q --tb=short --show-capture=no`: **11 passed in 48.41s**, no skips; one existing Starlette/httpx deprecation warning. This is the final run after typing fixes, not the earlier 90.46s run.
+- `mypy --follow-imports=silent app/tasks/reviewer_summaries.py app/planning/notifications/reviewer_summary_items.py`: passed, two files.
+- Scoped `ruff check`, `ruff format --check` (five Python files) and `git diff --check`: passed.
+- Independent specification and standards reviews inspected the actual diff and new files; no blocking findings remained. No full backend or frontend suite was run for this focused backend correction.
+
+Tested SHA-256 identities: task `f1448815d34861f8c553d6e9e390ff7490741b0bc6e08fef896bedde80c370e6`; current-work query `a97c781bda386bcf703cb35db4b4657f936b6841b0060007b0bc2c9b89f1d3cf`; unchanged migration 0059 `dccc3bebbdb8ffafc34370fb95cbae36f0229997548766a6d755c7f80c926a62`.
+
+Production scheduling, live delivery acceptance and rendered email-client checks
+at narrow/desktop widths remain deployment gates; this correction does not
+complete the separate Agent outcome/deadline email slice.
+
+### Follow-up review corrections - 2026-12-04
+
+Expense-correction summaries and approval now share the frozen execution-author
+exclusion predicate. A regression creates a real expense correction and changes
+its execution author's role/designation: neither the Supervisor nor Validator
+receives an unactionable summary. Both cases reproduced the failure before fixing.
+
+Summary selection loads pending revisions and financial requests by type, with
+batched decisions, rather than issuing financial queries for every historical
+Activity. Recipients already attempted today skip queue construction. Regression
+checks reproduced additional queries from nonpending history (20 to 30) and the
+unnecessary repeated scan before the fix; both now pass. SQL-count assertions
+avoid timing assumptions and do not require a benchmark or production data.
+Shared eligibility helpers still perform the necessary checks for actual pending
+requests. The global lock and durable daily claim continue to protect consistency.
+
+This supersedes the prior source hashes and eleven-test count for the current
+candidate. Final follow-up verification is recorded below. No schema or deployment
+configuration changed; rollout gates above still apply.
+
+Static follow-up checks: scoped Ruff and format checks pass for all seven changed
+Python files; `git diff --check` passes. `mypy --follow-imports=silent` passes for
+`app/tasks/reviewer_summaries.py`,
+`app/planning/notifications/reviewer_summary_items.py` and
+`app/planning/finance/reviewer_eligibility.py`. Checking the changed approval
+controller reports seven existing errors in untouched financial cancellation
+loops; checking its exact `HEAD` baseline reproduces the same seven errors.
+Independent standards review confirmed this comparison. This is a recorded
+baseline limitation, not a claim that the controller or full project passes typing.
+
+Final source SHA-256 identities: task
+`64a6b2cc0dc9f2531c2654077030a9888703916c640c1e787f2e3ad4c4d0fb21`;
+query `db6ca8e22157bffc11741e231776ed507affbb5ce061c83d51936bdf85ee5f18`;
+shared exclusion `82adb02f509666dfddb8e3d0196890b5b96bdcdb6ed29ef397522adb52e2bdea`;
+approval controller `3bec67b66d5c625d288a3e25ad4818429db08cb6ee042b9755fd2a61003fd7f9`.
+Migration 0059 retains the hash above. Independent specification and standards
+reviewers found no remaining finding in this follow-up candidate.
+
+Final runtime verification (disposable PostgreSQL 14, synthetic mailbox):
+
+- From `backend/`, `TEST_DATABASE_URL=<disposable URL> pytest tests/tasks tests/execution/test_expense_correction.py -q --tb=short --show-capture=no`: **23 passed, 2 failed in 227.05s**, no skips. All **15 summary tests passed**, including both-role exclusions, query growth, same-day skip, concurrency and the CLI/migration guard. Eight adjacent expense-correction cases passed.
+- The two failures are the normal/legacy variants of `test_reviewed_itemized_correction_updates_current_spending_not_old_approval`, line 330. The test attempts a reversement without approval and receives `reversement_approval_required` (409 instead of its expected 201).
+- Independently exported unchanged `HEAD` (`e522599d`) into `/tmp/sigre-summary-head-baseline` and ran `pytest tests/execution/test_expense_correction.py -k reviewed_itemized -q --tb=short --show-capture=no` there: **the same 2 failures**, 8 deselected, in 37.51s. These pre-existing test/workflow mismatches are outside this notification correction; the combined run is not reported as passing.
+- Earlier combined execution was interrupted when the local test processes/database stopped; its final result was unavailable. A subsequent setup attempt failed with connection refused. The complete saved-output rerun above supersedes those incomplete attempts. No shared database was used.
+
+The actionable review findings are resolved. The remaining baseline test/type
+limitations and production rollout gates are explicitly retained; no commit or
+deployment was performed.

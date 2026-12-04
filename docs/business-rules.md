@@ -77,6 +77,11 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Admin                              | Invite/manage accounts and consult/export global audit. No business mutation.                                                                                                                                                        |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
+Admin role changes are disabled (2026-12-04): the “Modifier le rôle” control
+is hidden and the account mutation API accepts deactivation only. Initial role
+selection when inviting a user remains available. The role-change implementation
+is retained for possible reactivation.
+
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
 creation selects at least one active Agent; several may be selected. Reassignment
@@ -127,11 +132,13 @@ Existing unnamed accounts use a generic greeting. Resend is the sole runtime
 mail provider. Existing messages cover invitation, login OTP, password recovery,
 password-change notice, Activity reminder and new Activity assignment. Activity and financial-request
 review create in-app notices for eligible reviewers. Review email is one combined
-weekday summary at 08:00 Africa/Porto-Novo: each Project may have several assigned
+weekday summary after 08:00 Africa/Porto-Novo: each Project may have several assigned
 Supervisors, with one explicitly selected assigned Supervisor receiving its
 Supervisor-stage items, and one designated active Validator receiving Validator-stage
-items. Supervisor assignment is optional. There are no backup recipients; missing or
-ineligible designations remain visible in-app and do not become a broadcast.
+items. Older requests that still need a decision appear in the next summary; old
+individual reviewer emails are never replayed. Supervisor assignment is optional.
+There are no backup recipients; missing or ineligible designations remain visible
+in-app and do not become a broadcast.
 A return sends one immediate email to the request submitter when that Agent is
 active and assigned, otherwise to the active Agent with the longest continuous
 current assignment. Final approvals are in-app only. Activity review covers initial

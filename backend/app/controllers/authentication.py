@@ -150,6 +150,7 @@ class AuthService:
                 "pta_activity_assignment_notification",
                 "pta_activity_workflow_notification",
                 "pta_financial_workflow_notification",
+                "pta_reviewer_summary_delivery",
                 "pta_activity_document",
                 "pta_activity_document_withdrawal",
                 "pta_zero_spending_declaration",
@@ -162,7 +163,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0058_reversement_requests"]:
+        if revisions != ["0059_reviewer_summary_delivery"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -250,6 +251,8 @@ class AuthService:
             "document_withdrawal_not_self",
             "auth_user_partner_binding",
             "auth_user_partner_immutable",
+            "reviewer_summary_recipient_day_once",
+            "reviewer_summary_status_allowed",
         }
         found = set(
             db.scalars(
@@ -347,7 +350,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "e0ca4599f0fe00544f303c44c151ed2407d836a82cde6879bb97d9ef68fcf782"
+            "5ae4756e55638af82b265cf847b653f1ff0d6797c83a259cef01a549393e9ce5"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:

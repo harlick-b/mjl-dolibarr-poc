@@ -338,7 +338,7 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
   ).toBe('verified')
 })
 
-test('changing the project clears the local Activity page cursor', async () => {
+test('browsing projects keeps the active selection until a project is chosen', async () => {
   const list = (data, next = null, previous = null) => ({
     object: 'list',
     count: data.length,
@@ -388,7 +388,10 @@ test('changing the project clears the local Activity page cursor', async () => {
       return new Response(JSON.stringify(list([{ id: 'pta-1', year: 2026 }])))
     if (path.includes('/projects/project-2/ptas'))
       return new Response(JSON.stringify(list([{ id: 'pta-2', year: 2027 }])))
-    if (path.includes('/ptas/pta-1/execution/?cursor=older'))
+    if (
+      path.endsWith('/ptas/pta-1/execution/') &&
+      request.searchParams.get('cursor') === 'older'
+    )
       return new Response(
         JSON.stringify(list([], null, '/api/v1/ptas/pta-1/execution/')),
       )
@@ -424,12 +427,40 @@ test('changing the project clears the local Activity page cursor', async () => {
       ),
     ).toBe(true),
   )
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('navigation', { name: 'Projets' })).getByRole(
+        'button',
+        { name: 'Suivant' },
+      ),
+    ).toBeEnabled(),
+  )
   fireEvent.click(
     within(screen.getByRole('navigation', { name: 'Projets' })).getByRole(
       'button',
       { name: 'Suivant' },
     ),
   )
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(
+        ([url]) =>
+          new URL(url, window.location.origin).searchParams.get('cursor') ===
+          'second',
+      ),
+    ).toBe(true),
+  )
+  const user = userEvent.setup()
+  const selector = await screen.findByRole('combobox', { name: 'Projet' })
+  expect(selector).toHaveTextContent('Projet Un')
+  await user.click(selector)
+  const nextProject = await screen.findByRole('option', { name: /Projet Deux/ })
+  expect(
+    fetch.mock.calls.some(([url]) =>
+      String(url).includes('/ptas/pta-2/execution/'),
+    ),
+  ).toBe(false)
+  await user.click(nextProject)
   await waitFor(() =>
     expect(
       fetch.mock.calls.some(([url]) =>

@@ -1,5 +1,16 @@
 # Engineering standards adoption plan
 
+## PTA selection memory — 2026-12-04
+
+FE-004/FE-008: the approved browser-only preference stores just Project/PTA IDs
+(the Planning PTA year), separately by account and section, across logout.
+Explicit Router selections remain authoritative; preference reads do not confer
+access. Bad/unavailable storage is ignored. Denial redacts cached data while
+preserving the running query's error so navigation can recover. This follows the
+existing storage adaptation in engineering.md and adds no backend contract.
+Checks cover restoration, explicit links, missing/denied scope, transient errors,
+list bypass and cursor reset. Review this exception if the stored fields expand.
+
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and
@@ -4975,3 +4986,27 @@ uses the actor name and workflow details; audit records retain the identity.
 Virement request responses also omit decision, cancellation, confirmation and
 reversement actor IDs. The UI uses actor names and transaction details; audit
 records retain the identity.
+### Reviewer summary corrections - 2026-12-04
+
+BE-006/BE-009 adaptation: the existing standalone task retains transaction-owned
+claims and sends through the existing mail adapter outside transactions. The
+query reuses SQLAlchemy workflow permissions rather than notification recipient
+history. Domain financial code refers to AuthService directly, avoiding a runtime
+import of FastAPI routing solely for a type annotation. Real disposable PostgreSQL
+and synthetic mail exercise enabled dispatch and a separate-process CLI, including
+0058-to-0059 compatibility without bypassing the schema guard. No new persistence
+or integration framework is introduced. Evidence and remaining rollout gates are
+in `notification-email-reduction-plan.md`.
+
+Reviewer summary follow-up: pending revisions use SQL eligibility predicates;
+financial requests and their decisions are loaded in batches per type. Already
+claimed recipients skip candidate reads. The expense-correction exclusion is
+shared with the existing decision controller, preserving its frozen authorship
+rule. Query-growth and both-role exclusion regressions guard these corrections.
+
+### Temporary Admin role-edit disablement - 2026-12-04
+
+At the user's request, retain the implementation but comment out the UI entry
+point and RoleChange route input. The existing strict Deactivation schema keeps
+the shared PATCH route usable without accepting role mutations. No feature-flag
+framework, new endpoint, schema migration or authorization bypass is introduced.

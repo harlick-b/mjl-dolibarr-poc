@@ -1,10 +1,47 @@
 # Project status
 
-Updated 2026-12-03. SIGRE is under development; implemented does not mean accepted
+Updated 2026-12-04. SIGRE is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## PTA selector memory and recovery — 2026-12-04
+
+Planning and Réalisation remember each account's last Project/PTA separately in
+this browser, across logout. Explicit links take priority. Planning offers
+“Tous les PTA” to bypass restoration. Missing remembered selections recover;
+temporary errors retain the preference. Denied PTA collections keep an observable
+error after cache redaction, allowing another Project or cancellation of a failed
+switch. Browsing Project pages retains the selection; changing Project resets
+Activity pagination. No backend changes.
+
+Final working-tree checks on main: `npm run test:unit --
+src/helpers/pta-selection.test.js src/helpers/pta-years.test.js
+src/pages/Dashboard/dashboard.test.jsx src/pages/Dashboard/pta-selection.test.jsx
+src/pages/Planning/pages/pta-metadata.test.jsx` passed **27 tests**. `npm run lint
+-- --no-fix` passed with the existing AccessProvider cleanup warning. `npm run
+build` passed including PWA generation, with the existing large-chunk warning.
+Touched frontend files were formatted and `git diff --check` passed. Independent
+specification and standards reviewers cleared the reported findings after fixes.
+Full-suite and staging/browser acceptance are not claimed. See the existing
+[selector plan](partner-logo-and-pta-year-selector-plan.md).
+
+## Activity fiche presentation — 2026-12-03
+
+The internal Activity fiche keeps PDF as the primary download and offers PDF or
+Excel from the adjacent format menu. PDF sections reuse available page space,
+the chronology no longer starts on a forced new page, and the internal signature
+area has no separator or table rules. Excel uses wider landscape columns and
+formats request and event timestamps for human readers in Africa/Porto-Novo.
+Activity and task dates use `DD/MM/YYYY`. Download ownership survives menu closure
+and cancels when leaving the Activity; chronology headings stay with their first
+event. Regression checks and the independent review are recorded in
+[the fiche plan](activity-fiche-layout-and-excel-plan.md).
+
+2026-12-04 follow-up: the PDF signature area also omits its numbered heading,
+preserving the signature table above the footer. Excel is unchanged. The focused
+renderer suite passed 10 tests.
 
 ## Transfer follow-up corrections — 2026-12-03
 
@@ -4081,3 +4118,70 @@ Independent specification and standards re-review found no remaining scoped
 source blocker. Exact commands, migration hashes, interrupted-run limits and
 final transfer results are maintained in `reversement-request-plan.md`. This is
 focused local verification, not a full-suite or production-readiness claim.
+
+### Virement list/detail response correction — 2026-12-04
+
+The confirmed-virement response now declares the nullable reversement request
+state already produced by the query, fixing a strict response-validation failure
+on list and detail reads. Real HTTP regressions cover both endpoints before a
+reversement request and through its two-stage review. Seven focused PostgreSQL 17
+tests and scoped Ruff checks pass; independent source review found no findings.
+No migration or business-rule change. Staging still requires deployment and a
+post-deployment recheck; evidence is in `reversement-request-plan.md`.
+
+## Reviewer summary review corrections - 2026-12-04
+
+Daily summaries now include current pending work even when historical submissions
+created no notification. Existing review permissions govern eligibility, including
+reversements on closed Activities and financial pauses during transfer. French
+request labels, exact financial amounts and delivered-only item newness replace
+generic labels and notification-history selection. The standalone command's policy
+loading is corrected. Migration 0059 and deployment settings are unchanged.
+
+Focused verification and rollout boundaries are recorded in
+`notification-email-reduction-plan.md`. Production scheduling/live delivery and
+email-client visual acceptance remain pending; the separate Agent outcome/deadline
+email slice is outside this correction.
+
+Follow-up review also corrected expense-correction reviewer exclusions and removed
+per-historical-Activity financial queries from summary generation. The approval
+controller and summary now share the frozen correction-author rule. Repeated
+same-day dispatch skips already-attempted recipients before loading requests.
+Final focused evidence is maintained in the notification plan above.
+
+## Admin role editing disabled - 2026-12-04
+
+The Admin “Modifier le rôle” button and the role-change API input are commented
+out, with their implementation retained. The shared account PATCH route accepts
+only deactivation; strict validation rejects role-only and mixed role/deactivation
+payloads. Invitations still select the initial role. No migration or environment
+change is needed. Focused checks and review cover the disabled entry points;
+tests requiring the disabled role-change API are explicitly skipped and retained
+for reactivation. Historical author/reviewer isolation tests use disposable role
+fixtures, while deactivation scenarios remain enabled.
+
+Verification of this working-tree slice against main `0447900d`:
+
+- `vitest run src/pages/Access/access.test.jsx --maxWorkers=1`: 20 passed,
+  1 intentionally skipped role-edit interaction. Scoped ESLint passed.
+- `pytest tests/webapi/account_administration/test_contract.py -q`: 3 passed.
+  Scoped Ruff check/format and `git diff --check` passed.
+- Disposable UTF-8 PostgreSQL integration selection across auth, planning and
+  Partner tests (`-k 'role or lifecycle or cancelled_candidate_contributor or
+  v04 or v03 or v09 or patch_eligibility or partner_invitation_binding'`,
+  `--maxfail=1`): 47 passed, 7 skipped, 1 failed at the pre-existing financial
+  attachment OpenAPI metadata validation, before the changed schema assertion.
+- Remaining authentication/planning selection: 14 passed, 18 skipped, 1 failed
+  at an existing missing-PTA-2028 fixture. Separate planning selection completed:
+  3 passed, 8 skipped, 9 failed (annual PTA setup, draft visibility and existing
+  lifecycle eligibility expectations). Historical assertions blocked by these
+  failures are not claimed as verified. Independent review compared these
+  failures with unchanged source and found no regression from this slice.
+- A clean `0447900d` archive reproduces the brief role-history failure and all
+  four withdrawal/lifecycle variants (5 failed), including the two unchanged
+  deactivation variants. No shared test-fixture or planning rule repair is part
+  of this slice.
+
+Initial verification attempts were interrupted or rejected by local test setup
+(sandbox TestClient hang, incomplete disposable database URL, then SQL-ASCII
+encoding); none is counted as a passing run. No full-suite pass is claimed.

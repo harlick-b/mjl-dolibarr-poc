@@ -11,7 +11,7 @@ export function planningQuery(api, user, key, path, onDenied, read) {
       } catch (error) {
         if ([403, 404].includes(error.status))
           client.setQueryData(queryKey, null)
-        if (error.status === 401) onDenied?.()
+        if ([401, 403, 404].includes(error.status)) onDenied?.()
         throw error
       }
     },

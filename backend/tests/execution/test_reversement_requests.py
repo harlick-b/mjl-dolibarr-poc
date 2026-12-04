@@ -38,6 +38,34 @@ def review(clients, path, request, role, decision):
     return response.json()
 
 
+@pytest.mark.parametrize("view", ["list", "detail"])
+def test_confirmed_virement_reads_follow_reversement_review(planning, view):
+    activity, _source, virement, confirmation, _ = confirmed_virement(planning)
+    path = f"/api/v1/activities/{activity['id']}/virement-requests/"
+    if view == "detail":
+        path += f"{virement['id']}/"
+
+    def assert_read(state, actions):
+        response = planning["agent"].get(path)
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        row = payload["data"][0] if view == "list" else payload
+        assert row["id"] == virement["id"]
+        assert row["reversement"]["request_state"] == state
+        assert row["reversement"]["required_amount"] == "100000"
+        assert row["reversement"]["allowed_actions"] == actions
+
+    assert_read(None, ["read"])
+    request_path, request = submit_request(
+        planning, activity, confirmation["activity_version"]
+    )
+    assert_read("submitted", ["read"])
+    request = review(planning, request_path, request, "supervisor", "prevalidate")
+    assert_read("prevalidated", ["read"])
+    review(planning, request_path, request, "validator", "approve")
+    assert_read("approved", ["read", "declare"])
+
+
 def transfer_request(clients, activity):
     current = clients["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     year = current["placement_year"] + 1

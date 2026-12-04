@@ -337,3 +337,53 @@ authorization.
   This candidate's head is `0057_project_supervisors`. The schema guard and
   migrations remain owned by the concurrent work and were not changed here.
   Final endpoint verification remains open until that mismatch is resolved.
+
+### Format selector and presentation corrections - 2026-12-03
+
+Implemented on `main`: PDF remains the primary action; an adjacent selector
+provides PDF and Excel, replacing the standalone Excel button. The PDF removes
+section/signature rules and the forced chronology page break. Excel columns are
+wider, timestamps use local readable values, and planned dates use `DD/MM/YYYY`.
+
+Review corrections keep download ownership in the mounted Activity control,
+using the same protected-download hook as other download buttons. Closing the
+menu does not cancel a selected download; leaving the Activity does. Late success
+and denied responses after cancellation cannot deliver files or act on the old
+page. Chronology introduction flowables stay with the first event, without keeping
+all events on one page. Activity and task/subtask planned dates are formatted
+consistently without timezone conversion.
+
+Verification of this working-tree candidate:
+
+- `cd frontend && npx vitest run src/pages/Planning/pages/sections/ActivityFicheDownload.test.jsx src/pages/Execution/execution-realization.test.jsx`: **21 passed**.
+- `backend/.venv/bin/python -m pytest backend/tests/reports/test_activity_fiche_pdf.py -q`: **10 passed**.
+- `cd frontend && npm run build`: passed, with the existing large-chunk warning.
+- Targeted ESLint, Prettier and Ruff pass. Cancellation, late-denial, page-boundary
+  and workbook-date regressions were observed failing before their fixes.
+- Independently reviewed source and rerun focused download/renderer tests: no
+  blocking findings. Rendered the short and four-request boundary PDFs; inspected
+  the boundary page visually for chronology grouping and line-free signatures.
+
+No API, migration or environment changes. These checks cover the presentation
+slice; they do not replace endpoint authorization suites or spreadsheet/browser
+visual acceptance. The prior endpoint-run limitations above are not new results.
+
+Prevention: test actual format selection with a deferred response and page exit,
+not just menu visibility. Check PDF heading and first-content placement together
+at a page boundary, and check date values in the generated workbook. Keep this
+coverage at the user-facing export seams rather than duplicating layout internals.
+
+Final arrow styling correction: remove inherited horizontal padding and retain the
+shared strong outer border, with one joining edge. Local Chromium rendering using
+the current component classes and built stylesheet confirms a 44px target, 16px
+icon, zero horizontal padding and a visible continuous outline. Targeted ESLint,
+Prettier, frontend build and `git diff --check` pass (build retains its large-chunk
+warning). Independent read-only review found no issue in this correction. No new
+runtime tests were added for the class-only adjustment.
+
+PDF-only signature follow-up (2026-12-04): removed the numbered “Signatures”
+heading. The same three-column signature table remains anchored above the footer
+on the last page; Excel retains its heading and formatting. Updated the existing
+PDF assertion to require the roles/names and absence of the heading.
+`cd backend && .venv/bin/pytest -q tests/reports/test_activity_fiche_pdf.py`:
+**10 passed**. No API or data changes.

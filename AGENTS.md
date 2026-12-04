@@ -107,6 +107,11 @@ reviews to code-review. Use local design-system-guardian, security-baseline-revi
 and confidence-review-loop for their concerns. Procedures cannot expand scope or
 require runtime work for a documentation audit. Do not create per-library skills.
 
+Use skills/simplify-module/SKILL.md for simplification audits and selected module
+cleanup, and apply its clarity/ownership guidance to new or touched code within
+the authorized feature. Keep MJL adaptations in its separate reference; this
+does not authorize unrelated cleanup or changes to business rules.
+
 Use subagents only when explicitly requested or for independent audits. Consolidate
 findings before edits. Evaluate tasks/lessons.md after meaningful work; add only
 repeated corrections or durable discoveries, and read only relevant lessons.

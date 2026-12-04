@@ -314,6 +314,7 @@ export function makeRouter(history, componentOverrides = {}) {
     path: Urls.planning,
     validateSearch: (search) => ({
       project: String(search.project || '').slice(0, 36),
+      all: search.all === '1' ? '1' : '',
     }),
     component: () => <WorkspaceOverview screen="planning" />,
     errorComponent: RouteFailure,
@@ -325,6 +326,7 @@ export function makeRouter(history, componentOverrides = {}) {
       ...activityListSearch(search),
       project: String(search.project || '').slice(0, 36),
       pta: String(search.pta || '').slice(0, 36),
+      recovered: search.recovered === '1' ? '1' : '',
     }),
     component: () => <WorkspaceOverview screen="execution" />,
     errorComponent: RouteFailure,
@@ -467,6 +469,7 @@ export function makeRouter(history, componentOverrides = {}) {
                 Number(search.month) <= 12
                   ? Number(search.month)
                   : undefined,
+              restored: search.restored === '1' ? '1' : '',
             }
           : {},
     }),

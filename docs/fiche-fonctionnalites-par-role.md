@@ -255,10 +255,10 @@ L’Admin technique gère l’accès à SIGRE et consulte la traçabilité globa
 | Rechercher et filtrer | Retrouver les utilisateurs et suivre les invitations. |
 | « Renvoyer » | Renouveler une invitation encore éligible ; l’ancien lien devient inutilisable. |
 | « Révoquer » | Annuler définitivement une invitation encore en attente. |
-| « Modifier le rôle » | Changer le profil d’un compte métier actif lorsque cette action est autorisée. |
+| Modification du rôle | La modification du profil d’un compte existant est désactivée. Le rôle initial est choisi lors de l’invitation. |
 | « Désactiver » | Retirer l’accès à un compte ordinaire actif tout en conservant son historique. |
 
-Les affectations actives doivent être résolues avant un changement de rôle ou une désactivation. Ces actions mettent fin aux sessions concernées. L’Admin ne peut pas utiliser ces actions sur son propre compte ni administrer ainsi les comptes techniques. Les invitations et changements de rôle présentés ici concernent les trois profils métier ; ce parcours ne crée pas de compte technique supplémentaire. La réactivation et la réinvitation d’un compte désactivé ne sont pas proposées.
+Les affectations actives doivent être résolues avant une désactivation. Cette action met fin aux sessions concernées. L’Admin ne peut pas utiliser ces actions sur son propre compte ni administrer ainsi les comptes techniques. Les invitations présentées ici concernent les trois profils métier ; ce parcours ne crée pas de compte technique supplémentaire. La réactivation et la réinvitation d’un compte désactivé ne sont pas proposées.
 
 ### Consulter « Historique »
 
