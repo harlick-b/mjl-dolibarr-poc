@@ -26,12 +26,28 @@ to; it belongs in the separate creation form instead.
 - In PTA creation, allow unused years within the existing supported range. Mark
   existing years as disabled with “PTA déjà créé”. Suggest the current year only
   when unused; otherwise require an explicit unused year selection.
+- Remember the last successfully loaded Project/PTA pair separately for Planning
+  and Réalisation in namespaced browser storage. Explicit URL links take priority;
+  no financial data, filters or drafts are stored. Planning opens the remembered
+  PTA by default, with “Tous les PTA” explicitly opening the list; the preference
+  survives logout and remains subject to normal authorization checks.
 
 Inspect the shared selection/navigation ownership first, then change the smallest
 shared seam used by both pages. Verify current/past/future choices, multiple
 cursor pages, missing/empty/error states, Project changes, refresh/Back and role
 restrictions. The code audit suggests selection risks; no browser reproduction
 is claimed yet.
+
+Selector-memory implementation is now present in the frontend. It stores only
+the authorized Project/PTA pair per account and section, keeps explicit URL
+choices authoritative, restores Planning through the remembered numeric year,
+and exposes the full PTA list for deliberate browsing. The correction pass keeps
+denied collection queries observable while redacting their cached data, so users
+can recover or cancel a Project switch. Regression checks now wait for loaded
+Project options and exercise an actual selection and Activity cursor reset.
+Planning coverage includes restoration, the explicit all-PTA list and missing
+contexts reached through memory versus explicit links. Final verification is
+recorded in project status; browser/staging acceptance is not claimed.
 
 ## 2. Add optional Partner logos
 

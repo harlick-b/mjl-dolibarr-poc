@@ -1,5 +1,16 @@
 # Engineering standards adoption plan
 
+## PTA selection memory — 2026-12-04
+
+FE-004/FE-008: the approved browser-only preference stores just Project/PTA IDs
+(the Planning PTA year), separately by account and section, across logout.
+Explicit Router selections remain authoritative; preference reads do not confer
+access. Bad/unavailable storage is ignored. Denial redacts cached data while
+preserving the running query's error so navigation can recover. This follows the
+existing storage adaptation in engineering.md and adds no backend contract.
+Checks cover restoration, explicit links, missing/denied scope, transient errors,
+list bypass and cursor reset. Review this exception if the stored fields expand.
+
 Drafted 2026-11-18. Status: Steps 1–5 and the Task Categories, Projects, PTA,
 Notifications, History, Profile, Partner-profile, Partner-projects, Partner-PTAs,
 Partner-Activities, Partner-Activity-detail, Partner-Activity-Fiche and

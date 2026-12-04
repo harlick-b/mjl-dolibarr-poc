@@ -327,6 +327,9 @@ code translation and named interpolation. HelmetProvider owns localized route
 titles without sensitive metadata. Pass title content as one string (including
 interpolated suffixes); React 19 does not accept multiple title children. Storage helpers may retain only namespaced
 non-sensitive preferences, tolerate bad/unavailable storage and clear owned keys.
+Planning and Réalisation may retain the last successfully loaded Project/PTA pair
+in namespaced browser storage, separately per account and section; the URL remains
+the authoritative shareable selection and explicit links take priority.
 
 ## Shared display and pagination helpers
 

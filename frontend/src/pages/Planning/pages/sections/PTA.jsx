@@ -18,6 +18,7 @@ import { PTAModal } from '../../components/PTAModal'
 import { Pager } from './Pager'
 import { usePTAYears } from '@/hooks/usePTAs'
 import { choosePTAYear } from '@/helpers/pta-years'
+import { writePTASelection } from '@/helpers/pta-selection'
 
 export function PTA({
   activityFilters,
@@ -65,6 +66,7 @@ export function PTA({
         projectId,
         year: String(destinationYear),
       },
+      search: { ...search, agent: '' },
     }).then(() => setSwitchingProject(''))
   }, [
     destinationYears.data,
@@ -73,14 +75,26 @@ export function PTA({
     context,
     navigate,
     switchingProject,
+    search,
   ])
+  useEffect(() => {
+    if (!context?.pta?.id) return
+    writePTASelection(user?.user, 'planning', {
+      project: context.project.id,
+      pta: context.year,
+    })
+  }, [context, user])
   if (!context) return <PageLoading title={strings.annualPlan} />
   return (
     <div className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Link to={Urls.planning} className="text-xs text-muted-foreground">
-            {ptaStrings.breadcrumb}
+          <Link
+            to={Urls.planning}
+            search={{ all: '1' }}
+            className="text-xs text-muted-foreground"
+          >
+            {strings.allPtas}
           </Link>
           <h1 className="mt-3 text-2xl font-semibold text-navy">
             {context.project.name}
@@ -184,9 +198,14 @@ export function PTA({
           </p>
         )}
         {switchingProject && destinationYears.isError && (
-          <RetryableError onRetry={() => destinationYears.refetch()}>
-            {strings.unavailablePlanning}
-          </RetryableError>
+          <div className="flex items-center gap-3 pb-2">
+            <RetryableError onRetry={() => destinationYears.refetch()}>
+              {strings.unavailablePlanning}
+            </RetryableError>
+            <Button variant="outline" onClick={() => setSwitchingProject('')}>
+              {strings.cancelProjectChange}
+            </Button>
+          </div>
         )}
         <label className="max-w-40">
           {strings.year}
@@ -200,6 +219,7 @@ export function PTA({
                   projectId: context.project.id,
                   year: event.target.value,
                 },
+                search: { ...search, agent: '' },
               })
             }
           >

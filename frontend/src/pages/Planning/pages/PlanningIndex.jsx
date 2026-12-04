@@ -1,5 +1,5 @@
 import { Urls } from '@/data/Urls'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAccess } from '@/context/AccessProvider'
@@ -15,6 +15,7 @@ import { formatXof } from '@/helpers/format'
 import { cursorFrom } from '@/helpers/pagination'
 import { strings } from '@/locales/fr/PlanningView'
 import { usePTAList } from '@/hooks/usePTAs'
+import { readPTASelection } from '@/helpers/pta-selection'
 
 export function PlanningIndex() {
   const client = useQueryClient()
@@ -22,6 +23,18 @@ export function PlanningIndex() {
   const { user, can } = useAccess()
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
+  const remembered = readPTASelection(user, 'planning')
+  const rememberedProject = remembered?.project || ''
+  const rememberedPta = remembered?.pta || ''
+  useEffect(() => {
+    if (search.all === '1' || search.project || !rememberedProject) return
+    void navigate({
+      to: Urls.pta,
+      params: { projectId: rememberedProject, year: rememberedPta },
+      search: { restored: '1' },
+      replace: true,
+    })
+  }, [navigate, rememberedProject, rememberedPta, search.all, search.project])
   const [open, setOpen] = useState(false)
   const [cursorState, setCursorState] = useState({ scope: '', value: '' })
   const cursor =
@@ -65,8 +78,12 @@ export function PlanningIndex() {
           </Button>
         )}
       </header>
-      {search.project && (
-        <Link to={Urls.planning} className="text-sm text-primary">
+      {(search.project || search.all === '1') && (
+        <Link
+          to={Urls.planning}
+          search={{ all: '1' }}
+          className="text-sm text-primary"
+        >
           {strings.allPtas}
         </Link>
       )}

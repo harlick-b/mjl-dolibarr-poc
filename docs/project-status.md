@@ -1,10 +1,31 @@
 # Project status
 
-Updated 2026-12-03. SIGRE is under development; implemented does not mean accepted
+Updated 2026-12-04. SIGRE is under development; implemented does not mean accepted
 or production-ready. This file describes the current boundary, not authorization
 for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
+
+## PTA selector memory and recovery — 2026-12-04
+
+Planning and Réalisation remember each account's last Project/PTA separately in
+this browser, across logout. Explicit links take priority. Planning offers
+“Tous les PTA” to bypass restoration. Missing remembered selections recover;
+temporary errors retain the preference. Denied PTA collections keep an observable
+error after cache redaction, allowing another Project or cancellation of a failed
+switch. Browsing Project pages retains the selection; changing Project resets
+Activity pagination. No backend changes.
+
+Final working-tree checks on main: `npm run test:unit --
+src/helpers/pta-selection.test.js src/helpers/pta-years.test.js
+src/pages/Dashboard/dashboard.test.jsx src/pages/Dashboard/pta-selection.test.jsx
+src/pages/Planning/pages/pta-metadata.test.jsx` passed **27 tests**. `npm run lint
+-- --no-fix` passed with the existing AccessProvider cleanup warning. `npm run
+build` passed including PWA generation, with the existing large-chunk warning.
+Touched frontend files were formatted and `git diff --check` passed. Independent
+specification and standards reviewers cleared the reported findings after fixes.
+Full-suite and staging/browser acceptance are not claimed. See the existing
+[selector plan](partner-logo-and-pta-year-selector-plan.md).
 
 ## Activity fiche presentation — 2026-12-03
 

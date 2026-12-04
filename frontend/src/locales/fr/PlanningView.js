@@ -18,6 +18,7 @@ export const strings = new LocalizedStrings({
     allStates: 'Tous',
     viewAllActivities: 'Voir toutes les activités',
     allPtas: 'Tous les PTA',
+    cancelProjectChange: 'Conserver le projet actuel',
     projectPartner: 'Projet / Partenaire',
     consultPta: 'Consulter le PTA',
     ptaPages: 'Pages des PTA',

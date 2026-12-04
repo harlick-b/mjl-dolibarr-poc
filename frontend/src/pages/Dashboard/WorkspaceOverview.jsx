@@ -25,6 +25,11 @@ import { useScopedPagination } from '@/hooks/useScopedPagination'
 import { usePTAList } from '@/hooks/usePTAs'
 import { choosePTAYear } from '@/helpers/pta-years'
 import { usePTADashboard } from '@/hooks/usePTADashboard'
+import {
+  clearPTASelection,
+  readPTASelection,
+  writePTASelection,
+} from '@/helpers/pta-selection'
 
 async function findPlanningSelection({
   api,
@@ -32,6 +37,7 @@ async function findPlanningSelection({
   userId,
   resolverQueryKey,
   onDenied,
+  onMissing,
   onResolved,
   ...selection
 }) {
@@ -40,7 +46,9 @@ async function findPlanningSelection({
     onResolved()
     return item
   } catch (error) {
-    if ([403, 404].includes(error?.status)) {
+    if (error?.status === 404 && onMissing) {
+      onMissing()
+    } else if ([403, 404].includes(error?.status)) {
       onDenied()
       const planningData = {
         queryKey: ['planning', userId],
@@ -190,11 +198,18 @@ function BusinessOverview({ screen, user }) {
   const client = useQueryClient()
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
+  const remembered =
+    screen === 'execution' ? readPTASelection(user, 'execution') : null
+  const rememberedProject = remembered?.project || ''
+  const rememberedPta = remembered?.pta || ''
   const [projectCursor, setProjectCursor] = useState('')
   const [selectionDenied, setSelectionDenied] = useState(false)
   const [destination, setDestination] = useState(null)
-  const selectedProject = search.project || ''
-  const selectedPta = search.pta || ''
+  const explicitScope = Boolean(search.project || search.pta)
+  const selectedProject = explicitScope
+    ? search.project || ''
+    : rememberedProject
+  const selectedPta = explicitScope ? search.pta || '' : rememberedPta
   const projects = useQuery({
     queryKey: [ApiUrls.projects, user.id, { cursor: projectCursor }],
     queryFn: api.list(ApiUrls.projects, {
@@ -238,7 +253,7 @@ function BusinessOverview({ screen, user }) {
     cursor: ptaCursor,
     all: screen === 'execution',
     enabled: Boolean(!selectionDenied && project),
-    onDenied: () => setSelectionDenied(true),
+    onDenied: () => {},
   })
   const ptaOnPage = ptas.data?.find((row) => row.id === selectedPta)
   const selectedPtaKey = [
@@ -257,6 +272,7 @@ function BusinessOverview({ screen, user }) {
         userId: user.id,
         resolverQueryKey: selectedPtaKey,
         onDenied: () => setSelectionDenied(true),
+        onMissing: () => setSelectionDenied(false),
         onResolved: () => setSelectionDenied(false),
         path: `/projects/${project.id}/ptas/`,
         id: selectedPta,
@@ -274,12 +290,23 @@ function BusinessOverview({ screen, user }) {
     : screen === 'execution'
       ? ptas.data?.find((row) => Number(row.year) === defaultYear)
       : ptas.data?.[0]
+  useEffect(() => {
+    if (screen !== 'execution' || !project || !pta) return
+    writePTASelection(user, 'execution', { project: project.id, pta: pta.id })
+    if (!search.project || !search.pta) {
+      void navigate({
+        to: Urls[screen],
+        search: { ...search, project: project.id, pta: pta.id },
+        replace: true,
+      })
+    }
+  }, [navigate, pta, project, screen, search, user])
   const destinationPTAs = usePTAList({
     userId: user.id,
     projectId: destination?.id,
     all: true,
     enabled: Boolean(destination && !selectionDenied),
-    onDenied: () => setSelectionDenied(true),
+    onDenied: () => {},
   })
   useEffect(() => {
     if (!destination || !destinationPTAs.isSuccess) return
@@ -329,7 +356,15 @@ function BusinessOverview({ screen, user }) {
     if (nextProjectCursor !== undefined) setProjectCursor(nextProjectCursor)
     if (nextPtaCursor !== undefined) setPtaCursor(nextPtaCursor)
     if (cursor !== undefined) setListCursor(cursor)
-    void navigate({ to: Urls[screen], search: { ...search, ...values } })
+    const nextSearch = { ...search, ...values }
+    delete nextSearch.recovered
+    if (screen === 'execution' && nextSearch.project && nextSearch.pta) {
+      writePTASelection(user, 'execution', {
+        project: nextSearch.project,
+        pta: nextSearch.pta,
+      })
+    }
+    void navigate({ to: Urls[screen], search: nextSearch })
   }
   const execution = useQuery({
     placeholderData: (previous, query) =>
@@ -353,9 +388,43 @@ function BusinessOverview({ screen, user }) {
   })
   const selectionError = selectedProjectQuery.isError
     ? selectedProjectQuery
-    : selectedPtaQuery.isError
+    : selectedPtaQuery.isError && selectedPtaQuery.error?.status !== 404
       ? selectedPtaQuery
       : null
+  useEffect(() => {
+    if (explicitScope || !rememberedProject) return
+    const projectMissing =
+      (selectedProjectQuery.isSuccess && !selectedProjectQuery.data) ||
+      [403, 404].includes(selectedProjectQuery.error?.status)
+    const ptaMissing =
+      (selectedPtaQuery.isSuccess && !selectedPtaQuery.data) ||
+      [403, 404].includes(selectedPtaQuery.error?.status)
+    const ptaCollectionMissing = [403, 404].includes(ptas.error?.status)
+    if (projectMissing || ptaMissing || ptaCollectionMissing) {
+      clearPTASelection(user, 'execution')
+      setTimeout(() => setSelectionDenied(false), 0)
+      void navigate({
+        to: Urls.execution,
+        search: projectMissing
+          ? { recovered: '1' }
+          : { project: project?.id || '', recovered: '1' },
+        replace: true,
+      })
+    }
+  }, [
+    explicitScope,
+    navigate,
+    project?.id,
+    rememberedProject,
+    selectedPtaQuery.error,
+    selectedPtaQuery.isSuccess,
+    selectedPtaQuery.data,
+    ptas.error,
+    selectedProjectQuery.error,
+    selectedProjectQuery.isSuccess,
+    selectedProjectQuery.data,
+    user,
+  ])
   const projectError = projects.isError ? projects : selectionError
   if (projectError)
     return (
@@ -387,11 +456,19 @@ function BusinessOverview({ screen, user }) {
             </Select>
           </label>
         </Panel>
-        <ExecutionList embedded result={{ data: [], count: 0 }} />
+        <p
+          role="status"
+          className="border-l-4 border-l-primary bg-white px-4 py-3 text-sm"
+        >
+          {strings.noProjects}
+        </p>
       </>
     )
   return (
     <>
+      {search.recovered === '1' && (
+        <p role="status">{strings.selectionRecovered}</p>
+      )}
       <Panel className="flex flex-wrap items-end gap-4 border-0 bg-transparent p-0">
         <label className="w-full max-w-120">
           {strings.project}
@@ -430,15 +507,20 @@ function BusinessOverview({ screen, user }) {
               <p role="status">Chargement des PTA…</p>
             )}
             {destination && destinationPTAs.isError && (
-              <RetryableError onRetry={() => destinationPTAs.refetch()}>
-                {strings.unavailable}
-              </RetryableError>
+              <div className="flex items-center gap-3 pb-2">
+                <RetryableError onRetry={() => destinationPTAs.refetch()}>
+                  {strings.unavailable}
+                </RetryableError>
+                <Button variant="outline" onClick={() => setDestination(null)}>
+                  {strings.cancelProjectChange}
+                </Button>
+              </div>
             )}
             <label className="max-w-40">
               {strings.pta}
               <Select
                 value={pta?.id || ''}
-                disabled={!pta}
+                disabled={ptas.isPending || ptas.isError}
                 onChange={(event) =>
                   change({ pta: event.target.value, cursor: '', agent: '' })
                 }
@@ -466,10 +548,6 @@ function BusinessOverview({ screen, user }) {
           onMove={(cursor) => {
             change({
               projectCursor: cursor,
-              project: '',
-              ptaCursor: '',
-              pta: '',
-              cursor: '',
             })
           }}
         />
@@ -485,7 +563,27 @@ function BusinessOverview({ screen, user }) {
         screen === 'dashboard' ? (
           <EmptyDashboard />
         ) : (
-          <ExecutionList embedded result={{ data: [], count: 0 }} />
+          <div className="grid gap-3">
+            <p
+              role="status"
+              className="border-l-4 border-l-primary bg-white px-4 py-3 text-sm"
+            >
+              {selectedPta
+                ? strings.selectedPtaUnavailable
+                : strings.noPtaForProject}
+            </p>
+            {['AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'].includes(
+              user.role,
+            ) && (
+              <Link
+                to={Urls.planning}
+                search={{ all: '1' }}
+                className="text-sm text-primary"
+              >
+                {strings.openPlanningToCreatePta}
+              </Link>
+            )}
+          </div>
         )
       ) : (
         <>

@@ -300,3 +300,6 @@ implementation boundaries; [README](../README.md) owns setup.
   with that decision, including frozen expense-correction authorship. For work
   performed under the global lock, test query growth with nonpending history and
   repeated invocations; a small populated happy-path fixture misses this cost.
+- When a query handles its own denial, preserve its active observer while clearing
+  protected data; cancelling that same query can suppress the error its recovery
+  UI needs. Verify the denied route through recovery, not only a missing-row result.
