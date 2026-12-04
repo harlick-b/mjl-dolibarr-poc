@@ -295,28 +295,17 @@ def list_pta_execution(
                 actor.role,
                 actor.id,
                 assigned=row.id in assigned_ids,
-                include_context=False,
                 precomputed_reversement_status=precomputed_reversement_statuses.get(
                     row.id
                 ),
             )
             for row in rows
         ]
-        revision_numbers = dict(
-            db.execute(
-                select(ActivityRevision.id, ActivityRevision.revision_number).where(
-                    ActivityRevision.id.in_([row.approved_revision_id for row in rows])
-                )
-            ).all()
-        )
         project_name = db.scalar(
             select(Project.name).where(Project.id == pta.project_id)
         )
         for detail in details:
             detail["project_name"] = project_name
-            detail["approved_revision_number"] = revision_numbers[
-                detail["approved_revision_id"]
-            ]
             detail["agents"] = agents.get(detail["id"], [])
         fields = set(PTAExecutionRead.model_fields)
         return {

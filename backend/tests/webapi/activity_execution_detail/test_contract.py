@@ -3,7 +3,6 @@ from app.serializers.activity_execution import (
     ExecutionSubtaskOutput,
     ExecutionTaskOutput,
 )
-from app.serializers.pta_execution import PTAExecutionRead
 from AppMain.asgi import create_app
 
 
@@ -67,19 +66,9 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     assert closure.removesuffix("/") not in paths
 
     detail = ExecutionDetailOutput.model_construct(
-        pta_id="pta-1",
-        project_id="project-1",
-        project_name="Project",
-        partner_name="Partner",
-        pta_name="PTA",
-        agents=["Agent"],
         description="Description",
         planned_start="2028-01-01",
-        approved_revision_number=1,
     )
-    assert "pta_id" not in detail.model_dump()
-    assert "project_id" not in detail.model_dump()
-    assert "approved_revision_number" not in detail.model_dump()
     assert all(
         field not in detail.model_dump()
         for field in (
@@ -91,9 +80,6 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
             "planned_start",
         )
     )
-
-    listing = PTAExecutionRead.model_construct(approved_revision_number=1)
-    assert "approved_revision_number" not in listing.model_dump()
 
     task = ExecutionTaskOutput.model_construct(
         description="Internal task note", position=2, variance="-100"

@@ -132,13 +132,6 @@ class VirementContextOutput(Output):
 
 class ExecutionDetailOutput(Output):
     id: str
-    pta_id: str = Field(exclude=True)
-    project_id: str = Field(exclude=True)
-    project_name: str = Field(exclude=True)
-    partner_name: str = Field(exclude=True)
-    pta_name: str = Field(exclude=True)
-    approved_revision_number: int = Field(exclude=True)
-    agents: list[str] = Field(exclude=True)
     reference: str
     name: str
     description: str = Field(exclude=True)

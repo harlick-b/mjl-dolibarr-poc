@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from app.serializers.activity_execution import ClosureOutput
 
@@ -9,7 +9,6 @@ class PTAExecutionRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     project_name: str
-    approved_revision_number: int = Field(exclude=True)
     id: str
     reference: str
     name: str

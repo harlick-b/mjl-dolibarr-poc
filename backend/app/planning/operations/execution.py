@@ -4,18 +4,14 @@ from typing import Any, Literal, cast
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.models import User
 from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
-    ActivityAssignment,
     ActivityRevision,
-    AnnualPTA,
     DisbursementRequest,
     Operation,
-    Partner,
     Project,
     ReversementDeclaration,
     Subtask,
@@ -390,7 +386,6 @@ def execution_detail(
     actor_id: str,
     *,
     assigned: bool | None = None,
-    include_context: bool = True,
     precomputed_reversement_status: Literal["not_required", "required", "declared"]
     | None = None,
 ) -> dict[str, Any]:
@@ -755,41 +750,8 @@ def execution_detail(
     actions = ["read"]
     if can_work and item.state == "approved" and not blockers:
         actions.append("close")
-    context: dict[str, Any] = {}
-    if include_context:
-        pta = db.get(AnnualPTA, item.pta_id)
-        partner = db.get(Partner, project.partner_id) if project else None
-        assignment_condition: ColumnElement[bool] = (
-            ActivityAssignment.ended_at == item.closed_at
-            if item.state == "closed" and item.closed_at is not None
-            else ActivityAssignment.ended_at.is_(None)
-        )
-        context = {
-            "project_name": project.name if project else "",
-            "partner_name": partner.name if partner else "",
-            "pta_name": pta.name if pta else "",
-            "approved_revision_number": revision.revision_number,
-            "agents": [
-                full_name or "Agent"
-                for (full_name,) in db.execute(
-                    select(User.full_name)
-                    .join(
-                        ActivityAssignment,
-                        ActivityAssignment.agent_id == User.id,
-                    )
-                    .where(
-                        ActivityAssignment.activity_id == item.id,
-                        assignment_condition,
-                    )
-                    .order_by(User.full_name, User.id)
-                )
-            ],
-        }
     return {
         "id": item.id,
-        "pta_id": item.pta_id,
-        "project_id": item.request_project_id,
-        **context,
         "reference": item.reference,
         "name": cast(str, revision.snapshot["name"]),
         "description": cast(str, revision.snapshot["description"]),
