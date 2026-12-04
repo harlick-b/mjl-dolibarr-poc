@@ -46,7 +46,7 @@ class ZeroSpendingCancellation(ZeroSpendingInput):
 
 
 class ZeroSpendingCancellationRead(ZeroSpendingInput):
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     occurred_at: str
     reason: str
 
@@ -55,7 +55,7 @@ class ZeroSpendingDecisionRead(ZeroSpendingInput):
     id: str
     stage: str
     outcome: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_name: str
     actor_role: str
     decided_at: str
@@ -65,11 +65,11 @@ class ZeroSpendingDecisionRead(ZeroSpendingInput):
 
 class ZeroSpendingDeclarationRead(ZeroSpendingInput):
     id: str
-    activity_id: str
-    approved_revision_id: str
+    activity_id: str = Field(exclude=True)
+    approved_revision_id: str = Field(exclude=True)
     reason: str
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitted_at: str
     decisions: list[ZeroSpendingDecisionRead]
     cancellation: ZeroSpendingCancellationRead | None

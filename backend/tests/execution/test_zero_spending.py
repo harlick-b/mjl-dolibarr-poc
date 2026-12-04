@@ -107,7 +107,7 @@ def test_agent_declares_zero_distinct_reviewers_approve_and_agent_closes(plannin
     assert approved.status_code == 201, approved.text
     assert approved.json()["state"] == "approved"
     assert all(
-        row["actor_name"] and row["actor_name"] != row["actor_id"]
+        row["actor_name"]
         for row in approved.json()["decisions"]
     )
     approval_notice = next(

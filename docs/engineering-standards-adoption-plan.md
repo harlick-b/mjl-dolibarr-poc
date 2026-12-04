@@ -4805,3 +4805,7 @@ rules remain unchanged.
 Disbursement responses omit internal revision, submitter and actor IDs. The
 financial request UI uses the activity context, displayed names and request
 state; server-side authorization and audit records retain the identifiers.
+
+Zero-spending declaration responses likewise omit activity, revision, submitter
+and actor IDs. The execution screen uses the declaration state, reason and
+decision dates; server-side validation and audit records retain the identifiers.
