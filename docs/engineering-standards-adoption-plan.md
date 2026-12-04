@@ -4700,6 +4700,14 @@ passed), the focused OpenAPI test (1 passed) and `git diff --check` passed;
 PostgreSQL workflow verification was not run because `TEST_DATABASE_URL` is not
 configured. Independent review found no remaining blocking issue.
 
+The Partner Portal activity detail HTTP response now excludes its unused nested
+`context` object. The shared internal projection retains that context for the
+Partner Fiche renderer, so fiche subtitles and year/partner labels are
+unchanged. Ruff, 17 portal UI tests, four fiche/detail contract tests, direct
+serialization checks and `git diff --check` passed; PostgreSQL workflows and
+browser checks were not run because `TEST_DATABASE_URL` is not configured.
+Independent review found no blocking issue.
+
 The Partner Portal activity detail no longer repeats the approved revision at
 the top level. Decision history still carries its revision numbers, so the
 portal retains the information needed to explain approval history while
