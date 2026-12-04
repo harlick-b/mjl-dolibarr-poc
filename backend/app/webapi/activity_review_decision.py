@@ -60,6 +60,9 @@ def create(
             background_tasks.add_task(
                 deliver_workflow_notification, auth, notification_id
             )
-    response = JSONResponse(result.payload, status_code=201)
+    # The controller payload contains audit identity for internal follow-up;
+    # apply the public response contract before it crosses the HTTP boundary.
+    payload = DecisionOutput.model_validate(result.payload).model_dump()
+    response = JSONResponse(payload, status_code=201)
     response.headers["Location"] = f"{auth.policy.origin}{result.location}"
     return response

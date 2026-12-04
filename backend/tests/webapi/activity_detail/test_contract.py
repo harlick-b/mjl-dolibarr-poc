@@ -1,4 +1,5 @@
 from app.serializers.activity_detail import CorrectionOutput
+from app.serializers.activity_revision import RevisionDecisionOutput
 from AppMain.asgi import create_app
 
 
@@ -19,3 +20,6 @@ def test_activity_detail_openapi_uses_the_canonical_resource() -> None:
 
     correction = CorrectionOutput.model_construct(actor_id="user-1")
     assert "actor_id" not in correction.model_dump()
+
+    decision = RevisionDecisionOutput.model_construct(actor_id="user-1")
+    assert "actor_id" not in decision.model_dump()

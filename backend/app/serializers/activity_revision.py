@@ -124,7 +124,7 @@ class RevisionSnapshot(Input):
 
 class AmendmentCancellationOutput(Input):
     reason: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     occurred_at: str
 
 
@@ -145,7 +145,7 @@ class RevisionDecisionOutput(Input):
     id: str
     stage: Literal["supervisor", "validator"]
     outcome: Literal["prevalidated", "approved", "returned"]
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
     decided_at: str
     reason: str | None
@@ -192,7 +192,7 @@ class DecisionOutput(Input):
     id: str
     stage: Literal["supervisor", "validator"]
     outcome: Literal["prevalidated", "approved", "returned"]
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
     decided_at: str
     reason: str | None

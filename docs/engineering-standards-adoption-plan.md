@@ -4817,3 +4817,6 @@ unchanged.
 
 Activity correction details omit the internal actor ID. The planning screen
 uses the correction role and reason; audit records still retain the actor.
+
+Planning revision decision responses also omit reviewer actor IDs. The UI uses
+the decision role, outcome, date and reason; the review audit retains identity.
