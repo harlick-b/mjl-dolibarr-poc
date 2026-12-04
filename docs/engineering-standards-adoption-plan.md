@@ -4766,3 +4766,8 @@ Execution detail and PTA execution list responses also omit the unused
 `approved_revision_number`. Mutation contracts continue to use the immutable
 `approved_revision_id`, and revision history remains available through its
 dedicated endpoints.
+
+Execution detail responses now omit list-only context (`project_name`,
+`partner_name`, `pta_name` and `agents`). The execution list keeps the fields it
+uses for row labels and agent display; detail actions continue to use the
+activity identity, state and task data.

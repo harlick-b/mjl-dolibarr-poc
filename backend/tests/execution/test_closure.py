@@ -96,17 +96,13 @@ def test_agent_closes_complete_activity_atomically(planning):
     assert result["closure"]["closed_at"]
     assert result["closure_blockers"] == []
     assert result["allowed_actions"] == ["read"]
-    assert result["agents"] == [responsible_agent["full_name"]]
     assert (
         planning["validator"].get(list_path, params={"state": "ready"}).json()["count"]
         == 0
     )
-    assert (
-        planning["validator"]
-        .get(list_path, params={"state": "closed"})
-        .json()["data"][0]["id"]
-        == activity["id"]
-    )
+    closed = planning["validator"].get(list_path, params={"state": "closed"}).json()
+    assert closed["data"][0]["id"] == activity["id"]
+    assert closed["data"][0]["agents"] == [responsible_agent["full_name"]]
 
     with Session(planning["auth"].engine) as db:
         stored = db.get(Activity, activity["id"])

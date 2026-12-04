@@ -368,14 +368,12 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert detail.json()["task_count"] == 2
     assert detail.json()["tasks"][0]["allowed_actions"] == []
     assert detail.json()["mutation_unavailable_reason"] == "reviewer_read_only"
-    assert detail.json()["project_name"] == activity["project_name"]
-    assert detail.json()["partner_name"] == activity["partner_name"]
-    assert detail.json()["pta_name"] == activity["pta_name"]
+    assert "project_name" not in detail.json()
+    assert "partner_name" not in detail.json()
+    assert "pta_name" not in detail.json()
     assert detail.json()["description"] == activity["description"]
     assert "approved_revision_number" not in detail.json()
-    assert detail.json()["agents"] == [
-        row["full_name"] or row["email"] for row in activity["agents"]
-    ]
+    assert "agents" not in detail.json()
     listing = planning["validator"].get(
         f"/api/v1/ptas/{activity['pta_id']}/execution/?limit=1"
     )

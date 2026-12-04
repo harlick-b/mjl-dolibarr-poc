@@ -63,12 +63,21 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     assert closure.removesuffix("/") not in paths
 
     detail = ExecutionDetailOutput.model_construct(
-        pta_id="pta-1", project_id="project-1"
+        pta_id="pta-1",
+        project_id="project-1",
+        project_name="Project",
+        partner_name="Partner",
+        pta_name="PTA",
+        agents=["Agent"],
+        approved_revision_number=1,
     )
     assert "pta_id" not in detail.model_dump()
     assert "project_id" not in detail.model_dump()
-    detail.approved_revision_number = 1
     assert "approved_revision_number" not in detail.model_dump()
+    assert all(
+        field not in detail.model_dump()
+        for field in ("project_name", "partner_name", "pta_name", "agents")
+    )
 
     listing = PTAExecutionRead.model_construct(approved_revision_number=1)
     assert "approved_revision_number" not in listing.model_dump()
