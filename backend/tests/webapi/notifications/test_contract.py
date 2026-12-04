@@ -12,3 +12,4 @@ def test_notification_openapi_uses_collection_and_item_resource_contracts() -> N
 
     notification_schema = app.openapi()["components"]["schemas"]["NotificationRead"]
     assert "email_status" not in notification_schema["properties"]
+    assert "due_on" not in notification_schema["properties"]

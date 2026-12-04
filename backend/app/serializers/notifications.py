@@ -29,7 +29,9 @@ class NotificationRead(BaseModel):
     approved_revision_id: str | None
     pta_year: int
     planned_end: str | None
-    due_on: str | None
+    # Scheduling uses this internally; the notification UI displays the
+    # activity period instead.
+    due_on: str | None = Field(exclude=True)
     pta_name: str | None = None
     project_name: str | None = None
     assigned_by: str | None = None

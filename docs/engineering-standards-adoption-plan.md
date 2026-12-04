@@ -4673,6 +4673,12 @@ is absent from the OpenAPI schema. PostgreSQL workflow verification remains
 unrun because `TEST_DATABASE_URL` is not configured; independent review is
 required before commit.
 
+Notification responses also omit `due_on`. Reminder scheduling still keeps and
+uses that stored date, while the UI displays the activity's planned end date
+and does not consume the duplicate scheduling value. The OpenAPI contract test
+covers both omitted fields; PostgreSQL workflow verification remains unrun
+because `TEST_DATABASE_URL` is not configured.
+
 The Dashboard response now omits inherited `pta_id` and `as_of` metadata that
 the Dashboard UI does not consume. The shared annual metrics response retains
 those fields for its other reporting consumers; only the Dashboard projection
