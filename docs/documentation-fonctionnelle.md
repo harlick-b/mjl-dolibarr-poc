@@ -462,7 +462,7 @@ L’Admin technique ouvre « Utilisateurs », recherche ou filtre les comptes pa
 
 L’invitation dure sept jours et ne sert qu’une fois. Seule l’invitation courante, délivrée et non expirée permet de définir le mot de passe et d’activer le compte. Un renvoi éligible remplace l’ancienne preuve ; une révocation est définitive et ne se contourne pas en recréant la même identité en attente.
 
-« Modifier le rôle » et « Désactiver » concernent les comptes métier actifs éligibles. Les affectations actives doivent être résolues avant l’action. L’identité et l’historique sont conservés, et les sessions et codes en attente sont invalidés. L’Admin ne réalise pas ces actions sur son propre compte ou sur un compte technique. Le parcours courant ne crée pas de compte technique supplémentaire et ne réactive ni ne réinvite un compte désactivé.
+La modification du rôle d’un compte existant est désactivée. Le rôle initial reste choisi lors de l’invitation. « Désactiver » concerne les comptes métier actifs éligibles. Les affectations actives doivent être résolues avant l’action. L’identité et l’historique sont conservés, et les sessions et codes en attente sont invalidés. L’Admin ne réalise pas ces actions sur son propre compte ou sur un compte technique. Le parcours courant ne crée pas de compte technique supplémentaire et ne réactive ni ne réinvite un compte désactivé.
 
 ### 12.2 Connexion et récupération du mot de passe
 
@@ -514,7 +514,7 @@ Cette section récapitule les droits par action. Les conditions de visibilité, 
 | « Inviter un utilisateur » | Non | Non | Non | Oui | Identité nominative, email et rôle autorisé ; aucun compte technique supplémentaire par le parcours courant. |
 | « Renvoyer » une invitation | Non | Non | Non | Oui | Invitation encore éligible ; la nouvelle preuve remplace la précédente. |
 | « Révoquer » une invitation | Non | Non | Non | Oui | Révocation définitive ; recréer l’identité en attente ne doit pas la contourner. |
-| « Modifier le rôle » d’un compte | Non | Non | Non | Oui | Compte métier actif ; pas son propre compte ni un compte technique. Conservation de l’historique ; les affectations actives doivent être résolues au préalable. |
+| Modifier le rôle d’un compte existant | Non | Non | Non | Non | Fonction désactivée ; le rôle initial est choisi lors de l’invitation. |
 | « Désactiver » un compte | Non | Non | Non | Oui | Compte ordinaire actif ; pas son propre compte ni un compte technique. Conservation de l’identité et de l’historique ; les affectations actives doivent être résolues au préalable. |
 | Réactiver ou réinviter un compte désactivé ; administrer le cycle de vie d’un compte technique | Non | Non | Non | Non | Parcours non ouverts. |
 | Choisir librement un autre rôle pour sa session | Non | Non | Non | Non | Aucun cumul ni bascule libre de profil. |

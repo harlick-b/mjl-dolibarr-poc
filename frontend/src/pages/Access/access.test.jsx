@@ -531,10 +531,8 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
     ),
   )
   mount()
-  expect(
-    await screen.findAllByRole('button', { name: 'Modifier le rôle' }),
-  ).toHaveLength(1)
-  expect(screen.getAllByRole('button', { name: 'Désactiver' })).toHaveLength(2)
+  expect(await screen.findAllByRole('button', { name: 'Désactiver' })).toHaveLength(2)
+  expect(screen.queryByRole('button', { name: 'Modifier le rôle' })).not.toBeInTheDocument()
   expect(screen.getAllByText('Actif')).toHaveLength(3)
   expect(screen.getByText('Inactif')).toBeVisible()
   expect(
@@ -542,7 +540,8 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
   ).not.toBeInTheDocument()
 })
 
-test('an open account dialog follows the current query record', async () => {
+// Retained for reactivation of the disabled role-change control.
+test.skip('an open role-change dialog follows the current query record', async () => {
   let submittedBody
   let account = {
     id: 'ordinary',

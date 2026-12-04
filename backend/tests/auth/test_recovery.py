@@ -722,7 +722,18 @@ def test_reset_and_pending_otp_are_ordered_without_revival(
         reset_client.close()
 
 
-@pytest.mark.parametrize("action", ["role", "deactivate"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        pytest.param(
+            "role",
+            marks=pytest.mark.skip(
+                reason="Admin role-change API is disabled; retained for reactivation."
+            ),
+        ),
+        "deactivate",
+    ],
+)
 @pytest.mark.parametrize("first", ["reset", "lifecycle"])
 def test_reset_and_lifecycle_are_ordered_without_stale_authority(
     lifecycle_case, auth_env, action, first

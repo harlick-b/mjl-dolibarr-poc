@@ -890,7 +890,18 @@ def test_transfer_request_and_project_close_serialize(planning, first):
 
 
 @pytest.mark.parametrize("first", ["transfer", "lifecycle"])
-@pytest.mark.parametrize("action", ["role", "deactivate"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        pytest.param(
+            "role",
+            marks=pytest.mark.skip(
+                reason="Admin role-change API is disabled; retained for reactivation."
+            ),
+        ),
+        "deactivate",
+    ],
+)
 def test_transfer_request_preserves_assignment_lifecycle_guard(planning, first, action):
     approved, _operation_type = approved_activity(planning)
     target_pta_id = (

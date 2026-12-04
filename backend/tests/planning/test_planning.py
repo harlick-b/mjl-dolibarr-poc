@@ -589,15 +589,9 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
     assert prevalidated.headers["location"] == revision_location
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     supervisor = next(row for row in users if row["email"] == "supervisor@example.test")
-    changed = planning["admin"].patch(
-        f"/api/v1/access/users/{supervisor['id']}",
-        headers=headers(planning["admin"]),
-        json={
-            "expected_version": supervisor["version"],
-            "role": "VALIDATEUR_DEFINITIF",
-        },
-    )
-    assert changed.status_code == 200, changed.text
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, supervisor["id"]).role = "VALIDATEUR_DEFINITIF"
     with TestClient(planning["admin"].app, base_url="http://localhost") as changed_role:
         refreshed_auth = changed_role.app.state.auth
         refreshed_auth.policy = refreshed_auth.policy.model_copy(
@@ -855,15 +849,9 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
     submitted["activity_version"] = reassigned["version"]
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     contributor = next(row for row in users if row["email"] == "agent2@example.test")
-    changed = planning["admin"].patch(
-        f"/api/v1/access/users/{contributor['id']}",
-        headers=headers(planning["admin"]),
-        json={
-            "expected_version": contributor["version"],
-            "role": "AGENT_VERIFICATEUR",
-        },
-    )
-    assert changed.status_code == 200, changed.text
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, contributor["id"]).role = "AGENT_VERIFICATEUR"
     with TestClient(planning["admin"].app, base_url="http://localhost") as changed_role:
         refreshed_auth = changed_role.app.state.auth
         refreshed_auth.policy = refreshed_auth.policy.model_copy(
@@ -1011,15 +999,9 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
         )
         for email in emails:
             target = next(row for row in users if row["email"] == email)
-            changed_role = planning["admin"].patch(
-                f"/api/v1/access/users/{target['id']}",
-                headers=headers(planning["admin"]),
-                json={
-                    "expected_version": target["version"],
-                    "role": "AGENT_VERIFICATEUR",
-                },
-            )
-            assert changed_role.status_code == 200, changed_role.text
+            # Historical role fixture; the public role-change API is disabled.
+            with Session(planning["auth"].engine) as db, db.begin():
+                db.get(User, target["id"]).role = "AGENT_VERIFICATEUR"
 
         reviewer_clients = {}
         for email in emails:
@@ -1114,19 +1096,9 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
         .status_code
         == 409
     )
-    assert (
-        planning["admin"]
-        .patch(
-            f"/api/v1/access/users/{former_assignee['id']}",
-            headers=headers(planning["admin"]),
-            json={
-                "expected_version": former_assignee["version"],
-                "role": "AGENT_VERIFICATEUR",
-            },
-        )
-        .status_code
-        == 200
-    )
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, former_assignee["id"]).role = "AGENT_VERIFICATEUR"
     history = planning["supervisor"].get(
         f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/"
     )
@@ -4124,6 +4096,9 @@ def test_p18_assigned_account_recovery_uses_schema_guard_not_eligibility(plannin
     assert planning["agent"].get("/api/v1/projects/").status_code == 401
 
 
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_p19_role_change_and_planning_are_serial_in_both_orders(planning):
     _, operation_type, _, activity, _ = create_activity(planning)
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
@@ -4212,6 +4187,9 @@ def test_p19_password_reset_and_planning_are_serial_in_both_orders(planning):
     assert planning_denied.status_code == 401
 
 
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env):
     with ExitStack() as stack:
         second = invite(

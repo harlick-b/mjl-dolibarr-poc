@@ -4148,3 +4148,40 @@ per-historical-Activity financial queries from summary generation. The approval
 controller and summary now share the frozen correction-author rule. Repeated
 same-day dispatch skips already-attempted recipients before loading requests.
 Final focused evidence is maintained in the notification plan above.
+
+## Admin role editing disabled - 2026-12-04
+
+The Admin “Modifier le rôle” button and the role-change API input are commented
+out, with their implementation retained. The shared account PATCH route accepts
+only deactivation; strict validation rejects role-only and mixed role/deactivation
+payloads. Invitations still select the initial role. No migration or environment
+change is needed. Focused checks and review cover the disabled entry points;
+tests requiring the disabled role-change API are explicitly skipped and retained
+for reactivation. Historical author/reviewer isolation tests use disposable role
+fixtures, while deactivation scenarios remain enabled.
+
+Verification of this working-tree slice against main `0447900d`:
+
+- `vitest run src/pages/Access/access.test.jsx --maxWorkers=1`: 20 passed,
+  1 intentionally skipped role-edit interaction. Scoped ESLint passed.
+- `pytest tests/webapi/account_administration/test_contract.py -q`: 3 passed.
+  Scoped Ruff check/format and `git diff --check` passed.
+- Disposable UTF-8 PostgreSQL integration selection across auth, planning and
+  Partner tests (`-k 'role or lifecycle or cancelled_candidate_contributor or
+  v04 or v03 or v09 or patch_eligibility or partner_invitation_binding'`,
+  `--maxfail=1`): 47 passed, 7 skipped, 1 failed at the pre-existing financial
+  attachment OpenAPI metadata validation, before the changed schema assertion.
+- Remaining authentication/planning selection: 14 passed, 18 skipped, 1 failed
+  at an existing missing-PTA-2028 fixture. Separate planning selection completed:
+  3 passed, 8 skipped, 9 failed (annual PTA setup, draft visibility and existing
+  lifecycle eligibility expectations). Historical assertions blocked by these
+  failures are not claimed as verified. Independent review compared these
+  failures with unchanged source and found no regression from this slice.
+- A clean `0447900d` archive reproduces the brief role-history failure and all
+  four withdrawal/lifecycle variants (5 failed), including the two unchanged
+  deactivation variants. No shared test-fixture or planning rule repair is part
+  of this slice.
+
+Initial verification attempts were interrupted or rejected by local test setup
+(sandbox TestClient hang, incomplete disposable database URL, then SQL-ASCII
+encoding); none is counted as a passing run. No full-suite pass is claimed.

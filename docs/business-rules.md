@@ -77,6 +77,11 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Admin                              | Invite/manage accounts and consult/export global audit. No business mutation.                                                                                                                                                        |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
+Admin role changes are disabled (2026-12-04): the “Modifier le rôle” control
+is hidden and the account mutation API accepts deactivation only. Initial role
+selection when inviting a user remains available. The role-change implementation
+is retained for possible reactivation.
+
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
 creation selects at least one active Agent; several may be selected. Reassignment

@@ -4399,3 +4399,10 @@ financial requests and their decisions are loaded in batches per type. Already
 claimed recipients skip candidate reads. The expense-correction exclusion is
 shared with the existing decision controller, preserving its frozen authorship
 rule. Query-growth and both-role exclusion regressions guard these corrections.
+
+### Temporary Admin role-edit disablement - 2026-12-04
+
+At the user's request, retain the implementation but comment out the UI entry
+point and RoleChange route input. The existing strict Deactivation schema keeps
+the shared PATCH route usable without accepting role mutations. No feature-flag
+framework, new endpoint, schema migration or authorization bypass is introduced.
