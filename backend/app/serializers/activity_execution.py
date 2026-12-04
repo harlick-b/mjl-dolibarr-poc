@@ -83,7 +83,7 @@ class ExecutionHistoryList(Output):
 class ExecutionSubtaskOutput(Output):
     id: str
     name: str
-    description: str
+    description: str = Field(exclude=True)
     approved_allocation: str
     weight: str
     planned_start: str
@@ -101,7 +101,7 @@ class ExecutionTaskOutput(Output):
     type_id: str
     type_label: str
     name: str
-    description: str
+    description: str = Field(exclude=True)
     approved_allocation: str
     weight: str | None
     planned_start: str | None

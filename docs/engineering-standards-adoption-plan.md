@@ -4780,3 +4780,7 @@ Execution task responses now omit the server ordering `position` and the
 derived `variance`. The UI already receives task allocation and recorded spend,
 so it can derive the difference when needed; server-side ordering and variance
 calculation remain unchanged for internal logic.
+
+Execution task and subtask responses also omit descriptions, which the
+execution screen does not display; planning responses retain them for editing
+and review.

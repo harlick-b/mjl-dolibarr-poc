@@ -1,5 +1,6 @@
 from app.serializers.activity_execution import (
     ExecutionDetailOutput,
+    ExecutionSubtaskOutput,
     ExecutionTaskOutput,
 )
 from app.serializers.pta_execution import PTAExecutionRead
@@ -94,6 +95,11 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
     listing = PTAExecutionRead.model_construct(approved_revision_number=1)
     assert "approved_revision_number" not in listing.model_dump()
 
-    task = ExecutionTaskOutput.model_construct(position=2, variance="-100")
+    task = ExecutionTaskOutput.model_construct(
+        description="Internal task note", position=2, variance="-100"
+    )
+    subtask = ExecutionSubtaskOutput.model_construct(description="Internal note")
+    assert "description" not in task.model_dump()
+    assert "description" not in subtask.model_dump()
     assert "position" not in task.model_dump()
     assert "variance" not in task.model_dump()
