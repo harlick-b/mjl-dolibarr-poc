@@ -208,5 +208,7 @@ class DashboardAttentionOutput(BaseModel):
 
 
 class DashboardOutput(AnnualMetricsOutput):
+    pta_id: str = Field(exclude=True)
+    as_of: str = Field(exclude=True)
     finance: DashboardFinanceOutput
     attention: DashboardAttentionOutput
