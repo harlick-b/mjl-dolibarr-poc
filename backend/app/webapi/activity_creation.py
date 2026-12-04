@@ -52,7 +52,8 @@ def create(
         background_tasks.add_task(
             deliver_assignment_notification, auth, notification_id
         )
-    response = JSONResponse(result.payload, status_code=result.status)
+    payload = ActivityOutput.model_validate(result.payload).model_dump()
+    response = JSONResponse(payload, status_code=result.status)
     if result.status == 201:
         response.headers["Location"] = (
             f"{auth.policy.origin}/api/v1/activities/{result.identifier}/"

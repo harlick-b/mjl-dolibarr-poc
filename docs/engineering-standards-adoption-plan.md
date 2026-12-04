@@ -4814,3 +4814,6 @@ Activity document responses omit the parent activity ID and withdrawal actor
 and replacement IDs. The documents screen already has the activity route and
 uses the replacement name; document authorization and storage records remain
 unchanged.
+
+Activity correction details omit the internal actor ID. The planning screen
+uses the correction role and reason; audit records still retain the actor.

@@ -35,7 +35,7 @@ class TaskOutput(Output):
 
 
 class CorrectionOutput(Output):
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
     reason: str
     requested_amount: str | None
