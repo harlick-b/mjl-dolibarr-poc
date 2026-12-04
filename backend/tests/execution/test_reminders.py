@@ -168,7 +168,7 @@ def test_exact_due_cycle_is_deduplicated_and_recipient_only(planning):
     assert reminder["planned_end"] == "2028-02-29"
     assert assignment["activity_id"] == assigned["id"]
     assert assignment["assigned_by"]
-    assert reminder["pta_year"] == assigned["placement_year"]
+    assert "pta_year" not in reminder
     with Session(planning["auth"].engine) as db:
         assert set(db.scalars(select(ActivityReminder.agent_id))) == set(new_ids)
 

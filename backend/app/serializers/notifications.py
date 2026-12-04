@@ -27,7 +27,8 @@ class NotificationRead(BaseModel):
     activity_reference: str
     activity_name: str
     approved_revision_id: str | None
-    pta_year: int
+    # The UI already receives the PTA label and activity context.
+    pta_year: int = Field(exclude=True)
     planned_end: str | None
     # Scheduling uses this internally; the notification UI displays the
     # activity period instead.

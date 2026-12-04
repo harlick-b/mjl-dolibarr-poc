@@ -4743,3 +4743,16 @@ unchanged. Ruff, the focused Partner Portal UI tests (17 passed), the detail
 OpenAPI test (1 passed), fiche checks and `git diff --check` passed; PostgreSQL
 workflow verification was not run because `TEST_DATABASE_URL` is not
 configured. Independent review found no blocking issue.
+### Fiche download lifecycle adaptation - 2026-12-03
+
+`useProtectedDownload` owns the existing Query mutation, abort controller, scoped
+cancellation and blob delivery. `ProtectedDownload` and the fiche format selector
+reuse it; the selector owns its hook outside transient popover content. This
+preserves the transport contract while allowing menu presentation to unmount.
+Focused lifecycle and export evidence is in `activity-fiche-layout-and-excel-plan.md`.
+
+Notification responses also omit `pta_year`. The UI already receives the PTA
+name and activity context it displays, so the duplicate numeric year is not
+needed in this contract. The underlying activity and PTA records remain
+unchanged. Direct serializer and response-schema checks cover the omitted
+fields.
