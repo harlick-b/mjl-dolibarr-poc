@@ -178,10 +178,9 @@ use a caller-controlled `X-Forwarded-For` value.
 
 FastAPI generates OpenAPI from actual routes; do not maintain a second static
 contract. Use /api/v1, plural resource paths, snake_case fields, allowlisted
-filters/sorts and unknown-field rejection. Existing resources use no trailing
-slash until their accepted adoption contract changes every caller together; the
-[Partner pilot](engineering-standards-adoption-plan.md#partner-pilot-contract)
-uses canonical trailing slashes. Domain transitions are explicit actions. No
+filters/sorts and unknown-field rejection. Existing resources keep their current
+route shape; change a path only when backend and frontend callers change together.
+Domain transitions are explicit actions. No
 external public integration API is authorized.
 
 All collection APIs use cursor pagination, default limit 60, maximum 100; invalid
@@ -529,8 +528,10 @@ reuse existing Activity situation calculations and keep PTA status not applicabl
 Routine draft `activity.replace` is excluded from general History and CSV only;
 the Activity timeline keeps its existing evidence. Legacy rows with no trusted
 link remain individually identified, ungrouped and status-unknown. These rules
-are recorded in `docs/general-history-plan.md` and are prerequisites for any
-group query or presentation implementation.
+are governed by the business-history rules in
+[business-rules](business-rules.md) and the protected logging requirements in
+[security](security.md). They are prerequisites for any group query or
+presentation implementation.
 
 Planning command validation precedes compact audit projection. New planning
 records omit repeated API capabilities and approved/candidate snapshots; they

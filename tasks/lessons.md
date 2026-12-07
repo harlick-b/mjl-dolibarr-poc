@@ -62,7 +62,8 @@ implementation boundaries; [README](../README.md) owns setup.
   section or the page. Keep the verified navigation shell during ordinary reads;
   preserve entered values and button progress until the next auth screen is ready.
   Do not add a loading sentence below a CTA or briefly clear fields before redirect.
-  Follow the [loading contract](../docs/loading-and-fallbacks.md).
+  Follow the loading and feedback rules in [design](../docs/design.md) and
+  [engineering](../docs/engineering.md).
 - Errors belong to the component/action that produced them. Login errors must not
   follow navigation into recovery. Optional catalog failures must not replace the
   parent page or remove cancellation. Distinguish pending, empty and failed reads.

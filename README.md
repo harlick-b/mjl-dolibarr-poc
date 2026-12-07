@@ -321,6 +321,14 @@ changing a rule, interface or setup requirement:
 - [Design](docs/design.md): interface patterns and visual standards.
 - [Security](docs/security.md): authentication, authorization and data protection.
 - [Project status](docs/project-status.md): implemented capabilities and open work.
+- [Functional guide](docs/documentation-fonctionnelle.md): French application
+  behavior for testers, security and business readers.
+- [Role guide](docs/fiche-fonctionnalites-par-role.md): actions available to
+  each internal role.
+- [Technical architecture](docs/document-technique-architecture.md): UI, API,
+  database and intended production topology.
+- [VM operations runbook](docs/vm-operations-runbook.md): intended release,
+  backup and restore procedures for production operators.
 
 Include a short explanation of the change and the checks you ran in your pull
 request. Keep credentials, local configuration and test data out of commits.
