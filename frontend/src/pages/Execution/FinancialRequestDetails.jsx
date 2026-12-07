@@ -286,16 +286,16 @@ export function FinancialCancellationForm({
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'financial-cancellation-error' : undefined}
         />
-        {error && (
-          <span
-            id="financial-cancellation-error"
-            role="alert"
-            className="text-xs text-danger"
-          >
-            {error}
-          </span>
-        )}
       </label>
+      {error && (
+        <p
+          id="financial-cancellation-error"
+          role="alert"
+          className="-mt-4 text-xs text-danger"
+        >
+          {error}
+        </p>
+      )}
       <Button
         type="submit"
         variant="outline"

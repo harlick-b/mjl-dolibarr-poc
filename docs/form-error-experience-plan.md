@@ -3,12 +3,12 @@
 Status: slices 1-11 are implemented on the single rollout branch
 `feat/form-error-slice-1`. Focused reviews and checks are recorded below. The
 closeout review corrected submit-time validation gaps, date-filter application,
-and duplicate field-error announcements. The final independent review found no
-remaining issue in scope. Several broader UI suites still fail on selectors or
-fixtures that do not match the rendered UI/current request paths; because these
-failures have not been proven against the branch base, merge readiness remains
-unconfirmed. This plan records implementation evidence, not user acceptance or
-production readiness.
+and duplicate field-error announcements. Baseline comparison confirmed that the
+remaining broad-suite selector/fixture failures also occur on `main`. The
+branch-only financial-cancellation failure was fixed by moving its error text
+outside the field label; its focused regression test passes and the independent
+review found no remaining issue. This plan records implementation evidence,
+not user acceptance or production readiness.
 
 All slices in this rollout stay on `feat/form-error-slice-1`; the slice numbers
 mark review points, not new branches. Pause after each slice to report its review
