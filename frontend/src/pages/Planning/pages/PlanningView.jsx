@@ -192,15 +192,16 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
             : []),
         ])
       }
-      setError(
-        problem.code === 'activity_assignment_required'
-          ? strings.assignmentRequired
-          : problem.code === 'pta_required'
-            ? problem.message?.includes('PTA ')
-              ? problem.message
-              : ptaStrings.required
-            : problem.message,
-      )
+      if (!variables.formError)
+        setError(
+          problem.code === 'activity_assignment_required'
+            ? strings.assignmentRequired
+            : problem.code === 'pta_required'
+              ? problem.message?.includes('PTA ')
+                ? problem.message
+                : ptaStrings.required
+              : problem.message,
+        )
     },
     onSuccess: async (_result, variables) => {
       await client.invalidateQueries({ queryKey: ['audit-history'] })
@@ -646,10 +647,17 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
             optionsUnavailable={
               types.isFetching || !types.data || types.isError
             }
-            onSubmit={async (body, intent, file) => {
+            onSubmit={async (body, intent, file, savedActivityId) => {
               const row = await mutation.mutateAsync({
-                path: `/projects/${projectId}/ptas/${year}/activities/`,
-                resource: ApiUrls.activityCreation(projectId, year),
+                path: savedActivityId
+                  ? `/activities/${savedActivityId}/`
+                  : `/projects/${projectId}/ptas/${year}/activities/`,
+                resource: savedActivityId
+                  ? ApiUrls.activities
+                  : ApiUrls.activityCreation(projectId, year),
+                resourceId: savedActivityId,
+                method: savedActivityId ? 'PATCH' : undefined,
+                formError: true,
                 body,
                 silentSuccess: intent === 'submit',
               })
@@ -677,13 +685,15 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
                   await mutation.mutateAsync({
                     path: `/activities/${row.id}/submissions/`,
                     resource: ApiUrls.activitySubmissions(row.id),
+                    formError: true,
                     body: { expected_version: row.version },
                   })
-                } finally {
-                  await navigate({
-                    ...activityLocation(row),
-                  })
+                } catch (error) {
+                  error.savedActivity = row
+                  error.fileSaved = Boolean(file)
+                  throw error
                 }
+                await navigate({ ...activityLocation(row) })
                 return
               }
               await navigate({

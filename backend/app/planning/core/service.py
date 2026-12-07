@@ -1251,8 +1251,35 @@ def validate_plan(
         end = date.fromisoformat(payload["planned_end"])
     except (ValueError, KeyError, TypeError):
         raise AuthError(422, "input_invalid") from None
-    if (not allow_cross_year_start and start.year != year) or end < start:
-        raise AuthError(422, "input_invalid")
+    if not allow_cross_year_start and start.year != year:
+        raise AuthError(
+            422,
+            "input_invalid",
+            f"La date de début doit se situer en {year}.",
+            fields=[
+                {
+                    "path": ["planned_start"],
+                    "code": "input_invalid",
+                    "message": f"La date de début doit se situer en {year}.",
+                }
+            ],
+        )
+    if end < start:
+        raise AuthError(
+            422,
+            "input_invalid",
+            "La date de fin doit être égale ou postérieure à la date de début.",
+            fields=[
+                {
+                    "path": ["planned_end"],
+                    "code": "input_invalid",
+                    "message": (
+                        "La date de fin doit être égale ou postérieure à la "
+                        "date de début."
+                    ),
+                }
+            ],
+        )
     normalized = normalize_tasks(
         payload.get("tasks", payload.get("operations")),
         activity_start=start,
@@ -1263,7 +1290,11 @@ def validate_plan(
     total = sum(row["allocation"] for row in normalized)
     allocation = xof(payload.get("allocation", ""))
     if allocation != total:
-        raise AuthError(422, "allocation_mismatch")
+        raise AuthError(
+            422,
+            "allocation_mismatch",
+            "Le total des montants des tâches doit être égal au budget de l’activité.",
+        )
     description = str(payload.get("description") or "").strip()
     if len(description) > 4000:
         raise AuthError(422, "input_invalid")
@@ -1290,10 +1321,35 @@ def validate_draft(
         end = date.fromisoformat(raw_end) if raw_end else None
     except (ValueError, TypeError):
         raise AuthError(422, "input_invalid") from None
-    if (start and not allow_cross_year_start and start.year != year) or (
-        start and end and end < start
-    ):
-        raise AuthError(422, "input_invalid")
+    if start and not allow_cross_year_start and start.year != year:
+        raise AuthError(
+            422,
+            "input_invalid",
+            f"La date de début doit se situer en {year}.",
+            fields=[
+                {
+                    "path": ["planned_start"],
+                    "code": "input_invalid",
+                    "message": f"La date de début doit se situer en {year}.",
+                }
+            ],
+        )
+    if start and end and end < start:
+        raise AuthError(
+            422,
+            "input_invalid",
+            "La date de fin doit être égale ou postérieure à la date de début.",
+            fields=[
+                {
+                    "path": ["planned_end"],
+                    "code": "input_invalid",
+                    "message": (
+                        "La date de fin doit être égale ou postérieure à la "
+                        "date de début."
+                    ),
+                }
+            ],
+        )
     normalized = normalize_tasks(
         payload.get("tasks", payload.get("operations", [])),
         activity_start=start,
@@ -1304,7 +1360,11 @@ def validate_draft(
     allocation = xof(raw_allocation) if raw_allocation else None
     task_allocation = sum(row["allocation"] for row in normalized)
     if allocation is not None and task_allocation > allocation:
-        raise AuthError(422, "allocation_exceeded")
+        raise AuthError(
+            422,
+            "allocation_exceeded",
+            "Le total des montants des tâches dépasse le budget de l’activité.",
+        )
     try:
         return {
             "name": clean(payload["name"], 200),

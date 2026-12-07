@@ -6,6 +6,18 @@ for another feature. [Business rules](business-rules.md) define behavior;
 [engineering](engineering.md), [security](security.md) and [design](design.md)
 own their subjects. [README](../README.md) owns setup and development commands.
 
+## Form errors - 2026-12-07
+
+On `feat/form-error-slice-1`, the PTA pilot now retains submit-time errors and
+accessible field associations while users edit. Safe API field errors include
+constraint limits; authentication details remain generic. Activity/task/subtask
+forms are adopting the same timing with stable row attribution and readable French
+messages. A failed submission after a successful save keeps the editor open and
+retains the saved identity/version for correction. The existing
+[rollout plan](form-error-experience-plan.md) records focused checks and review;
+the remaining form families and upload partial-success handling are still planned.
+No migration or deployment is part of this work.
+
 ## General History H2 — review corrections, 2026-12-04
 
 The isolated `plan/general-history` candidate adds Validator dossier queries,

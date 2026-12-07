@@ -333,12 +333,16 @@ export const strings = new LocalizedStrings({
     unavailableUser: 'Utilisateur indisponible',
     positiveAmountRequired: 'Saisissez un montant positif en francs CFA.',
     amountMaximum: 'Le montant ne peut pas dépasser {amount}.',
+    formCheck: 'Vérifiez les informations saisies.',
+    requestSaveRefused:
+      'La demande n’a pas été enregistrée. Vérifiez les informations puis réessayez.',
     totalRequestedAmount: 'Montant total demandé (F CFA)',
     observation: 'Observation',
     supportingDocument: 'Pièce justificative',
     cancel: 'Annuler',
     submitRequest: 'Faire la demande',
     reasonRequired: 'Motif *',
+    cancellationReasonRequired: 'Précisez le motif de l’annulation.',
     cancelRequest: 'Annuler la demande',
   },
 })

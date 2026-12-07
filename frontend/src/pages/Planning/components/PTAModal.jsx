@@ -45,6 +45,8 @@ export function PTAModal({
   const [selected, setSelected] = useState(project ?? null)
   const [cursor, setCursor] = useState('')
   const [mustReopen, setMustReopen] = useState(false)
+  const [validationErrors, setValidationErrors] = useState({})
+  const [submissionError, setSubmissionError] = useState(null)
   const projects = useQuery({
     queryKey: ['planning', session.user.id, 'pta-project-options', cursor],
     queryFn: async ({ signal }) => {
@@ -68,6 +70,26 @@ export function PTAModal({
   // Keep the first visible choice stable if other records arrive during editing.
   if (!selected && options.length) setSelected(options[0])
   const current = selected
+  const apiFieldError = (field) =>
+    submissionError?.fields?.find(
+      (issue) => Array.isArray(issue.path) && issue.path.join('.') === field,
+    )?.message
+  const submissionMessage =
+    submissionError &&
+    (['network', 'malformed'].includes(submissionError.kind) ||
+    submissionError.status >= 500
+      ? strings.uncertain
+      : submissionError.status === 403
+        ? strings.forbidden
+        : submissionError.message &&
+            !submissionError.message.startsWith('Vérification refusée')
+          ? submissionError.message
+          : {
+              pta_exists: strings.duplicate,
+              pta_stale: strings.stale,
+              project_closed: strings.projectClosed,
+              pta_required: strings.required,
+            }[submissionError.code] || strings.failed)
   const ptaYears = usePTAYears({
     userId: session.user.id,
     projectId: current?.id,
@@ -106,6 +128,7 @@ export function PTAModal({
       }
     },
     onError: async (error) => {
+      if (active.current) setSubmissionError(error)
       if (error.name === 'AbortError' || !sameSession()) return
       if (!active.current) {
         await refreshSaved()
@@ -183,9 +206,20 @@ export function PTAModal({
     >
       <Panel
         as={BusinessForm}
+        noValidate
         className="rounded-none border-0 [&_textarea]:min-h-22"
-        onSubmit={() =>
-          save.save({
+        onSubmit={() => {
+          setValidationErrors({})
+          setSubmissionError(null)
+          const nextErrors = {}
+          if (!pta && !current) nextErrors.project = 'Sélectionnez un projet.'
+          if (!pta && !year) nextErrors.year = 'Sélectionnez une année.'
+          if (!name.trim()) nextErrors.name = 'Renseignez le nom du PTA.'
+          if (Object.keys(nextErrors).length) {
+            setValidationErrors(nextErrors)
+            return false
+          }
+          return save.save({
             ptaId: pta?.id,
             projectId: current?.id,
             payload: {
@@ -196,8 +230,31 @@ export function PTAModal({
                 : { year: Number(year) }),
             },
           })
-        }
+        }}
       >
+        {(Object.keys(validationErrors).length || submissionError) && (
+          <p
+            role="alert"
+            className="border-l-4 border-l-danger bg-white p-3 text-sm"
+          >
+            {Object.keys(validationErrors).length ||
+            submissionError?.fields?.length
+              ? 'Vérifiez les informations saisies.'
+              : submissionMessage}
+          </p>
+        )}
+        {submissionError?.fields
+          ?.filter(
+            (issue) =>
+              !['name', 'description', 'year', 'project_id'].includes(
+                issue.path?.join('.'),
+              ),
+          )
+          .map((issue, index) => (
+            <p key={index} role="alert" className="text-sm text-danger">
+              {issue.message}
+            </p>
+          ))}
         {pta ? (
           <div className="grid grid-cols-2 gap-6 text-sm">
             <div>
@@ -218,8 +275,17 @@ export function PTAModal({
             <label className="gap-0 text-sm font-normal">
               {strings.project} *
               <Select
+                id="pta-project"
                 required
                 value={current?.id ?? ''}
+                aria-invalid={Boolean(
+                  validationErrors.project || apiFieldError('project_id'),
+                )}
+                aria-describedby={
+                  validationErrors.project || apiFieldError('project_id')
+                    ? 'pta-project-error'
+                    : undefined
+                }
                 disabled={projects.isPending || projects.isError}
                 onChange={(event) =>
                   setSelected(
@@ -237,6 +303,15 @@ export function PTAModal({
                   </option>
                 ))}
               </Select>
+              {(validationErrors.project || apiFieldError('project_id')) && (
+                <span
+                  id="pta-project-error"
+                  role="alert"
+                  className="text-xs text-danger"
+                >
+                  {validationErrors.project || apiFieldError('project_id')}
+                </span>
+              )}
             </label>
             {projects.isSuccess && projects.data.count === 0 && (
               <p className="text-sm text-muted-foreground">
@@ -271,7 +346,17 @@ export function PTAModal({
             <label className="gap-0 text-sm font-normal">
               {strings.year} *
               <Select
+                id="pta-year"
+                required
                 value={year}
+                aria-invalid={Boolean(
+                  validationErrors.year || apiFieldError('year'),
+                )}
+                aria-describedby={
+                  validationErrors.year || apiFieldError('year')
+                    ? 'pta-year-error'
+                    : undefined
+                }
                 onChange={(event) => setYear(event.target.value)}
                 disabled={ptaYears.isPending || ptaYears.isError}
               >
@@ -291,6 +376,15 @@ export function PTAModal({
                   </option>
                 ))}
               </Select>
+              {(validationErrors.year || apiFieldError('year')) && (
+                <span
+                  id="pta-year-error"
+                  role="alert"
+                  className="text-xs text-danger"
+                >
+                  {validationErrors.year || apiFieldError('year')}
+                </span>
+              )}
             </label>
             {ptaYears.isFetching && <p role="status">Chargement des années…</p>}
             {ptaYears.isError && (
@@ -303,37 +397,72 @@ export function PTAModal({
         <label className="gap-4">
           {strings.name} *
           <input
+            id="pta-name"
             required
             autoFocus
             maxLength={200}
             value={name}
+            aria-invalid={Boolean(
+              validationErrors.name || apiFieldError('name'),
+            )}
+            aria-describedby={
+              validationErrors.name || apiFieldError('name')
+                ? 'pta-name-error'
+                : undefined
+            }
             onChange={(event) => setName(event.target.value)}
           />
+          {(validationErrors.name || apiFieldError('name')) && (
+            <span
+              id="pta-name-error"
+              role="alert"
+              className="text-xs text-danger"
+            >
+              {validationErrors.name || apiFieldError('name')}
+            </span>
+          )}
         </label>
         <label className="gap-4">
           {strings.description}
           <textarea
+            aria-invalid={Boolean(apiFieldError('description'))}
+            aria-describedby={
+              apiFieldError('description') ? 'pta-description-error' : undefined
+            }
             maxLength={4000}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
+          {apiFieldError('description') && (
+            <span
+              id="pta-description-error"
+              role="alert"
+              className="text-xs text-danger"
+            >
+              {apiFieldError('description')}
+            </span>
+          )}
         </label>
-        {save.isError && save.error.name !== 'AbortError' && (
-          <p role="alert" className="text-sm text-destructive">
-            {['network', 'malformed'].includes(save.error.kind) ||
-            save.error.status >= 500
-              ? strings.uncertain
-              : save.error.status === 403
-                ? strings.forbidden
-                : save.error.code === 'pta_exists'
-                  ? strings.duplicate
-                  : save.error.code === 'pta_stale'
-                    ? strings.stale
-                    : save.error.code === 'project_closed'
-                      ? strings.projectClosed
-                      : strings.failed}
-          </p>
-        )}
+        {save.isError &&
+          save.error.name !== 'AbortError' &&
+          !submissionError &&
+          !save.isPending &&
+          !Object.keys(validationErrors).length && (
+            <p role="alert" className="text-sm text-destructive">
+              {['network', 'malformed'].includes(save.error.kind) ||
+              save.error.status >= 500
+                ? strings.uncertain
+                : save.error.status === 403
+                  ? strings.forbidden
+                  : save.error.code === 'pta_exists'
+                    ? strings.duplicate
+                    : save.error.code === 'pta_stale'
+                      ? strings.stale
+                      : save.error.code === 'project_closed'
+                        ? strings.projectClosed
+                        : strings.failed}
+            </p>
+          )}
         <div data-ui="modal-actions">
           <Button type="button" variant="outline" onClick={onClose}>
             {strings.cancel}
@@ -342,14 +471,13 @@ export function PTAModal({
             type="submit"
             disabled={
               mustReopen ||
-              !name.trim() ||
+              submissionError?.code === 'pta_stale' ||
+              save.error?.code === 'pta_stale' ||
               (!pta && (!current || projects.isError || projects.isPending)) ||
               (!pta &&
                 (ptaYears.isPending ||
-                  !year ||
                   ptaYears.isError ||
-                  ptaYears.data?.includes(Number(year)))) ||
-              save.error?.code === 'pta_stale'
+                  ptaYears.data?.includes(Number(year))))
             }
           >
             {!pta && <Plus size={16} aria-hidden="true" />}

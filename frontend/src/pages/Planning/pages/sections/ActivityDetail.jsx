@@ -230,6 +230,7 @@ export function ActivityDetail({
           year={item.placement_year}
           onSubmit={async (body, intent, file) => {
             const saved = await mutation.mutateAsync({
+              formError: true,
               path: `/activities/${item.id}/`,
               resource: ApiUrls.activities,
               resourceId: item.id,
@@ -259,11 +260,15 @@ export function ActivityDetail({
                 await mutation.mutateAsync({
                   path: `/activities/${item.id}/submissions/`,
                   resource: ApiUrls.activitySubmissions(item.id),
+                  formError: true,
                   body: { expected_version: saved.version },
                 })
-              } finally {
-                setEditing(false)
+              } catch (error) {
+                error.savedActivity = saved
+                error.fileSaved = Boolean(file)
+                throw error
               }
+              setEditing(false)
               return
             }
             setEditing(false)

@@ -122,11 +122,12 @@ export function FinancialRequestCreateForm({
   const [file, setFile] = useState(null)
   const [amount, setAmount] = useState(String(maximumAmount || ''))
   const [amountError, setAmountError] = useState('')
+  const [submitError, setSubmitError] = useState('')
   return (
     <BusinessForm
       className="grid gap-5"
       noValidate
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
         const submittedAmount = String(data.get('amount') || '')
@@ -143,15 +144,36 @@ export function FinancialRequestCreateForm({
           return false
         }
         setAmountError('')
-        return onSubmit(
-          {
-            amount: submittedAmount,
-            observation: String(data.get('observation') || ''),
-          },
-          file,
-        )
+        setSubmitError('')
+        try {
+          return await onSubmit(
+            {
+              amount: submittedAmount,
+              observation: String(data.get('observation') || ''),
+            },
+            file,
+          )
+        } catch (error) {
+          const amountIssue = error.fields?.find(
+            (issue) => issue.path?.[0] === 'amount',
+          )
+          if (amountIssue) setAmountError(amountIssue.message)
+          setSubmitError(
+            amountIssue ? '' : error.message || strings.requestSaveRefused,
+          )
+          return false
+        }
       }}
     >
+      {(amountError || submitError) && (
+        <section
+          role="alert"
+          className="rounded-panel border border-warning bg-warning-soft p-4 text-warning"
+        >
+          <h2 className="font-semibold">{strings.formCheck}</h2>
+          <p className="mt-2">{amountError || submitError}</p>
+        </section>
+      )}
       <label>
         {strings.totalRequestedAmount} *
         <ExactNumberInput
@@ -160,7 +182,6 @@ export function FinancialRequestCreateForm({
           value={amount}
           onChange={(value) => {
             setAmount(value)
-            setAmountError('')
           }}
           required
           aria-invalid={Boolean(amountError)}
@@ -215,10 +236,12 @@ export function FinancialCancellationForm({
   className,
 }) {
   const draftVersion = useRef(null)
+  const [error, setError] = useState('')
   if (!request.allowed_actions.includes('cancel')) return null
   return (
     <BusinessForm
       className={className}
+      noValidate
       onChangeCapture={() => {
         draftVersion.current ??= version
       }}
@@ -226,20 +249,52 @@ export function FinancialCancellationForm({
         event.preventDefault()
         const data = new FormData(event.currentTarget)
         const reason = String(data.get('reason') || '')
-        const result = await mutate(
-          cancellationPath || `${path}/${request.id}/cancellation`,
-          {
-            expected_version: draftVersion.current ?? version,
-            reason,
-          },
-        )
-        if (result !== false) onSuccess?.()
-        return result
+        if (!reason.trim()) {
+          setError(strings.cancellationReasonRequired)
+          return false
+        }
+        setError('')
+        try {
+          const result = await mutate(
+            cancellationPath || `${path}/${request.id}/cancellation`,
+            {
+              expected_version: draftVersion.current ?? version,
+              reason,
+            },
+            { preserveError: true },
+          )
+          if (result !== false) onSuccess?.()
+          return result
+        } catch (caught) {
+          const reasonIssue = caught.fields?.find(
+            (issue) => issue.path?.[0] === 'reason',
+          )
+          setError(
+            reasonIssue?.message ||
+              caught.message ||
+              strings.requestSaveRefused,
+          )
+          return false
+        }
       }}
     >
       <label>
         {strings.reasonRequired}
-        <textarea name="reason" required maxLength="4000" />
+        <textarea
+          name="reason"
+          maxLength="4000"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'financial-cancellation-error' : undefined}
+        />
+        {error && (
+          <span
+            id="financial-cancellation-error"
+            role="alert"
+            className="text-xs text-danger"
+          >
+            {error}
+          </span>
+        )}
       </label>
       <Button
         type="submit"

@@ -19,10 +19,17 @@ logger = logging.getLogger(__name__)
 
 
 class AuthError(Exception):
-    def __init__(self, status: int, code: str, message: str | None = None):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str | None = None,
+        fields: list[dict[str, object]] | None = None,
+    ):
         self.status = status
         self.code = code
         self.message = message
+        self.fields = fields
         super().__init__(code)
 
 

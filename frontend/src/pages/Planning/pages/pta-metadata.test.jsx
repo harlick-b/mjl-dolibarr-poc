@@ -208,6 +208,65 @@ test('PTA edit preloads metadata and submits its original version without changi
   })
 })
 
+test('PTA errors remain visible and accessible during editing and are replaced on submit', async () => {
+  const { fetcher } = setup({ existing: true })
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('button', { name: 'Modifier le PTA' }),
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Modifier le PTA' })
+  const name = within(dialog).getByLabelText('Nom du PTA *')
+  await user.clear(name)
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+  expect(
+    within(dialog).getByText('Vérifiez les informations saisies.'),
+  ).toBeVisible()
+  expect(name).toHaveAccessibleDescription('Renseignez le nom du PTA.')
+  await user.type(name, 'Plan corrigé')
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(within(dialog).getByText('Renseignez le nom du PTA.')).toBeVisible()
+  expect(fetcher.mock.calls.some(([, o]) => o.method === 'PUT')).toBe(false)
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
+})
+
+test('PTA API field messages include description and unmatched issues', async () => {
+  setup({
+    existing: true,
+    save: () =>
+      new Response(
+        JSON.stringify({
+          code: 'input_invalid',
+          message: 'Vérification refusée. Vérifiez votre demande et réessayez.',
+          fields: [
+            {
+              path: ['description'],
+              message: 'Saisissez au maximum 4 000 caractères.',
+            },
+            { path: ['other'], message: 'Ce projet est clos.' },
+          ],
+        }),
+        { status: 422, headers: { 'Content-Type': 'application/json' } },
+      ),
+  })
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('button', { name: 'Modifier le PTA' }),
+  )
+  const dialog = screen.getByRole('dialog', { name: 'Modifier le PTA' })
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+  await within(dialog).findByText('Vérifiez les informations saisies.')
+  const description = within(dialog).getByLabelText(/Description/)
+  expect(description).toHaveAccessibleDescription(
+    'Saisissez au maximum 4 000 caractères.',
+  )
+  expect(within(dialog).getByText('Ce projet est clos.')).toBeVisible()
+  await user.type(description, ' Suite')
+  expect(description).toHaveAttribute('aria-invalid', 'true')
+})
+
 test('duplicate PTA leaves the draft in its own modal with a recoverable message', async () => {
   setup({
     save: () =>

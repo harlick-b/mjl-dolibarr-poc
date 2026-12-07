@@ -41,6 +41,7 @@ export function ActivityWorkflowDialog({
   onClose,
   onSubmit,
 }) {
+  const [feedback, setFeedback] = useState({ problems: [], fields: {} })
   const [targetPtaId, setTargetPtaId] = useState('')
   const activityHasExecution = hasExecution(execution)
   const [transferStart, setTransferStart] = useState(item.planned_start || '')
@@ -101,28 +102,67 @@ export function ActivityWorkflowDialog({
   const submit = async (event) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    await onSubmit(
-      buildActivityWorkflowRequest({
-        action,
-        item,
-        reason: data.get('reason'),
-        requestedAmount: data.get('requested_amount'),
-        plannedStart: transferStart,
-        plannedEnd: data.get('planned_end'),
-        targetPtaId,
-        transferTasks,
-        expenseChanges: correctingExpense
-          ? expenseRows
-              .filter((row) => row.new_amount !== row.old_amount)
-              .map((row) => ({
-                task_id: row.task_id,
-                subtask_id: row.subtask_id,
-                amount: row.new_amount,
-              }))
-          : undefined,
-      }),
-    )
-    onClose()
+    const reason = data.get('reason')?.toString().trim() || ''
+    const next = { problems: [], fields: {} }
+    if (reasonActions.includes(action) && !reason)
+      next.fields.reason = strings.reasonRequired
+    if (action === 'request_transfer') {
+      if (!targetPtaId) next.fields.targetPta = strings.targetPtaRequired
+      if (!transferEnd) next.fields.plannedEnd = strings.transferEndRequired
+      if (transferEnd && transferStart && transferEnd < transferStart)
+        next.fields.plannedEnd = strings.transferDateOrder
+      if (targetPtaId && !targetYearValid)
+        next.fields.targetPta = strings.transferTargetOutsidePeriod
+      if (missingPtaYear !== undefined)
+        next.fields.targetPta = strings.formatString(
+          strings.transferMissingPtaYear,
+          missingPtaYear,
+        )
+      if (!transferDatesValid) next.problems.push(strings.transferDatesInvalid)
+    }
+    if (correctingExpense && (!expenseValid || !expenseChanged))
+      next.fields.expense = !expenseValid
+        ? strings.expenseAmountInvalid
+        : strings.expenseAmountUnchanged
+    setFeedback(next)
+    if (next.problems.length || Object.keys(next.fields).length) return
+    try {
+      await onSubmit(
+        buildActivityWorkflowRequest({
+          action,
+          item,
+          reason,
+          requestedAmount: data.get('requested_amount'),
+          plannedStart: transferStart,
+          plannedEnd: data.get('planned_end'),
+          targetPtaId,
+          transferTasks,
+          expenseChanges: correctingExpense
+            ? expenseRows
+                .filter((row) => row.new_amount !== row.old_amount)
+                .map((row) => ({
+                  task_id: row.task_id,
+                  subtask_id: row.subtask_id,
+                  amount: row.new_amount,
+                }))
+            : undefined,
+        }),
+      )
+      onClose()
+    } catch (error) {
+      const fields = {}
+      const problems = []
+      for (const issue of error.fields || []) {
+        const field = issue.path?.[0]
+        if (field === 'reason') fields.reason = issue.message
+        else if (field === 'target_pta_id') fields.targetPta = issue.message
+        else if (field === 'planned_end') fields.plannedEnd = issue.message
+        else problems.push(issue.message)
+      }
+      if (!error.fields?.length)
+        problems.push(error.message || strings.workflowSaveRefused)
+      setFeedback({ problems, fields })
+    }
   }
 
   return (
@@ -134,9 +174,27 @@ export function ActivityWorkflowDialog({
       opener={opener}
     >
       <BusinessForm
+        noValidate
         className="grid gap-4 min-w-[min(520px,_calc(100vw_-_40px))] p-6 [@media(min-height:601px)]:[&_footer]:sticky [@media(min-height:601px)]:[&_footer]:bottom-0 [&_footer]:z-10 [&_footer]:bg-white [&_footer]:flex [&_footer]:justify-end [&_footer]:gap-2"
         onSubmit={submit}
       >
+        {(feedback.problems.length || Object.keys(feedback.fields).length) >
+          0 && (
+          <section
+            role="alert"
+            className="rounded-panel border border-warning bg-warning-soft p-4 text-warning"
+          >
+            <h2 className="font-semibold">{strings.formCheck}</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {feedback.problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+              {Object.values(feedback.fields).map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          </section>
+        )}
         {!reviewedActions.includes(action) && (
           <p>{strings.workflowExactRevision}</p>
         )}
@@ -200,7 +258,17 @@ export function ActivityWorkflowDialog({
             )}
             <label>
               {reasonLabel(action)} *
-              <textarea name="reason" required maxLength="4000" autoFocus />
+              <textarea
+                name="reason"
+                maxLength="4000"
+                autoFocus
+                aria-invalid={Boolean(feedback.fields.reason)}
+              />
+              {feedback.fields.reason && (
+                <span role="alert" className="text-xs text-danger">
+                  {feedback.fields.reason}
+                </span>
+              )}
             </label>
             {correctingExpense && (
               <>
@@ -244,8 +312,6 @@ export function ActivityWorkflowDialog({
                 ptas={availablePtas.filter(
                   (pta) => Number(pta.year) > Number(item.placement_year),
                 )}
-                targetYearValid={targetYearValid}
-                missingPtaYear={missingPtaYear}
                 targetPtaId={targetPtaId}
                 onTargetPta={setTargetPtaId}
                 start={transferStart}
@@ -255,6 +321,7 @@ export function ActivityWorkflowDialog({
                 onStart={setTransferStart}
                 onEnd={setTransferEnd}
                 onTasks={setTransferTasks}
+                feedback={feedback}
                 ptaLoading={ptaQuery.isLoading}
                 ptaError={ptaQuery.isError}
                 onRetryPtas={() => void ptaQuery.refetch()}
@@ -287,15 +354,7 @@ export function ActivityWorkflowDialog({
               blocked ||
               (action === 'submit' &&
                 item.expense_correction_context?.disbursement_pending) ||
-              (correctingExpense && (!expenseValid || !expenseChanged)) ||
-              (action === 'request_transfer' &&
-                (!executionReady ||
-                  !targetPtaId ||
-                  !transferEnd ||
-                  transferEnd < transferStart ||
-                  !targetYearValid ||
-                  missingPtaYear !== undefined ||
-                  !transferDatesValid))
+              (action === 'request_transfer' && !executionReady)
             }
           >
             {correctingExpense
@@ -319,8 +378,6 @@ function TransferFields({
   ptaError,
   onRetryPtas,
   targetPtaId,
-  targetYearValid,
-  missingPtaYear,
   onTargetPta,
   start,
   startEditable,
@@ -329,6 +386,7 @@ function TransferFields({
   onStart,
   onEnd,
   onTasks,
+  feedback,
 }) {
   return (
     <>
@@ -366,12 +424,12 @@ function TransferFields({
             {strings.chooseTargetAnnualPlan}
           </option>
           {ptaLoading && (
-            <option value="" key="target-pta-loading" disabled>
+            <option value="__loading__" key="target-pta-loading" disabled>
               {strings.transferPtaLoading}
             </option>
           )}
           {ptaError && (
-            <option value="" key="target-pta-error" disabled>
+            <option value="__error__" key="target-pta-error" disabled>
               {strings.transferPtaError}
             </option>
           )}
@@ -381,21 +439,15 @@ function TransferFields({
             </option>
           ))}
         </Select>
+        {feedback.fields.targetPta && (
+          <span role="alert" className="text-xs text-danger">
+            {feedback.fields.targetPta}
+          </span>
+        )}
         {ptaLoading && <p role="status">{strings.transferPtaLoading}</p>}
         {ptaError && <p role="alert">{strings.transferPtaError}</p>}
         {!ptaLoading && !ptaError && ptas.length === 0 && (
           <p role="status">{strings.noLaterPta}</p>
-        )}
-        {targetPtaId && !targetYearValid && start && end && (
-          <p role="alert">{strings.transferTargetOutsidePeriod}</p>
-        )}
-        {missingPtaYear !== undefined && (
-          <p role="alert">
-            {strings.formatString(
-              strings.transferMissingPtaYear,
-              missingPtaYear,
-            )}
-          </p>
         )}
         {ptaError && (
           <Button type="button" variant="outline" onClick={onRetryPtas}>
@@ -428,6 +480,11 @@ function TransferFields({
             min={start || undefined}
             onChange={onEnd}
           />
+          {feedback.fields.plannedEnd && (
+            <span role="alert" className="text-xs text-danger">
+              {feedback.fields.plannedEnd}
+            </span>
+          )}
           <input type="hidden" name="planned_end" value={end} />
         </label>
       </div>

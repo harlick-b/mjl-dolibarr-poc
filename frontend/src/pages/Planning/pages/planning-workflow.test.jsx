@@ -16,6 +16,147 @@ import {
   amendmentHistoryFetch,
 } from './planning.test-support'
 
+test('a saved draft stays editable after submission rejection and retries with its saved version', async () => {
+  const user = userEvent.setup()
+  let activity = {
+    id: 'activity-1',
+    project_id: 'project-1',
+    pta_id: 'pta-1',
+    placement_year: 2027,
+    reference: 'ACT-000001',
+    name: 'Formation',
+    description: '',
+    planned_start: '2027-01-01',
+    planned_end: '2027-02-01',
+    allocation: '100',
+    state: 'draft',
+    version: 1,
+    agent_ids: ['agent'],
+    allowed_actions: ['read', 'edit', 'submit'],
+    tasks: [
+      {
+        id: 'task-1',
+        name: 'Préparer',
+        type_id: 'type-1',
+        allocation: '100',
+        weight: '100',
+        planned_start: '2027-01-01',
+        planned_end: '2027-02-01',
+        subtasks: [],
+      },
+    ],
+  }
+  let attempts = 0
+  const versions = []
+  const taskIds = []
+  const fetcher = vi.fn(async (url, options = {}) => {
+    const path = new URL(url, window.location.origin).pathname
+    if (path.endsWith('/auth/session'))
+      return new Response(
+        JSON.stringify({
+          state: 'verified',
+          csrf: 'csrf',
+          user: {
+            id: 'agent',
+            role: 'AGENT_SAISIE',
+            email: 'agent@example.test',
+          },
+          expires_at: new Date(Date.now() + 60000).toISOString(),
+        }),
+      )
+    if (
+      path.endsWith('/activity-1/submissions/') &&
+      options.method === 'POST'
+    ) {
+      attempts++
+      if (attempts === 1)
+        return new Response(
+          JSON.stringify({
+            code: 'pta_required',
+            message: 'Le PTA 2027 doit être créé pour ce projet.',
+          }),
+          { status: 422 },
+        )
+      activity = {
+        ...activity,
+        state: 'submitted',
+        version: activity.version + 1,
+        allowed_actions: ['read'],
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'revision-1',
+          activity_version: activity.version,
+        }),
+      )
+    }
+    if (path.endsWith('/activities/activity-1/')) {
+      if (options.method === 'PATCH') {
+        const body = JSON.parse(options.body)
+        versions.push(body.expected_version)
+        taskIds.push(body.tasks?.[0]?.id)
+        activity = {
+          ...activity,
+          ...body,
+          version: activity.version + 1,
+          tasks: body.tasks?.map((task) => ({ ...task, id: 'saved-task' })),
+        }
+      }
+      return new Response(JSON.stringify(activity))
+    }
+    const data = path.endsWith('/task-categories/')
+      ? [{ id: 'type-1', label: 'Atelier' }]
+      : []
+    return new Response(
+      JSON.stringify({
+        object: 'list',
+        count: data.length,
+        data,
+        next: null,
+        previous: null,
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetcher)
+  render(
+    <App
+      router={makeRouter(
+        createMemoryHistory({
+          initialEntries: ['/planning/activities/activity-1'],
+        }),
+      )}
+    />,
+  )
+  await user.click(await screen.findByRole('button', { name: /Modifier/i }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Soumettre pour prévalidation' }),
+  )
+  expect(
+    await screen.findByText('Le PTA 2027 doit être créé pour ce projet.'),
+  ).toBeVisible()
+  const name = screen.getByLabelText('Intitulé de l’activité', { exact: true })
+  expect(name).toHaveValue('Formation')
+  await user.clear(name)
+  await user.click(
+    screen.getByRole('button', { name: 'Soumettre pour prévalidation' }),
+  )
+  expect(
+    screen.queryByText('Le PTA 2027 doit être créé pour ce projet.'),
+  ).not.toBeInTheDocument()
+  await user.type(name, 'Formation corrigée')
+  await user.click(
+    screen.getByRole('button', { name: 'Soumettre pour prévalidation' }),
+  )
+  await waitFor(() =>
+    expect(
+      screen.queryByLabelText('Intitulé de l’activité', { exact: true }),
+    ).not.toBeInTheDocument(),
+  )
+  expect(versions).toEqual([1, 2])
+  expect(taskIds).toEqual(['task-1', 'saved-task'])
+  expect(attempts).toBe(2)
+})
+
 test('an eligible Agent confirms submission of the current Activity version', async () => {
   const user = userEvent.setup()
   let submittedActivityReads = 0
@@ -187,6 +328,19 @@ test('a withdrawal request refreshes the Activity into withdrawal review', async
   await user.click(screen.getByRole('button', { name: 'Confirmer' }))
 
   expect(await screen.findByText('Demande de retrait en cours')).toBeVisible()
+})
+
+test('a withdrawal request explains a missing reason inside the dialog', async () => {
+  const user = userEvent.setup()
+  renderActivityWorkflowPage('request_withdrawal')
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Demander un retrait' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Confirmer' }))
+
+  expect((await screen.findAllByText('Indiquez un motif.')).length).toBe(2)
+  expect(screen.getByRole('dialog')).toBeVisible()
 })
 
 test('a transfer request refreshes the Activity into transfer review', async () => {

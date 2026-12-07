@@ -254,6 +254,37 @@ test('rejects malformed success data without exposing the Axios response', async
   ).rejects.toMatchObject({ name: 'ApiError', kind: 'malformed' })
 })
 
+test('preserves safe API messages and field issues for form owners', async () => {
+  axios.request.mockResolvedValueOnce({
+    status: 422,
+    data: JSON.stringify({
+      code: 'input_invalid',
+      message: 'Vérifiez les informations saisies.',
+      fields: [
+        {
+          path: ['name'],
+          code: 'missing',
+          message: 'Renseignez le nom du PTA.',
+        },
+      ],
+    }),
+    headers: {},
+  })
+
+  await expect(
+    new RestClient().request('/api/v1/projects/project-1/ptas/', {
+      method: 'POST',
+      body: {},
+    }),
+  ).rejects.toMatchObject({
+    message: 'Vérifiez les informations saisies.',
+    code: 'input_invalid',
+    fields: [
+      { path: ['name'], code: 'missing', message: 'Renseignez le nom du PTA.' },
+    ],
+  })
+})
+
 test('normalizes Axios network failures to the safe client error', async () => {
   axios.request.mockRejectedValueOnce({
     message: 'socket failed',

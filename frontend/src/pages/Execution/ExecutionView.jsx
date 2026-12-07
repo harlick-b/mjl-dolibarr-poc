@@ -398,6 +398,7 @@ function ExecutionWorkspace({
           client.invalidateQueries({ queryKey: ['planning', session.user.id] }),
           client.invalidateQueries({ queryKey: ['audit-history'] }),
         ])
+      if (variables.preserveError) return
       setError(
         problem.code === 'activity_assignment_required'
           ? strings.assignmentRequired
@@ -558,7 +559,10 @@ function ExecutionWorkspace({
           const activeGeneration = generation.current
           const result = await financeMutation
             .mutateAsync({ path, body, ...options })
-            .catch(() => false)
+            .catch((problem) => {
+              if (options.preserveError) throw problem
+              return false
+            })
           return activeGeneration === generation.current ? result : false
         }}
         uploadReversementEvidence={reversementUpload.upload}

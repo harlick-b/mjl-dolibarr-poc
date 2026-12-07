@@ -176,3 +176,40 @@ export function draftProblems({ name, start, end, amount, tasks }) {
   })
   return problems
 }
+
+export function rowFieldErrors(
+  row,
+  parent,
+  required = false,
+  amountRequired = false,
+) {
+  const errors = {}
+  if (!row.name.trim()) errors.name = strings.fieldTitle
+  if (amountRequired && !nonnegativeAmount(row.allocation))
+    errors.amount = strings.fieldAmount
+  if (
+    required
+      ? !positivePercentage(row.weight)
+      : row.weight && !percentagePattern.test(String(row.weight))
+  )
+    errors.weight = required
+      ? strings.fieldPositiveWeight
+      : strings.fieldDraftWeight
+  if (required && !row.planned_start) errors.start = strings.fieldStart
+  if (required && !row.planned_end) errors.end = strings.fieldEnd
+  if (row.planned_start && parent.start && row.planned_start < parent.start)
+    errors.start = parent.isTask
+      ? strings.subtaskStartBounds
+      : strings.taskStartBounds
+  if (row.planned_end && parent.end && row.planned_end > parent.end)
+    errors.end = parent.isTask
+      ? strings.subtaskEndBounds
+      : strings.taskEndBounds
+  if (
+    row.planned_start &&
+    row.planned_end &&
+    row.planned_end < row.planned_start
+  )
+    errors.end = strings.fieldDateOrder
+  return errors
+}

@@ -27,7 +27,7 @@ function submitFinancialRequest(
   file,
   attachmentPath = `${path}/with-attachment`,
 ) {
-  if (!file) return mutate(path, body)
+  if (!file) return mutate(path, body, { preserveError: true })
   const metadata = new TextEncoder().encode(
     JSON.stringify({
       name: file.name,
@@ -54,6 +54,7 @@ function submitFinancialRequest(
   return mutate(attachmentPath, undefined, {
     rawBody: new Blob([metadata, file], { type: file.type }),
     headers,
+    preserveError: true,
   })
 }
 
@@ -85,9 +86,9 @@ function FinancialDecisionForm({
   return (
     <BusinessForm
       className="order-last grid gap-5"
+      noValidate
       onChangeCapture={() => {
         draftVersion.current ??= version
-        setError('')
       }}
       onSubmit={async (event) => {
         const decision = event.nativeEvent.submitter?.value
@@ -99,24 +100,46 @@ function FinancialDecisionForm({
           setError(strings.financialReturnReasonRequired)
           return false
         }
-        const result = await mutate(
-          decisionPath || `${path}/${request.id}/decisions`,
-          {
-            expected_version: draftVersion.current ?? version,
-            decision,
-            ...(reason ? { reason } : {}),
-          },
-        )
-        if (result !== false) onCancel()
-        return result
+        try {
+          const result = await mutate(
+            decisionPath || `${path}/${request.id}/decisions`,
+            {
+              expected_version: draftVersion.current ?? version,
+              decision,
+              ...(reason ? { reason } : {}),
+            },
+            { preserveError: true },
+          )
+          if (result !== false) onCancel()
+          return result
+        } catch (caught) {
+          const reasonIssue = caught.fields?.find(
+            (issue) => issue.path?.[0] === 'reason',
+          )
+          setError(
+            reasonIssue?.message ||
+              caught.message ||
+              strings.requestSaveRefused,
+          )
+          return false
+        }
       }}
     >
       <label>
         {strings.financialDecisionObservation}
-        <textarea name="reason" maxLength="4000" />
+        <textarea
+          name="reason"
+          maxLength="4000"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'financial-decision-error' : undefined}
+        />
       </label>
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          id="financial-decision-error"
+          role="alert"
+          className="text-sm text-danger"
+        >
           {error}
         </p>
       )}

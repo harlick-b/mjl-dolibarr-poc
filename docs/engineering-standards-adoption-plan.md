@@ -1,5 +1,16 @@
 # Engineering standards adoption plan
 
+## Form feedback adoption - 2026-12-07
+
+The existing controlled React forms remain the owner of temporary drafts. PTA and
+activity editors use `noValidate` with explicit submit-time checks, retained error
+snapshots and accessible field associations; shared BusinessForm leaves those
+forms' error state intact during editing. Other forms retain their existing native
+validation until their planned slice. RestClient transports public API messages
+and optional safe field paths. No new form library or validation framework is
+introduced. See [the rollout plan](form-error-experience-plan.md) for boundaries
+and verification.
+
 ### History H2 query adaptation — 2026-12-04
 
 The grouped Validator read uses typed recorded identities, SQL window aggregation,

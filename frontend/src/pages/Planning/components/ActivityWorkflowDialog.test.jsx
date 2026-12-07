@@ -243,7 +243,7 @@ test('submits withdrawal cancellation with the frozen revision', async () => {
   )
 })
 
-test('keeps transfer confirmation disabled until dates are valid', async () => {
+test('explains transfer corrections when dates are not valid', async () => {
   const user = userEvent.setup()
   const onSubmit = vi.fn().mockResolvedValue({})
   render(
@@ -258,7 +258,11 @@ test('keeps transfer confirmation disabled until dates are valid', async () => {
 
   await user.type(screen.getByLabelText('Motif du transfert *'), 'Reporter')
   const confirm = screen.getByRole('button', { name: 'Confirmer' })
-  expect(confirm).toBeDisabled()
+  expect(confirm).toBeEnabled()
+  await user.click(confirm)
+  expect(
+    (await screen.findAllByText(/Sélectionnez le PTA de destination/)).length,
+  ).toBeGreaterThan(0)
   await user.click(
     screen.getByRole('button', { name: /Nouvelle date de début/ }),
   )
@@ -279,7 +283,7 @@ test('keeps transfer confirmation disabled until dates are valid', async () => {
       target: { value: '2028-08-31' },
     },
   )
-  expect(confirm).toBeDisabled()
+  expect(confirm).toBeEnabled()
   await user.click(screen.getByRole('combobox', { name: /PTA cible/ }))
   await user.click(await screen.findByRole('option', { name: 'PTA 2028' }))
   await user.click(screen.getByRole('button', { name: /Préparer : début/ }))
@@ -345,8 +349,10 @@ test('explains when the transfer period lacks a PTA year', async () => {
       target: { value: '2029-08-31' },
     },
   )
-  expect(await screen.findByText(/Le PTA 2029 doit être créé/)).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Confirmer' }))
+  expect(
+    (await screen.findAllByText(/Le PTA 2029 doit être créé/)).length,
+  ).toBeGreaterThan(0)
 })
 
 test('transfer dates wait for execution facts and lock completed tasks after retry', async () => {

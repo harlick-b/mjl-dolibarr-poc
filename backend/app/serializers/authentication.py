@@ -24,6 +24,7 @@ Role = Literal[
 class ErrorResponse(BaseModel):
     code: str
     message: str
+    fields: list[dict[str, object]] | None = None
 
 
 class SessionIdentity(BaseModel):

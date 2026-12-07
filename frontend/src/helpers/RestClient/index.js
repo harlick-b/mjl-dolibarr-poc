@@ -205,12 +205,15 @@ export class RestClient {
           : undefined
         if (response.status === 429 && Number.isFinite(retryAt))
           this.limitedUntil.set(path, retryAt)
-        const error = new ApiError(messageFor(response.status), {
-          status: response.status,
-          code: payload.code,
-          fields: payload.fields,
-          retryAt: Number.isFinite(retryAt) ? retryAt : undefined,
-        })
+        const error = new ApiError(
+          payload.message || messageFor(response.status),
+          {
+            status: response.status,
+            code: payload.code,
+            fields: payload.fields,
+            retryAt: Number.isFinite(retryAt) ? retryAt : undefined,
+          },
+        )
         if (access === 'protected')
           accessCoordinator?.requestFailed(path, error)
         throw error

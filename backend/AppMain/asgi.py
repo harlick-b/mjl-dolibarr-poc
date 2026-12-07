@@ -26,6 +26,59 @@ from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
 
+def validation_fields(
+    errors: list[dict[str, object]],
+) -> list[dict[str, object]] | None:
+    fields: list[dict[str, object]] = []
+    for issue in errors:
+        location = list(issue.get("loc", ()))
+        if location and location[0] == "body":
+            location = location[1:]
+        if not location:
+            continue
+        issue_type = str(issue.get("type", ""))
+        message = {
+            "missing": "Ce champ est obligatoire.",
+            "string_too_long": "La valeur est trop longue.",
+            "string_too_short": "La valeur est trop courte.",
+            "greater_than_equal": "La valeur est trop petite.",
+            "less_than_equal": "La valeur est trop grande.",
+            "date_from_datetime_parsing": "Saisissez une date valide.",
+            "date_parsing": "Saisissez une date valide.",
+        }.get(issue_type, "Vérifiez cette valeur.")
+        constraints = {
+            "string_too_long": ("max_length", "Saisissez au maximum {} caractères."),
+            "string_too_short": ("min_length", "Saisissez au moins {} caractères."),
+            "greater_than_equal": ("ge", "Saisissez un nombre supérieur ou égal à {}."),
+            "less_than_equal": ("le", "Saisissez un nombre inférieur ou égal à {}."),
+            "greater_than": ("gt", "Saisissez un nombre supérieur à {}."),
+            "less_than": ("lt", "Saisissez un nombre inférieur à {}."),
+        }
+        if issue_type in constraints:
+            key, template = constraints[issue_type]
+            limit = (issue.get("ctx") or {}).get(key)
+            if isinstance(limit, (int, float)) and not isinstance(limit, bool):
+                message = template.format(limit)
+        fields.append(
+            {
+                "path": location,
+                "code": issue_type or "input_invalid",
+                "message": message,
+            }
+        )
+    return fields or None
+
+
+def public_form_fields(
+    request: Request, fields: list[dict[str, object]] | None
+) -> list[dict[str, object]] | None:
+    if request.url.path.startswith("/api/v1/auth/") and not request.url.path.startswith(
+        "/api/v1/auth/profile/"
+    ):
+        return None
+    return fields
+
+
 def create_app(
     database_url: str | None = None, frontend_directory: Path | None = None
 ) -> FastAPI:
@@ -79,18 +132,25 @@ def create_app(
         )
 
     def failure(
-        request: Request, status: int, code: str, message: str | None = None
+        request: Request,
+        status: int,
+        code: str,
+        message: str | None = None,
+        fields: list[dict[str, object]] | None = None,
     ) -> JSONResponse:
+        payload: dict[str, object] = {
+            "code": code,
+            "message": message
+            or (
+                "Service indisponible."
+                if status == 503
+                else "Vérification refusée. Vérifiez votre demande et réessayez."
+            ),
+        }
+        if fields:
+            payload["fields"] = fields
         response = JSONResponse(
-            {
-                "code": code,
-                "message": message
-                or (
-                    "Service indisponible."
-                    if status == 503
-                    else "Vérification refusée. Vérifiez votre demande et réessayez."
-                ),
-            },
+            payload,
             status_code=status,
         )
         if code == "session_expired" and policy:
@@ -202,11 +262,22 @@ def create_app(
             except SQLAlchemyError as database_error:
                 log_database_failure(database_error)
                 return failure(request, 503, "service_unavailable")
-        return failure(request, error.status, error.code, error.message)
+        return failure(
+            request,
+            error.status,
+            error.code,
+            error.message,
+            public_form_fields(request, error.fields),
+        )
 
     @app.exception_handler(RequestValidationError)
     def invalid_input(request: Request, error: RequestValidationError) -> JSONResponse:
-        return failure(request, 422, "input_invalid")
+        return failure(
+            request,
+            422,
+            "input_invalid",
+            fields=public_form_fields(request, validation_fields(error.errors())),
+        )
 
     @app.exception_handler(SQLAlchemyError)
     def database_failure(request: Request, error: SQLAlchemyError) -> JSONResponse:

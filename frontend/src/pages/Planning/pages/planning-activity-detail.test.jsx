@@ -1317,7 +1317,7 @@ test('an assigned Agent completes a start-only brief and gets clear missing-date
   )
   expect(
     screen
-      .getByRole('heading', { name: 'À corriger avant soumission' })
+      .getByRole('heading', { name: 'Vérifiez les informations saisies.' })
       .closest('[role="alert"]'),
   ).toHaveTextContent('Renseignez une période valide pour l’activité')
   expect(screen.getByRole('button', { name: /^Date de fin/ })).toHaveAttribute(
@@ -1362,6 +1362,57 @@ test('an assigned Agent completes a start-only brief and gets clear missing-date
   )
 })
 
+test('activity field errors remain on edit and clear only on the next draft submission', async () => {
+  const submit = vi.fn().mockResolvedValue(false)
+  const user = userEvent.setup()
+  render(<ActivityForm year={2027} pending={false} onSubmit={submit} />)
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer le brouillon' }),
+  )
+  const name = screen.getByLabelText('Intitulé de l’activité', { exact: true })
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  await user.type(name, 'Formation')
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByText('Vérifiez les informations saisies.')).toBeVisible()
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer le brouillon' }),
+  )
+  expect(submit).toHaveBeenCalledOnce()
+  expect(name).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+test('a newly saved activity reuses its identity and version after a rejected submission', async () => {
+  const user = userEvent.setup()
+  const submit = vi
+    .fn()
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Le PTA 2027 doit être créé pour ce projet.'), {
+        status: 422,
+        savedActivity: { id: 'saved-activity', version: 2 },
+      }),
+    )
+    .mockResolvedValue(false)
+  render(<ActivityForm year={2027} pending={false} onSubmit={submit} />)
+  await user.type(
+    screen.getByLabelText('Intitulé de l’activité', { exact: true }),
+    'Formation',
+  )
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer le brouillon' }),
+  )
+  await screen.findByText('Le PTA 2027 doit être créé pour ce projet.')
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer le brouillon' }),
+  )
+  expect(submit).toHaveBeenLastCalledWith(
+    expect.objectContaining({ expected_version: 2 }),
+    'draft',
+    null,
+    'saved-activity',
+  )
+  expect(submit.mock.calls[1][0]).not.toHaveProperty('request_key')
+})
+
 test('a started Task must be completed or removed without losing its input', async () => {
   const submit = vi.fn()
   const user = userEvent.setup()
@@ -1389,6 +1440,99 @@ test('a started Task must be completed or removed without losing its input', asy
   )
   expect(screen.getByLabelText('Intitulé')).toHaveValue('Préparer')
   expect(submit).not.toHaveBeenCalled()
+  await user.type(screen.getByLabelText('Montant prévu de la tâche'), '0')
+  expect(screen.getByLabelText('Montant prévu de la tâche')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  await user.click(screen.getByRole('button', { name: 'Enregistrer la tâche' }))
+  expect(screen.getByText('Préparer')).toBeVisible()
+})
+
+test('server task and subtask errors stay attached to their submitted rows', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  const user = userEvent.setup()
+  const submit = vi.fn().mockRejectedValue(
+    Object.assign(new Error('Vérifiez les informations saisies.'), {
+      status: 422,
+      fields: [
+        {
+          path: ['tasks', 0, 'description'],
+          message: 'Saisissez au maximum 4 000 caractères.',
+        },
+        {
+          path: ['tasks', 0, 'subtasks', 0, 'weight'],
+          message: 'Saisissez une pondération entière entre 1 et 100 %.',
+        },
+      ],
+    }),
+  )
+  render(
+    <ActivityForm
+      year={2027}
+      pending={false}
+      onSubmit={submit}
+      initial={{
+        name: 'Formation',
+        version: 1,
+        allocation: '100',
+        tasks: [
+          {
+            id: 'task-a',
+            name: 'Préparer',
+            allocation: '100',
+            subtasks: [
+              {
+                id: 'child-a',
+                name: 'Invitations',
+                allocation: '100',
+              },
+            ],
+          },
+        ],
+      }}
+    />,
+  )
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer le brouillon' }),
+  )
+  await screen.findByText(
+    'Préparer, Invitations : Saisissez une pondération entière entre 1 et 100 %.',
+  )
+  await user.click(screen.getByRole('button', { name: 'Modifier' }))
+  const description = screen.getByLabelText('Description')
+  expect(description).toHaveAccessibleDescription(
+    'Saisissez au maximum 4 000 caractères.',
+  )
+  await user.type(description, 'Préparation des invitations')
+  expect(description).toHaveAttribute('aria-invalid', 'true')
+  await user.click(screen.getByRole('button', { name: 'Modifier' }))
+  const weight = screen.getByLabelText('Pondération de la sous-tâche (%)')
+  expect(weight).toHaveAttribute('aria-invalid', 'true')
+  await user.type(weight, '100')
+  expect(weight).toHaveAttribute('aria-invalid', 'true')
+  await user.click(
+    screen.getByRole('button', { name: 'Enregistrer la sous-tâche' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Modifier' }))
+  expect(
+    screen.getByLabelText('Pondération de la sous-tâche (%)'),
+  ).not.toHaveAttribute('aria-invalid', 'true')
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Enregistrer la tâche' }))
+  await user.click(screen.getByRole('button', { name: 'Modifier' }))
+  expect(screen.getByLabelText('Description')).not.toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
 })
 
 test('leaving the Task page restores focus to the Activity Task section', async () => {

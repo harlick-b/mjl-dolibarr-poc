@@ -167,6 +167,35 @@ export const strings = new LocalizedStrings({
     taskWeightTotal: 'Pondération des tâches',
     optionalFile: 'Fichier facultatif',
     submissionCorrections: 'À corriger avant soumission',
+    formCheck: 'Vérifiez les informations saisies.',
+    fieldRequired: 'Ce champ est obligatoire.',
+    fieldTitle: 'Renseignez l’intitulé.',
+    fieldAmount: 'Saisissez un montant entier, supérieur ou égal à 0 F CFA.',
+    fieldPositiveWeight: 'Saisissez une pondération entière entre 1 et 100 %.',
+    fieldDraftWeight: 'Saisissez une pondération entière entre 0 et 100 %.',
+    fieldStart: 'Renseignez la date de début.',
+    taskStartBounds:
+      'La date de début de la tâche ne peut pas précéder celle de l’activité.',
+    taskEndBounds:
+      'La date de fin de la tâche ne peut pas dépasser celle de l’activité.',
+    subtaskStartBounds:
+      'La date de début de la sous-tâche ne peut pas précéder celle de la tâche.',
+    subtaskEndBounds:
+      'La date de fin de la sous-tâche ne peut pas dépasser celle de la tâche.',
+    fieldEnd: 'Renseignez la date de fin.',
+    fieldDateOrder:
+      'La date de fin doit être égale ou postérieure à la date de début.',
+    fieldChildTotal:
+      'Le total des sous-tâches dépasse le montant prévu de la tâche.',
+    fieldChildWeightTotal:
+      'Le total des pondérations des sous-tâches dépasse 100 %.',
+    fieldActivityTitle: 'Renseignez l’intitulé de l’activité.',
+    fieldCategory: 'Sélectionnez une catégorie.',
+    saveUnconfirmed:
+      'L’enregistrement n’a pas pu être confirmé. Vérifiez l’activité avant de réessayer.',
+    saveRefused:
+      'L’enregistrement a été refusé. Vérifiez que vous pouvez encore modifier cette activité.',
+
     taskKept: 'Tâche conservée dans la programmation en cours.',
     draftSavedUploadFailed:
       'Le brouillon est enregistré, mais la pièce n’a pas été téléversée. Réessayez depuis l’activité.',
@@ -419,6 +448,17 @@ export const strings = new LocalizedStrings({
     approve: 'Valider définitivement',
     returnCorrection: 'Demander une correction',
     workflowConfirmation: 'Confirmer la décision',
+    reasonRequired: 'Indiquez un motif.',
+    targetPtaRequired: 'Sélectionnez le PTA de destination.',
+    transferEndRequired: 'Indiquez la nouvelle date de fin.',
+    transferDateOrder:
+      'La date de fin doit être postérieure à la date de début.',
+    transferDatesInvalid:
+      'Vérifiez les dates des tâches et des sous-tâches : elles doivent rester dans la période de l’activité.',
+    expenseAmountInvalid: 'Saisissez un montant entier positif ou nul.',
+    expenseAmountUnchanged: 'Modifiez au moins un montant avant de poursuivre.',
+    workflowSaveRefused:
+      'La demande n’a pas été enregistrée. Vérifiez les informations puis réessayez.',
     workflowExactRevision:
       'Cette décision concerne les informations soumises affichées.',
     observation: 'Observation',

@@ -43,20 +43,56 @@ def edit_activity(
         pta = db.get(AnnualPTA, item.pta_id)
         assert pta
         if item.version != body.expected_version:
-            raise AuthError(409, "activity_stale")
+            raise AuthError(
+                409,
+                "activity_stale",
+                (
+                    "Cette activité a été modifiée depuis l’ouverture du "
+                    "formulaire. Conservez vos modifications puis rouvrez "
+                    "l’activité pour vérifier sa dernière version."
+                ),
+            )
         if item.withdrawal_id:
-            raise AuthError(409, "withdrawal_pending")
+            raise AuthError(
+                409,
+                "withdrawal_pending",
+                (
+                    "Une demande de retrait est en cours. La programmation "
+                    "ne peut pas être modifiée pendant son examen."
+                ),
+            )
         if item.transfer_id:
-            raise AuthError(409, "transfer_pending")
+            raise AuthError(
+                409,
+                "transfer_pending",
+                (
+                    "Une demande de transfert est en cours. La programmation "
+                    "ne peut pas être modifiée pendant son examen."
+                ),
+            )
         if item.amendment_correction_amount is not None:
-            raise AuthError(409, "disbursement_frozen")
+            raise AuthError(
+                409,
+                "disbursement_frozen",
+                (
+                    "Cette modification porte sur les dépenses. La programmation "
+                    "ne peut pas être modifiée dans cette demande."
+                ),
+            )
         if item.state not in {
             "draft",
             "amendment_draft",
             "returned_supervisor",
             "returned_validator",
         }:
-            raise AuthError(409, "activity_not_editable")
+            raise AuthError(
+                409,
+                "activity_not_editable",
+                (
+                    "Cette activité ne peut plus être modifiée dans ce formulaire. "
+                    "Consultez son état actuel."
+                ),
+            )
         transferred_activity = has_approved_transfer_history(db, item)
         plan, incoming = validate_draft(
             payload,

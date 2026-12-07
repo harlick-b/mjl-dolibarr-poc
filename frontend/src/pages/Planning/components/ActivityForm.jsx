@@ -24,15 +24,22 @@ import { CategoryCreator } from './CategoryCreator'
 import { CompactAllocationTable } from './CompactAllocationTable'
 import { Breadcrumbs } from '@/components/shared/Breadcrumbs'
 import { missingRequiredFieldProps } from '@/components/ui/required-field-feedback'
-import { RequiredFieldError } from '@/components/shared/RequiredFieldError'
 import {
   activitySubmissionProblems,
   draftProblems,
   percentagePoints,
   nonnegativeAmount,
-  positivePercentage,
+  rowFieldErrors,
   sumAmounts,
 } from '../lib/activity-submission-validation'
+
+function FieldError({ id, show }) {
+  return show ? (
+    <span id={id} role="alert" className="text-xs font-normal text-danger">
+      {show}
+    </span>
+  ) : null
+}
 
 function subtaskCountLabel(count) {
   return strings.formatString(
@@ -115,20 +122,21 @@ function ConfirmRemoval({ removal, onClose, onConfirm }) {
   )
 }
 
-function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
+function SubtaskDrawer({ task, index, initialErrors, onClose, onSave }) {
   const opener = useRef(document.activeElement)
   const [draft, setDraft] = useState(() =>
     index === null ? emptySubtask() : { ...task.subtasks[index] },
   )
-  const [attemptedSave, setAttemptedSave] = useState(false)
+  const [errors, setErrors] = useState(initialErrors || {})
   const update = (changes) =>
     setDraft((current) => ({ ...current, ...changes }))
-  const valid = draft.name.trim() && nonnegativeAmount(draft.allocation)
-  const missingName = attemptedSave && !draft.name.trim()
-  const missingAmount = attemptedSave && !nonnegativeAmount(draft.allocation)
-  const missingWeight = submissionAttempted && !positivePercentage(draft.weight)
-  const missingStart = submissionAttempted && !draft.planned_start
-  const missingEnd = submissionAttempted && !draft.planned_end
+  const {
+    name: missingName,
+    amount: missingAmount,
+    weight: missingWeight,
+    start: missingStart,
+    end: missingEnd,
+  } = errors
   return createPortal(
     <Modal
       open
@@ -142,15 +150,29 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
     >
       <Panel
         as={BusinessForm}
+        noValidate
         className="min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-none border-0"
         onSubmit={(event) => {
           event.stopPropagation()
-          setAttemptedSave(true)
-          if (!valid) return false
+          const next = rowFieldErrors(
+            draft,
+            {
+              start: task.planned_start,
+              end: task.planned_end,
+              isTask: true,
+            },
+            false,
+            true,
+          )
+          setErrors(next)
+          if (Object.keys(next).length) return false
           return onSave(draft)
         }}
       >
         <div className="grid content-start gap-5 overflow-y-auto">
+          {Object.keys(errors).length > 0 && (
+            <p role="alert">{strings.formCheck}</p>
+          )}
           <label>
             {strings.title} *
             <input
@@ -162,15 +184,24 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
               value={draft.name}
               onChange={(event) => update({ name: event.target.value })}
             />
-            <RequiredFieldError id="subtask-name-error" show={missingName} />
+            <FieldError id="subtask-name-error" show={missingName} />
           </label>
           <label>
             {strings.description}
             <textarea
               rows={3}
+              aria-label={strings.description}
+              {...missingRequiredFieldProps(
+                errors.description,
+                'subtask-description-error',
+              )}
               maxLength={4000}
               value={draft.description || ''}
               onChange={(event) => update({ description: event.target.value })}
+            />
+            <FieldError
+              id="subtask-description-error"
+              show={errors.description}
             />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -186,10 +217,7 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
                 value={draft.allocation}
                 onChange={(allocation) => update({ allocation })}
               />
-              <RequiredFieldError
-                id="subtask-amount-error"
-                show={missingAmount}
-              />
+              <FieldError id="subtask-amount-error" show={missingAmount} />
             </label>
             <label>
               {strings.subtaskWeightPercent} *
@@ -206,10 +234,7 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
                 value={draft.weight || ''}
                 onChange={(weight) => update({ weight })}
               />
-              <RequiredFieldError
-                id="subtask-weight-error"
-                show={missingWeight}
-              />
+              <FieldError id="subtask-weight-error" show={missingWeight} />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -228,10 +253,7 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
                 optional
                 onChange={(planned_start) => update({ planned_start })}
               />
-              <RequiredFieldError
-                id="subtask-start-error"
-                show={missingStart}
-              />
+              <FieldError id="subtask-start-error" show={missingStart} />
             </label>
             <label>
               {strings.subtaskEndDate} *
@@ -245,7 +267,7 @@ function SubtaskDrawer({ task, index, submissionAttempted, onClose, onSave }) {
                 optional
                 onChange={(planned_end) => update({ planned_end })}
               />
-              <RequiredFieldError id="subtask-end-error" show={missingEnd} />
+              <FieldError id="subtask-end-error" show={missingEnd} />
             </label>
           </div>
         </div>
@@ -288,7 +310,9 @@ function TaskEditor({
   onCreateType,
   onCancel,
   onSave,
-  submissionAttempted,
+  initialErrors,
+  childErrors,
+  onChildValidated,
 }) {
   const [draft, setDraft] = useState(() => ({
     ...task,
@@ -297,7 +321,7 @@ function TaskEditor({
   const [drawerIndex, setDrawerIndex] = useState(undefined)
   const [removal, setRemoval] = useState(null)
   const [categoryCreatorOpen, setCategoryCreatorOpen] = useState(false)
-  const [attemptedSave, setAttemptedSave] = useState(false)
+  const [errors, setErrors] = useState(initialErrors || {})
   const categorySelect = useRef(null)
   const update = (changes) =>
     setDraft((current) => ({ ...current, ...changes }))
@@ -315,25 +339,37 @@ function TaskEditor({
       id: draft.type_id,
       label: draft.type_label || strings.existingCategory,
     })
-  const canSave = draft.name.trim() && nonnegativeAmount(draft.allocation)
-  const missingName = attemptedSave && !draft.name.trim()
-  const missingCategory = submissionAttempted && !draft.type_id
-  const missingStart = submissionAttempted && !draft.planned_start
-  const missingEnd = submissionAttempted && !draft.planned_end
-  const missingAmount = attemptedSave && !nonnegativeAmount(draft.allocation)
-  const missingWeight = submissionAttempted && !positivePercentage(draft.weight)
+  const {
+    name: missingName,
+    category: missingCategory,
+    start: missingStart,
+    end: missingEnd,
+    amount: missingAmount,
+    weight: missingWeight,
+  } = errors
   return (
     <Panel
       as={BusinessForm}
+      noValidate
       className="activity-task-editor mx-auto w-full max-w-[960px] gap-6 border-0 bg-transparent p-0"
       data-task-editor
       onSubmit={(event) => {
         event.stopPropagation()
-        setAttemptedSave(true)
-        if (!canSave || pending) return false
+        const next = rowFieldErrors(draft, activity, false, true)
+        if (
+          nonnegativeAmount(draft.allocation) &&
+          amountTotal > BigInt(draft.allocation)
+        )
+          next.amount = strings.fieldChildTotal
+        if (weightTotal > 10000) next.weight = strings.fieldChildWeightTotal
+        setErrors(next)
+        if (Object.keys(next).length || pending) return false
         return onSave(draft)
       }}
     >
+      {Object.keys(errors).length > 0 && (
+        <p role="alert">{strings.formCheck}</p>
+      )}
       <Breadcrumbs
         label={strings.breadcrumb}
         items={[
@@ -397,16 +433,22 @@ function TaskEditor({
               value={draft.name}
               onChange={(event) => update({ name: event.target.value })}
             />
-            <RequiredFieldError id="task-name-error" show={missingName} />
+            <FieldError id="task-name-error" show={missingName} />
           </label>
           <label>
             {strings.description}
             <textarea
+              aria-label={strings.description}
+              {...missingRequiredFieldProps(
+                errors.description,
+                'task-description-error',
+              )}
               rows={3}
               maxLength={4000}
               value={draft.description || ''}
               onChange={(event) => update({ description: event.target.value })}
             />
+            <FieldError id="task-description-error" show={errors.description} />
           </label>
           <div className="grid max-w-[360px] gap-2">
             <label>
@@ -441,10 +483,7 @@ function TaskEditor({
                   </option>
                 )}
               </Select>
-              <RequiredFieldError
-                id="task-category-error"
-                show={missingCategory}
-              />
+              <FieldError id="task-category-error" show={missingCategory} />
             </label>
             {onCreateType && categoryCreatorOpen && (
               <CategoryCreator
@@ -476,7 +515,7 @@ function TaskEditor({
                 optional
                 onChange={(planned_start) => update({ planned_start })}
               />
-              <RequiredFieldError id="task-start-error" show={missingStart} />
+              <FieldError id="task-start-error" show={missingStart} />
             </label>
             <label>
               {strings.plannedEnd} *
@@ -490,7 +529,7 @@ function TaskEditor({
                 optional
                 onChange={(planned_end) => update({ planned_end })}
               />
-              <RequiredFieldError id="task-end-error" show={missingEnd} />
+              <FieldError id="task-end-error" show={missingEnd} />
             </label>
           </div>
         </div>
@@ -509,7 +548,7 @@ function TaskEditor({
               value={draft.allocation}
               onChange={(allocation) => update({ allocation })}
             />
-            <RequiredFieldError id="task-amount-error" show={missingAmount} />
+            <FieldError id="task-amount-error" show={missingAmount} />
           </label>
           <label>
             {strings.taskWeightPercent} *
@@ -523,7 +562,7 @@ function TaskEditor({
               value={draft.weight || ''}
               onChange={(weight) => update({ weight })}
             />
-            <RequiredFieldError id="task-weight-error" show={missingWeight} />
+            <FieldError id="task-weight-error" show={missingWeight} />
           </label>
         </div>
       </Panel>
@@ -617,9 +656,10 @@ function TaskEditor({
         <SubtaskDrawer
           task={draft}
           index={drawerIndex}
-          submissionAttempted={submissionAttempted}
+          initialErrors={childErrors?.[draft.subtasks[drawerIndex]?._key]}
           onClose={() => setDrawerIndex(undefined)}
           onSave={(child) => {
+            onChildValidated(child._key)
             update({
               subtasks:
                 drawerIndex === null
@@ -666,7 +706,7 @@ export function ActivityForm({
       ? localDateInput()
       : ''
   const [name, setName] = useState(initial?.name || '')
-  const [draftBase] = useState(initial)
+  const [draftBase, setDraftBase] = useState(initial)
   const [description, setDescription] = useState(initial?.description || '')
   const [amount, setAmount] = useState(initial?.allocation ?? '')
   const [start, setStart] = useState(initial?.planned_start || suggestedStart)
@@ -689,9 +729,12 @@ export function ActivityForm({
   const taskSectionHeading = useRef(null)
   const [removal, setRemoval] = useState(null)
   const [file, setFile] = useState(null)
-  const [validationMode, setValidationMode] = useState(null)
-  const attemptedSubmission = validationMode === 'submission'
-  const attemptedDraft = validationMode === 'draft'
+  const [feedback, setFeedback] = useState({
+    problems: [],
+    fields: {},
+    tasks: {},
+    children: {},
+  })
   const requestKey = useRef(initial ? null : crypto.randomUUID())
   const total = sumAmounts(tasks)
   const taskWeightTotal = tasks.reduce(
@@ -712,15 +755,13 @@ export function ActivityForm({
     amount,
     tasks,
   })
-  const visibleProblems = attemptedSubmission
-    ? problems
-    : attemptedDraft
-      ? incompleteDraftProblems
-      : []
-  const missingName = (attemptedSubmission || attemptedDraft) && !name.trim()
-  const missingStart = attemptedSubmission && !start
-  const missingEnd = attemptedSubmission && !end
-  const missingAmount = attemptedSubmission && !nonnegativeAmount(amount)
+  const visibleProblems = feedback.problems
+  const {
+    name: missingName,
+    start: missingStart,
+    end: missingEnd,
+    amount: missingAmount,
+  } = feedback.fields
   const restoreActivityEditorFocus = () =>
     setTimeout(() => taskSectionHeading.current?.focus(), 0)
 
@@ -752,6 +793,10 @@ export function ActivityForm({
           restoreActivityEditorFocus()
         }}
         onSave={(task) => {
+          setFeedback((current) => ({
+            ...current,
+            tasks: { ...current.tasks, [task._key]: {} },
+          }))
           setTasks((current) =>
             taskEditor.index === null
               ? [...current, task]
@@ -763,27 +808,66 @@ export function ActivityForm({
           restoreActivityEditorFocus()
           toast.success(strings.taskKept)
         }}
-        submissionAttempted={attemptedSubmission}
+        initialErrors={feedback.tasks[taskEditor.task._key]}
+        childErrors={feedback.children}
+        onChildValidated={(key) =>
+          setFeedback((current) => ({
+            ...current,
+            children: { ...current.children, [key]: {} },
+          }))
+        }
       />
     )
 
   return (
     <Panel
       as={BusinessForm}
+      noValidate
       className="items-start gap-6 border-0 bg-transparent p-0 lg:grid-cols-[minmax(0,1fr)_280px]"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
         if (pending) return false
         const intent = event.nativeEvent.submitter?.value || 'draft'
         if (intent === 'submit' && optionsUnavailable) return false
-        if (intent === 'submit' && problems.length) {
-          setValidationMode('submission')
-          return false
+        const required = intent === 'submit'
+        const next = {
+          problems: required ? problems : incompleteDraftProblems,
+          fields: {},
+          tasks: {},
+          children: {},
         }
-        if (intent === 'draft' && incompleteDraftProblems.length) {
-          setValidationMode('draft')
+        if (!name.trim()) next.fields.name = strings.fieldActivityTitle
+        if (required && !start) next.fields.start = strings.fieldStart
+        if (required && !end) next.fields.end = strings.fieldEnd
+        if (start && end && end < start)
+          next.fields.end = strings.fieldDateOrder
+        if ((required || amount) && !nonnegativeAmount(amount))
+          next.fields.amount = strings.fieldAmount
+        tasks.forEach((task) => {
+          next.tasks[task._key] = rowFieldErrors(
+            task,
+            { start, end },
+            required,
+            required,
+          )
+          if (required && !task.type_id)
+            next.tasks[task._key].category = strings.fieldCategory
+          task.subtasks?.forEach((child) => {
+            next.children[child._key] = rowFieldErrors(
+              child,
+              {
+                start: task.planned_start,
+                end: task.planned_end,
+                isTask: true,
+              },
+              required,
+              required,
+            )
+          })
+        })
+        setFeedback(next)
+        if (next.problems.length || Object.keys(next.fields).length)
           return false
-        }
         const body = {
           name: name.trim(),
           description: description.trim(),
@@ -791,19 +875,91 @@ export function ActivityForm({
           planned_end: end || null,
           allocation: amount || null,
           tasks: persistedTasks(tasks),
-          ...(initial
+          ...(draftBase
             ? { expected_version: draftBase.version }
             : { request_key: requestKey.current }),
         }
-        return file ? onSubmit(body, intent, file) : onSubmit(body, intent)
+        try {
+          if (!initial && draftBase?.id)
+            return await onSubmit(body, intent, file, draftBase.id)
+          return await (file
+            ? onSubmit(body, intent, file)
+            : onSubmit(body, intent))
+        } catch (error) {
+          if (error.savedActivity) {
+            setDraftBase(error.savedActivity)
+            setTasks((current) =>
+              current.map((task, index) => {
+                const savedTask = error.savedActivity.tasks?.[index]
+                if (!savedTask) return task
+                return {
+                  ...task,
+                  id: savedTask.id || task.id,
+                  subtasks: (task.subtasks || []).map((child, childIndex) => ({
+                    ...child,
+                    id: savedTask.subtasks?.[childIndex]?.id || child.id,
+                  })),
+                }
+              }),
+            )
+          }
+          if (error.fileSaved) setFile(null)
+          if (error.name === 'AbortError' || error.status === 401) return false
+          const rejected = {
+            problems: [],
+            fields: {},
+            tasks: {},
+            children: {},
+            business: !error.fields?.length,
+          }
+          const names = {
+            name: 'name',
+            allocation: 'amount',
+            planned_start: 'start',
+            planned_end: 'end',
+            type_id: 'category',
+            weight: 'weight',
+            description: 'description',
+          }
+          for (const issue of error.fields || []) {
+            const path = issue.path || []
+            if (path.length === 1 && names[path[0]])
+              rejected.fields[names[path[0]]] = issue.message
+            else if (path[0] === 'tasks' && tasks[path[1]]) {
+              const task = tasks[path[1]]
+              const child = path[2] === 'subtasks' && task.subtasks?.[path[3]]
+              const target = child ? rejected.children : rejected.tasks
+              const key = child ? child._key : task._key
+              target[key] = {
+                ...target[key],
+                [names[path.at(-1)] || path.at(-1)]: issue.message,
+              }
+              rejected.problems.push(
+                `${task.name}${child ? `, ${child.name}` : ''} : ${issue.message}`,
+              )
+            } else rejected.problems.push(issue.message)
+          }
+          if (!error.fields?.length)
+            rejected.problems.push(
+              ['network', 'malformed'].includes(error.kind) ||
+                error.status >= 500
+                ? strings.saveUnconfirmed
+                : error.message || strings.saveRefused,
+            )
+          setFeedback(rejected)
+          return false
+        }
       }}
     >
-      {visibleProblems.length > 0 && (
+      {(visibleProblems.length > 0 ||
+        Object.keys(feedback.fields).length > 0) && (
         <section
           role="alert"
           className="rounded-panel border border-warning bg-warning-soft p-5 text-warning lg:col-span-2"
         >
-          <h2 className="font-semibold">{strings.submissionCorrections}</h2>
+          {!feedback.business && (
+            <h2 className="font-semibold">{strings.formCheck}</h2>
+          )}
           <ul className="mt-3 list-disc space-y-2 pl-5">
             {visibleProblems.map((problem) => (
               <li key={problem}>{problem}</li>
@@ -830,15 +986,23 @@ export function ActivityForm({
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-              <RequiredFieldError id="activity-name-error" show={missingName} />
+              <FieldError id="activity-name-error" show={missingName} />
             </label>
             <label>
               {strings.description}
               <textarea
                 aria-label={strings.description}
+                {...missingRequiredFieldProps(
+                  feedback.fields.description,
+                  'activity-description-error',
+                )}
                 maxLength={4000}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
+              />
+              <FieldError
+                id="activity-description-error"
+                show={feedback.fields.description}
               />
             </label>
           </div>
@@ -863,10 +1027,7 @@ export function ActivityForm({
                 optional
                 onChange={setStart}
               />
-              <RequiredFieldError
-                id="activity-start-error"
-                show={missingStart}
-              />
+              <FieldError id="activity-start-error" show={missingStart} />
             </label>
             <label>
               {strings.endDate} *
@@ -879,7 +1040,7 @@ export function ActivityForm({
                 optional
                 onChange={setEnd}
               />
-              <RequiredFieldError id="activity-end-error" show={missingEnd} />
+              <FieldError id="activity-end-error" show={missingEnd} />
             </label>
           </div>
         </Panel>
@@ -911,10 +1072,7 @@ export function ActivityForm({
                 value={amount}
                 onChange={setAmount}
               />
-              <RequiredFieldError
-                id="activity-amount-error"
-                show={missingAmount}
-              />
+              <FieldError id="activity-amount-error" show={missingAmount} />
             </label>
             {tasks.length ? (
               <CompactAllocationTable

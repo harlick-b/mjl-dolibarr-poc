@@ -45,6 +45,11 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Design and interaction
 
+- When adopting submit-only errors, check shared input/change handlers as well as
+  React state: imperative native-validation cleanup can silently remove
+  `aria-invalid` while the visible message remains. Test both after editing and
+  after resubmission. Keep native validation ownership separate from custom errors.
+
 - Verify the browser tab title in a real browser. With React 19, concatenate
   dynamic title text and its suffix into one string; JSX fragments can leave an
   empty title even when the page renders correctly.
