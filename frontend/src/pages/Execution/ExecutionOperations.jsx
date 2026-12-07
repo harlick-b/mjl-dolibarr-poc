@@ -275,7 +275,7 @@ export function TaskEditor({
   clearError,
 }) {
   const draftBasis = useRef(null)
-  const [submissionError, setSubmissionError] = useState('')
+  const [feedback, setFeedback] = useState({ form: '', fields: {} })
   const [amount, setAmount] = useState(target.actual_spent ?? '')
   const [overrunConfirmed, setOverrunConfirmed] = useState(false)
   const [progress, setProgress] = useState(() =>
@@ -360,9 +360,8 @@ export function TaskEditor({
       {canRecord(target) && (
         <BusinessForm
           className="grid grid-cols-2 gap-x-4 gap-y-5 max-[520px]:grid-cols-1 [&_>_label]:w-full"
+          noValidate
           onChangeCapture={() => {
-            setSubmissionError('')
-            clearError?.()
             draftBasis.current ??= {
               version: activity.version,
               revision: activity.approved_revision_id,
@@ -370,19 +369,33 @@ export function TaskEditor({
           }}
           onSubmit={async (event) => {
             event.preventDefault()
+            clearError?.()
             const data = new FormData(event.currentTarget)
             const executionCompleted = completesExecution
+            const fields = {}
             if (!amount && !executionCompleted && !progress) {
-              setSubmissionError(strings.progressRequired)
-              return false
+              fields.progress = strings.progressRequired
+              fields.actual_spent = strings.progressRequired
             }
             if (
               numericProgress &&
               !/^(?:100|[1-9]?\d)$/.test(String(progress))
             ) {
-              setSubmissionError(strings.wholeProgressRequired)
+              fields.progress = strings.wholeProgressRequired
+            }
+            const numericAmount = String(amount).trim()
+            if (numericAmount && !/^\d+$/.test(numericAmount))
+              fields.actual_spent = strings.amountInvalid
+            const reason = String(data.get('correction_reason') || '')
+            if (correction && !reason.trim())
+              fields.correction_reason = strings.correctionReasonRequired
+            if (completed && !executionCompleted)
+              fields.execution_completed = strings.completedConfirmation
+            if (Object.keys(fields).length) {
+              setFeedback({ form: strings.executionValidationSummary, fields })
               return false
             }
+            setFeedback({ form: '', fields: {} })
             const body = {
               action: 'record',
               expected_version: draftBasis.current?.version ?? activity.version,
@@ -393,7 +406,6 @@ export function TaskEditor({
               execution_observation: observation.trim(),
               ...(numericProgress ? { progress } : {}),
             }
-            const reason = String(data.get('correction_reason') || '')
             if (reason) body.correction_reason = reason
             const result = await mutate(
               task.id,
@@ -416,6 +428,11 @@ export function TaskEditor({
                 suffix="%"
                 aria-label={strings.physicalProgress}
               />
+              {feedback.fields.progress && (
+                <span className="text-sm text-destructive">
+                  {feedback.fields.progress}
+                </span>
+              )}
             </label>
           )}
           {!numericProgress && (
@@ -429,6 +446,11 @@ export function TaskEditor({
               {isSubtask
                 ? strings.subtaskCompleted
                 : strings.physicallyCompleted}
+              {feedback.fields.execution_completed && (
+                <span className="col-span-full text-sm text-destructive">
+                  {feedback.fields.execution_completed}
+                </span>
+              )}
             </label>
           )}
           <label>
@@ -443,6 +465,11 @@ export function TaskEditor({
               suffix="F CFA"
               aria-label={strings.recordedExpense}
             />
+            {feedback.fields.actual_spent && (
+              <span className="text-sm text-destructive">
+                {feedback.fields.actual_spent}
+              </span>
+            )}
           </label>
           {overrun && (
             <div
@@ -487,11 +514,16 @@ export function TaskEditor({
             <label className="col-span-full">
               Motif de la correction *
               <textarea name="correction_reason" required maxLength="4000" />
+              {feedback.fields.correction_reason && (
+                <span className="text-sm text-destructive">
+                  {feedback.fields.correction_reason}
+                </span>
+              )}
             </label>
           )}
-          {(submissionError || error) && (
+          {(feedback.form || error) && (
             <p role="alert" className="col-span-full text-sm text-destructive">
-              {submissionError || error}
+              {feedback.form || error}
             </p>
           )}
           <div data-ui="modal-actions" className="col-span-full">

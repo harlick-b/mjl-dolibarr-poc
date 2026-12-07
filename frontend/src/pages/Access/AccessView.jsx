@@ -30,6 +30,7 @@ import { Pagination as SharedPagination } from '@/components/shared/Pagination'
 import { requiredFieldFeedbackHandlers } from '@/components/ui/required-field-feedback'
 import { useScopedPagination } from '@/hooks/useScopedPagination'
 import { appTitle } from '@/data/Branding'
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 
 const states = {
   pending: 'En attente',
@@ -722,6 +723,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
   const [partnerCursor, setPartnerCursor] = useState('')
   const [inviteRole, setInviteRole] = useState('AGENT_SAISIE')
   const [roleDraft, setRoleDraft] = useState(dialog.item?.role || '')
+  const [fieldErrors, setFieldErrors] = useState({})
   useEffect(() => {
     if (dialog.kind === 'role' && draftVersion.current === null)
       setRoleDraft(dialog.item.role)
@@ -765,26 +767,50 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
     >
       <form
         {...requiredFieldFeedbackHandlers}
+        noValidate
         onChangeCapture={() => {
           if (dialog.kind === 'role')
             draftVersion.current ??= dialog.item.version
         }}
         onSubmit={(event) => {
-          if (optionsBlocked) event.preventDefault()
-          else
-            submit(
-              event,
-              draftVersion.current === null
-                ? dialog
-                : {
-                    ...dialog,
-                    item: { ...dialog.item, version: draftVersion.current },
-                  },
-              close,
-            )
+          event.preventDefault()
+          const data = new FormData(event.currentTarget)
+          const nextErrors = {}
+          if (invite) {
+            const firstName = String(data.get('first_name') || '').trim()
+            const lastName = String(data.get('last_name') || '').trim()
+            if (!firstName) nextErrors.first_name = 'Renseignez les prénoms.'
+            else if (firstName.length > 100)
+              nextErrors.first_name =
+                'Les prénoms ne doivent pas dépasser 100 caractères.'
+            if (!lastName) nextErrors.last_name = 'Renseignez le nom.'
+            else if (lastName.length > 100)
+              nextErrors.last_name =
+                'Le nom ne doit pas dépasser 100 caractères.'
+            if (firstName.length + lastName.length + 1 > 200)
+              nextErrors.last_name =
+                'Le nom complet ne doit pas dépasser 200 caractères.'
+            if (!/^\S+@\S+\.\S+$/.test(String(data.get('email') || '').trim()))
+              nextErrors.email = 'Saisissez une adresse e-mail valide.'
+            if (inviteRole === 'PARTENAIRE' && !data.get('partner_id'))
+              nextErrors.partner_id = 'Sélectionnez un partenaire.'
+          }
+          setFieldErrors(nextErrors)
+          if (Object.keys(nextErrors).length || optionsBlocked) return false
+          return submit(
+            event,
+            draftVersion.current === null
+              ? dialog
+              : {
+                  ...dialog,
+                  item: { ...dialog.item, version: draftVersion.current },
+                },
+            close,
+          )
         }}
         aria-busy={pending}
       >
+        <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
         {notice && (
           <p
             role="alert"
@@ -807,11 +833,25 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                         .setCustomValidity('')
                     }
                     type="text"
+                    aria-invalid={Boolean(fieldErrors.first_name)}
+                    aria-describedby={
+                      fieldErrors.first_name
+                        ? 'invite-first-name-error'
+                        : undefined
+                    }
                     maxLength={100}
                     required
                     autoComplete="given-name"
                   />
                 </label>
+                {fieldErrors.first_name && (
+                  <span
+                    id="invite-first-name-error"
+                    className="text-sm text-destructive"
+                  >
+                    {fieldErrors.first_name}
+                  </span>
+                )}
                 <label>
                   {strings.lastName} *
                   <input
@@ -820,22 +860,48 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                       event.currentTarget.setCustomValidity('')
                     }
                     type="text"
+                    aria-invalid={Boolean(fieldErrors.last_name)}
+                    aria-describedby={
+                      fieldErrors.last_name
+                        ? 'invite-last-name-error'
+                        : undefined
+                    }
                     maxLength={100}
                     required
                     autoComplete="family-name"
                   />
                 </label>
+                {fieldErrors.last_name && (
+                  <span
+                    id="invite-last-name-error"
+                    className="text-sm text-destructive"
+                  >
+                    {fieldErrors.last_name}
+                  </span>
+                )}
               </div>
               <label>
                 Adresse e-mail *
                 <input
                   name="email"
                   type="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={
+                    fieldErrors.email ? 'invite-email-error' : undefined
+                  }
                   maxLength={254}
                   required
                   autoComplete="off"
                 />
               </label>
+              {fieldErrors.email && (
+                <span
+                  id="invite-email-error"
+                  className="text-sm text-destructive"
+                >
+                  {fieldErrors.email}
+                </span>
+              )}
               <label>
                 Rôle
                 <Select
@@ -859,6 +925,12 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                     <Select
                       name="partner_id"
                       required
+                      aria-invalid={Boolean(fieldErrors.partner_id)}
+                      aria-describedby={
+                        fieldErrors.partner_id
+                          ? 'invite-partner-error'
+                          : undefined
+                      }
                       disabled={partners.isPending}
                     >
                       <option value="">{strings.selectPartner}</option>
@@ -871,6 +943,14 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                         ))}
                     </Select>
                   </label>
+                  {fieldErrors.partner_id && (
+                    <span
+                      id="invite-partner-error"
+                      className="text-sm text-destructive"
+                    >
+                      {fieldErrors.partner_id}
+                    </span>
+                  )}
                   {partners.isError && (
                     <RetryableError onRetry={() => void partners.refetch()}>
                       Liste des Partenaires indisponible.

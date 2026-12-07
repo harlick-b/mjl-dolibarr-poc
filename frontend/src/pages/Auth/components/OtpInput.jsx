@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { strings } from '@/locales/fr/OtpInput'
 
-export function OtpInput({ value, onChange, onComplete, disabled }) {
+export function OtpInput({ value, onChange, onComplete, disabled, error }) {
   const inputs = useRef([])
   useEffect(() => {
     if (!disabled && !value) inputs.current[0]?.focus()
@@ -25,6 +25,8 @@ export function OtpInput({ value, onChange, onComplete, disabled }) {
   }
   return (
     <fieldset
+      aria-invalid={Boolean(error)}
+      aria-describedby={error ? 'auth-error-otp' : undefined}
       className="[&_legend]:grid [&_legend]:gap-2 [&_legend]:text-[0.8125rem] [&_legend]:leading-5 [&_legend]:font-medium [&_legend]:mb-2 min-w-0"
       disabled={disabled}
     >

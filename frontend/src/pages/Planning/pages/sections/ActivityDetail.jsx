@@ -753,6 +753,7 @@ export function ActivityDetail({
               path: `/activities/${item.id}/assignments/`,
               resource: ApiUrls.activityAssignments(item.id),
               method: 'PUT',
+              formError: true,
               body: { expected_version: version, agent_ids: ids },
             },
             {

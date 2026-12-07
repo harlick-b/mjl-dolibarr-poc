@@ -1,13 +1,14 @@
 # Form error experience: audit and implementation plan
 
-Status: slice 1 and the activity programming work in slice 2 were reviewed;
-the workflow-dialog part of slice 3 and selected financial forms in slice 4
-were reviewed, with their remaining forms still outstanding. Slices 5-11 remain
-planned. All changes are on the single rollout branch
-`feat/form-error-slice-1`; the next slice has not started. Inspected main at
-`a5ae953b` on 7 December 2026, with the new
-`skills/form-error-experience/` files present but uncommitted. Findings below are
-source-level evidence, not browser observations or user acceptance.
+Status: slices 1-11 are implemented on the single rollout branch
+`feat/form-error-slice-1`. Focused reviews and checks are recorded below. The
+closeout review corrected submit-time validation gaps, date-filter application,
+and duplicate field-error announcements. The final independent review found no
+remaining issue in scope. Several broader UI suites still fail on selectors or
+fixtures that do not match the rendered UI/current request paths; because these
+failures have not been proven against the branch base, merge readiness remains
+unconfirmed. This plan records implementation evidence, not user acceptance or
+production readiness.
 
 All slices in this rollout stay on `feat/form-error-slice-1`; the slice numbers
 mark review points, not new branches. Pause after each slice to report its review
@@ -39,13 +40,13 @@ filter changes. The disabled Admin role-edit form stays disabled.
 
 ## Shared findings
 
-| ID | Priority | Evidence and current effect | Smallest correction |
-| --- | --- | --- | --- |
-| F1 | P1 | `backend/AppMain/asgi.py:207-209` discards `RequestValidationError` details. `backend/app/serializers/authentication.py:24-26` exposes only code/message. A rejected date, amount or nested value has no usable field identity in the public response. | Normalize safe validation issues into optional structured field errors and document that shape in the existing response schema. Keep authentication validation generic. |
-| F2 | P1 | `frontend/src/helpers/RestClient/index.js:208-212` constructs the error from status text and ignores `payload.message`. The client stores `fields`, but source search found no form consuming it. Useful server explanations cannot reach ordinary handlers. | Preserve the validated public message and field issues in `ApiError`; render them in adopted forms. Keep the authentication exception explicit rather than treating every `/auth/` endpoint as a login form (profile is a business form). |
-| F3 | P1 | `BusinessForm.jsx:28-35` and `required-field-feedback.js:58-71` clear errors on change. `BusinessForm.jsx:63-67` has only a screen-reader summary. Native invalid events can bypass the submit handler entirely. | Centralize submission-attempt feedback in the existing form seam; show a visible summary and replace errors on submission, with field associations. Preserve keyboard submission and aggregate safe field checks. |
-| F4 | P2 | `frontend/src/App/router.jsx:259-266` emits a global error toast unless `meta.localError` is set. An `onError` callback alone does not suppress it. | Every adopted form must actually render errors locally and declare that ownership. Do not globally remove fallback feedback for untouched actions. |
-| F5 | P1 | Domain guards also collapse distinct failures into `input_invalid`, or supply codes without explanations; examples include `backend/app/planning/core/service.py:1253-1266`. Fixing Pydantic responses alone will not explain these refusals. | Improve the safe message and field attribution in each adopted use case. Preserve status codes, authorization ordering and existing business decisions. |
+| ID  | Priority | Evidence and current effect                                                                                                                                                                                                                                  | Smallest correction                                                                                                                                                                                                                       |
+| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F1  | P1       | `backend/AppMain/asgi.py:207-209` discards `RequestValidationError` details. `backend/app/serializers/authentication.py:24-26` exposes only code/message. A rejected date, amount or nested value has no usable field identity in the public response.       | Normalize safe validation issues into optional structured field errors and document that shape in the existing response schema. Keep authentication validation generic.                                                                   |
+| F2  | P1       | `frontend/src/helpers/RestClient/index.js:208-212` constructs the error from status text and ignores `payload.message`. The client stores `fields`, but source search found no form consuming it. Useful server explanations cannot reach ordinary handlers. | Preserve the validated public message and field issues in `ApiError`; render them in adopted forms. Keep the authentication exception explicit rather than treating every `/auth/` endpoint as a login form (profile is a business form). |
+| F3  | P1       | `BusinessForm.jsx:28-35` and `required-field-feedback.js:58-71` clear errors on change. `BusinessForm.jsx:63-67` has only a screen-reader summary. Native invalid events can bypass the submit handler entirely.                                             | Centralize submission-attempt feedback in the existing form seam; show a visible summary and replace errors on submission, with field associations. Preserve keyboard submission and aggregate safe field checks.                         |
+| F4  | P2       | `frontend/src/App/router.jsx:259-266` emits a global error toast unless `meta.localError` is set. An `onError` callback alone does not suppress it.                                                                                                          | Every adopted form must actually render errors locally and declare that ownership. Do not globally remove fallback feedback for untouched actions.                                                                                        |
+| F5  | P1       | Domain guards also collapse distinct failures into `input_invalid`, or supply codes without explanations; examples include `backend/app/planning/core/service.py:1253-1266`. Fixing Pydantic responses alone will not explain these refusals.                | Improve the safe message and field attribution in each adopted use case. Preserve status codes, authorization ordering and existing business decisions.                                                                                   |
 
 Source paths without a repository prefix in this table are
 `frontend/src/components/shared/BusinessForm.jsx` and
@@ -53,19 +54,19 @@ Source paths without a repository prefix in this table are
 
 ## Workflow inventory and findings
 
-| Workflow | Inspected sources | Findings / behavior to retain | Slice |
-| --- | --- | --- | --- |
-| PTA create/edit | `Planning/components/PTAModal.jsx`; `hooks/usePTAs.js` | Existing local mutation handling and uncertain-save reconciliation are useful. Required-field feedback inherits F3; shared API transport loses details. Use this bounded form as the first complete correction flow. | 1 |
-| Activity programming, tasks and subtasks | `Planning/components/ActivityForm.jsx:701-723`; `Planning/lib/activity-submission-validation.js` | Existing draft/submission checks are useful, but displayed problems are derived from live values after an attempt. Errors therefore change while editing. Nested editors need stable row attribution and all detected field problems; preserve distinct draft and submit requirements. | 2 |
-| Brief, assignment and planning workflow requests/decisions | `Planning/components/ActivityBriefModal.jsx`; `Planning/components/ActivityWorkflowDialog.jsx`; `Planning/pages/sections/AssignmentModal.jsx`; `Planning/pages/PlanningView.jsx:195-202,516-519` | The page owns some mutation errors while a dialog stays open, leaving feedback outside the active form. Brief has some specific local handling; preserve it. Transfer dates, withdrawal reasons and reviewer return reasons need contextual messages at the dialog. | 3 |
-| Financial requests and review | `Execution/FinancialRequestDetails.jsx:126-164`; `Execution/sections/financial-requests.jsx:86-90` | Request amount errors already have useful inline copy and accessible associations. They clear on edit; decision reasons also clear on change. Missing top summaries and transport/domain detail loss remain. | 4 |
-| Financial settlement and reversement | `Execution/sections/settlement.jsx:239-274`; `Execution/sections/ReversementSection.jsx` | Virement confirmation permits a blank date to reach API validation with no local explanation. Declarations, corrections and reversement forms inherit shared required-feedback defects. Preserve immutable records and uncertain-result checks. | 5 |
-| Realization, expense correction and closure | `Execution/ExecutionOperations.jsx:417-420`; `Execution/sections/ClosureSection.jsx` | Realization clears local/API errors on change. Closure inherits shared validation gaps. Keep exact XOF and physical-execution rules; no changes to when work or finance may proceed. | 6 |
-| Activity documents and initial attachment upload | `Planning/pages/sections/ActivityDocuments.jsx:302-357,463`; `Planning/pages/PlanningView.jsx:668`; `Planning/pages/sections/ActivityDetail.jsx:252` | Upload has incomplete local deterministic-error handling; global toast can be the only feedback. Document withdrawal can combine local feedback with the global toast. Draft-save/upload partial outcomes use an error toast after saving. Keep the saved draft and explain/retry only the failed upload inline. | 7 |
-| Project/reference management | `Planning/pages/sections/Projects.jsx:292-309`; `Planning/components/CategoryCreator.jsx`; `Partners/index.jsx` | Project edit catches rejection without returning failure to BusinessForm; dirty state can be cleared although saving failed. Partners retain some form-level errors until after another failed request rather than clearing at submission. Partner create/edit also catch failures without reporting failure to BusinessForm. Logo-only retry after partner creation already avoids duplicate creation and must remain. Existing local inline areas are reusable. | 8 |
-| Admin accounts and profile | `Access/AccessView.jsx:239-278,803-820`; `Profile/ProfileView.jsx:122,196,223-230` | Local mappings replace useful messages. Invite custom validation can exit before prior errors clear, then clears custom errors on input. Profile disables submit for blank names, preventing the agreed submit-time explanation. Resend/revoke/deactivate use inline success notices rather than the agreed toast. Preserve deactivation/invitation guards; exclude disabled role editing. | 9 |
-| History date filters and read actions | `AuditHistory/HistoryFilterBar.jsx:27-37,242`; routed report/export controls | Date-filter errors clear on editing and appear only at form level. Apply should replace errors, with date-local feedback. Read-only pages were inventoried, not exhaustively exercised. | 11 |
-| Authentication | `Auth/AuthView.jsx`; `Auth/components/AuthCard.jsx` | Generic responses and inline feedback are appropriate. Shared required feedback clears on change; password validation/mismatch is live and can disable submit. Align error timing without revealing account existence, changing password policy, or altering session recovery. OTP currently submits automatically on completion; settle the trigger choice before changing that interaction. | 10 |
+| Workflow                                                   | Inspected sources                                                                                                                                                                                | Findings / behavior to retain                                                                                                                                                                                                                                                                                                                                                                                                                                     | Slice |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| PTA create/edit                                            | `Planning/components/PTAModal.jsx`; `hooks/usePTAs.js`                                                                                                                                           | Existing local mutation handling and uncertain-save reconciliation are useful. Required-field feedback inherits F3; shared API transport loses details. Use this bounded form as the first complete correction flow.                                                                                                                                                                                                                                              | 1     |
+| Activity programming, tasks and subtasks                   | `Planning/components/ActivityForm.jsx:701-723`; `Planning/lib/activity-submission-validation.js`                                                                                                 | Existing draft/submission checks are useful, but displayed problems are derived from live values after an attempt. Errors therefore change while editing. Nested editors need stable row attribution and all detected field problems; preserve distinct draft and submit requirements.                                                                                                                                                                            | 2     |
+| Brief, assignment and planning workflow requests/decisions | `Planning/components/ActivityBriefModal.jsx`; `Planning/components/ActivityWorkflowDialog.jsx`; `Planning/pages/sections/AssignmentModal.jsx`; `Planning/pages/PlanningView.jsx:195-202,516-519` | The page owns some mutation errors while a dialog stays open, leaving feedback outside the active form. Brief has some specific local handling; preserve it. Transfer dates, withdrawal reasons and reviewer return reasons need contextual messages at the dialog.                                                                                                                                                                                               | 3     |
+| Financial requests and review                              | `Execution/FinancialRequestDetails.jsx:126-164`; `Execution/sections/financial-requests.jsx:86-90`                                                                                               | Request amount errors already have useful inline copy and accessible associations. They clear on edit; decision reasons also clear on change. Missing top summaries and transport/domain detail loss remain.                                                                                                                                                                                                                                                      | 4     |
+| Financial settlement and reversement                       | `Execution/sections/settlement.jsx:239-274`; `Execution/sections/ReversementSection.jsx`                                                                                                         | Virement confirmation permits a blank date to reach API validation with no local explanation. Declarations, corrections and reversement forms inherit shared required-feedback defects. Preserve immutable records and uncertain-result checks.                                                                                                                                                                                                                   | 5     |
+| Realization, expense correction and closure                | `Execution/ExecutionOperations.jsx:417-420`; `Execution/sections/ClosureSection.jsx`                                                                                                             | Realization clears local/API errors on change. Closure inherits shared validation gaps. Keep exact XOF and physical-execution rules; no changes to when work or finance may proceed.                                                                                                                                                                                                                                                                              | 6     |
+| Activity documents and initial attachment upload           | `Planning/pages/sections/ActivityDocuments.jsx:302-357,463`; `Planning/pages/PlanningView.jsx:668`; `Planning/pages/sections/ActivityDetail.jsx:252`                                             | Upload has incomplete local deterministic-error handling; global toast can be the only feedback. Document withdrawal can combine local feedback with the global toast. Draft-save/upload partial outcomes use an error toast after saving. Keep the saved draft and explain/retry only the failed upload inline.                                                                                                                                                  | 7     |
+| Project/reference management                               | `Planning/pages/sections/Projects.jsx:292-309`; `Planning/components/CategoryCreator.jsx`; `Partners/index.jsx`                                                                                  | Project edit catches rejection without returning failure to BusinessForm; dirty state can be cleared although saving failed. Partners retain some form-level errors until after another failed request rather than clearing at submission. Partner create/edit also catch failures without reporting failure to BusinessForm. Logo-only retry after partner creation already avoids duplicate creation and must remain. Existing local inline areas are reusable. | 8     |
+| Admin accounts and profile                                 | `Access/AccessView.jsx:239-278,803-820`; `Profile/ProfileView.jsx:122,196,223-230`                                                                                                               | Local mappings replace useful messages. Invite custom validation can exit before prior errors clear, then clears custom errors on input. Profile disables submit for blank names, preventing the agreed submit-time explanation. Resend/revoke/deactivate use inline success notices rather than the agreed toast. Preserve deactivation/invitation guards; exclude disabled role editing.                                                                        | 9     |
+| History date filters and read actions                      | `AuditHistory/HistoryFilterBar.jsx:27-37,242`; routed report/export controls                                                                                                                     | Date-filter errors clear on editing and appear only at form level. Apply should replace errors, with date-local feedback. Read-only pages were inventoried, not exhaustively exercised.                                                                                                                                                                                                                                                                           | 11    |
+| Authentication                                             | `Auth/AuthView.jsx`; `Auth/components/AuthCard.jsx`                                                                                                                                              | Generic responses and inline feedback are appropriate. Shared required feedback clears on change; password validation/mismatch is live and can disable submit. Align error timing without revealing account existence, changing password policy, or altering session recovery. OTP currently submits automatically on completion; settle the trigger choice before changing that interaction.                                                                     | 10    |
 
 Paths in the workflow table are relative to `frontend/src/`. Source locations are
 navigation aids for this inspected revision, not stable API identifiers.
@@ -183,7 +184,11 @@ after submission; loading and error options remain distinct. Focused dialog and
 workflow checks passed (8 dialog tests and the transfer/withdrawal workflow
 checks when run individually). A combined workflow run still has four unrelated
 fixture failures in existing project, authentication and partner tests. Brief
-creation and assignment dialogs remain to be addressed within this slice.
+creation and assignment dialogs now validate on submit, keep API and local
+errors in the active dialog, block invalid mutations, and preserve the
+uncertain-save recovery flow. The focused brief, assignment and project checks
+pass (7 tests); lint, formatting and diff checks pass, with one pre-existing
+hooks warning in AccessProvider.
 
 ### 4. Financial request creation, correction and review
 
@@ -208,8 +213,16 @@ edits, map structured API amount/reason issues locally, and suppress the parent
 generic message when the form owns the error. Focused finance checks passed (4
 tests); the broader finance file reports 33 passing and one fixture mismatch
 that searches for an obsolete action label before the touched form opens.
-Funding, zero-spending and attachment-related forms remain to be addressed
-within this slice.
+Funding review and zero-spending declaration/review forms now validate reasons
+on submit, keep invalid values in place, show field and form explanations in
+the active section, and preserve API business messages without sending an
+invalid request. Financial request attachments use an atomic API operation, so
+the existing creation form keeps the draft and displays the returned upload
+failure in the same form; no separate post-save attachment state is exposed by
+the API. The focused zero-spending submission check passes. Existing
+finance-suite fixture mismatches remain outside this change: one still targets
+an obsolete cancellation label and two projected-action fixtures do not reach
+their expected action state.
 
 ### 5. Settlement and reversement forms
 
@@ -225,6 +238,14 @@ financial history and distinguish optional documents from mandatory values.
 several errors together; clear only on submit; API conflict; uncertain settlement
 reconciliation; rejection leaves inputs intact and approval rules unchanged.
 **Dependencies:** 1 and reusable finance feedback from 4.
+
+**Progress:** External transfer confirmation and reversement declaration forms
+now validate dates, correction reasons and confirmations on submit. API and
+evidence-upload failures remain in the active dialog, and invalid submissions
+do not reach the API. Focused settlement and reversement checks pass (4 tests);
+lint, formatting and diff checks pass, with one pre-existing hooks warning in
+AccessProvider. Review and correction variants share the same retained form
+state.
 
 ### 6. Realization, expense corrections and closure
 
@@ -393,3 +414,120 @@ remain in the form; nested field messages include their task/subtask context.
 The work also adds specific planning-date and allocation explanations at existing
 backend guards and human-readable wording criteria to the reusable skill.
 Focused verification and independent review results are recorded in slice 2 above.
+
+## Slice 6 progress
+
+Realization editing and activity closure now use submit-only validation. The
+realization editor collects its local problems before sending a request, keeps
+the draft values unchanged, and places field-specific explanations below the
+affected controls while retaining the API error in the form. Closure no longer
+uses browser-native blocking: the confirmation requirement is checked on
+submission and service failures remain visible in the closure form. Existing
+overspending warnings and confirmation rules remain business gates.
+
+Focused verification: realization and closure tests, 19 passed. ESLint and
+diff checks passed; formatting was applied to the touched closure component.
+The existing full execution-finance suite still has the previously recorded
+fixture mismatches and was not treated as evidence for this slice.
+
+## Slice 7 progress
+
+Activity document upload now validates file presence, supported media type and
+the 20 MiB limit on submission before calling the API. Upload refusals remain
+visible in the upload dialog, while uncertain network/server outcomes retain
+the existing reconciliation flow. Document withdrawal now validates its reason
+on submission and displays the correction message below that field; API
+refusals remain visible in the active dialog. Existing preview/download access
+redaction and retry behavior are unchanged.
+
+Focused verification: document and attachment tests, 2 passed (46 skipped by
+the name filter). ESLint, Prettier and diff checks passed.
+
+## Slice 8 progress
+
+Category creation, project creation/edit/closure and partner creation/edit now
+validate required names and retry-only logo selection on submit, with the
+specific message shown below the relevant field. Rejected reference-data saves
+keep the modal and its draft values; server failures use the service-level
+message for 5xx responses while preserving safe API messages for other errors.
+The existing partner-created/logo-retry flow remains intact.
+
+Focused verification: partner tests, 4 passed; project edit and closure retry
+tests, 2 passed. ESLint, Prettier and diff checks pass. One unrelated project
+screen test still exposes an existing fixture mismatch around the reviewer
+choices shape and remains outside this slice’s changes.
+
+## Slice 9 progress
+
+Invitation, partner selection and profile forms now validate editable values on
+submission instead of relying on browser blocking or disabling the save action.
+Missing names, invalid email addresses and missing partner selections are shown
+below their fields; API and account-state errors remain visible in the active
+dialog or profile form. Existing role-edit restrictions, deactivation wording,
+conflict reload and security-related state handling are unchanged.
+
+Focused verification: access tests, 20 passed and 1 skipped. ESLint, Prettier
+and diff checks pass. No dedicated profile test file exists in the repository;
+the profile change was checked by source review and linting.
+
+## Slice 10 progress
+
+Les écrans d’authentification (connexion, récupération et réinitialisation du
+mot de passe, activation d’invitation et vérification OTP) valident désormais
+les saisies au moment de l’envoi. Les erreurs locales apparaissent sous les
+champs concernés, restent visibles pendant la correction et sont recalculées au
+prochain envoi. Une saisie invalide ne lance aucune requête. Le bouton OTP
+conserve l’envoi automatique à la saisie du sixième chiffre, considéré comme un
+envoi de formulaire. Les erreurs renvoyées par les appels d’authentification
+restent génériques afin de ne pas révéler d’information sur un compte ou un
+secret.
+
+Vérification ciblée : tests Auth, 16 réussis. ESLint, Prettier et la vérification
+du diff passent. Aucun changement de comportement de session, de nettoyage des
+secrets ou de redirection n’a été introduit.
+
+## Slice 11 progress
+
+Les filtres de période de l’historique et de l’explorateur d’activités refusent
+les périodes inversées avant de modifier la recherche. Dans l’explorateur,
+l’utilisateur choisit les dates puis clique sur « Appliquer »; la recherche ne
+change pas pendant la sélection. Le message reste visible jusqu’à une nouvelle
+tentative ou une réinitialisation. Les recherches simples gardent leur délai
+d’application et ne déclenchent pas de toast pour une opération de lecture.
+
+Vérification ciblée précédente : ESLint, Prettier et `git diff --check` passent.
+Un test dédié couvre désormais la sélection, le refus d’une période inversée et
+la réapplication d’une période corrigée. Les vérifications finales sont en cours.
+
+## Closeout review progress
+
+La revue de l’inventaire a trouvé trois formulaires de reversement qui
+utilisaient encore la validation native du navigateur. Ils utilisent désormais
+la validation au submit; l’annulation d’une demande affiche son motif manquant
+sous le formulaire et ne lance aucune requête tant que le motif n’est pas
+renseigné. Les autres formulaires routés contrôlés utilisent déjà `noValidate`
+ou un composant `BusinessForm` avec une validation locale équivalente.
+
+Vérification ciblée après correction : tests reversement, 3 réussis; ESLint
+passe avec un avertissement préexistant dans `AccessProvider.jsx`; Prettier et
+`git diff --check` passent. Aucun nouveau comportement de rapport ou
+d’export n’a été introduit. Les contrôles finaux couvrent aussi les écrans
+modifiés liés aux filtres et aux formulaires. La revue indépendante a aussi
+trouvé des annonces redondantes dans les formulaires financiers; elles sont
+corrigées : le résumé reste générique et le détail n’apparaît qu’au champ
+concerné. Le résumé global des vérifications finales est le suivant : Auth 16
+tests réussis; accès 20 réussis et 1 ignoré; filtre de période 1 réussi;
+reversement 3 réussis; règlement 1 réussi; réalisation 16 réussis. ESLint
+réussit avec un avertissement préexistant dans `AccessProvider.jsx`. Les tests
+ciblés des retours de déclaration sans dépense et de demande de financement
+passent après adaptation des assertions au résumé générique et au détail affiché
+au champ.
+
+Les suites plus larges restent non vertes : finances 32 réussis et 2 échecs
+(sélecteurs/mock de la fixture de test), workflow planning 10 réussis et 3
+échecs, projets/PTA 17 réussis, 4 ignorés et 1 échec, documents 1 échec. Les
+échecs de planning/documents portent sur des boutons/cartes attendus que les
+sélecteurs ne trouvent pas; ces échecs n’ont pas été comparés au commit de base
+et ne sont donc pas classés comme régressions confirmées. Ils empêchent de
+considérer les suites globales comme vertes. Le lancement combiné antérieur
+interrompu n’est pas compté comme une réussite.

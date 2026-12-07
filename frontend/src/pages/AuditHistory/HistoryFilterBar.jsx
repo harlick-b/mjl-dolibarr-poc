@@ -24,7 +24,6 @@ export function HistoryFilterBar({
     ([key, value]) => key !== 'q' && value,
   )
   const update = (key, value) => {
-    setDateError(false)
     setDraft((current) => ({ ...current, [key]: value }))
   }
   const apply = () => {
@@ -32,11 +31,11 @@ export function HistoryFilterBar({
       setDateError(true)
       return
     }
+    setDateError(false)
     onApply({ ...draft, q: searchText })
   }
   const toggle = (next) => {
     if (next) setDraft(search)
-    setDateError(false)
     setOpen(next)
   }
   const labelFor = {

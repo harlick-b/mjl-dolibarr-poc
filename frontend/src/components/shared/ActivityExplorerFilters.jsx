@@ -52,7 +52,26 @@ export function ActivityExplorerFilters({
 }) {
   const [agentLabel, setAgentLabel] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
+  const [dateError, setDateError] = useState(false)
+  const [dateDraft, setDateDraft] = useState({
+    from: value.from || '',
+    to: value.to || '',
+  })
+  const handleFilterOpen = (nextOpen) => {
+    setFilterOpen(nextOpen)
+  }
+  const applyDates = () => {
+    if (dateDraft.from && dateDraft.to && dateDraft.from > dateDraft.to) {
+      setDateError(true)
+      return
+    }
+    setDateError(false)
+    onChange({ from: dateDraft.from, to: dateDraft.to })
+    setFilterOpen(false)
+  }
   const reset = () => {
+    setDateDraft({ from: '', to: '' })
+    setDateError(false)
     onChange({
       q: '',
       state: '',
@@ -106,7 +125,7 @@ export function ActivityExplorerFilters({
             compact
           />
         )}
-        <Popover.Root open={filterOpen} onOpenChange={setFilterOpen}>
+        <Popover.Root open={filterOpen} onOpenChange={handleFilterOpen}>
           <Popover.Trigger asChild>
             <Button
               type="button"
@@ -177,8 +196,10 @@ export function ActivityExplorerFilters({
                       <span>{strings.from}</span>
                       <DatePicker
                         label={strings.from}
-                        value={value.from || ''}
-                        onChange={(from) => onChange({ from })}
+                        value={dateDraft.from}
+                        onChange={(from) =>
+                          setDateDraft((current) => ({ ...current, from }))
+                        }
                         optional
                         size="sm"
                         className="min-h-9 rounded-control"
@@ -188,8 +209,10 @@ export function ActivityExplorerFilters({
                       <span>{strings.to}</span>
                       <DatePicker
                         label={strings.to}
-                        value={value.to || ''}
-                        onChange={(to) => onChange({ to })}
+                        value={dateDraft.to}
+                        onChange={(to) =>
+                          setDateDraft((current) => ({ ...current, to }))
+                        }
                         optional
                         size="sm"
                         className="min-h-9 rounded-control"
@@ -199,6 +222,16 @@ export function ActivityExplorerFilters({
                   <p className="text-xs text-muted-foreground">
                     {strings.overlappingDates}
                   </p>
+                  {dateError && (
+                    <p role="alert" className="text-sm text-danger">
+                      {strings.invalidDateRange}
+                    </p>
+                  )}
+                  <div className="flex justify-end">
+                    <Button type="button" size="sm" onClick={applyDates}>
+                      {strings.apply}
+                    </Button>
+                  </div>
                 </fieldset>
               )}
             </Popover.Content>
@@ -233,13 +266,16 @@ export function ActivityExplorerFilters({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() =>
+              onClick={() => {
+                if (key === 'from' || key === 'to') {
+                  setDateDraft((current) => ({ ...current, [key]: '' }))
+                }
                 onChange(
                   key === 'review'
                     ? { review: 'all', state: '' }
                     : { [key]: '' },
                 )
-              }
+              }}
               aria-label={
                 key === 'review'
                   ? `Retirer le filtre ${label}`

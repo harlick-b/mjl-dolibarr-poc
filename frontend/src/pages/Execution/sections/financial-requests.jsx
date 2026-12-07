@@ -1,6 +1,7 @@
 import { BusinessForm } from '@/components/shared/BusinessForm'
 import { Modal } from '@/components/shared/BusinessModal'
 import { CorrectionNotice } from '@/components/shared/CorrectionNotice'
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 import { Panel } from '@/components/shared/layout'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -398,6 +399,7 @@ export function ZeroSpendingSection({
   activeCorrectionId,
 }) {
   const draftBasis = useRef(null)
+  const [formError, setFormError] = useState({ fields: {}, form: '' })
   if (!result) return fallback
   const declarations = result.data
   const active =
@@ -414,9 +416,25 @@ export function ZeroSpendingSection({
     }
   }
   const submit = async (path, body) => {
-    const response = await mutate(path, body)
-    if (response !== false) onCancel()
-    return response
+    setFormError({ fields: {}, form: '' })
+    try {
+      const response = await mutate(path, body, { preserveError: true })
+      if (response !== false) onCancel()
+      return response
+    } catch (error) {
+      const reasonIssue = error.fields?.find(
+        (issue) => issue.path?.[0] === 'reason',
+      )
+      setFormError({
+        fields: reasonIssue ? { reason: reasonIssue.message } : {},
+        form: reasonIssue
+          ? ''
+          : error.status === 422
+            ? strings.zeroSpendingRejected
+            : error.message || strings.requestSaveRefused,
+      })
+      return false
+    }
   }
   return (
     <Panel
@@ -433,6 +451,16 @@ export function ZeroSpendingSection({
         {active && <strong>{stateLabels[active.state]}</strong>}
       </div>
       <p>{strings.zeroSpendingExplanation}</p>
+      <FormErrorSummary
+        show={Boolean(
+          formError.form || Object.keys(formError.fields).length > 0,
+        )}
+      />
+      {formError.form && (
+        <p className="rounded-panel border border-warning bg-warning-soft p-4 text-warning">
+          {formError.form}
+        </p>
+      )}
       {active ? (
         <>
           <p className="border-l-4 border-l-primary bg-background py-3 px-4">
@@ -495,23 +523,48 @@ export function ZeroSpendingSection({
           {active.allowed_actions.includes('return') && (
             <BusinessForm
               className="grid gap-5 [&_>_label]:w-full"
+              noValidate
               onChangeCapture={captureDraftBasis}
               onSubmit={(event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
+                const reason = String(data.get('reason') || '').trim()
+                if (!reason) {
+                  setFormError({
+                    fields: { reason: strings.financialReturnReasonRequired },
+                    form: '',
+                  })
+                  return false
+                }
                 return submit(
                   ApiUrls.activityZeroSpendingDecisions(detail.id, active.id),
                   {
                     expected_version: draftBasis.current?.version ?? version,
                     decision: 'return',
-                    reason: String(data.get('reason') || ''),
+                    reason,
                   },
                 )
               }}
             >
               <label>
                 Motif du retour *
-                <textarea name="reason" required maxLength="4000" />
+                <textarea
+                  name="reason"
+                  required
+                  maxLength="4000"
+                  aria-invalid={Boolean(formError.fields.reason)}
+                  aria-describedby={
+                    formError.fields.reason ? 'zero-return-error' : undefined
+                  }
+                />
+                {formError.fields.reason && (
+                  <span
+                    id="zero-return-error"
+                    className="text-xs font-normal text-danger"
+                  >
+                    {formError.fields.reason}
+                  </span>
+                )}
               </label>
               <Button
                 type="submit"
@@ -525,10 +578,21 @@ export function ZeroSpendingSection({
           {active.allowed_actions.includes('cancel') && (
             <BusinessForm
               className="grid gap-5 [&_>_label]:w-full"
+              noValidate
               onChangeCapture={captureDraftBasis}
               onSubmit={(event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
+                const reason = String(
+                  data.get('cancellation_reason') || '',
+                ).trim()
+                if (!reason) {
+                  setFormError({
+                    fields: { reason: strings.cancellationReasonRequired },
+                    form: '',
+                  })
+                  return false
+                }
                 return submit(
                   ApiUrls.activityZeroSpendingCancellation(
                     detail.id,
@@ -536,7 +600,7 @@ export function ZeroSpendingSection({
                   ),
                   {
                     expected_version: draftBasis.current?.version ?? version,
-                    reason: String(data.get('cancellation_reason') || ''),
+                    reason,
                   },
                 )
               }}
@@ -547,7 +611,19 @@ export function ZeroSpendingSection({
                   name="cancellation_reason"
                   required
                   maxLength="4000"
+                  aria-invalid={Boolean(formError.fields.reason)}
+                  aria-describedby={
+                    formError.fields.reason ? 'zero-cancel-error' : undefined
+                  }
                 />
+                {formError.fields.reason && (
+                  <span
+                    id="zero-cancel-error"
+                    className="text-xs font-normal text-danger"
+                  >
+                    {formError.fields.reason}
+                  </span>
+                )}
               </label>
               <Button
                 type="submit"
@@ -564,22 +640,47 @@ export function ZeroSpendingSection({
           'activity_assignment_required' ? (
         <BusinessForm
           className="grid gap-5 [&_>_label]:w-full"
+          noValidate
           onChangeCapture={captureDraftBasis}
           onSubmit={(event) => {
             event.preventDefault()
             const data = new FormData(event.currentTarget)
+            const reason = String(data.get('reason') || '').trim()
+            if (!reason) {
+              setFormError({
+                fields: { reason: strings.zeroSpendingReasonRequired },
+                form: '',
+              })
+              return false
+            }
             return submit(ApiUrls.activityZeroSpending(detail.id), {
               expected_version: draftBasis.current?.version ?? detail.version,
               expected_approved_revision_id:
                 draftBasis.current?.approvedRevisionId ??
                 detail.approved_revision_id,
-              reason: String(data.get('reason') || ''),
+              reason,
             })
           }}
         >
           <label>
             Motif de l’absence de dépense *
-            <textarea name="reason" required maxLength="4000" />
+            <textarea
+              name="reason"
+              required
+              maxLength="4000"
+              aria-invalid={Boolean(formError.fields.reason)}
+              aria-describedby={
+                formError.fields.reason ? 'zero-submit-error' : undefined
+              }
+            />
+            {formError.fields.reason && (
+              <span
+                id="zero-submit-error"
+                className="text-xs font-normal text-danger"
+              >
+                {formError.fields.reason}
+              </span>
+            )}
           </label>
           <div data-ui="modal-actions">
             <Button type="button" variant="outline" onClick={onCancel}>
@@ -965,6 +1066,7 @@ function FundingRequest({
   activeCorrectionId,
 }) {
   const [reason, setReason] = useState('')
+  const [feedback, setFeedback] = useState({ field: '', form: '' })
   const [editVersion, setEditVersion] = useState(version)
   const disabled = pending || !enabled || editVersion !== version
   const actions = row.allowed_actions
@@ -972,21 +1074,42 @@ function FundingRequest({
     (action) => actions.includes(action),
   )
   const send = async (action) => {
-    const result = await mutate(
-      action === 'cancel'
-        ? ApiUrls.activityFundingCancellation(row.activity_id, row.id)
-        : ApiUrls.activityFundingDecisions(row.activity_id, row.id),
-      {
-        expected_version: editVersion,
-        ...(action === 'cancel'
-          ? { reason: reason.trim() }
-          : {
-              decision: action,
-              ...(['return'].includes(action) ? { reason: reason.trim() } : {}),
-            }),
-      },
-    )
-    if (result !== false) onSuccess()
+    const requiresReason = action === 'cancel' || action === 'return'
+    if (requiresReason && !reason.trim()) {
+      setFeedback({ field: strings.financialReturnReasonRequired, form: '' })
+      return false
+    }
+    setFeedback({ field: '', form: '' })
+    try {
+      const result = await mutate(
+        action === 'cancel'
+          ? ApiUrls.activityFundingCancellation(row.activity_id, row.id)
+          : ApiUrls.activityFundingDecisions(row.activity_id, row.id),
+        {
+          expected_version: editVersion,
+          ...(action === 'cancel'
+            ? { reason: reason.trim() }
+            : {
+                decision: action,
+                ...(['return'].includes(action)
+                  ? { reason: reason.trim() }
+                  : {}),
+              }),
+        },
+        { preserveError: true },
+      )
+      if (result !== false) onSuccess()
+      return result
+    } catch (error) {
+      const reasonIssue = error.fields?.find(
+        (issue) => issue.path?.[0] === 'reason',
+      )
+      setFeedback({
+        field: reasonIssue?.message || '',
+        form: reasonIssue ? '' : error.message || strings.requestSaveRefused,
+      })
+      return false
+    }
   }
   return (
     <article className="border-l-4 border-l-primary bg-background py-3 px-4">
@@ -997,6 +1120,8 @@ function FundingRequest({
         {strings.fundingBudget} : {formatXof(row.snapshot.old_allocation)} →{' '}
         {formatXof(row.snapshot.new_allocation)}
       </p>
+      <FormErrorSummary show={Boolean(feedback.field || feedback.form)} />
+      {feedback.form && <p className="text-sm text-danger">{feedback.form}</p>}
       <time dateTime={row.submitted_at}>
         {formatDateTime(row.submitted_at)}
       </time>
@@ -1033,9 +1158,21 @@ function FundingRequest({
           <textarea
             maxLength={4000}
             value={reason}
+            aria-invalid={Boolean(feedback.field)}
+            aria-describedby={
+              feedback.field ? 'funding-reason-error' : undefined
+            }
             onChange={(event) => setReason(event.target.value)}
             disabled={disabled}
           />
+          {feedback.field && (
+            <span
+              id="funding-reason-error"
+              className="text-xs font-normal text-danger"
+            >
+              {feedback.field}
+            </span>
+          )}
         </label>
       )}
       {editVersion !== version && (
@@ -1045,6 +1182,7 @@ function FundingRequest({
             variant="outline"
             onClick={() => {
               setReason('')
+              setFeedback({ field: '', form: '' })
               setEditVersion(version)
             }}
           >
@@ -1060,7 +1198,7 @@ function FundingRequest({
           {actions.includes('return') && (
             <Button
               variant="outline"
-              disabled={disabled || !reason.trim()}
+              disabled={disabled}
               onClick={() => send('return')}
             >
               {strings.fundingReturn}
@@ -1069,7 +1207,7 @@ function FundingRequest({
           {actions.includes('cancel') && (
             <Button
               variant="outline"
-              disabled={disabled || !reason.trim()}
+              disabled={disabled}
               onClick={() => send('cancel')}
             >
               {strings.fundingCancel}

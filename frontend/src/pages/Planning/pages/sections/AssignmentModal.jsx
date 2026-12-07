@@ -38,6 +38,7 @@ export function AssignmentModal({
   const [searchQuery, setSearchQuery] = useState('')
   const [cursor, setCursor] = useState('')
   const [expanded, setExpanded] = useState(false)
+  const [feedback, setFeedback] = useState({ fields: {}, form: '' })
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       setSearchQuery(query)
@@ -90,13 +91,47 @@ export function AssignmentModal({
       opener={opener}
     >
       <BusinessForm
+        noValidate
         dirty={changed}
         className="grid gap-5 p-6"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          return onSave(selectedIds, draft?.version ?? item.version)
+          const next = { fields: {}, form: '' }
+          if (!selectedIds.length)
+            next.fields.agents = strings.assignmentNonempty
+          setFeedback(next)
+          if (Object.keys(next.fields).length) return false
+          try {
+            return await onSave(selectedIds, draft?.version ?? item.version)
+          } catch (error) {
+            const fields = {}
+            for (const issue of error.fields || []) {
+              if (issue.path?.[0] === 'agent_ids') fields.agents = issue.message
+            }
+            setFeedback({
+              fields,
+              form: Object.keys(fields).length
+                ? ''
+                : error.message || strings.assignmentSaveFailed,
+            })
+            return false
+          }
         }}
       >
+        {(Object.keys(feedback.fields).length || feedback.form) > 0 && (
+          <section
+            role="alert"
+            className="rounded-panel border border-warning bg-warning-soft p-4 text-warning"
+          >
+            <h2 className="font-semibold">{strings.formCheck}</h2>
+            {feedback.form && <p className="mt-2">{feedback.form}</p>}
+            {Object.values(feedback.fields).map((message) => (
+              <p key={message} className="mt-2">
+                {message}
+              </p>
+            ))}
+          </section>
+        )}
         <p className="font-medium">{item.name}</p>
         <section className="grid gap-3">
           <h3 className="text-sm font-semibold">{strings.currentOwners}</h3>
@@ -133,10 +168,23 @@ export function AssignmentModal({
             variant="outline"
             className="w-full justify-between font-normal"
             aria-expanded={expanded}
+            aria-invalid={Boolean(feedback.fields.agents)}
+            aria-describedby={
+              feedback.fields.agents ? 'assignment-agents-error' : undefined
+            }
             onClick={() => setExpanded((value) => !value)}
           >
             {strings.searchOwner}
           </Button>
+          {feedback.fields.agents && (
+            <span
+              id="assignment-agents-error"
+              role="alert"
+              className="text-xs text-danger"
+            >
+              {feedback.fields.agents}
+            </span>
+          )}
           {expanded && (
             <AgentSearchPanel
               title={strings.assignedAgent}
@@ -251,20 +299,13 @@ export function AssignmentModal({
         <p className="text-sm text-muted-foreground">
           {strings.ownerRequirement}
         </p>
-        {!selectedIds.length && (
-          <p className="text-danger" role="alert">
-            {strings.assignmentNonempty}
-          </p>
-        )}
         <div data-ui="modal-actions">
           <Button type="button" variant="outline" onClick={onClose}>
             {strings.cancel}
           </Button>
           <Button
             type="submit"
-            disabled={
-              blocked || !changed || !selectedIds.length || choices.isError
-            }
+            disabled={blocked || !changed || choices.isError}
           >
             {strings.saveAgents}
           </Button>

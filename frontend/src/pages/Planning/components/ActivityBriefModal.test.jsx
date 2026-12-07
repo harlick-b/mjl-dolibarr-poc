@@ -81,11 +81,30 @@ async function fillBrief() {
   return user
 }
 
+test('invalid brief shows all local errors without calling the API', async () => {
+  const { api } = setup()
+  const user = userEvent.setup()
+
+  await user.click(screen.getByRole('button', { name: 'Créer l’activité' }))
+
+  expect(api.create).not.toHaveBeenCalled()
+  expect(
+    screen.getAllByText('Renseignez l’intitulé de l’activité.'),
+  ).not.toHaveLength(0)
+  expect(
+    screen.getAllByText('Sélectionnez au moins un Agent.'),
+  ).not.toHaveLength(0)
+  expect(
+    screen.getByRole('textbox', { name: /Intitulé de l’activité/ }),
+  ).toHaveAttribute('aria-invalid', 'true')
+})
+
 test('reviewer assigns a brief without inventing an end date, operations or budget', async () => {
   const { api, saved } = setup()
   await waitFor(() =>
     expect(api.list).toHaveBeenCalledWith('/api/v1/assignment-agents/', {
       limit: 10,
+      role: 'AGENT_SAISIE',
     }),
   )
   const user = await fillBrief()

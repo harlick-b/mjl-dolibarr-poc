@@ -3,6 +3,7 @@ export const strings = new LocalizedStrings({
   fr: {
     filters: 'Filtres',
     reset: 'Réinitialiser',
+    apply: 'Appliquer',
     search: 'Recherche',
     selectedAgent: 'Agent sélectionné',
     removeFilter: 'Retirer le filtre',

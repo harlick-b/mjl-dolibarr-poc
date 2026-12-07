@@ -394,8 +394,11 @@ test('Agent submits a zero-spending declaration without financial requests', asy
   )
   const dialog = screen.getByRole('dialog')
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Déclaration refusée. Vérifiez le motif saisi.',
+    'Vérifiez les informations saisies.',
   )
+  expect(
+    within(dialog).getByText('Déclaration refusée. Vérifiez le motif saisi.'),
+  ).toBeVisible()
   expect(
     within(dialog).getByLabelText('Motif de l’absence de dépense *'),
   ).toHaveValue('Les moyens propres ont suffi.')
@@ -1041,8 +1044,13 @@ test('financial review opens as a local modal without replacing the Activity pag
 
   await waitFor(() => expect(decisionAttempts).toBe(1))
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Vérification refusée. Vérifiez les informations saisies.',
+    'Vérifiez les informations saisies.',
   )
+  expect(
+    within(dialog).getByText(
+      'Vérification refusée. Vérifiez les informations saisies.',
+    ),
+  ).toBeVisible()
   expect(screen.getByRole('dialog')).toBeVisible()
   expect(
     within(dialog).getByLabelText('Observation / motif du retour'),
@@ -1641,8 +1649,13 @@ test('a funding review can cancel and keeps a rejected return reason for retry',
   )
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-    'Vérification refusée. Vérifiez les informations saisies.',
+    'Vérifiez les informations saisies.',
   )
+  expect(
+    within(dialog).getByText(
+      'Vérification refusée. Vérifiez les informations saisies.',
+    ),
+  ).toBeVisible()
   expect(reason).toHaveValue('La hausse doit être justifiée.')
   expect(writes[0]).toEqual({
     expected_version: 5,

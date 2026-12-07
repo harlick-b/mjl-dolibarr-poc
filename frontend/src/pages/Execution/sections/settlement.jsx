@@ -3,6 +3,7 @@ import { Modal } from '@/components/shared/BusinessModal'
 import { DatePicker } from '@/components/shared/DatePicker'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 import { ApiUrls } from '@/data/ApiUrls'
 import { formatDate, formatDateTime, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/ExecutionView'
@@ -111,6 +112,8 @@ export function ExternalTransferStep({
   const [transferDate, setTransferDate] = useState(
     current.current_confirmation?.transfer_date || '',
   )
+  const [formError, setFormError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   return (
     <AdministrativeStep
       key={`confirmation:${Boolean(current.current_confirmation)}`}
@@ -202,32 +205,56 @@ export function ExternalTransferStep({
             <BusinessForm
               key={current.current_confirmation?.revision || 'initial'}
               className="grid gap-5 [&_>_label]:w-full"
+              noValidate
               onSubmit={async (event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
                 const correcting = Boolean(current.current_confirmation)
-                const saved = await mutate(
-                  correcting
-                    ? ApiUrls.activityVirementConfirmationCorrections(
-                        current.activity_id,
-                        current.id,
-                      )
-                    : ApiUrls.activityVirementConfirmation(
-                        current.activity_id,
-                        current.id,
-                      ),
-                  {
-                    expected_version: version,
-                    transfer_date: String(data.get('transfer_date') || ''),
-                    note: String(data.get('note') || ''),
-                    ...(correcting
-                      ? { reason: String(data.get('reason') || '') }
-                      : {}),
-                  },
-                )
-                if (saved !== false) close()
+                const transfer_date = String(data.get('transfer_date') || '')
+                const reason = String(data.get('reason') || '').trim()
+                const nextErrors = {}
+                if (!transfer_date)
+                  nextErrors.transfer_date = strings.virementDateRequiredError
+                if (correcting && !reason)
+                  nextErrors.reason = strings.virementCorrectionRequired
+                if (!data.get('confirmation'))
+                  nextErrors.confirmation = strings.virementConfirmationRequired
+                setFieldErrors(nextErrors)
+                setFormError('')
+                if (Object.keys(nextErrors).length) return false
+                try {
+                  const saved = await mutate(
+                    correcting
+                      ? ApiUrls.activityVirementConfirmationCorrections(
+                          current.activity_id,
+                          current.id,
+                        )
+                      : ApiUrls.activityVirementConfirmation(
+                          current.activity_id,
+                          current.id,
+                        ),
+                    {
+                      expected_version: version,
+                      transfer_date,
+                      note: String(data.get('note') || ''),
+                      ...(correcting ? { reason } : {}),
+                    },
+                    { preserveError: true },
+                  )
+                  if (saved !== false) close()
+                  return saved
+                } catch (error) {
+                  setFormError(error.message || strings.requestSaveRefused)
+                  return false
+                }
               }}
             >
+              <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
+              {formError && (
+                <p role="alert" className="text-sm text-danger">
+                  {formError}
+                </p>
+              )}
               <label>
                 {strings.actuallyTransferredAmount}
                 <input
@@ -241,8 +268,22 @@ export function ExternalTransferStep({
                 <DatePicker
                   label={strings.virementEffectiveDate}
                   value={transferDate}
+                  aria-invalid={Boolean(fieldErrors.transfer_date)}
+                  aria-describedby={
+                    fieldErrors.transfer_date
+                      ? 'virement-date-error'
+                      : undefined
+                  }
                   onChange={setTransferDate}
                 />
+                {fieldErrors.transfer_date && (
+                  <span
+                    id="virement-date-error"
+                    className="text-sm text-danger"
+                  >
+                    {fieldErrors.transfer_date}
+                  </span>
+                )}
                 <input
                   type="hidden"
                   name="transfer_date"
@@ -260,13 +301,47 @@ export function ExternalTransferStep({
               {current.current_confirmation && (
                 <label>
                   Motif de la correction *
-                  <textarea name="reason" required maxLength="4000" />
+                  <textarea
+                    name="reason"
+                    required
+                    maxLength="4000"
+                    aria-invalid={Boolean(fieldErrors.reason)}
+                    aria-describedby={
+                      fieldErrors.reason ? 'virement-reason-error' : undefined
+                    }
+                  />
+                  {fieldErrors.reason && (
+                    <span
+                      id="virement-reason-error"
+                      className="text-sm text-danger"
+                    >
+                      {fieldErrors.reason}
+                    </span>
+                  )}
                 </label>
               )}
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
-                <input type="checkbox" required /> Je confirme que ce montant a
-                été viré. *
+                <input
+                  type="checkbox"
+                  name="confirmation"
+                  required
+                  aria-invalid={Boolean(fieldErrors.confirmation)}
+                  aria-describedby={
+                    fieldErrors.confirmation
+                      ? 'virement-confirmation-error'
+                      : undefined
+                  }
+                />{' '}
+                Je confirme que ce montant a été viré. *
               </label>
+              {fieldErrors.confirmation && (
+                <span
+                  id="virement-confirmation-error"
+                  className="text-sm text-danger"
+                >
+                  {fieldErrors.confirmation}
+                </span>
+              )}
               <div data-ui="modal-actions">
                 <Button type="button" variant="outline" onClick={close}>
                   Annuler

@@ -26,6 +26,7 @@ const PartnerEditAction = ({
 }) => {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
+  const [fieldError, setFieldError] = useState('')
   const [logoRetry, setLogoRetry] = useState(false)
   const [logoVersion, setLogoVersion] = useState(partner.logo_version)
   const opener = useRef(null)
@@ -59,6 +60,7 @@ const PartnerEditAction = ({
             description: partner.description,
           }
           setError('')
+          setFieldError('')
           setLogoRetry(false)
           setLogoVersion(partner.logo_version)
           setOpen(true)
@@ -74,14 +76,23 @@ const PartnerEditAction = ({
           opener={opener}
         >
           <BusinessForm
+            noValidate
             onSubmit={async (event) => {
               const data = new FormData(event.currentTarget)
               const logo =
                 event.currentTarget.elements.namedItem('logo')?.files?.[0]
               try {
+                setError('')
+                setFieldError('')
+                if (!logoRetry && !String(data.get('name') || '').trim()) {
+                  setFieldError('Renseignez le nom du partenaire.')
+                  return false
+                }
                 if (logoRetry) {
-                  if (!logo?.size)
-                    throw new Error('Sélectionnez un logo à envoyer.')
+                  if (!logo?.size) {
+                    setFieldError('Sélectionnez un logo à envoyer.')
+                    return false
+                  }
                   const result = await saveLogo(partner.id, logo, logoVersion)
                   if (result?.version) setLogoVersion(result.version)
                   close()
@@ -105,7 +116,11 @@ const PartnerEditAction = ({
               } catch (problem) {
                 if (problem.currentVersion)
                   setLogoVersion(problem.currentVersion)
-                setError(problem.message)
+                setError(
+                  problem.status >= 500
+                    ? 'Service indisponible. Réessayez plus tard.'
+                    : problem.message,
+                )
               }
             }}
           >
@@ -114,15 +129,21 @@ const PartnerEditAction = ({
               {strings.name} *
               <input
                 name="name"
-                required={!logoRetry}
+                required={false}
                 disabled={logoRetry}
                 maxLength="200"
                 defaultValue={partner.name}
               />
+              {fieldError && !logoRetry && (
+                <span className="text-sm text-destructive">{fieldError}</span>
+              )}
             </label>
             <label>
               Logo (PNG ou JPEG)
               <input name="logo" type="file" accept="image/png,image/jpeg" />
+              {fieldError && logoRetry && (
+                <span className="text-sm text-destructive">{fieldError}</span>
+              )}
             </label>
             {partner.has_logo && (
               <Button
@@ -301,15 +322,23 @@ export function PartnersPage() {
           opener={opener}
         >
           <BusinessForm
+            noValidate
             onSubmit={async (event) => {
               const data = new FormData(event.currentTarget)
               const logo =
                 event.currentTarget.elements.namedItem('logo')?.files?.[0]
               let createdId = createdPartner?.id
               try {
+                setCreateError('')
+                if (!createdPartner && !String(data.get('name') || '').trim()) {
+                  setCreateError('Renseignez le nom du partenaire.')
+                  return false
+                }
                 if (createdPartner) {
-                  if (!logo?.size)
-                    throw new Error('Sélectionnez un logo à envoyer.')
+                  if (!logo?.size) {
+                    setCreateError('Sélectionnez un logo à envoyer.')
+                    return false
+                  }
                   await uploadLogo(
                     createdPartner.id,
                     logo,
@@ -339,7 +368,11 @@ export function PartnersPage() {
                       1,
                   })
                 }
-                setCreateError(problem.message)
+                setCreateError(
+                  problem.status >= 500
+                    ? 'Service indisponible. Réessayez plus tard.'
+                    : problem.message,
+                )
               }
             }}
           >
@@ -353,7 +386,7 @@ export function PartnersPage() {
               {strings.name} *
               <input
                 name="name"
-                required={!createdPartner}
+                required={false}
                 disabled={Boolean(createdPartner)}
                 maxLength="200"
               />

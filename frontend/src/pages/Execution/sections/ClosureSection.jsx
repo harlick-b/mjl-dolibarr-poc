@@ -4,6 +4,7 @@ import { ApiUrls } from '@/data/ApiUrls'
 import { activityLocation } from '@/helpers/activity-navigation'
 import { formatDateTime, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/ExecutionView'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { CheckCircle2 } from 'lucide-react'
 
@@ -11,6 +12,7 @@ import { closureBlockerLabel } from './closure-utils'
 
 export function ClosureSection({ detail, pending, mutate, onCancel }) {
   const blockers = detail.closure_blockers || []
+  const [feedback, setFeedback] = useState({ form: '', confirmation: '' })
   return (
     <section aria-label={strings.activityClosure} className="grid gap-5">
       {detail.closure ? (
@@ -65,18 +67,50 @@ export function ClosureSection({ detail, pending, mutate, onCancel }) {
           {detail.allowed_actions?.includes('close') && (
             <BusinessForm
               className="grid gap-5 [&_>_label]:w-full"
-              onSubmit={(event) => {
+              noValidate
+              onSubmit={async (event) => {
                 event.preventDefault()
-                return mutate(ApiUrls.activityClosure(detail.id), {
-                  expected_version: detail.version,
-                })
+                setFeedback({ form: '', confirmation: '' })
+                const confirmation = event.currentTarget.elements.confirmation
+                if (!confirmation.checked) {
+                  setFeedback({
+                    form: 'Corrigez les champs signalés avant de confirmer.',
+                    confirmation: strings.closureConfirmationRequired,
+                  })
+                  return false
+                }
+                try {
+                  return await mutate(
+                    ApiUrls.activityClosure(detail.id),
+                    { expected_version: detail.version },
+                    { preserveError: true },
+                  )
+                } catch (problem) {
+                  setFeedback({
+                    form:
+                      problem?.message ||
+                      'La clôture n’a pas pu être enregistrée.',
+                    confirmation: '',
+                  })
+                  return false
+                }
               }}
             >
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
-                <input type="checkbox" required /> Je confirme que l’Activité
-                est entièrement réalisée et que les virements externes sont
-                confirmés. *
+                <input name="confirmation" type="checkbox" /> Je confirme que
+                l’Activité est entièrement réalisée et que les virements
+                externes sont confirmés. *
+                {feedback.confirmation && (
+                  <span className="col-span-full text-sm text-destructive">
+                    {feedback.confirmation}
+                  </span>
+                )}
               </label>
+              {feedback.form && (
+                <p role="alert" className="text-sm text-destructive">
+                  {feedback.form}
+                </p>
+              )}
               <div data-ui="modal-actions">
                 <Button type="button" variant="outline" onClick={onCancel}>
                   Annuler

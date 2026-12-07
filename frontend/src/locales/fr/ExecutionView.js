@@ -106,6 +106,12 @@ export const strings = new LocalizedStrings({
     record: 'Renseigner',
     progressRequired:
       'Renseignez l’avancement ou la dépense avant d’enregistrer.',
+    executionValidationSummary:
+      'Corrigez les champs signalés avant d’enregistrer.',
+    amountInvalid: 'Saisissez une dépense positive ou laissez ce champ vide.',
+    correctionReasonRequired: 'Précisez le motif de la correction.',
+    completedConfirmation:
+      'Confirmez que la réalisation est terminée avant d’enregistrer.',
     noRequest: 'Aucune demande',
     previousStepsIncomplete: 'Étapes précédentes non terminées.',
     externalTransfer: 'Virement externe',
@@ -262,6 +268,8 @@ export const strings = new LocalizedStrings({
     reversementEffectiveDate: 'Date effective du reversement',
     recordedOn: 'Enregistré le',
     reversementDateRequired: 'Date effective du reversement *',
+    reversementDateRequiredError:
+      'Renseignez la date effective du reversement.',
     reversementAttachment: 'Pièce justificative du reversement',
     reversementPagination: 'Pagination des déclarations de reversement',
     unusedFinancialBalance: 'Solde non utilisé',
@@ -270,6 +278,8 @@ export const strings = new LocalizedStrings({
     totalAmount: 'Montant total',
     closureConfirmation:
       'Confirmer que l’activité et son règlement sont terminés.',
+    closureConfirmationRequired:
+      'Confirmez que l’activité est entièrement réalisée et que les virements externes sont confirmés.',
     closureWithReversementPending:
       'Les travaux sont terminés et les virements externes sont confirmés. Le reversement reste à enregistrer.',
     finalSpending: 'Dépenses finales',
@@ -300,6 +310,9 @@ export const strings = new LocalizedStrings({
     noReference: 'Aucune référence',
     actuallyTransferredAmount: 'Montant réellement viré (F CFA)',
     virementEffectiveDateRequired: 'Date effective du virement *',
+    virementDateRequiredError: 'Renseignez la date effective du virement.',
+    virementCorrectionRequired: 'Précisez le motif de la correction.',
+    virementConfirmationRequired: 'Confirmez que le montant a bien été viré.',
     virementEffectiveDate: 'Date effective du virement',
     reversementUploadUncertain:
       'Le reversement est enregistré. La réponse de l’ajout est incertaine : vérifiez les pièces justificatives avant tout nouvel essai.',
@@ -316,6 +329,8 @@ export const strings = new LocalizedStrings({
       'Reversement et pièce justificative enregistrés.',
     reversementNote: 'Référence ou commentaire du reversement',
     reversementCorrectionReason: 'Motif de la correction du reversement *',
+    reversementCorrectionRequired:
+      'Précisez le motif de la correction du reversement.',
     exactReversementConfirmation:
       'Je confirme que ce montant exact a été reversé au Partenaire. *',
     correctReversement: 'Corriger le reversement',
@@ -343,6 +358,7 @@ export const strings = new LocalizedStrings({
     submitRequest: 'Faire la demande',
     reasonRequired: 'Motif *',
     cancellationReasonRequired: 'Précisez le motif de l’annulation.',
+    zeroSpendingReasonRequired: 'Précisez le motif de l’absence de dépense.',
     cancelRequest: 'Annuler la demande',
   },
 })

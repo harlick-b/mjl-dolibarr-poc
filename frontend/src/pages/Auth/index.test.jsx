@@ -496,6 +496,32 @@ test('login fields are locked while credentials are being submitted', async () =
   expect(password).toBeDisabled()
 })
 
+test('login validates all fields on submit before contacting the API', async () => {
+  const requests = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation((_url, options) => {
+      if (options?.method === 'POST') requests.push(options)
+      return Promise.resolve(
+        new Response(JSON.stringify({ state: 'anonymous', csrf: 'fixture' })),
+      )
+    }),
+  )
+  render(
+    <App
+      router={makeRouter(createMemoryHistory({ initialEntries: ['/login'] }))}
+    />,
+  )
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Se connecter', exact: true }),
+  )
+  expect(screen.getByText('Saisissez votre adresse e-mail.')).toBeVisible()
+  expect(screen.getByText('Saisissez votre mot de passe.')).toBeVisible()
+  expect(requests).toHaveLength(0)
+  await userEvent.type(screen.getByLabelText('Adresse e-mail *'), 'person')
+  expect(screen.getByText('Saisissez votre adresse e-mail.')).toBeVisible()
+})
+
 test('completing OTP automatically submits once without Enter or a click', async () => {
   const requests = []
   vi.stubGlobal(

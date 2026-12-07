@@ -17,6 +17,7 @@ export function CategoryCreator({
 }) {
   const [internalOpen, setInternalOpen] = useState(false)
   const [error, setError] = useState('')
+  const [fieldError, setFieldError] = useState('')
   const internalOpener = useRef(null)
   const opener = openerRef || internalOpener
   const generation = useRef(0)
@@ -41,6 +42,7 @@ export function CategoryCreator({
           disabled={disabled}
           onClick={() => {
             setError('')
+            setFieldError('')
             setOpen(true)
           }}
         >
@@ -56,11 +58,17 @@ export function CategoryCreator({
             opener={opener}
           >
             <BusinessForm
+              noValidate
               onSubmit={async (event) => {
                 event.stopPropagation()
                 const current = generation.current
                 const data = new FormData(event.currentTarget)
                 setError('')
+                setFieldError('')
+                if (!String(data.get('label') || '').trim()) {
+                  setFieldError('Renseignez le nom de la catégorie.')
+                  return false
+                }
                 try {
                   const type = await onCreate({
                     label: data.get('label'),
@@ -83,7 +91,10 @@ export function CategoryCreator({
             >
               <label>
                 {strings.name} *
-                <input name="label" required maxLength={200} autoFocus />
+                <input name="label" maxLength={200} autoFocus />
+                {fieldError && (
+                  <span className="text-sm text-destructive">{fieldError}</span>
+                )}
               </label>
               <label>
                 {strings.description}

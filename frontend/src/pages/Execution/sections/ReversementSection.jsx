@@ -4,6 +4,7 @@ import { FileSelection } from '@/components/shared/FileSelection'
 import { Pagination } from '@/components/shared/Pagination'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 import { ApiUrls } from '@/data/ApiUrls'
 import { formatDate, formatDateTime, formatXof } from '@/helpers/format'
 import { strings } from '@/locales/fr/ExecutionView'
@@ -86,6 +87,10 @@ export function ReversementStep({
   const [reversementDate, setReversementDate] = useState(
     current.reversement.current_declaration?.return_date || '',
   )
+  const [formError, setFormError] = useState('')
+  const [cancelError, setCancelError] = useState('')
+  const [reviewError, setReviewError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const version = current.activity_version
   const currentRequest = requests?.data?.find(
     (request) => !['returned', 'cancelled'].includes(request.state),
@@ -155,10 +160,18 @@ export function ReversementStep({
             ) && (
               <BusinessForm
                 className="grid gap-5"
+                noValidate
                 onSubmit={async (event) => {
                   event.preventDefault()
                   const data = new FormData(event.currentTarget)
                   const decision = event.nativeEvent.submitter?.value
+                  const reason = String(data.get('reason') || '').trim()
+                  const nextError =
+                    decision === 'return' && !reason
+                      ? 'Indiquez le motif du retour.'
+                      : ''
+                  setReviewError(nextError)
+                  if (nextError) return false
                   const saved = await mutate(
                     ApiUrls.activityReversementDecisions(
                       detail.id,
@@ -167,16 +180,32 @@ export function ReversementStep({
                     {
                       expected_version: version,
                       decision,
-                      reason: String(data.get('reason') || '') || null,
+                      reason: reason || null,
                     },
                   )
                   if (saved) close()
                 }}
               >
+                <FormErrorSummary show={Boolean(reviewError)} />
                 <p className="text-sm font-medium">Revue de la demande</p>
                 <label>
                   Motif (obligatoire en cas de retour)
-                  <textarea name="reason" maxLength="4000" />
+                  <textarea
+                    name="reason"
+                    maxLength="4000"
+                    aria-invalid={Boolean(reviewError)}
+                    aria-describedby={
+                      reviewError ? 'reversement-review-error' : undefined
+                    }
+                  />
+                  {reviewError && (
+                    <span
+                      id="reversement-review-error"
+                      className="text-sm text-danger"
+                    >
+                      {reviewError}
+                    </span>
+                  )}
                 </label>
                 <div data-ui="modal-actions">
                   {currentRequest.allowed_actions.includes('return') && (
@@ -200,9 +229,16 @@ export function ReversementStep({
           {currentRequest?.allowed_actions?.includes('cancel') && (
             <BusinessForm
               className="grid gap-5"
+              noValidate
               onSubmit={async (event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
+                const reason = String(data.get('reason') || '').trim()
+                if (!reason) {
+                  setCancelError('Indiquez le motif de l’annulation.')
+                  return false
+                }
+                setCancelError('')
                 const saved = await mutate(
                   ApiUrls.activityReversementCancellation(
                     detail.id,
@@ -210,7 +246,7 @@ export function ReversementStep({
                   ),
                   {
                     expected_version: version,
-                    reason: String(data.get('reason') || '').trim(),
+                    reason,
                   },
                 )
                 if (saved) {
@@ -219,10 +255,27 @@ export function ReversementStep({
                 }
               }}
             >
+              <FormErrorSummary show={Boolean(cancelError)} />
               <p className="text-sm font-medium">Annuler la demande</p>
               <label>
                 Motif
-                <textarea name="reason" required maxLength={4000} />
+                <textarea
+                  name="reason"
+                  required
+                  maxLength={4000}
+                  aria-invalid={Boolean(cancelError)}
+                  aria-describedby={
+                    cancelError ? 'reversement-cancel-error' : undefined
+                  }
+                />
+                {cancelError && (
+                  <span
+                    id="reversement-cancel-error"
+                    className="text-sm text-danger"
+                  >
+                    {cancelError}
+                  </span>
+                )}
               </label>
               <Button type="submit" disabled={pending || !navigator.onLine}>
                 Annuler la demande
@@ -232,6 +285,7 @@ export function ReversementStep({
           {!currentRequest && canRequest && (
             <BusinessForm
               className="grid gap-5"
+              noValidate
               onSubmit={async (event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
@@ -423,35 +477,55 @@ export function ReversementStep({
                 current.reversement.current_declaration?.revision || 'initial'
               }
               className="grid gap-5 [&_>_label]:w-full"
+              noValidate
               onSubmit={async (event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
                 const correcting = Boolean(
                   current.reversement.current_declaration,
                 )
-                const saved = await mutate(
-                  correcting
-                    ? ApiUrls.activityReversementCorrections(
-                        detail.id,
-                        reversementRequestId,
-                      )
-                    : ApiUrls.activityReversement(
-                        detail.id,
-                        reversementRequestId,
-                      ),
-                  {
-                    expected_version: version,
-                    return_date: String(data.get('return_date') || ''),
-                    note: String(data.get('reversement_note') || ''),
-                    ...(correcting
-                      ? {
-                          reason: String(data.get('reversement_reason') || ''),
-                        }
-                      : {}),
-                  },
-                )
+                const returnDate = String(data.get('return_date') || '')
+                const reason = String(
+                  data.get('reversement_reason') || '',
+                ).trim()
+                const nextErrors = {}
+                if (!returnDate)
+                  nextErrors.return_date = strings.reversementDateRequiredError
+                if (correcting && !reason)
+                  nextErrors.reversement_reason =
+                    strings.reversementCorrectionRequired
+                if (!data.get('confirmation'))
+                  nextErrors.confirmation =
+                    'Confirmez le montant exact reversé au Partenaire.'
+                setFieldErrors(nextErrors)
+                setFormError('')
+                if (Object.keys(nextErrors).length) return false
+                let saved
+                try {
+                  saved = await mutate(
+                    correcting
+                      ? ApiUrls.activityReversementCorrections(
+                          detail.id,
+                          reversementRequestId,
+                        )
+                      : ApiUrls.activityReversement(
+                          detail.id,
+                          reversementRequestId,
+                        ),
+                    {
+                      expected_version: version,
+                      return_date: returnDate,
+                      note: String(data.get('reversement_note') || ''),
+                      ...(correcting ? { reason } : {}),
+                    },
+                    { preserveError: true },
+                  )
+                } catch (error) {
+                  setFormError(error.message || strings.requestSaveRefused)
+                  return false
+                }
                 if (!saved) {
-                  return
+                  return false
                 }
                 if (reversementFile) {
                   try {
@@ -467,19 +541,40 @@ export function ReversementStep({
                           ? 'forbidden'
                           : 'retry',
                     )
-                    return
+                    setFormError('La pièce jointe n’a pas pu être enregistrée.')
+                    return false
                   }
                 }
                 close()
               }}
             >
+              <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
+              {formError && (
+                <p role="alert" className="text-sm text-danger">
+                  {formError}
+                </p>
+              )}
               <div className="grid gap-[6px] text-[0.8125rem] font-medium">
                 <span>{strings.reversementDateRequired}</span>
                 <DatePicker
                   label={strings.reversementEffectiveDate}
                   value={reversementDate}
+                  aria-invalid={Boolean(fieldErrors.return_date)}
+                  aria-describedby={
+                    fieldErrors.return_date
+                      ? 'reversement-date-error'
+                      : undefined
+                  }
                   onChange={setReversementDate}
                 />
+                {fieldErrors.return_date && (
+                  <span
+                    id="reversement-date-error"
+                    className="text-sm text-danger"
+                  >
+                    {fieldErrors.return_date}
+                  </span>
+                )}
                 <input
                   type="hidden"
                   name="return_date"
@@ -503,7 +598,21 @@ export function ReversementStep({
                     name="reversement_reason"
                     required
                     maxLength="4000"
+                    aria-invalid={Boolean(fieldErrors.reversement_reason)}
+                    aria-describedby={
+                      fieldErrors.reversement_reason
+                        ? 'reversement-reason-error'
+                        : undefined
+                    }
                   />
+                  {fieldErrors.reversement_reason && (
+                    <span
+                      id="reversement-reason-error"
+                      className="text-sm text-danger"
+                    >
+                      {fieldErrors.reversement_reason}
+                    </span>
+                  )}
                 </label>
               )}
               <FileSelection
@@ -518,17 +627,32 @@ export function ReversementStep({
                 }}
               />
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
-                <input type="checkbox" required />{' '}
+                <input
+                  type="checkbox"
+                  name="confirmation"
+                  required
+                  aria-invalid={Boolean(fieldErrors.confirmation)}
+                  aria-describedby={
+                    fieldErrors.confirmation
+                      ? 'reversement-confirmation-error'
+                      : undefined
+                  }
+                />{' '}
                 {strings.exactReversementConfirmation}
               </label>
+              {fieldErrors.confirmation && (
+                <span
+                  id="reversement-confirmation-error"
+                  className="text-sm text-danger"
+                >
+                  {fieldErrors.confirmation}
+                </span>
+              )}
               <div data-ui="modal-actions">
                 <Button type="button" variant="outline" onClick={close}>
                   {strings.cancel}
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={!reversementDate || pending || !navigator.onLine}
-                >
+                <Button type="submit" disabled={pending || !navigator.onLine}>
                   {current.reversement.current_declaration
                     ? strings.correctReversement
                     : strings.saveReversement}

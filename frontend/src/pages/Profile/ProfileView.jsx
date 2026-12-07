@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { LoadingPlaceholder } from '@/components/shared/PageLoading'
 import { RetryableError } from '@/components/shared/RetryableError'
 import { strings } from '@/locales/fr/ProfileView'
-import { requiredFieldFeedbackHandlers } from '@/components/ui/required-field-feedback'
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 
 export function ProfileView() {
   const access = useAccess()
@@ -60,6 +60,7 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
   const client = useQueryClient()
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [conflict, setConflict] = useState(false)
   const alive = useRef(true)
   const controller = useRef(null)
@@ -94,6 +95,12 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
     event.preventDefault()
     if (isUpdating) return
     setError('')
+    const nextErrors = {}
+    if (!names.first_name.trim())
+      nextErrors.first_name = 'Renseignez les prénoms.'
+    if (!names.last_name.trim()) nextErrors.last_name = 'Renseignez le nom.'
+    setFieldErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
     setConflict(false)
     controller.current = new AbortController()
     try {
@@ -143,11 +150,8 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
       </div>
       <Panel className="p-0 gap-0">
         <h2 className="border-b border-border p-5">{strings.personal}</h2>
-        <form
-          {...requiredFieldFeedbackHandlers}
-          className="grid gap-6 p-5"
-          onSubmit={save}
-        >
+        <form noValidate className="grid gap-6 p-5" onSubmit={save}>
+          <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
           <div className="grid gap-6 sm:grid-cols-2">
             {[
               ['first_name', strings.firstName, 'given-name'],
@@ -159,6 +163,10 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
                   name={field}
                   autoComplete={complete}
                   maxLength={100}
+                  aria-invalid={Boolean(fieldErrors[field])}
+                  aria-describedby={
+                    fieldErrors[field] ? `profile-${field}-error` : undefined
+                  }
                   required
                   disabled={isUpdating}
                   value={names[field]}
@@ -174,6 +182,14 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
                     })
                   }
                 />
+                {fieldErrors[field] && (
+                  <span
+                    id={`profile-${field}-error`}
+                    className="text-sm text-destructive"
+                  >
+                    {fieldErrors[field]}
+                  </span>
+                )}
               </label>
             ))}
           </div>
@@ -220,12 +236,7 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
           <Button
             variant="outline"
             className="justify-self-end"
-            disabled={
-              !changed ||
-              !names.first_name.trim() ||
-              !names.last_name.trim() ||
-              isUpdating
-            }
+            disabled={!changed || isUpdating}
             aria-busy={isUpdating}
           >
             {isUpdating && (

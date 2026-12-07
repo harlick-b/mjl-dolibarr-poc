@@ -26,7 +26,7 @@ import useAPI from '@/hooks/useAPI'
 import { strings } from '@/locales/fr/AuthView'
 import { strings as common } from '@/locales/fr/common'
 import { OtpInput } from './components/OtpInput'
-import { requiredFieldFeedbackHandlers } from '@/components/ui/required-field-feedback'
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 import {
   broadcastAuthenticationChange,
   isLocalAuthenticationChange,
@@ -42,38 +42,51 @@ function subscribeOnline(callback) {
   }
 }
 
-function Password({ label, name, value, onChange, disabled }) {
+function FieldError({ children, id }) {
+  return children ? (
+    <p id={id} className="text-sm text-destructive" role="alert">
+      {children}
+    </p>
+  ) : null
+}
+
+function Password({ label, name, value, onChange, disabled, error }) {
   const [visible, setVisible] = useState(false)
   return (
-    <label>
-      {label} *
-      <span className="flex relative [&_input]:pr-12 [&_button]:absolute [&_button]:right-0 [&_button]:top-0 [&_button]:text-muted-foreground">
-        <input
-          name={name}
-          disabled={disabled}
-          value={value}
-          onChange={onChange}
-          type={visible ? 'text' : 'password'}
-          autoComplete={
-            name === 'loginPassword' ? 'current-password' : 'new-password'
-          }
-          required
-          maxLength={128}
-        />
-        <Button
-          variant="ghost"
-          size="icon"
-          type="button"
-          disabled={disabled}
-          aria-label={
-            visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
-          }
-          onClick={() => setVisible(!visible)}
-        >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-        </Button>
-      </span>
-    </label>
+    <div>
+      <label>
+        {label} *
+        <span className="flex relative [&_input]:pr-12 [&_button]:absolute [&_button]:right-0 [&_button]:top-0 [&_button]:text-muted-foreground">
+          <input
+            name={name}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `auth-error-${name}` : undefined}
+            disabled={disabled}
+            value={value}
+            onChange={onChange}
+            type={visible ? 'text' : 'password'}
+            autoComplete={
+              name === 'loginPassword' ? 'current-password' : 'new-password'
+            }
+            required
+            maxLength={128}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            disabled={disabled}
+            aria-label={
+              visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+            }
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          </Button>
+        </span>
+      </label>
+      <FieldError id={`auth-error-${name}`}>{error}</FieldError>
+    </div>
   )
 }
 
@@ -90,6 +103,16 @@ function PasswordRequirements({ criteria }) {
       ))}
     </ul>
   )
+}
+
+function criteriaFor(password) {
+  return [
+    [password.length >= 8, '8 caractères minimum'],
+    [/\p{Lu}/u.test(password), 'Une majuscule'],
+    [/\p{Ll}/u.test(password), 'Une minuscule'],
+    [/\p{Nd}/u.test(password), 'Un chiffre'],
+    [/[^\p{L}\p{N}\s]/u.test(password), 'Un symbole'],
+  ]
 }
 
 export function AuthView() {
@@ -139,6 +162,7 @@ function AuthPage({ path }) {
   const [confirmation, setConfirmation] = useState('')
   const [code, setCode] = useState('')
   const [notice, setNotice] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [revalidation, setRevalidation] = useState(0)
   const { logout } = useLogout()
   const [transition, setTransition] = useState(null)
@@ -185,6 +209,7 @@ function AuthPage({ path }) {
       setPassword('')
       setConfirmation('')
       setCode('')
+      setFieldErrors({})
       for (const pending of client
         .getMutationCache()
         .findAll({ mutationKey: ['auth', 'form'] }))
@@ -222,19 +247,47 @@ function AuthPage({ path }) {
     }
   }, [dirty, busy])
 
+  function validate(endpoint, body) {
+    const errors = {}
+    if (endpoint === 'login' || endpoint === 'password-reset/requests') {
+      if (!body.email.trim()) errors.email = 'Saisissez votre adresse e-mail.'
+      else if (!/^\S+@\S+\.\S+$/.test(body.email.trim()))
+        errors.email = 'Saisissez une adresse e-mail valide.'
+    }
+    if (endpoint === 'login' && !body.password)
+      errors.loginPassword = 'Saisissez votre mot de passe.'
+    if (
+      endpoint === 'password-reset/complete' ||
+      endpoint === 'invitations/accept'
+    ) {
+      if (!body.password) errors.password = 'Saisissez un mot de passe.'
+      else if (!criteriaFor(body.password).every(([valid]) => valid))
+        errors.password = 'Respectez les conditions indiquées.'
+      if (!body.confirmation)
+        errors.confirmation = 'Confirmez votre mot de passe.'
+      else if (body.password !== body.confirmation)
+        errors.confirmation = strings.passwordMismatch
+    }
+    if (endpoint === 'otp/verify' && !/^[0-9]{6}$/.test(body.code))
+      errors.code = 'Saisissez les 6 chiffres du code.'
+    return errors
+  }
+
   async function submit(event, endpoint, body, destination) {
     event?.preventDefault()
     if (endpoint === 'logout') {
       void logout()
       return
     }
+    const errors = validate(endpoint, body)
+    setFieldErrors(errors)
+    setNotice('')
+    if (Object.keys(errors).length) return
     if (inFlight.current || !online) return
-    if (endpoint === 'otp/verify' && !/^[0-9]{6}$/.test(body.code)) return
     const current = ++generation.current
     inFlight.current = current
     controller.current = new AbortController()
     const csrf = session.data?.csrf
-    setNotice('')
     setTransition({ endpoint, session: session.data })
     try {
       await mutation.mutateAsync({
@@ -296,7 +349,11 @@ function AuthPage({ path }) {
         client.getMutationCache().clear()
         client.setQueryData(sessionKey, null)
       }
-      setNotice(error.message)
+      setNotice(
+        error.status === 503
+          ? 'Service indisponible. Réessayez plus tard.'
+          : 'Vérification refusée. Vérifiez les informations saisies.',
+      )
     } finally {
       if (inFlight.current === current) inFlight.current = null
       for (const pending of client.getMutationCache().getAll()) {
@@ -409,11 +466,12 @@ function AuthPage({ path }) {
         <h1>{strings.forgotHeading}</h1>
         <p>{strings.forgotPrompt}</p>
         <form
-          {...requiredFieldFeedbackHandlers}
+          noValidate
           onSubmit={(event) =>
             submit(event, 'password-reset/requests', { email })
           }
         >
+          <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
           <label>
             {strings.emailLabel} *
             <input
@@ -424,9 +482,14 @@ function AuthPage({ path }) {
               required
               maxLength={254}
               value={email}
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={
+                fieldErrors.email ? 'auth-error-email' : undefined
+              }
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
+          <FieldError id="auth-error-email">{fieldErrors.email}</FieldError>
           <Button
             variant="auth"
             data-ui="auth-primary"
@@ -474,7 +537,7 @@ function AuthPage({ path }) {
         <h1>{strings.resetHeading}</h1>
         <p>{strings.resetPrompt}</p>
         <form
-          {...requiredFieldFeedbackHandlers}
+          noValidate
           onSubmit={(event) =>
             submit(event, 'password-reset/complete', {
               ...loader.proof,
@@ -483,6 +546,7 @@ function AuthPage({ path }) {
             })
           }
         >
+          <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
           <label>
             {strings.emailLabel}
             <input type="email" value={loader.email} readOnly />
@@ -493,6 +557,7 @@ function AuthPage({ path }) {
             name="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
+            error={fieldErrors.password}
           />
           <PasswordRequirements criteria={criteria} />
           <Password
@@ -501,10 +566,8 @@ function AuthPage({ path }) {
             name="confirmation"
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
+            error={fieldErrors.confirmation}
           />
-          {confirmation && password !== confirmation && (
-            <p role="status">{strings.passwordMismatch}</p>
-          )}
           <Button
             variant="auth"
             loading={
@@ -513,11 +576,7 @@ function AuthPage({ path }) {
                 'password-reset/complete'
             }
             data-ui="auth-primary"
-            disabled={
-              disabled ||
-              !criteria.every(([ok]) => ok) ||
-              password !== confirmation
-            }
+            disabled={disabled}
           >
             {strings.resetSubmit}
           </Button>
@@ -541,7 +600,7 @@ function AuthPage({ path }) {
         </p>
         {loader?.proof && loader?.email && (
           <form
-            {...requiredFieldFeedbackHandlers}
+            noValidate
             onSubmit={(e) =>
               submit(
                 e,
@@ -551,6 +610,7 @@ function AuthPage({ path }) {
               )
             }
           >
+            <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
             <div className="grid gap-1 py-3 px-4 rounded-panel bg-selected wrap-anywhere text-[0.8125rem] leading-5 [&_span]:text-muted-foreground [&_span]:text-xs [&_strong]:font-medium">
               <span>{strings.emailLabel}</span>
               <strong>{loader.email}</strong>
@@ -561,6 +621,7 @@ function AuthPage({ path }) {
               name="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              error={fieldErrors.password}
             />
             <Password
               disabled={busy}
@@ -568,11 +629,9 @@ function AuthPage({ path }) {
               name="confirmation"
               value={confirmation}
               onChange={(e) => setConfirmation(e.target.value)}
+              error={fieldErrors.confirmation}
             />
             <PasswordRequirements criteria={criteria} />
-            {confirmation && password !== confirmation && (
-              <p role="status">{strings.passwordMismatch}</p>
-            )}
             <Button
               variant="auth"
               loading={
@@ -581,11 +640,7 @@ function AuthPage({ path }) {
                   'invitations/accept'
               }
               data-ui="auth-primary"
-              disabled={
-                disabled ||
-                !criteria.every(([ok]) => ok) ||
-                password !== confirmation
-              }
+              disabled={disabled}
             >
               {strings.invitationSubmit}
             </Button>
@@ -608,21 +663,24 @@ function AuthPage({ path }) {
           <strong>{displaySession.email || strings.otpEmailFallback}</strong>
         </p>
         <form
-          {...requiredFieldFeedbackHandlers}
+          noValidate
           onSubmit={(e) => submit(e, 'otp/verify', { code }, Urls.home)}
         >
+          <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
           <OtpInput
             value={code}
+            error={fieldErrors.code}
             onChange={setCode}
             onComplete={(completed) =>
               submit(null, 'otp/verify', { code: completed }, Urls.home)
             }
             disabled={busy}
           />
+          <FieldError id="auth-error-otp">{fieldErrors.code}</FieldError>
           <Button
             variant="auth"
             data-ui="auth-primary"
-            disabled={disabled || !/^[0-9]{6}$/.test(code)}
+            disabled={disabled}
             loading={
               busy &&
               (transition?.endpoint || mutation.variables?.endpoint) ===
@@ -633,7 +691,7 @@ function AuthPage({ path }) {
           </Button>
         </form>
         <form
-          {...requiredFieldFeedbackHandlers}
+          noValidate
           className="mt-4 flex items-center justify-center gap-2 text-[0.8125rem] text-muted-foreground"
 
           onSubmit={(e) => submit(e, 'otp/resend', {})}
@@ -652,7 +710,7 @@ function AuthPage({ path }) {
           </Button>
         </form>
         <form
-          {...requiredFieldFeedbackHandlers}
+          noValidate
           className="mt-0"
 
           onSubmit={(e) => submit(e, 'logout', {}, Urls.login)}
@@ -676,11 +734,12 @@ function AuthPage({ path }) {
       <>
         <h1>{strings.loginHeading}</h1>
         <form
-          {...requiredFieldFeedbackHandlers}
+          noValidate
           onSubmit={(e) =>
             submit(e, 'login', { email, password }, Urls.verification)
           }
         >
+          <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
           <label>
             Adresse e-mail *
             <input
@@ -691,15 +750,21 @@ function AuthPage({ path }) {
               required
               maxLength={254}
               value={email}
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={
+                fieldErrors.email ? 'auth-error-email' : undefined
+              }
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
+          <FieldError id="auth-error-email">{fieldErrors.email}</FieldError>
           <Password
             disabled={busy}
             label="Mot de passe"
             name="loginPassword"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            error={fieldErrors.loginPassword}
           />
           <Link
             to={Urls.forgotPassword}

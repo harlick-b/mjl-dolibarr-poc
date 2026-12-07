@@ -42,6 +42,7 @@ export function ActivityBriefModal({
   const [search, setSearch] = useState('')
   const [cursor, setCursor] = useState('')
   const [uncertain, setUncertain] = useState(false)
+  const [feedback, setFeedback] = useState({ fields: {}, form: '' })
   const unknownOutcome = useRef(false)
   const submitted = useRef(null)
   const [requestKey] = useState(() => crypto.randomUUID())
@@ -67,6 +68,48 @@ export function ActivityBriefModal({
       client.invalidateQueries({ queryKey: ['planning', session.user.id] }),
       client.invalidateQueries({ queryKey: ['audit-history'] }),
     ])
+  const applySaveError = (error) => {
+    if (error.name === 'AbortError') return
+    const outcomeUnknown =
+      ['network', 'malformed'].includes(error.kind) || error.status >= 500
+    const fields = {}
+    for (const issue of error.fields || []) {
+      const field = issue.path?.[0]
+      if (field === 'name') fields.name = issue.message
+      else if (field === 'planned_end') fields.end = issue.message
+      else if (field === 'agent_ids') fields.agents = issue.message
+    }
+    setFeedback({
+      fields,
+      form: Object.keys(fields).length
+        ? ''
+        : outcomeUnknown
+          ? strings.uncertain
+          : error.code === 'assignment_ineligible'
+            ? strings.assignmentError
+            : error.message || strings.error,
+    })
+  }
+  const handleSaveError = (error) => {
+    applySaveError(error)
+    if (error.name === 'AbortError' || !sameSession()) return
+    const outcomeUnknown =
+      ['network', 'malformed'].includes(error.kind) || error.status >= 500
+    const conclusiveRetry =
+      unknownOutcome.current && error.code === 'assignment_ineligible'
+    if (
+      active.current &&
+      (outcomeUnknown || (unknownOutcome.current && !conclusiveRetry))
+    ) {
+      unknownOutcome.current = true
+      setUncertain(true)
+    } else if (active.current) {
+      unknownOutcome.current = false
+      setUncertain(false)
+      submitted.current = null
+    }
+    void refresh()
+  }
   const agents = useAssignmentAgents({
     userId: session.user.id,
     q: search,
@@ -108,25 +151,7 @@ export function ActivityBriefModal({
         onSaved(result)
       }
     },
-    onError: async (error) => {
-      if (error.name === 'AbortError' || !sameSession()) return
-      const outcomeUnknown =
-        ['network', 'malformed'].includes(error.kind) || error.status >= 500
-      const conclusiveRetry =
-        unknownOutcome.current && error.code === 'assignment_ineligible'
-      if (
-        active.current &&
-        (outcomeUnknown || (unknownOutcome.current && !conclusiveRetry))
-      ) {
-        unknownOutcome.current = true
-        setUncertain(true)
-      } else if (active.current) {
-        unknownOutcome.current = false
-        setUncertain(false)
-        submitted.current = null
-      }
-      await refresh()
-    },
+    onError: handleSaveError,
   })
   const dismiss = () => {
     onClose(save.isPending || uncertain)
@@ -136,10 +161,37 @@ export function ActivityBriefModal({
     <Modal open={open} onClose={dismiss} label={strings.title} opener={opener}>
       <Panel
         as={BusinessForm}
+        noValidate
         className="gap-6 rounded-none border-0 [&_textarea]:min-h-18"
-        onSubmit={() => save.mutateAsync()}
+        onSubmit={async () => {
+          const next = { fields: {}, form: '' }
+          if (!name.trim()) next.fields.name = strings.nameRequired
+          if (start && end && end < start) next.fields.end = strings.dateOrder
+          if (!selected.length) next.fields.agents = strings.agentsRequired
+          if (selected.length > 100) next.fields.agents = strings.agentsLimit
+          setFeedback(next)
+          if (Object.keys(next.fields).length) return false
+          save.mutate()
+          return false
+        }}
       >
-        <fieldset disabled={uncertain} className="contents">
+        {(save.isError ||
+          Object.keys(feedback.fields).length ||
+          feedback.form) > 0 && (
+          <section
+            role="alert"
+            className="rounded-panel border border-warning bg-warning-soft p-4 text-warning"
+          >
+            <h2 className="font-semibold">{strings.formCheck}</h2>
+            {feedback.form && <p className="mt-2">{feedback.form}</p>}
+            {Object.values(feedback.fields).map((message) => (
+              <p key={message} className="mt-2">
+                {message}
+              </p>
+            ))}
+          </section>
+        )}
+        <fieldset disabled={uncertain || save.isPending} className="contents">
           <p className="text-xs text-muted-foreground">
             PTA {base.year} · {base.pta.name}
           </p>
@@ -151,8 +203,21 @@ export function ActivityBriefModal({
               maxLength={200}
               placeholder={strings.namePlaceholder}
               value={name}
+              aria-invalid={Boolean(feedback.fields.name)}
+              aria-describedby={
+                feedback.fields.name ? 'activity-brief-name-error' : undefined
+              }
               onChange={(event) => setName(event.target.value)}
             />
+            {feedback.fields.name && (
+              <span
+                id="activity-brief-name-error"
+                role="alert"
+                className="text-xs text-danger"
+              >
+                {feedback.fields.name}
+              </span>
+            )}
           </label>
           <label>
             {strings.description}
@@ -184,7 +249,20 @@ export function ActivityBriefModal({
                 onChange={setEnd}
                 min={start || `${base.year}-01-01`}
                 optional
+                aria-invalid={Boolean(feedback.fields.end)}
+                aria-describedby={
+                  feedback.fields.end ? 'activity-brief-end-error' : undefined
+                }
               />
+              {feedback.fields.end && (
+                <span
+                  id="activity-brief-end-error"
+                  role="alert"
+                  className="text-xs text-danger"
+                >
+                  {feedback.fields.end}
+                </span>
+              )}
             </div>
           </div>
           <div className="grid gap-3 text-sm">
@@ -194,6 +272,12 @@ export function ActivityBriefModal({
               variant="outline"
               className="w-full justify-between font-normal"
               aria-expanded={expanded}
+              aria-invalid={Boolean(feedback.fields.agents)}
+              aria-describedby={
+                feedback.fields.agents
+                  ? 'activity-brief-agents-error'
+                  : undefined
+              }
               onClick={() => setExpanded(!expanded)}
             >
               <span className="truncate">
@@ -204,6 +288,15 @@ export function ActivityBriefModal({
                   : strings.chooseAgents}
               </span>
             </Button>
+            {feedback.fields.agents && (
+              <span
+                id="activity-brief-agents-error"
+                role="alert"
+                className="text-xs text-danger"
+              >
+                {feedback.fields.agents}
+              </span>
+            )}
             {expanded && (
               <AgentSearchPanel
                 title={strings.agents}
@@ -289,28 +382,11 @@ export function ActivityBriefModal({
           </div>
           <p className="text-xs text-muted-foreground">{strings.help}</p>
         </fieldset>
-        {save.isError && save.error.name !== 'AbortError' && (
-          <p role="alert" className="text-sm text-destructive">
-            {save.error.code === 'assignment_ineligible'
-              ? strings.assignmentError
-              : ['network', 'malformed'].includes(save.error.kind) ||
-                  save.error.status >= 500
-                ? strings.uncertain
-                : strings.error}
-          </p>
-        )}
         <div data-ui="modal-actions">
           <Button type="button" variant="outline" onClick={dismiss}>
             {strings.cancel}
           </Button>
-          <Button
-            disabled={
-              !name.trim() ||
-              (start && end && end < start) ||
-              !selected.length ||
-              selected.length > 100
-            }
-          >
+          <Button disabled={save.isPending}>
             {uncertain ? strings.retry : strings.save}
           </Button>
         </div>

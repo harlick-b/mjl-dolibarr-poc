@@ -41,6 +41,7 @@ const DocumentWithdrawalModal = ({
   const { api } = useAPI()
   const [replacementCursor, setReplacementCursor] = useState('')
   const [error, setError] = useState('')
+  const [fieldError, setFieldError] = useState('')
   const active = useRef(true)
   const replacementDocuments = useQuery({
     ...planningQuery(
@@ -71,9 +72,15 @@ const DocumentWithdrawalModal = ({
       opener={opener}
     >
       <BusinessForm
+        noValidate
         onSubmit={async (event) => {
           const values = new FormData(event.currentTarget)
           setError('')
+          setFieldError('')
+          if (!String(values.get('reason') || '').trim()) {
+            setFieldError('Précisez le motif du retrait.')
+            return false
+          }
           try {
             await onWithdraw({
               documentId: document.id,
@@ -98,7 +105,10 @@ const DocumentWithdrawalModal = ({
         </h3>
         <label>
           {strings.attachmentWithdrawalReason} *
-          <textarea name="reason" required maxLength="4000" autoFocus />
+          <textarea name="reason" maxLength="4000" autoFocus />
+          {fieldError && (
+            <span className="text-sm text-destructive">{fieldError}</span>
+          )}
         </label>
         <label>
           {strings.replacementAttachment}
@@ -234,6 +244,7 @@ export function ActivityDocuments({
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [uploadFile, setUploadFile] = useState(null)
+  const [uploadError, setUploadError] = useState('')
   const [deniedDocuments, setDeniedDocuments] = useState([])
   const [uploadUncertain, setUploadUncertain] = useState(false)
   const uploadAttempt = useRef(null)
@@ -334,6 +345,7 @@ export function ActivityDocuments({
       ])
       setOpen(false)
       setUploadFile(null)
+      setUploadError('')
       uploadAttempt.current = null
       toast.success(strings.documentAdded)
     },
@@ -353,7 +365,9 @@ export function ActivityDocuments({
       ) {
         setUploadUncertain(true)
         await reconcileUpload()
+        return
       }
+      setUploadError(error.message || strings.attachmentUploadError)
     },
   })
   const withdraw = useMutation({
@@ -503,6 +517,7 @@ export function ActivityDocuments({
               opener.current = event.currentTarget
               if (cursor) onPage(null)
               setUploadUncertain(false)
+              setUploadError('')
               setUploadFile(null)
               uploadAttempt.current = null
               setOpen(true)
@@ -643,25 +658,48 @@ export function ActivityDocuments({
         onClose={() => {
           setOpen(false)
           setUploadFile(null)
+          setUploadError('')
           uploadAttempt.current = null
         }}
         label={strings.addAttachment}
         opener={opener}
       >
         <BusinessForm
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
+            setUploadError('')
+            if (!uploadFile) {
+              setUploadError(strings.attachmentRequiredError)
+              return false
+            }
             if (
-              uploadFile?.size > 0 &&
-              !uploadUncertain &&
-              !documents.isFetching &&
-              !documents.isError
-            )
+              !['application/pdf', 'image/jpeg', 'image/png'].includes(
+                uploadFile.type,
+              )
+            ) {
+              setUploadError(strings.attachmentTypeError)
+              return false
+            }
+            if (uploadFile.size <= 0 || uploadFile.size > 20 * 1024 * 1024) {
+              setUploadError(
+                uploadFile.size > 20 * 1024 * 1024
+                  ? strings.attachmentSizeError
+                  : strings.attachmentRequiredError,
+              )
+              return false
+            }
+            if (!uploadUncertain && !documents.isFetching && !documents.isError)
               return upload.mutateAsync({ file: uploadFile })
             return false
           }}
         >
           {uploadNotice}
+          {uploadError && (
+            <p role="alert" className="text-sm text-destructive">
+              {uploadError}
+            </p>
+          )}
           <FileSelection
             label={`${strings.chooseAttachment} *`}
             chooseLabel={strings.chooseFile}
@@ -679,6 +717,7 @@ export function ActivityDocuments({
               onClick={() => {
                 setOpen(false)
                 setUploadFile(null)
+                setUploadError('')
                 uploadAttempt.current = null
               }}
             >

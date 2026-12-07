@@ -70,7 +70,11 @@ const ProjectClosureAction = ({ project, onCloseProject, focusFallback }) => {
                 await onCloseProject(project)
                 close()
               } catch (problem) {
-                setError(problem.message || strings.unavailablePlanning)
+                setError(
+                  problem.status >= 500
+                    ? 'Service indisponible. Réessayez plus tard.'
+                    : problem.message || strings.unavailablePlanning,
+                )
                 throw problem
               }
             }}
@@ -233,6 +237,7 @@ const ProjectEditAction = ({
 }) => {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
+  const [fieldError, setFieldError] = useState('')
   const opener = useRef(null)
   const openRef = useRef(false)
   const expectedVersion = useRef(null)
@@ -276,6 +281,7 @@ const ProjectEditAction = ({
             project.supervisor_recipient_id || project.supervisor_id || '',
           )
           setError('')
+          setFieldError('')
           setOpen(true)
         }}
       >
@@ -289,11 +295,19 @@ const ProjectEditAction = ({
           opener={opener}
         >
           <BusinessForm
+            noValidate
             onSubmit={async (event) => {
+              const name = new FormData(event.currentTarget).get('name')
+              setError('')
+              setFieldError('')
+              if (!String(name || '').trim()) {
+                setFieldError('Renseignez le nom du projet.')
+                return false
+              }
               try {
                 await onEdit(
                   project,
-                  new FormData(event.currentTarget).get('name'),
+                  name,
                   expectedVersion.current,
                   null,
                   validatorId === initialValidatorId
@@ -305,19 +319,21 @@ const ProjectEditAction = ({
                 )
                 close()
               } catch (problem) {
-                setError(problem.message)
+                setError(
+                  problem.status >= 500
+                    ? 'Service indisponible. Réessayez plus tard.'
+                    : problem.message,
+                )
               }
             }}
           >
             {error && <p role="alert">{error}</p>}
             <label>
               {strings.name} *
-              <input
-                name="name"
-                required
-                maxLength="200"
-                defaultValue={project.name}
-              />
+              <input name="name" maxLength="200" defaultValue={project.name} />
+              {fieldError && (
+                <span className="text-sm text-destructive">{fieldError}</span>
+              )}
             </label>
             {reviewerChoices && reviewerVersion !== null && (
               <>
@@ -423,6 +439,8 @@ export function Projects({
   onDenied,
 }) {
   const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
+  const [createFieldError, setCreateFieldError] = useState('')
   const [createSupervisorIds, setCreateSupervisorIds] = useState([])
   const [createRecipientId, setCreateRecipientId] = useState('')
   const focusFallback = useRef(null)
@@ -463,6 +481,8 @@ export function Projects({
             onClick={() => {
               setCreateSupervisorIds([])
               setCreateRecipientId('')
+              setCreateError('')
+              setCreateFieldError('')
               setCreating(true)
             }}
           >
@@ -487,7 +507,7 @@ export function Projects({
       )}
       {canCreate &&
         reviewerChoices &&
-        !reviewerChoices.validators.some(
+        !(reviewerChoices.validators || []).some(
           (person) =>
             person.id === reviewerChoices.validator_recipient_id &&
             person.eligible !== false,
@@ -505,22 +525,38 @@ export function Projects({
           onClose={() => {
             setCreateSupervisorIds([])
             setCreateRecipientId('')
+            setCreateError('')
+            setCreateFieldError('')
             setCreating(false)
           }}
           label={strings.createProject}
           opener={opener}
         >
           <BusinessForm
+            noValidate
             key={String(creating)}
             onSubmit={async (event) => {
-              await onSubmit(
-                event,
-                createSupervisorIds,
-                createRecipientId || null,
-              )
-              setCreating(false)
+              const name = new FormData(event.currentTarget).get('name')
+              setCreateError('')
+              setCreateFieldError('')
+              if (!String(name || '').trim()) {
+                setCreateFieldError('Renseignez le nom du projet.')
+                return false
+              }
+              try {
+                await onSubmit(
+                  event,
+                  createSupervisorIds,
+                  createRecipientId || null,
+                )
+                setCreating(false)
+              } catch (problem) {
+                setCreateError(problem.message || strings.unavailablePlanning)
+                return false
+              }
             }}
           >
+            {createError && <p role="alert">{createError}</p>}
             {partnerChoices.isError && (
               <RetryableError onRetry={() => void partnerChoices.refetch()}>
                 {strings.unavailablePlanning}
@@ -528,7 +564,12 @@ export function Projects({
             )}
             <label>
               {strings.name} *
-              <input name="name" required maxLength="200" />
+              <input name="name" maxLength="200" />
+              {createFieldError && (
+                <span className="text-sm text-destructive">
+                  {createFieldError}
+                </span>
+              )}
             </label>
             {reviewerChoices && (
               <>
