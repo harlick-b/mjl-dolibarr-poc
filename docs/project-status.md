@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-07. SIGRE is under development. Implemented code is not, by
+Updated 2026-12-08. SIGRE is under development. Implemented code is not, by
 itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
@@ -17,6 +17,9 @@ product behavior; [engineering](engineering.md), [security](security.md) and
 - Partner access is a separate read-only portal and is excluded from internal
   role workflows.
 - Internal reports include the Activity fiche in PDF and Excel formats.
+- Reviewer emails use designated-recipient weekday summaries, including older
+  pending requests. Returns email one eligible responsible Agent while retaining
+  all responsible Agents’ in-app notices. Legacy reviewer mail is suppressed.
 - Form validation runs on submit, then displays all detected errors together
   inline in French and preserves the editor after a failed save. Authentication
   errors remain deliberately generic.
@@ -35,6 +38,13 @@ documentation set. New feature branches start from `main` and update their
 documentation with code before promotion. Existing stale branches are not
 maintained.
 
+## Known implementation gap
+
+Deadline reminders still email all active assigned Agents. The business rule
+requires one eligible recipient (the creator, otherwise the longest-standing
+responsible Agent). This remains separate from the corrected return emails and
+reviewer summaries.
+
 ## Open operational decisions
 
 - Confirm the production domain, certificate, client VM access and live email
@@ -44,8 +54,9 @@ maintained.
 - Rehearse the VM release, backup monitoring and restore procedure with
   disposable data using the [VM operations runbook](vm-operations-runbook.md),
   then record the evidence separately from this status page.
-- Validate notification summary scheduling and live delivery with the selected
-  provider.
+- Activate and verify the provided Render cron job and VM systemd timer after
+  deployment. Reviewer summaries are standard behavior, with no opt-in flag;
+  live scheduled execution and mailbox receipt still require external evidence.
 
 These are operational gates, not missing product rules. Do not mark production
 ready until the relevant external evidence exists.

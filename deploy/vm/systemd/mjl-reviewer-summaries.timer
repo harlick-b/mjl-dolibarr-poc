@@ -1,0 +1,11 @@
+[Unit]
+Description=Run SIGRE reviewer summaries on weekdays at 08:00 Porto-Novo
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 08:00:00 Africa/Porto-Novo
+Persistent=true
+AccuracySec=1min
+Unit=mjl-reviewer-summaries.service
+
+[Install]
+WantedBy=timers.target

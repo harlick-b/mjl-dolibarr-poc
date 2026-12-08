@@ -18,7 +18,6 @@ from app.planning.core.models import OwnershipContext, ReviewerSummaryDelivery
 from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     attempt_notification_email,
-    reviewer_summary_enabled,
 )
 from app.planning.notifications.reviewer_summary_items import candidate_rows
 from AppMain.settings import database_url
@@ -73,8 +72,6 @@ def _claim(
 
 
 def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) -> int:
-    if not reviewer_summary_enabled():
-        return 0
     current = now or datetime.now(LOCAL_ZONE)
     if current.tzinfo is None:
         current = current.replace(tzinfo=LOCAL_ZONE)

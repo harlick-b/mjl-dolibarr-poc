@@ -27,7 +27,7 @@ from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     activity_action_url,
     attempt_notification_email,
-    reviewer_summary_enabled,
+    correction_email_recipient,
 )
 
 FinancialRequest = (
@@ -83,7 +83,18 @@ def _record(
 ) -> list[str]:
     now = auth.now(db)
     identifiers: list[str] = []
+    email_recipient = (
+        correction_email_recipient(
+            db,
+            activity,
+            request.submitter_id,
+            after_closure=request_kind == "reversement",
+        )
+        if kind == "financial_correction"
+        else None
+    )
     for recipient_id in recipient_ids:
+        send_email = recipient_id == email_recipient
         item = FinancialWorkflowNotification(
             context_id=CONTEXT,
             activity_id=activity.id,
@@ -96,8 +107,8 @@ def _record(
             created_at=now,
             read_at=None,
             handled_at=None,
-            email_status="skipped" if kind == "financial_approved" else "unconfirmed",
-            email_completed_at=now if kind == "financial_approved" else None,
+            email_status="unconfirmed" if send_email else "skipped",
+            email_completed_at=None if send_email else now,
             version=1,
         )
         db.add(item)
@@ -273,11 +284,10 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             or item.email_completed_at is not None
         ):
             return None
-        if (
-            reviewer_summary_enabled()
-            and item.kind == "financial_review"
-            and item.stage in {"supervisor", "validator"}
-        ):
+        if item.kind == "financial_review" and item.stage in {
+            "supervisor",
+            "validator",
+        }:
             item.email_completed_at = auth.now(db)
             item.email_status = "skipped"
             auth.audit(
@@ -300,6 +310,29 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             FinancialRequest | None,
             db.get(model, item.request_id) if model else None,
         )
+        if activity and source and item.kind == "financial_correction":
+            selected = correction_email_recipient(
+                db,
+                activity,
+                source.submitter_id,
+                after_closure=item.request_kind == "reversement",
+            )
+            attempted = db.scalar(
+                select(FinancialWorkflowNotification.id)
+                .where(
+                    FinancialWorkflowNotification.request_kind == item.request_kind,
+                    FinancialWorkflowNotification.request_id == item.request_id,
+                    FinancialWorkflowNotification.kind == "financial_correction",
+                    FinancialWorkflowNotification.id != item.id,
+                    FinancialWorkflowNotification.email_completed_at.is_not(None),
+                    FinancialWorkflowNotification.email_status != "skipped",
+                )
+                .limit(1)
+            )
+            if item.recipient_id != selected or attempted:
+                item.email_status = "skipped"
+                item.email_completed_at = auth.now(db)
+                return "skipped"
         if recipient and recipient.state == "active" and activity and source:
             mail_kind = (
                 "financial_correction"

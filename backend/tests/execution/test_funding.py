@@ -234,11 +234,10 @@ def test_funding_notifications_follow_the_available_reviewer(planning):
     )
     assert correction["reason"] == "Justification du financement à préciser."
     mail_kinds = {row["kind"] for row in messages(planning["auth"].mail.directory)}
-    assert {
-        "financial_review_supervisor",
-        "financial_review_validator",
-        "financial_correction",
-    } <= mail_kinds
+    assert "financial_correction" in mail_kinds
+    assert (
+        not {"financial_review_supervisor", "financial_review_validator"} & mail_kinds
+    )
     correction_mail = next(
         row
         for row in messages(planning["auth"].mail.directory)

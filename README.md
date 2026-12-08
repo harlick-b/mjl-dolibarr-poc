@@ -332,3 +332,34 @@ changing a rule, interface or setup requirement:
 
 Include a short explanation of the change and the checks you ran in your pull
 request. Keep credentials, local configuration and test data out of commits.
+
+## Reviewer summary scheduling
+
+Reviewer mail always uses the weekday summary; the former
+`MJL_REVIEWER_SUMMARY_ENABLED` switch is no longer used. Individual reviewer
+emails, including older pending notification records, are never replayed.
+Correction emails go to one eligible responsible Agent; in-app notices remain
+available to all responsible Agents. No migration or new application secret is
+required for this change.
+
+Activate scheduling once after deploying the updated application:
+
+- **Render staging:** sync the existing Blueprint after the code reaches
+  `staging`. It creates `mjl-staging-reviewer-summaries` and inherits the existing
+  web service's settings; no manual copying of credentials is needed. Check the
+  job's execution log after its first run. The cron job is billed separately.
+- **Production VM:** from the compatible release's repository directory, run
+  `sudo python3 scripts/install_reviewer_summaries.py`. It reuses
+  `/etc/mjl/vm-deploy.conf` and enables the timer. See the
+  [VM runbook](docs/vm-operations-runbook.md#reviewer-summary-schedule) for
+  prerequisites and verification.
+
+Both schedules run Monday through Friday at 08:00 Africa/Porto-Novo
+(07:00 UTC). Select each project's Supervisor recipient and the global Validator
+recipient in the application. Summaries include older requests still awaiting
+approval; no eligible recipient means no summary. Failed or uncertain sends are
+not retried that day. Verify the first delivery in the recipients' mailboxes.
+
+Only one scheduler should use each database. Development may share staging's
+database but must not run an additional timer; production uses its own database.
+These repository files prepare activation; they do not activate the live services.

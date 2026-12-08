@@ -1,19 +1,48 @@
 """One bounded email attempt shared by durable planning notifications."""
 
-import os
 from typing import Literal
 
 from jinja2 import UndefinedError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from app.auth.models import User
 from app.controllers.authentication import AuthService
-from app.planning.core.models import Activity
+from app.planning.core.models import Activity, ActivityAssignment
 from app.xlib.mail import MailDeliveryUncertain
 
 EmailAttemptStatus = Literal["delivered", "failed", "uncertain"]
 
 
-def reviewer_summary_enabled() -> bool:
-    return os.environ.get("MJL_REVIEWER_SUMMARY_ENABLED", "false").lower() == "true"
+def correction_email_recipient(
+    db: Session,
+    activity: Activity,
+    submitter_id: str,
+    *,
+    after_closure: bool = False,
+) -> str | None:
+    """Prefer the submitter, otherwise the longest-standing responsible Agent."""
+    assignment_end = (
+        ActivityAssignment.ended_at == activity.closed_at
+        if after_closure and activity.closed_at is not None
+        else ActivityAssignment.ended_at.is_(None)
+    )
+    return db.scalar(
+        select(ActivityAssignment.agent_id)
+        .join(User, User.id == ActivityAssignment.agent_id)
+        .where(
+            ActivityAssignment.activity_id == activity.id,
+            assignment_end,
+            User.role == "AGENT_SAISIE",
+            User.state == "active",
+        )
+        .order_by(
+            (ActivityAssignment.agent_id == submitter_id).desc(),
+            ActivityAssignment.assigned_at,
+            ActivityAssignment.agent_id,
+        )
+        .limit(1)
+    )
 
 
 def activity_action_url(auth: AuthService, activity: Activity) -> str:

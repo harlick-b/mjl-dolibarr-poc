@@ -73,3 +73,44 @@ Whole-VM loss and off-VM backup storage remain separate decisions.
 Record exact commits, image digests, migration heads, backup checksums, health
 checks and final outcomes. A successful repository workflow or image publication
 does not prove that the VM is reachable or that external email delivery works.
+
+## Reviewer summary schedule
+
+Integrate this notification slice into the VM-capable `preprod` candidate;
+do not deploy a `main` image directly because it lacks the VM authentication
+policy. The production candidate must include the current notification code and the
+`deploy/vm/systemd/mjl-reviewer-summaries.service` and `.timer` units. Deploying
+the units against an older backend does not enable the corrected behavior.
+The timer runs at 08:00 Africa/Porto-Novo Monday through Friday. Its service
+executes the dispatcher inside the running backend container, using that
+container's existing database, origin and mail configuration.
+
+After the approved application deployment, run this once from the release's
+repository directory on the VM:
+
+```bash
+sudo python3 scripts/install_reviewer_summaries.py
+```
+
+The installer reads the existing root-owned, mode `0600`
+`/etc/mjl/vm-deploy.conf`. It reuses its Compose project, Compose file and
+environment file, checks that the running backend contains the summary command,
+then installs and enables the timer. No additional configuration file or copied
+credentials are needed. Do not copy the service template directly.
+Repeat installation only if the scheduling files or deployment paths change.
+Enabling the timer may immediately catch up a missed execution.
+
+To inspect the next execution and delivery logs:
+
+```bash
+sudo systemctl list-timers mjl-reviewer-summaries.timer
+sudo journalctl -u mjl-reviewer-summaries.service --since today
+```
+
+Validate the scheduled execution, configured recipients and actual mailbox
+receipt. A missed timer may run when the VM resumes; the command still applies
+the weekday/cutoff rule and does not replay past days. A failed or uncertain
+recipient attempt is not retried that day. Monitor nonzero service exits and
+recipient delivery failures. Stop the timer during maintenance or rollback to
+an incompatible backend; re-enable it only with the compatible release.
+Repository configuration and local tests do not prove live activation.

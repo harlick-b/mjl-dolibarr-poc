@@ -136,7 +136,8 @@ weekday summary after 08:00 Africa/Porto-Novo: each Project may have several ass
 Supervisors, with one explicitly selected assigned Supervisor receiving its
 Supervisor-stage items, and one designated active Validator receiving Validator-stage
 items. Older requests that still need a decision appear in the next summary; old
-individual reviewer emails are never replayed. Supervisor assignment is optional.
+individual reviewer emails are never replayed. This is the standard behavior,
+not an opt-in delivery mode. Supervisor assignment is optional.
 There are no backup recipients; missing or ineligible designations remain visible
 in-app and do not become a broadcast.
 A return sends one immediate email to the request submitter when that Agent is
@@ -425,7 +426,8 @@ together, while email is attempted after commit and cannot roll back assignment.
 
 Activity submission notifies every active Supervisor eligible to examine it.
 Successful prevalidation notifies every active Validator then eligible to approve
-it. A return notifies assigned active Agents in-app and by one email attempt;
+it. A return notifies assigned active Agents in-app, with one email attempt only to
+the eligible submitter or longest-standing responsible Agent as defined above;
 final approval notifies them in-app only. Each recipient/revision/stage has one
 durable notification. A review item remains as history after another eligible
 reviewer acts and is marked handled separately from read state. Notification
@@ -436,7 +438,9 @@ same delivery rule at the point each reviewer can act. Current active eligible
 Supervisors receive the first-stage notice; current active eligible Validators
 receive the second-stage notice. Contributor and no-self-review exclusions come
 from the request's frozen review facts. A financial return notifies current
-assigned active Agents in-app and by one email attempt; final approval notifies
+assigned active Agents in-app, with one email attempt only to the eligible
+submitter or longest-standing responsible Agent; after closure, Reversement
+uses the active Agents assigned at closure; final approval notifies
 them in-app only. The notification links to the Activity's current
 current **Réalisation** or **Finance** state and never grants review authority by
 itself.

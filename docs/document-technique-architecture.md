@@ -29,18 +29,18 @@ Chaque compte interne possède un seul rôle : Agent de saisie, Agent superviseu
 
 Avant chaque opération, le backend contrôle le rôle, l’accès au dossier, l’affectation courante et l’état du traitement. Les validations tiennent également compte des contributions antérieures pour empêcher l’auto-validation. L’Admin technique gère les accès sans disposer de droits de validation métier.
 
-Le frontend adapte les écrans et les actions affichés au profil. Cette adaptation ne remplace jamais les contrôles du serveur, qui s’appliquent aussi aux accès directs. Un changement de rôle, une désactivation ou un changement de mot de passe invalide les sessions existantes.
+Le frontend adapte les écrans et les actions affichés au profil. Cette adaptation ne remplace jamais les contrôles du serveur, qui s’appliquent aussi aux accès directs. La modification du rôle d’un compte existant est désactivée. Une désactivation ou un changement de mot de passe invalide les sessions existantes.
 
 ## 4. Diagramme d’Architecture
 
 ```mermaid
 flowchart TB
-    B["Navigateur — Interface React / JavaScript"]
-    N["Nginx — HTTPS et fichiers UI compilés par Vite"]
-    A["API — Python / FastAPI / Uvicorn"]
+    B["Navigateur - Interface React / JavaScript"]
+    N["Nginx - HTTPS et fichiers UI compilés par Vite"]
+    A["API - Python / FastAPI / Uvicorn"]
     D[("PostgreSQL")]
 
     B <-->|HTTPS| N
-    N <-->|HTTP interne — /api| A
-    A <-->|SQL — réseau privé| D
+    N <-->|HTTP interne - /api| A
+    A <-->|SQL - réseau privé| D
 ```

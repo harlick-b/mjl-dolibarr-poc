@@ -28,3 +28,47 @@ services:
         sync: false
       - key: MJL_FRONTEND_DIRECTORY
         value: /app/static
+  - type: cron
+    runtime: docker
+    name: mjl-staging-reviewer-summaries
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.staging
+    dockerContext: .
+    dockerCommand: python -m app.tasks.reviewer_summaries
+    branch: staging
+    schedule: "0 7 * * 1-5" # 08:00 Africa/Porto-Novo; Render schedules use UTC.
+    envVars:
+      - key: MJL_AUTH_MODE
+        value: staging
+      - key: MJL_ENVIRONMENT
+        value: demo-staging
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: mjl-demo-staging
+          envVarKey: DATABASE_URL
+      - key: MJL_STAGING_ACK
+        fromService:
+          type: web
+          name: mjl-demo-staging
+          envVarKey: MJL_STAGING_ACK
+      - key: MJL_AUTH_KEY
+        fromService:
+          type: web
+          name: mjl-demo-staging
+          envVarKey: MJL_AUTH_KEY
+      - key: APP_BASE_URL
+        fromService:
+          type: web
+          name: mjl-demo-staging
+          envVarKey: APP_BASE_URL
+      - key: RESEND_API_KEY
+        fromService:
+          type: web
+          name: mjl-demo-staging
+          envVarKey: RESEND_API_KEY
+      - key: EMAIL_FROM
+        fromService:
+          type: web
+          name: mjl-demo-staging
+          envVarKey: EMAIL_FROM

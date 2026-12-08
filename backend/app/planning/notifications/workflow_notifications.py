@@ -21,7 +21,7 @@ from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     activity_action_url,
     attempt_notification_email,
-    reviewer_summary_enabled,
+    correction_email_recipient,
 )
 
 
@@ -38,7 +38,13 @@ def _record(
 ) -> list[str]:
     now = auth.now(db)
     identifiers: list[str] = []
+    email_recipient = (
+        correction_email_recipient(db, activity, revision.submitter_id)
+        if kind == "activity_correction"
+        else None
+    )
     for recipient_id in recipient_ids:
+        send_email = recipient_id == email_recipient
         item = ActivityWorkflowNotification(
             context_id=CONTEXT,
             activity_id=activity.id,
@@ -50,8 +56,8 @@ def _record(
             created_at=now,
             read_at=None,
             handled_at=None,
-            email_status="skipped" if kind == "activity_approved" else "unconfirmed",
-            email_completed_at=now if kind == "activity_approved" else None,
+            email_status="unconfirmed" if send_email else "skipped",
+            email_completed_at=None if send_email else now,
             version=1,
         )
         db.add(item)
@@ -249,11 +255,7 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
             or item.email_completed_at is not None
         ):
             return None
-        if (
-            reviewer_summary_enabled()
-            and item.kind == "activity_review"
-            and item.stage in {"supervisor", "validator"}
-        ):
+        if item.kind == "activity_review" and item.stage in {"supervisor", "validator"}:
             item.email_completed_at = auth.now(db)
             item.email_status = "skipped"
             auth.audit(
@@ -268,6 +270,23 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
         recipient = db.get(User, item.recipient_id)
         activity = db.get(Activity, item.activity_id)
         revision = db.get(ActivityRevision, item.revision_id)
+        if activity and revision and item.kind == "activity_correction":
+            selected = correction_email_recipient(db, activity, revision.submitter_id)
+            attempted = db.scalar(
+                select(ActivityWorkflowNotification.id)
+                .where(
+                    ActivityWorkflowNotification.revision_id == item.revision_id,
+                    ActivityWorkflowNotification.kind == "activity_correction",
+                    ActivityWorkflowNotification.id != item.id,
+                    ActivityWorkflowNotification.email_completed_at.is_not(None),
+                    ActivityWorkflowNotification.email_status != "skipped",
+                )
+                .limit(1)
+            )
+            if item.recipient_id != selected or attempted:
+                item.email_status = "skipped"
+                item.email_completed_at = auth.now(db)
+                return "skipped"
         if recipient and recipient.state == "active" and activity and revision:
             mail_kind = (
                 "activity_correction"

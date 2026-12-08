@@ -1,6 +1,6 @@
 # Fiche des fonctionnalités par rôle
 
-**Public : équipe métier — Version du 1er décembre 2026.**
+**Public : équipe métier - Version du 8 décembre 2026.**
 
 Cette fiche explique ce que chaque utilisateur interne peut faire dans SIGRE et à quel moment. Les noms entre guillemets reprennent les libellés de l’application. Elle présente les responsabilités, les conditions d’accès et les parcours nécessaires à leur compréhension, sans document complémentaire.
 
@@ -77,7 +77,7 @@ Si le nombre d’activités ou le budget servant de base au calcul est nul, le t
 | « Validation définitive attendue » | La prévalidation est acquise ; un Validateur distinct et éligible doit décider. |
 | « Correction demandée par le Superviseur » ou « Correction demandée par le Validateur définitif » | Les Agents reprennent le dossier et le soumettent de nouveau. |
 | « Validée définitivement » | Programmation approuvée ; la réalisation reste soumise aux dates prévues et aux éventuelles suspensions. |
-| « Modification en préparation » | Une proposition distincte est préparée ; l’exécution de cette activité est suspendue. |
+| « Modification en préparation » | Une proposition distincte est préparée ; la réalisation reste possible sur la version approuvée, sous réserve des autres blocages. |
 | « Clôturée » | Travaux et règlement terminés ; aucune réouverture. |
 | « Retirée » | Retrait définitivement approuvé ; l’activité sort des indicateurs courants et ne peut pas être restaurée. |
 
@@ -104,9 +104,9 @@ Dans la programmation, il peut :
 
 Avant soumission, les montants des tâches doivent correspondre exactement au montant de l’activité et leurs pondérations totaliser 100 %. La même règle s’applique aux sous-tâches de chaque tâche. Les dates d’une tâche restent dans celles de l’activité ; celles d’une sous-tâche restent dans celles de sa tâche. Une pièce justificative n’est jamais obligatoire pour soumettre.
 
-Le début prévu de l’activité doit appartenir à l’année du PTA. Sa fin peut se situer l’année suivante ou plus tard, mais jamais avant le début. Les sous-tâches héritent de la catégorie de leur tâche et ne peuvent pas être divisées à leur tour en sous-tâches. Une tâche dont la réalisation a déjà été saisie directement ne peut plus recevoir de sous-tâches.
+À la création, le début prévu de l’activité doit appartenir à l’année du PTA. Après un transfert approuvé, le début historique conservé peut précéder cette année. Sa fin peut se situer l’année suivante ou plus tard, mais jamais avant le début. Les sous-tâches héritent de la catégorie de leur tâche et ne peuvent pas être divisées à leur tour en sous-tâches. Une tâche dont la réalisation a déjà été saisie directement ne peut plus recevoir de sous-tâches.
 
-Une tâche ou sous-tâche ne peut être enregistrée que si elle possède un nom et un montant positif. En brouillon, catégorie, dates et pondération peuvent rester à compléter ; les répartitions ne doivent jamais dépasser le montant ni les 100 % du parent. À la soumission, les catégories et dates sont obligatoires et les pondérations sont positives. Une tâche déjà incluse dans une version soumise ne peut plus être retirée comme un simple élément de brouillon.
+Une tâche ou sous-tâche ne peut être enregistrée que si elle possède un nom et un montant entier positif ou nul. En brouillon, catégorie, dates et pondération peuvent rester à compléter ; les répartitions ne doivent jamais dépasser le montant ni les 100 % du parent. À la soumission, les catégories et dates sont obligatoires et les pondérations sont des pourcentages entiers positifs. Une tâche déjà incluse dans une version soumise ne peut plus être retirée comme un simple élément de brouillon.
 
 Chaque activité suit sa propre prévalidation puis sa validation définitive : il n’existe pas de validation globale du PTA.
 
@@ -118,7 +118,7 @@ L’Agent lit le motif indiqué dans « Correction demandée par le Superviseur 
 
 ### Modifier, retirer ou transférer une activité approuvée
 
-Avec « Demander une modification », l’Agent prépare une nouvelle programmation sans effacer celle qui a été approuvée. La réalisation de cette activité est suspendue pendant ce parcours. La modification doit être réelle et suivre les deux contrôles. « Annuler la modification », avec un motif, permet de revenir aux informations approuvées tout en conservant l’historique.
+Avec « Demander une modification », l’Agent prépare une nouvelle programmation sans effacer celle qui a été approuvée. Le brouillon laisse la réalisation possible sur la version approuvée, sous réserve des autres blocages. La soumission de la modification suspend la réalisation pendant son examen. La modification doit être réelle et suivre les deux contrôles. « Annuler la modification », avec un motif, permet de revenir aux informations approuvées tout en conservant l’historique.
 
 Il faut résoudre toute modification en cours avant de demander un retrait ou un transfert. La demande suspend l’activité ; son PTA d’origine reste effectif jusqu’à l’approbation du transfert.
 
@@ -132,7 +132,7 @@ Les deux demandes passent par le Superviseur puis le Validateur et peuvent être
 
 Depuis « Réalisation », l’Agent ouvre une activité approuvée et utilise « Renseigner » pour saisir l’avancement et les dépenses. La date de début prévue doit être atteinte. Le premier enregistrement marque le démarrage : il n’y a pas d’étape séparée de démarrage.
 
-Pour une tâche sans sous-tâches, il renseigne directement son avancement. Pour une tâche avec sous-tâches, il indique celles qui sont réalisées ; SIGRE calcule l’avancement avec leurs pondérations. Les dépenses sont saisies sur la tâche, ou sur ses sous-tâches lorsqu’elles existent. Une correction de dépense doit être motivée et reste dans l’historique.
+Pour une tâche sans sous-tâches, il renseigne directement son avancement. Pour une tâche avec sous-tâches, il renseigne leur avancement ; SIGRE calcule celui de la tâche avec leurs pondérations. Les pourcentages saisis sont des entiers de 0 à 100 ; une sous-tâche peut être partiellement réalisée. Les dépenses sont saisies sur la tâche, ou sur ses sous-tâches lorsqu’elles existent. Une correction de dépense doit être motivée et reste dans l’historique.
 
 **Une activité à 100 % n’est pas encore clôturée.** Il faut aussi renseigner toutes les dépenses finales et terminer le parcours financier. En l’absence de dépense, l’Agent saisit explicitement zéro ; un champ non renseigné n’est pas un zéro.
 
@@ -154,7 +154,7 @@ Chaque augmentation de budget conserve son besoin de financement : passer de 100
 
 Le reversement dû est la différence positive entre le montant approuvé de l’activité et ses dépenses finales ; si la différence est nulle ou négative, aucun reversement n’est requis. Par exemple, 100 000 F CFA approuvés et 80 000 F CFA dépensés donnent 20 000 F CFA à reverser. Le reversement se demande puis se déclare en une fois, après règlement complet des décaissements et virements. Il ne peut être fractionné ni réaffecté à une autre activité. La demande en attente peut être annulée avec un motif ; après retour, une nouvelle demande est nécessaire. La date déclarée ne peut précéder l’approbation ni le virement confirmé, ni être future. La demande, les deux contrôles et la déclaration restent possibles après clôture de l’activité ou du projet : le reversement ne bloque pas la clôture.
 
-Les demandes de décaissement et de virement peuvent être partielles. Une seule demande de chaque type peut être en cours d’examen à la fois. Avant la clôture, tous les montants doivent se rejoindre : les décaissements approuvés couvrent les dépenses finales, et les virements approuvés puis confirmés couvrent les décaissements.
+Les demandes de décaissement et de virement peuvent être partielles. Une seule demande de chaque type peut être en cours d’examen à la fois. Avant la clôture, tous les montants doivent se rejoindre : les décaissements approuvés couvrent les dépenses finales, et les virements approuvés puis confirmés couvrent la somme payable. Après une correction des dépenses approuvée, cette somme est plafonnée aux dépenses corrigées ; les anciens montants autorisés restent dans l’historique.
 
 Les demandes de décaissement et de virement ne s’enregistrent pas en brouillon : leur soumission lance immédiatement l’examen. Une demande envoyée ne se modifie plus. Après un retour, l’Agent prépare une nouvelle demande qui repasse les deux contrôles. Il peut annuler une demande encore en attente avec un motif. Une autorisation déjà accordée n’est pas effacée par le retour d’une demande suivante.
 
@@ -162,9 +162,15 @@ Pendant l’examen d’une demande financière, la programmation et les dépense
 
 La date ou la note d’un virement effectué peut être corrigée avec un motif avant le reversement ou la clôture. La date ou la note du reversement peut être corrigée avec un motif, y compris après la clôture. Ces corrections ne changent pas les montants approuvés.
 
+### Corriger des dépenses déjà autorisées
+
+Avant tout virement confirmé et avant clôture, « Demander une modification » permet une « Correction des dépenses » lorsqu’un décaissement est déjà approuvé et que les dépenses effectives ne sont pas déjà ramenées à zéro. Aucune autre modification ne doit être en cours. L’Agent renseigne un motif et les nouveaux montants des tâches ou sous-tâches ; leur total ne peut pas augmenter. Le brouillon conserve les dépenses en vigueur. Les décaissements encore en examen doivent être traités ou annulés avant soumission.
+
+La soumission annule les virements non effectués, même approuvés, et suspend le traitement pendant les deux contrôles. L’Agent voit cet avertissement avant de soumettre. Après approbation, les nouveaux montants deviennent effectifs et limitent les sommes payables ; il faut refaire les demandes de virement si le total corrigé reste positif. Si la correction approuvée ramène ce total à zéro, aucun nouveau virement ni déclaration sans dépense supplémentaire n’est requis pour clôturer, sous réserve des autres conditions. Les décisions précédentes restent conservées. Un retour ou une annulation de la correction ne réactive pas les virements annulés.
+
 ### Cas d’une activité sans dépense
 
-Lorsque toutes les tâches sont terminées avec zéro dépense, l’Agent soumet une « Déclaration sans dépense » en expliquant le motif. Après prévalidation et validation définitive, il peut clôturer l’activité sans créer de décaissement, de virement ou de reversement artificiel. Dès sa soumission, puis pendant sa prévalidation et après son approbation, cette déclaration bloque les modifications de programmation et de réalisation. L’Agent peut annuler une déclaration encore en attente avec un motif ; un retour permet les corrections autorisées, puis une nouvelle déclaration.
+En dehors du cas d’une correction des dépenses à zéro déjà approuvée, lorsque toutes les tâches sont terminées avec zéro dépense, l’Agent soumet une « Déclaration sans dépense » en expliquant le motif. Après prévalidation et validation définitive, il peut clôturer l’activité sans créer de décaissement, de virement ou de reversement artificiel. Dès sa soumission, puis pendant sa prévalidation et après son approbation, cette déclaration bloque les modifications de programmation et de réalisation. L’Agent peut annuler une déclaration encore en attente avec un motif ; un retour permet les corrections autorisées, puis une nouvelle déclaration.
 
 ### Ses limites
 
@@ -190,6 +196,7 @@ Avec « Modifier les responsables », il ajoute ou retire des Agents, en gardant
 | --- | --- |
 | Programmation initiale | Examiner les informations soumises, prévalider ou retourner avec un motif. |
 | Modification de programmation | Examiner les changements proposés et leur justification. |
+| « Correction des dépenses » | Examiner les anciens et nouveaux montants et le motif, puis prévalider ou retourner. |
 | Retrait ou transfert annuel | Examiner la demande avant la décision définitive. |
 | « Financement complémentaire » | « Prévalider le complément » ou « Retourner le complément ». |
 | « Demande de décaissement », « Demande de virement » et « Demande de reversement » | « Prévalider » ou « Retourner en correction ». Le reversement reste examinable après clôture. |
@@ -227,15 +234,20 @@ Après prévalidation par une autre personne, il peut approuver ou retourner ave
 - les demandes de retrait et de transfert annuel ;
 - le « Financement complémentaire » ;
 - les demandes de « Décaissement », de « Virement » et de « Reversement », ce dernier restant examinable après clôture ;
+- la « Correction des dépenses » avant tout virement confirmé ;
 - la « Déclaration sans dépense ».
 
 Le retour va directement aux Agents responsables. Une nouvelle soumission doit repasser par le Superviseur puis par le Validateur définitif. Une approbation conserve la version examinée et sa décision ; elle ne peut pas être réécrite.
+
+### Désigner les destinataires des courriels
+
+Dans « Projets », le Validateur configure les « Superviseurs du projet », choisit le « Superviseur destinataire des courriels » et le « Validateur destinataire des emails - tous les projets ». Le choix du Validateur destinataire s’applique à tous les projets. Ces réglages désignent les destinataires des récapitulatifs ; recevoir un courriel ne donne aucun droit supplémentaire sur les dossiers.
 
 ### Gérer les pièces et suivre les décisions
 
 Dans « Pièces justificatives », il peut ajouter un document et retirer une pièce avec un motif, y compris après clôture. Le retrait conserve l’historique et bloque les nouveaux téléchargements et aperçus.
 
-Il accède à l’« Historique » global des PTA, activités, validations et finances, et peut l’exporter. Il dispose aussi des consultations et exports métier communs aux trois profils métier.
+Il accède à l’« Historique » global regroupé par dossier : PTA, activité ou demande financière. Il peut ouvrir les événements d’un dossier, distinguer son état actuel de ses décisions passées, filtrer et exporter les informations accessibles. Il dispose aussi des consultations et exports métier communs aux trois profils métier.
 
 ### Ses limites
 
@@ -280,7 +292,7 @@ Les trois profils métier peuvent consulter les documents des activités auxquel
 
 Les pièces sont facultatives, au format PDF, JPEG ou PNG, dans la limite de 20 Mio. Les images peuvent être prévisualisées ; les PDF se téléchargent. Un Agent affecté peut retirer uniquement ses propres pièces avant clôture, avec un motif. Le Validateur peut retirer toute pièce. Un retrait conserve l’historique mais empêche tout nouveau téléchargement et tout aperçu. Une correction consiste à ajouter un nouveau fichier lié à la pièce retirée ; elle ne réécrit pas l’ancien fichier. Les copies déjà téléchargées ne peuvent pas être rappelées.
 
-La « Fiche récapitulative » est un PDF produit à la demande avec la programmation approuvée, les tâches, la réalisation, le règlement, la chronologie, les références des pièces et la date de génération. Les rapports annuels montrent la situation courante, sans reconstitution à une date passée. L’« Historique » de l’activité explique les changements, leur auteur, leur date et les motifs disponibles ; l’« Historique » global reste réservé aux profils indiqués dans cette fiche.
+Un clic sur « Fiche récapitulative » télécharge le PDF ; la flèche adjacente permet de choisir PDF ou Excel. La fiche est produite à la demande avec la programmation approuvée, les tâches, la réalisation, le règlement, la chronologie, les références des pièces et la date de génération. Les rapports annuels montrent la situation courante, sans reconstitution à une date passée. L’« Historique » de l’activité explique les changements, leur auteur, leur date et les motifs disponibles ; l’« Historique » global reste réservé aux profils indiqués dans cette fiche.
 
 Lorsqu’un Agent perd son affectation, il perd immédiatement ses droits de modification, de réalisation et de dépôt de pièces. Sur un brouillon initial, il perd aussi la lecture sauf s’il en est le créateur ; après soumission, la lecture reste possible. Les brouillons de modification gardent la visibilité de l’activité approuvée.
 
@@ -290,7 +302,7 @@ Les montants sont affichés en F CFA. Les rapports restent des documents de trav
 
 Les Agents sont informés de leurs nouvelles affectations, des retours pour correction et des validations finales. Une relance d’échéance peut être envoyée à partir de 21 jours avant la fin prévue, hors activités clôturées, retirées ou déjà échues. Les contrôleurs éligibles sont informés lorsqu’un dossier arrive à leur étape. Une notification ancienne peut rester visible après traitement ; elle n’autorise pas à prendre une seconde décision.
 
-Chaque personne consulte uniquement ses notifications. L’Admin technique n’a pas de boîte générale de notifications. Les avis d’examen et de correction font l’objet d’un email ; les approbations finales sont signalées dans l’application. L’envoi d’un email ne garantit pas sa réception.
+Chaque personne consulte uniquement ses notifications. L’Admin technique n’a pas de boîte générale de notifications. Chaque retour en correction produit un seul courriel : au soumissionnaire s’il est encore Agent actif et responsable, sinon à l’Agent actif dont l’affectation continue est la plus ancienne. Tous les Agents responsables actifs gardent leur notification dans l’application ; pour un reversement après clôture, les affectations au moment de la clôture sont retenues. Les approbations finales sont signalées dans l’application. Pour les contrôleurs, un récapitulatif remplace les courriels individuels d’examen. Les anciens courriels individuels ne sont pas renvoyés. Ce récapitulatif inclut les anciens dossiers encore en attente ; son traitement est prévu du lundi au vendredi à partir de 8 h, heure de Porto-Novo, pour les destinataires désignés et éligibles. L’envoi d’un email ne garantit pas sa réception.
 
 Tous les utilisateurs disposent de « Mon profil », de la connexion par mot de passe et code reçu par email, et de la déconnexion. La récupération de mot de passe est disponible pour les comptes métier actifs ; elle n’est pas ouverte au compte technique. Aucun utilisateur ne peut changer lui-même son rôle.
 
@@ -308,4 +320,4 @@ Plusieurs appareils peuvent avoir des sessions indépendantes. Chaque session ex
 
 Ce document contient le contexte, les responsabilités et les conditions nécessaires pour rédiger une documentation sur les quatre profils internes présentés. Il peut être lu et transmis séparément. Les exemples illustrent les règles ; ils ne décrivent pas des données réelles.
 
-Les droits conditionnels doivent rester accompagnés de leurs conditions dans toute documentation dérivée : profil, affectation, visibilité du dossier, étape du traitement et indépendance du contrôleur. Une consultation ne vaut jamais autorisation de modifier. Les fonctions indiquées comme non ouvertes ne doivent pas être présentées comme disponibles. Ce document décrit le fonctionnement attendu ; il ne constitue ni une preuve de recette ni une attestation de conformité ou de mise en production.
+Les droits conditionnels doivent rester accompagnés de leurs conditions dans toute documentation dérivée : profil, affectation, visibilité du dossier, étape du traitement et indépendance du contrôleur. Une consultation ne vaut jamais autorisation de modifier. Les fonctions indiquées comme non ouvertes ne doivent pas être présentées comme disponibles. Ce document décrit le fonctionnement de l’application ; il ne constitue ni une preuve de recette ni une attestation de conformité ou de mise en production.
