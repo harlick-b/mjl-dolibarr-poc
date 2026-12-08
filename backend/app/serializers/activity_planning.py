@@ -138,8 +138,8 @@ class TransferTaskDates(TransferSubtaskDates):
 
 
 class TransferInput(AmendmentReasonInput):
-    # Legacy clients supplied a shifted activity start. New clients select the
-    # destination PTA and keep the approved activity start date unchanged.
+    # The destination PTA is independent of the start year. The transfer rules
+    # preserve the approved start once execution exists; otherwise it may move.
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     tasks: list[TransferTaskDates] = Field(max_length=100)

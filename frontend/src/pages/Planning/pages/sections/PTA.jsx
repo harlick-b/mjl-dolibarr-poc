@@ -225,12 +225,7 @@ export function PTA({
           >
             {!availableYears.includes(Number(context.year)) && context.year && (
               <option value={String(context.year)} key={context.year}>
-                {context.year}{' '}
-                {years.isPending
-                  ? '(vérification en cours)'
-                  : years.isError
-                    ? '(indisponible)'
-                    : `(${ptaStrings.required})`}
+                {context.year}
               </option>
             )}
             {availableYears.map((year) => (

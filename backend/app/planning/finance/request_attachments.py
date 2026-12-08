@@ -17,13 +17,13 @@ REQUEST_METADATA_LIMIT = 20_000
 REQUEST_ATTACHMENT_OPENAPI = {
     "requestBody": {
         "required": True,
+        "description": (
+            "Métadonnées JSON UTF-8 suivies des octets du fichier. "
+            "X-Request-Metadata-Length indique la taille des métadonnées en octets."
+        ),
         "content": {
             media_type: {
                 "schema": {"type": "string", "format": "binary"},
-                "description": (
-                    "UTF-8 JSON metadata followed by the file bytes. "
-                    "X-Request-Metadata-Length gives the metadata byte length."
-                ),
             }
             for media_type in ("application/pdf", "image/jpeg", "image/png")
         },

@@ -986,6 +986,7 @@ export function FundingSection({
   onCancel,
   activeCorrectionId,
 }) {
+  const [submitting, setSubmitting] = useState(false)
   if (!result) return fallback
   const basis = result.pending[0]
   const currentSnapshot = result.activity_version === detail.version
@@ -997,11 +998,7 @@ export function FundingSection({
     cancelled: strings.fundingCancelled,
   }
   return (
-    <Panel
-      aria-labelledby={current ? undefined : 'funding-title'}
-      className="flex min-h-0 flex-1 flex-col"
-    >
-      {!current && <h2 id="funding-title">{strings.fundingTitle}</h2>}
+    <Panel className="flex min-h-0 flex-1 flex-col">
       <p>{strings.fundingExplanation}</p>
       {detail.pause_reason === 'funding_required' && (
         <p>{strings.fundingCorrection}</p>
@@ -1020,16 +1017,23 @@ export function FundingSection({
             Annuler
           </Button>
           <Button
+            type="button"
             disabled={pending || !currentSnapshot}
+            loading={submitting}
             onClick={async () => {
-              const submitted = await mutate(
-                ApiUrls.activityFundingRequests(detail.id),
-                {
-                  expected_version: result.activity_version,
-                  expected_approved_revision_id: result.approved_revision_id,
-                },
-              )
-              if (submitted !== false) onCancel()
+              setSubmitting(true)
+              try {
+                const submitted = await mutate(
+                  ApiUrls.activityFundingRequests(detail.id),
+                  {
+                    expected_version: result.activity_version,
+                    expected_approved_revision_id: result.approved_revision_id,
+                  },
+                )
+                if (submitted !== false) onCancel()
+              } finally {
+                setSubmitting(false)
+              }
             }}
           >
             {strings.fundingSubmit}

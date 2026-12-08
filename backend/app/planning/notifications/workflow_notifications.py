@@ -298,6 +298,9 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
             context = _mail_context(db, auth, item, activity, revision, recipient)
             if context is not None:
                 delivery = (recipient.email, mail_kind, context)
+        # Commit the attempt claim before contacting the provider to prevent
+        # duplicate sends after a crash or an uncertain delivery result.
+        # Despite its name, this timestamp does not mean delivery completed.
         item.email_completed_at = auth.now(db)
         if delivery is None:
             item.email_status = "skipped"

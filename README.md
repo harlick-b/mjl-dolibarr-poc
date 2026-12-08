@@ -62,10 +62,10 @@ docker compose up -d --build --wait
 docker compose exec -T backend alembic upgrade head
 ```
 
-| Service                       | Local address              |
-| ----------------------------- | -------------------------- |
-| Application                   | http://localhost:5173      |
-| Interactive API documentation | http://127.0.0.1:8000/docs |
+| Service                | Local address                      |
+| ---------------------- | ---------------------------------- |
+| Application            | http://localhost:5173              |
+| Generated API contract | http://127.0.0.1:8000/openapi.json |
 
 PostgreSQL is available only inside the Compose network. Migrations create the
 schema without users or sample business data.
