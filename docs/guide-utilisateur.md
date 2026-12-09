@@ -93,12 +93,14 @@ réessayer. Une session expirée exige une nouvelle connexion avec un nouveau co
 
 ### 2.3 Récupérer son accès et modifier son profil
 
-**Mot de passe oublié, comptes métier actifs :** depuis la connexion, choisissez
-« Mot de passe oublié ? », saisissez votre email et cliquez sur « Envoyer le lien
-de réinitialisation ». Utilisez le lien reçu dans les dix minutes, définissez et
+**Mot de passe oublié, comptes métier actifs et Admins invités :** depuis la
+connexion, choisissez « Mot de passe oublié ? », saisissez votre email et
+cliquez sur « Envoyer le lien de réinitialisation ». Utilisez le lien reçu dans
+les dix minutes, définissez et
 confirmez le nouveau mot de passe, puis « Réinitialiser le mot de passe ».
-Reconnectez-vous ensuite. Les anciennes sessions sont fermées. Le compte technique
-relève de l’assistance technique pour sa récupération.
+Reconnectez-vous ensuite. Les anciennes sessions sont fermées. Le premier Admin,
+créé par l’opérateur lors du bootstrap, ne peut pas utiliser la récupération de
+mot de passe dans l’application et relève de l’assistance opérateur.
 
 Les réponses de connexion et de récupération restent volontairement générales
 pour protéger les comptes. Vérifiez la saisie, la boîte de réception et les
@@ -145,23 +147,28 @@ utilisez les filtres disponibles pour retrouver le bon dossier.
 
 ## 4. Administrer les comptes
 
-### 4.1 Inviter un utilisateur métier
+### 4.1 Inviter un utilisateur
 
 **Pour :** Admin. **Chemin :** « Utilisateurs » > « Inviter un utilisateur ».
 
 1. Renseignez le prénom, le nom de famille et l’adresse email.
-2. Sélectionnez le rôle métier attendu. Vérifiez ce choix avec le responsable :
+2. Sélectionnez le rôle attendu, y compris « Admin technique » si vous invitez
+   un autre Admin. Vérifiez ce choix avec le responsable :
    le rôle d’un compte existant ne se modifie pas dans le parcours actuel.
 3. Cliquez sur « Envoyer l’invitation ».
 4. Consultez son état dans « Utilisateurs » ; l’utilisateur définit lui-même
    son mot de passe depuis l’email reçu.
 
 Un compte déjà existant ou une invitation non éligible empêche une nouvelle
-invitation. La création de comptes techniques supplémentaires n’est pas proposée.
+invitation. Les Admins invités activent leur compte et se connectent selon le
+parcours habituel. Ils peuvent récupérer leur mot de passe depuis « Mot de passe
+oublié ? ». Le premier Admin de bootstrap reste exclu de la récupération et du
+renvoi d’invitation dans l’application.
 
 **Suivre une invitation :** retrouvez le compte par la recherche ou le filtre
 « Rôle ». Lorsque les actions sont proposées, « Renvoyer » remplace le lien
-précédent ; « Révoquer » invalide l’invitation. Lisez et confirmez la fenêtre
+précédent ; « Révoquer » invalide l’invitation. Ces actions sont aussi disponibles
+pour les invitations en attente des Admins invités. Lisez et confirmez la fenêtre
 correspondante. Une révocation est définitive et ne se contourne pas par une
 nouvelle invitation de la même identité en attente.
 
@@ -179,9 +186,9 @@ perd son accès ; son identité et les opérations passées restent dans l’his
 Les sessions et codes de connexion en attente sont invalidés.
 
 Si des affectations actives bloquent l’action, faites d’abord réaffecter les
-activités par un Superviseur ou un Validateur. L’Admin ne désactive ni son propre
-compte ni un compte technique. Il n’existe pas de réactivation ou de réinvitation
-d’un compte désactivé dans ce parcours.
+activités par un Superviseur ou un Validateur. L’Admin ne peut désactiver ni son
+propre compte ni aucun compte Admin. Il n’existe pas de réactivation ou de
+réinvitation d’un compte désactivé dans ce parcours.
 
 ### 4.3 Consulter les traces d’administration
 

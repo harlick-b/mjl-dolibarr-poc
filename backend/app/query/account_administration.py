@@ -16,7 +16,33 @@ from app.serializers.account_administration import (
 from app.serializers.authentication import Role
 
 
-def invitation_item(db: Session, user: User, invitation: Invitation) -> InvitationItem:
+def invitation_actions(
+    user: User, invitation: Invitation, bootstrap_admin: bool
+) -> list[Literal["resend", "revoke"]]:
+    if (
+        user.state == "pending"
+        and invitation.state in {"prepared", "delivered"}
+        and not bootstrap_admin
+    ):
+        return ["resend", "revoke"]
+    return []
+
+
+def invitation_item(
+    db: Session,
+    user: User,
+    invitation: Invitation,
+    bootstrap_admin: bool | None = None,
+) -> InvitationItem:
+    if bootstrap_admin is None:
+        bootstrap_admin = (
+            db.scalar(
+                select(Audit.id)
+                .where(Audit.action == "bootstrap", Audit.target == user.id)
+                .limit(1)
+            )
+            is not None
+        )
     outcome = db.scalar(
         select(Audit.outcome)
         .where(
@@ -43,6 +69,7 @@ def invitation_item(db: Session, user: User, invitation: Invitation) -> Invitati
         else "failed"
         if outcome == "failed"
         else "unconfirmed",
+        allowed_actions=invitation_actions(user, invitation, bootstrap_admin),
     )
 
 
@@ -75,6 +102,12 @@ def users(db: Session, filters: UserFilters) -> Users:
         .correlate(User, Invitation)
         .scalar_subquery()
     )
+    bootstrap_admin = (
+        select(Audit.id)
+        .where(Audit.action == "bootstrap", Audit.target == User.id)
+        .correlate(User)
+        .exists()
+    )
     created_at = (
         select(Audit.occurred_at)
         .where(
@@ -87,9 +120,9 @@ def users(db: Session, filters: UserFilters) -> Users:
         .scalar_subquery()
     )
     rows = cast(
-        list[tuple[User, Invitation | None, str | None]],
+        list[tuple[User, Invitation | None, str | None, bool]],
         db.execute(
-            query.add_columns(Invitation, delivery)
+            query.add_columns(Invitation, delivery, bootstrap_admin)
             .outerjoin(Invitation, Invitation.user_id == User.id)
             .order_by(created_at.desc().nullslast(), User.id.desc())
             .offset((filters.page - 1) * filters.size)
@@ -119,13 +152,16 @@ def users(db: Session, filters: UserFilters) -> Users:
                     else "failed"
                     if outcome == "failed"
                     else "unconfirmed",
+                    allowed_actions=invitation_actions(
+                        user, invitation, was_bootstrap_admin
+                    ),
                 )
                 if invitation
                 and user.state == "pending"
                 and invitation.state != "consumed"
                 else None,
             )
-            for user, invitation, outcome in rows
+            for user, invitation, outcome, was_bootstrap_admin in rows
         ],
         total=total,
         page=filters.page,
@@ -141,6 +177,12 @@ def invitations(db: Session, filters: InvitationFilters) -> Invitations:
     )
     if filters.state:
         query = query.where(Invitation.state == filters.state)
+    bootstrap_admin = (
+        select(Audit.id)
+        .where(Audit.action == "bootstrap", Audit.target == User.id)
+        .correlate(User)
+        .exists()
+    )
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     created_at = (
         select(Audit.occurred_at)
@@ -154,12 +196,16 @@ def invitations(db: Session, filters: InvitationFilters) -> Invitations:
         .scalar_subquery()
     )
     rows = db.execute(
-        query.order_by(created_at.desc().nullslast(), Invitation.id.desc())
+        query.add_columns(bootstrap_admin)
+        .order_by(created_at.desc().nullslast(), Invitation.id.desc())
         .offset((filters.page - 1) * filters.size)
         .limit(filters.size)
     )
     return Invitations(
-        items=[invitation_item(db, user, invitation) for user, invitation in rows],
+        items=[
+            invitation_item(db, user, invitation, was_bootstrap_admin)
+            for user, invitation, was_bootstrap_admin in rows
+        ],
         total=total,
         page=filters.page,
         size=filters.size,

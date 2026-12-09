@@ -45,7 +45,9 @@ def current_invitation(
         assert invitation
         user = db.get(User, invitation.user_id)
         assert user
-        return invitation_item(db, user, invitation)
+        return invitation_item(
+            db, user, invitation, auth.is_bootstrap_admin(db, user.id)
+        )
 
 
 def create_invitation(
@@ -103,7 +105,9 @@ def change_invitation(
         invitation = db.get(Invitation, identifier, with_for_update=True)
         if not user or not invitation:
             raise AuthError(404, "invitation_not_found")
-        if user.role == "ADMIN_PLATEFORME":
+        if user.role == "ADMIN_PLATEFORME" and (
+            user.state != "pending" or auth.is_bootstrap_admin(db, user.id)
+        ):
             raise AuthError(403, "admin_target_forbidden")
         if revoke and invitation.state == "revoked":
             return invitation_item(db, user, invitation)
@@ -122,7 +126,9 @@ def change_invitation(
                 user.id,
                 details=auth.invitation_facts(user, invitation, previous),
             )
-            result = invitation_item(db, user, invitation)
+            result = invitation_item(
+                db, user, invitation, auth.is_bootstrap_admin(db, user.id)
+            )
         else:
             delivery = auth.prepare_invitation(
                 db, user, invitation, actor.id, "invitation_reissue"

@@ -19,6 +19,7 @@ class InvitationSummary(Input):
     delivery_status: Literal["delivered", "failed", "unconfirmed"]
     expires_at: datetime
     version: int
+    allowed_actions: list[Literal["resend", "revoke"]]
 
 
 class UserItem(Identity):
@@ -37,6 +38,7 @@ class InvitationItem(Input):
     delivery_status: Literal["delivered", "failed", "unconfirmed"]
     expires_at: datetime
     version: int
+    allowed_actions: list[Literal["resend", "revoke"]]
 
 
 class Users(Input):

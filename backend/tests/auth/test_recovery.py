@@ -229,7 +229,7 @@ def test_a3_migration_preserves_existing_auth_evidence(auth_env, alembic_head):
         engine.dispose()
 
 
-def test_request_is_neutral_and_excludes_unknown_and_admin(admin, auth_env):
+def test_request_is_neutral_and_excludes_unknown_and_bootstrap_admin(admin, auth_env):
     enable_recovery(admin)
     for email in ("pending@example.test", "inactive@example.test"):
         assert (
@@ -342,6 +342,74 @@ def test_valid_recovery_preserves_identity_and_requires_fresh_login(ordinary, au
             ).status_code
             == 202
         )
+
+
+def test_invited_admin_can_recover_while_bootstrap_admin_remains_excluded(
+    admin, auth_env
+):
+    enable_recovery(admin)
+    assert request(admin, "admin@example.test").status_code == 202
+    assert not any(
+        item["recipient"] == "admin@example.test"
+        and item["kind"] == "password_recovery"
+        for item in messages(auth_env.mailbox)
+    )
+    with Session(admin.app.state.auth.engine) as db:
+        assert db.scalar(select(func.count(Recovery.id))) == 0
+
+    email = "secondary-admin@example.test"
+    invited = admin.post(
+        "/api/v1/access/invitations",
+        headers=headers(admin),
+        json={
+            "email": email,
+            "full_name": "Secondary Admin",
+            "role": "ADMIN_PLATEFORME",
+        },
+    )
+    assert invited.status_code == 201, invited.text
+    with TestClient(admin.app, base_url="http://localhost") as recipient:
+        activate(recipient, auth_env.mailbox, email)
+        enable_recovery(recipient)
+        assert request(recipient, email).status_code == 202
+        assert any(
+            item["recipient"] == email and item["kind"] == "password_recovery"
+            for item in messages(auth_env.mailbox)
+        )
+        proof = recovery_proof(auth_env.mailbox, email)
+        completed = recipient.post(
+            "/api/v1/auth/password-reset/complete",
+            headers=headers(recipient),
+            json={
+                **proof,
+                "password": NEW_PASSWORD,
+                "confirmation": NEW_PASSWORD,
+            },
+        )
+        assert completed.status_code == 200, completed.text
+        with Session(recipient.app.state.auth.engine) as db:
+            recovered_admin = db.scalar(select(User).where(User.email == email))
+            assert recovered_admin and recovered_admin.role == "ADMIN_PLATEFORME"
+        with TestClient(recipient.app, base_url="http://localhost") as fresh:
+            fresh_headers = headers(fresh)
+            login = fresh.post(
+                "/api/v1/auth/login",
+                headers=fresh_headers,
+                json={"email": email, "password": NEW_PASSWORD},
+            )
+            assert login.status_code == 202, login.text
+            code = [
+                item["value"]
+                for item in messages(auth_env.mailbox)
+                if item["recipient"] == email and item["kind"] == "otp"
+            ][-1]
+            verified = fresh.post(
+                "/api/v1/auth/otp/verify",
+                headers=fresh_headers,
+                json={"code": code},
+            )
+            assert verified.status_code == 200, verified.text
+            assert verified.json()["user"]["role"] == "ADMIN_PLATEFORME"
 
 
 def test_inspection_rejects_bad_and_expired_proofs_without_extension(

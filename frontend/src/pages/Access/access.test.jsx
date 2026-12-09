@@ -149,10 +149,12 @@ test('Users keeps loaded rows and controls available during a filtered refresh',
 
 test('successful invitation reports through a toast', async () => {
   const success = vi.spyOn(toast, 'success').mockImplementation(() => '')
+  let invitationBody
   vi.stubGlobal(
     'fetch',
-    vi.fn((url, options = {}) =>
-      Promise.resolve(
+    vi.fn((url, options = {}) => {
+      if (options.method === 'POST') invitationBody = JSON.parse(options.body)
+      return Promise.resolve(
         new Response(
           JSON.stringify(
             url.includes('/auth/')
@@ -163,8 +165,8 @@ test('successful invitation reports through a toast', async () => {
           ),
           { status: options.method === 'POST' ? 201 : 200 },
         ),
-      ),
-    ),
+      )
+    }),
   )
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
@@ -187,10 +189,12 @@ test('successful invitation reports through a toast', async () => {
     fireEvent.change(within(dialog).getByLabelText('Adresse e-mail *'), {
       target: { value: 'olive@example.test' },
     })
+    await selectOption(within(dialog).getByLabelText('Rôle'), 'Admin technique')
     fireEvent.submit(dialog.querySelector('form'))
     await waitFor(() =>
       expect(success).toHaveBeenCalledWith('Invitation envoyée.'),
     )
+    expect(invitationBody.role).toBe('ADMIN_PLATEFORME')
     expect(screen.queryByText('Invitation envoyée.')).not.toBeInTheDocument()
   } finally {
     delete HTMLDialogElement.prototype.showModal
@@ -491,6 +495,21 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
       version: 2,
     },
     {
+      id: 'invited-admin',
+      email: 'invited-admin@example.test',
+      role: 'ADMIN_PLATEFORME',
+      state: 'pending',
+      version: 1,
+      invitation: {
+        id: 'admin-invitation',
+        state: 'delivered',
+        delivery_status: 'delivered',
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+        version: 1,
+        allowed_actions: ['resend', 'revoke'],
+      },
+    },
+    {
       id: 'ordinary',
       email: 'ordinary@example.test',
       role: 'AGENT_SAISIE',
@@ -523,7 +542,7 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
               ? session()
               : {
                   items: url.includes('/users?') ? items : [],
-                  total: url.includes('/users?') ? 4 : 0,
+                  total: url.includes('/users?') ? 5 : 0,
                 },
           ),
         ),
@@ -537,6 +556,8 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
   expect(
     screen.queryByRole('button', { name: 'Modifier le rôle' }),
   ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Renvoyer' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Révoquer' })).toBeVisible()
   expect(screen.getAllByText('Actif')).toHaveLength(3)
   expect(screen.getByText('Inactif')).toBeVisible()
   expect(

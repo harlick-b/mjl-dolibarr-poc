@@ -472,13 +472,13 @@ L’Admin technique ouvre « Utilisateurs », recherche ou filtre les comptes pa
 | --- | --- |
 | Prénom et nom de famille | Obligatoires pour une nouvelle invitation ; 100 caractères maximum pour chaque champ et 200 pour le nom complet assemblé. |
 | Adresse email | 254 caractères maximum ; identifie le compte et reçoit les invitations et codes. L’adresse est normalisée pour éviter plusieurs identités dues à la casse ou aux espaces. |
-| Rôle | Un seul profil ; pour les comptes métier présentés ici, Agent de saisie, Superviseur ou Validateur. |
+| Rôle | Un seul profil : Agent de saisie, Superviseur, Validateur, Partenaire ou Admin technique. Un Admin peut inviter un autre Admin. |
 | État du compte | En attente d’activation, actif ou désactivé ; conséquence du parcours, pas choix libre par l’utilisateur. |
 | Invitation | Suivi de l’envoi et actions « Renvoyer » ou « Révoquer » lorsque l’invitation est encore éligible. |
 
 L’invitation dure sept jours et ne sert qu’une fois. Seule l’invitation courante, délivrée et non expirée permet de définir le mot de passe et d’activer le compte. Un renvoi éligible remplace l’ancienne preuve ; une révocation est définitive et ne se contourne pas en recréant la même identité en attente.
 
-La modification du rôle d’un compte existant est désactivée. Le rôle initial reste choisi lors de l’invitation. « Désactiver » concerne les comptes métier actifs éligibles. Les affectations actives doivent être résolues avant l’action. L’identité et l’historique sont conservés, et les sessions et codes en attente sont invalidés. L’Admin ne réalise pas ces actions sur son propre compte ou sur un compte technique. Le parcours courant ne crée pas de compte technique supplémentaire et ne réactive ni ne réinvite un compte désactivé.
+La modification du rôle d’un compte existant et la désactivation des comptes Admin sont désactivées. Le rôle initial reste choisi lors de l’invitation. « Désactiver » concerne les comptes métier actifs éligibles. Les affectations actives doivent être résolues avant l’action. L’identité et l’historique sont conservés, et les sessions et codes en attente sont invalidés. L’Admin ne réalise pas ces actions sur son propre compte. Le premier Admin reste un compte de bootstrap protégé : sa récupération et le renvoi de son invitation par l’application sont désactivés. Les Admins invités utilisent le parcours normal de récupération ; leurs invitations en attente peuvent être renvoyées ou révoquées. Aucun compte désactivé ne peut être réactivé ou réinvité dans le parcours courant.
 
 ### 12.2 Connexion et récupération du mot de passe
 
@@ -495,7 +495,7 @@ La connexion comprend l’adresse email et le mot de passe, puis la saisie du co
 | Demandes de récupération | Au plus trois par email en dix minutes et vingt par adresse IP par minute. |
 | Sessions | Plusieurs appareils possibles ; maximum de 24 heures par session et délai maximal d’inactivité de 24 heures. Le rafraîchissement automatique n’entretient pas l’activité utilisateur. |
 
-« Mot de passe oublié ? » produit une réponse neutre, sans révéler si le compte existe, est éligible ou si l’email a échoué. La récupération concerne les comptes métier actifs, pas le compte technique. Le changement de mot de passe invalide toutes les sessions et codes en attente, puis un avis de changement est tenté.
+« Mot de passe oublié ? » produit une réponse neutre, sans révéler si le compte existe, est éligible ou si l’email a échoué. Les comptes métier actifs et les Admins invités peuvent récupérer leur mot de passe. Le premier Admin, créé par le bootstrap opérateur, en est exclu. Le changement de mot de passe invalide toutes les sessions et codes en attente, puis un avis de changement est tenté.
 
 Une session expirée impose une nouvelle connexion. La déconnexion ferme l’accès local ; si la confirmation du service n’est pas reçue, l’application indique « Déconnexion non confirmée » et propose de réessayer. Aucun appareil n’est dispensé du code lors d’une nouvelle connexion.
 
@@ -525,14 +525,14 @@ Cette section récapitule les droits par action. Les conditions de visibilité, 
 | --- | --- | --- | --- | --- | --- |
 | Se connecter, se déconnecter | Oui | Oui | Oui | Oui | Compte actif ; mot de passe puis code reçu par email. |
 | Consulter « Mon profil », modifier ses prénoms et son nom | Oui | Oui | Oui | Oui | Uniquement son propre profil ; adresse email et rôle non modifiables dans cet écran. |
-| Demander la récupération de son mot de passe | Oui | Oui | Oui | Non | Preuve temporaire ; réponse neutre, sans révéler l’existence d’un compte. Aucun accès automatique après changement ; récupération du compte technique non ouverte. |
+| Demander la récupération de son mot de passe | Oui | Oui | Oui | Oui | Pour l’Admin invité, preuve temporaire et réponse neutre ; aucun accès automatique après changement. Le premier Admin de bootstrap reste exclu. |
 | Consulter et filtrer « Utilisateurs » et les invitations | Non | Non | Non | Oui | Accès administratif, distinct des affectations métier. |
-| « Inviter un utilisateur » | Non | Non | Non | Oui | Identité nominative, email et rôle autorisé ; aucun compte technique supplémentaire par le parcours courant. |
+| « Inviter un utilisateur » | Non | Non | Non | Oui | Identité nominative, email et rôle autorisé, y compris Admin technique. |
 | « Renvoyer » une invitation | Non | Non | Non | Oui | Invitation encore éligible ; la nouvelle preuve remplace la précédente. |
 | « Révoquer » une invitation | Non | Non | Non | Oui | Révocation définitive ; recréer l’identité en attente ne doit pas la contourner. |
 | Modifier le rôle d’un compte existant | Non | Non | Non | Non | Fonction désactivée ; le rôle initial est choisi lors de l’invitation. |
-| « Désactiver » un compte | Non | Non | Non | Oui | Compte ordinaire actif ; pas son propre compte ni un compte technique. Conservation de l’identité et de l’historique ; les affectations actives doivent être résolues au préalable. |
-| Réactiver ou réinviter un compte désactivé ; administrer le cycle de vie d’un compte technique | Non | Non | Non | Non | Parcours non ouverts. |
+| « Désactiver » un compte | Non | Non | Non | Oui | Compte métier ordinaire actif ; pas son propre compte ni un compte Admin. Conservation de l’identité et de l’historique ; les affectations actives doivent être résolues au préalable. |
+| Réactiver ou réinviter un compte désactivé | Non | Non | Non | Non | Parcours non ouvert. Le cycle de vie des Admins est limité à l’invitation ; aucun changement de rôle ni désactivation. |
 | Choisir librement un autre rôle pour sa session | Non | Non | Non | Non | Aucun cumul ni bascule libre de profil. |
 
 ### Consultation, référentiels et PTA

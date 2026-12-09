@@ -74,7 +74,7 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Agent de saisie                    | Plan, correct, submit and execute Activities; initiate financial requests, declare external settlement and close eligible Activities. Only assigned Agents may edit, submit or execute an Activity; other Agents retain read access. |
 | Agent superviseur et prévalidateur | Create PTAs and Activity briefs; prevalidate or return eligible requests; manage Agent assignments.                                                                                                                                  |
 | Validateur définitif               | Create PTAs and Activity briefs; final approval/return, Project lifecycle, Agent assignments and authorized evidence administration.                                                                                                 |
-| Admin                              | Invite/manage accounts and consult/export global audit. No business mutation.                                                                                                                                                        |
+| Admin                              | Invite/manage accounts, including other Admin accounts, and consult/export global audit. No business mutation.                                                                                                                       |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
 Admin role changes are disabled (2026-12-04): the “Modifier le rôle” control
@@ -106,6 +106,12 @@ activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
 by recreating the same pending identity. Commit invitation/audit before sending;
 mark only the matching eligible generation delivered. Report failure truthfully.
+An authenticated Admin may invite another Admin. Additional Admin accounts use
+the ordinary invitation, acceptance, login and password-recovery flows. The
+first Admin remains a guarded, one-time operator bootstrap account: its recovery
+and application-level invitation reissue remain disabled. Pending invitations
+for subsequently invited Admins may be resent or revoked. Admin role changes
+and deactivation remain disabled.
 
 Passwords are 8–128 characters with matching confirmation, an uppercase letter,
 a lowercase letter, a decimal digit and a non-whitespace symbol; Unicode categories
@@ -118,7 +124,10 @@ credentials are limited to ten per account in 15 minutes and endpoint abuse to
 absolute limits are both 24 hours; background refresh does not extend idle time.
 Credential, role and lifecycle changes revoke all sessions and pending OTPs.
 Ordinary lifecycle changes preserve identity/history and assignment eligibility.
-Technical Admin recovery, reactivation and reinvitation are not enabled.
+The bootstrap Admin cannot use account recovery, application-level invitation
+reissue or reactivation. Additional invited Admins can use standard password
+recovery; their pending invitations can be resent or revoked by an Admin.
+Deactivation and role changes remain unavailable for all Admin accounts.
 
 Recovery replies remain neutral for unknown, ineligible, throttled and mail-error
 cases. A valid ten-minute proof is preserved without resend/replacement/extension,

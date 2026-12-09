@@ -2131,6 +2131,16 @@ class AuthService:
             )
         return normalized, network_ok and account_ok
 
+    def is_bootstrap_admin(self, db: Session, user_id: str) -> bool:
+        return (
+            db.scalar(
+                select(Audit.id)
+                .where(Audit.action == "bootstrap", Audit.target == user_id)
+                .limit(1)
+            )
+            is not None
+        )
+
     def prepare_recovery(self, email: str) -> tuple[str, str, str, str] | None:
         self.require_recovery()
         assert self.policy.recovery_seconds
@@ -2138,7 +2148,11 @@ class AuthService:
             db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
             self.environment_verified(db)
             user = db.scalar(select(User).where(User.email == email).with_for_update())
-            if not user or user.state != "active" or user.role == "ADMIN_PLATEFORME":
+            if (
+                not user
+                or user.state != "active"
+                or self.is_bootstrap_admin(db, user.id)
+            ):
                 return None
             recovery = db.scalar(
                 select(Recovery).where(Recovery.user_id == user.id).with_for_update()
@@ -2195,7 +2209,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
-                or user.role == "ADMIN_PLATEFORME"
+                or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
@@ -2230,7 +2244,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
-                or user.role == "ADMIN_PLATEFORME"
+                or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
@@ -2282,7 +2296,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
-                or user.role == "ADMIN_PLATEFORME"
+                or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(recovery.verifier, digest(verifier))
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
@@ -2317,7 +2331,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
-                or user.role == "ADMIN_PLATEFORME"
+                or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
                 )

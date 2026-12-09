@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-08. SIGRE is under development. Implemented code is not, by
+Updated 2026-12-09. SIGRE is under development. Implemented code is not, by
 itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
@@ -12,8 +12,9 @@ product behavior; [engineering](engineering.md), [security](security.md) and
 - Activities use immutable revisions and two-stage Supervisor/Validator review.
 - Execution, financial requests, withdrawals, annual transfers, closure and
   audit history follow `business-rules.md`.
-- Admin account role changes remain disabled; deactivation is the available
-  account mutation.
+- Admins can invite additional Admins, who use standard password recovery;
+  the one-time bootstrap Admin remains protected from application recovery and
+  invitation reissue. Admin role changes and deactivation remain disabled.
 - Partner access is a separate read-only portal and is excluded from internal
   role workflows.
 - Internal reports include the Activity fiche in PDF and Excel formats.

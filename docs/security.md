@@ -45,7 +45,9 @@ HttpOnly/Secure cookies, with the CSRF/origin and deployment routing contract
 in the engineering standard. Passwords use a maintained adaptive password hash,
 not an obsolete fast-hash example from an annex. No browser storage of bearer
 credentials. First Admin creation must be a guarded, one-time operator action
-without default credentials or sample users.
+without default credentials or sample users. Authenticated Admins may invite
+additional Admins; those accounts use normal password recovery. The bootstrap
+Admin remains excluded from application recovery and invitation reissue.
 
 Role separation applies on the server to every resource/action and again inside
 sensitive transactional mutations. Initial drafts are readable only by their
@@ -57,7 +59,9 @@ same lock as reassignment, so a waiting request cannot use removed responsibilit
 coordinate work and notifications. Supervisor and Validator approval
 stages and reviewer exclusions follow [business rules](business-rules.md), including
 the planning creator exception and unchanged financial protections. Exclusive identities, technical-only
-Admin, and one-Partner read-only portal scope remain. Scope is never taken solely
+Admin privileges remain isolated from business mutations, and Partner scope is
+read-only. Only the bootstrap Admin is excluded from account recovery; additional
+Admin accounts are invitation-provisioned. Scope is never taken solely
 from a browser-supplied identifier.
 
 Validated accounting records remain immutable under CLIENT-INT-01. Preserve
@@ -92,7 +96,7 @@ expressly identified as official wording in the source mapping.
 | --- | --- | --- | --- |
 | MJL-SEC-01 | CLIENT-SEC-01; PSSIE; RSPSL | Maintain this security chapter, named risk/acceptance owners and data-specific risk assessment. Do not equate a passing test with acceptance. | Ministry sponsor/RSSI; DOCUMENTATION, GOVERNANCE, CONTRACT: approved scope, risk decisions and release acceptance record. |
 | MJL-SEC-02 | CLIENT-ARCH-01; CLIENT-API-01; application | Browser/PWA client and FastAPI REST only; OpenAPI documents schemas, auth, errors, pagination/filtering and operation inventory. No external integration API is authorized. | Engineering; CODE, TEST, DOCUMENTATION: generated contract checks and direct denied-request cases. |
-| MJL-SEC-03 | CLIENT-SEC-01; SIGRE; RSPSL identity | Admin-only invitation, unique identity, activation/deactivation, single-use expiring invitation/reset tokens, guarded first Admin. Adaptive password hashing and abuse limits; no default credentials. | Backend/security; CODE, TEST, DATABASE: duplicate/replay/expiry/inactive/reset negative tests; controlled bootstrap evidence before auth use. |
+| MJL-SEC-03 | CLIENT-SEC-01; SIGRE; RSPSL identity | Admin-only invitation, including additional Admins; unique identity, activation/deactivation, single-use expiring invitation/reset tokens, guarded first Admin. Standard recovery for invited Admins; bootstrap account excluded. Adaptive password hashing and abuse limits; no default credentials. | Backend/security; CODE, TEST, DATABASE: duplicate/replay/expiry/inactive/reset negative tests; controlled bootstrap evidence before auth use. |
 | MJL-SEC-04 | CLIENT-SEC-01; SIGRE; RSPSL identity | Password plus email OTP before session creation; cryptographically random, short-lived, single-use challenges, bounded attempts/resends and no secret logging. Transport failure must not imply delivered OTP. | Backend/email operator; TEST, CONFIG, MANUAL_EVIDENCE: bypass/replay/rate-limit cases and actual mailbox receipt, not merely an SMTP acknowledgment. |
 | MJL-SEC-05 | SIGRE session policy; CLIENT-SEC-01 | Server-owned session rotation/revocation; 24-hour idle and absolute limits; logout, disablement and credential/security-context changes invalidate access. Cookie/CSRF/CORS guards cover auth and mutations; no wildcard credentialed origins. | Backend/frontend; TEST, CONFIG: expiry, fixation, logout, cross-origin forgery, revoked-role and account-switch cases. |
 | MJL-SEC-06 | CLIENT-SEC-01; SIGRE/PTA; RSPSL identity | Deny by default; role, object, organization, Partner, state and contributor checks on reads, exports and mutations. Admin has no business mutation; enforce the current business-rule reviewer exclusions and explicit planning creator exception, including role-change cases. | Backend/domain owner; TEST, DATABASE: guessed IDs, cross-Partner access, direct API bypass, role-change and stale-state negative cases. |

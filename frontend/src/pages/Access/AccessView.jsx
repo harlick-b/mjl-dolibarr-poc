@@ -582,6 +582,9 @@ function AccountActions({
   const item = ['resend', 'revoke'].includes(kind)
     ? { ...user.invitation, email: user.email }
     : user
+  const canManageInvitation =
+    user.role !== 'ADMIN_PLATEFORME' ||
+    Boolean(user.invitation?.allowed_actions?.length)
   return (
     <div className="flex flex-wrap gap-3 text-primary">
       {user.state === 'active' &&
@@ -613,7 +616,7 @@ function AccountActions({
           </>
         )}
       {user.invitation &&
-        user.role !== 'ADMIN_PLATEFORME' &&
+        canManageInvitation &&
         ['prepared', 'delivered'].includes(user.invitation.state) && (
           <>
             <Button
@@ -909,13 +912,11 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                   value={inviteRole}
                   onChange={(event) => setInviteRole(event.target.value)}
                 >
-                  {Object.entries(roleLabels)
-                    .filter(([r]) => r !== 'ADMIN_PLATEFORME')
-                    .map(([r, l]) => (
-                      <option key={r} value={r}>
-                        {l}
-                      </option>
-                    ))}
+                  {Object.entries(roleLabels).map(([r, l]) => (
+                    <option key={r} value={r}>
+                      {l}
+                    </option>
+                  ))}
                 </Select>
               </label>
               {inviteRole === 'PARTENAIRE' && (
