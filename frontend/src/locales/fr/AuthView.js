@@ -53,6 +53,7 @@ export const strings = new LocalizedStrings({
     newPasswordLabel: 'Nouveau mot de passe',
     confirmationLabel: 'Confirmer le mot de passe',
     passwordMismatch: 'Les mots de passe ne correspondent pas.',
+    passwordMinimum: '12 caractères minimum',
     backToLogin: 'Retour à la connexion',
   },
 })

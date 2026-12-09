@@ -184,6 +184,8 @@ screenshot governs composition; omit prototype-only demo/scenario controls.
 The Admin Dashboard is hidden for now; Admin opens on Users and its sidebar shows
 Users and History. Users and pending invitations share one table:
 name with email underneath, role, attachment, state and permitted row actions.
+The invitation role selector offers the three internal business roles and Admin;
+Partner is omitted from this selector. Existing Partner accounts retain their role.
 The table shows newest accounts first. Search matches name or email. The only
 account filter is Role; its collapsible
 panel and removable criteria follow the supplied PTA filter composition. Successful

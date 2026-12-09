@@ -167,22 +167,20 @@ export function ExternalTransferStep({
                   {strings.recorded}
                 </StatusBadge>
               </div>
-              <div className="rounded-card border border-border bg-background p-4">
-                <p className="text-xs text-muted-foreground">
-                  {strings.transferredAmount}
-                </p>
-                <p className="mt-1 text-xl font-semibold text-navy">
-                  {formatXof(current.current_confirmation.amount)}
-                </p>
-              </div>
-              <dl className="grid gap-3 sm:grid-cols-2 [&_dd]:mt-1 [&_dd]:font-medium [&_dd]:text-navy [&_dt]:text-xs [&_dt]:text-muted-foreground">
-                <div className="rounded-card border border-border p-4">
+              <dl className="grid gap-x-6 gap-y-3 border-y border-border py-3 sm:grid-cols-2 [&_dd]:mt-1 [&_dd]:font-medium [&_dd]:text-navy [&_dt]:text-xs [&_dt]:text-muted-foreground">
+                <div>
+                  <dt>{strings.transferredAmount}</dt>
+                  <dd className="text-base">
+                    {formatXof(current.current_confirmation.amount)}
+                  </dd>
+                </div>
+                <div>
                   <dt>{strings.effectiveDate}</dt>
                   <dd>
                     {formatDate(current.current_confirmation.transfer_date)}
                   </dd>
                 </div>
-                <div className="min-w-0 rounded-card border border-border p-4">
+                <div className="min-w-0">
                   <dt>{strings.referenceOrComment}</dt>
                   <dd className="break-words">
                     {current.current_confirmation.note || strings.noReference}

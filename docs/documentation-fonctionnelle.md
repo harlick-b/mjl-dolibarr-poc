@@ -486,7 +486,7 @@ La connexion comprend l’adresse email et le mot de passe, puis la saisie du co
 
 | Élément | Conditions |
 | --- | --- |
-| Mot de passe | De 8 à 128 caractères ; au moins une majuscule, une minuscule, un chiffre et un symbole autre qu’un espace ; confirmation identique. Les espaces ne sont pas supprimés silencieusement du mot de passe. |
+| Mot de passe | De 12 à 128 caractères ; au moins une majuscule, une minuscule, un chiffre et un symbole autre qu’un espace ; confirmation identique. Les espaces ne sont pas supprimés silencieusement du mot de passe. |
 | Code de connexion | Valable dix minutes ; cinq essais ; verrouillage de dix minutes après épuisement. |
 | « Renvoyer le code » | Au plus trois renvois, espacés d’au moins 60 secondes. |
 | Phase avant session | Contexte de vérification limité à 15 minutes. |

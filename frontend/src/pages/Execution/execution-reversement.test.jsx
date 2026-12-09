@@ -15,6 +15,50 @@ import {
   openAdministrativeDrawer,
   detail,
 } from './execution.test-support'
+import { ReversementRequestReview } from './sections/ReversementSection'
+
+test('reversement cancellation appears once after its dated decisions', () => {
+  const { container } = render(
+    <ReversementRequestReview
+      request={{
+        state: 'cancelled',
+        amount: '100000',
+        observation: null,
+        attachment: null,
+        decisions: [
+          {
+            id: 'supervisor-decision',
+            stage: 'supervisor',
+            outcome: 'prevalidated',
+            actor_name: 'Romuald AMOUSSOUVI',
+            decided_at: '2026-10-28T10:00:00Z',
+          },
+        ],
+        cancellation: {
+          actor_name: 'Yoann Agent',
+          occurred_at: '2026-10-30T10:00:00Z',
+          reason: 'Demande déposée en double.',
+        },
+      }}
+    />,
+  )
+  const review = within(container)
+  const decision = review.getByText(
+    'Le Superviseur Romuald AMOUSSOUVI a prévalidé la demande.',
+  )
+  const cancellation = review.getByText(
+    'La demande a été annulée par Yoann Agent.',
+  )
+  expect(
+    decision.compareDocumentPosition(cancellation) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(review.getAllByRole('heading', { name: 'Décisions' })).toHaveLength(1)
+  expect(review.getByText('Demande déposée en double.')).toBeVisible()
+  expect(
+    container.querySelector('time[datetime="2026-10-30T10:00:00Z"]'),
+  ).toHaveTextContent('30 octobre 2026 à 11:00')
+})
 
 test('closure Agent records the exact reversement and corrections after closure', async () => {
   const user = userEvent.setup()
@@ -82,6 +126,17 @@ test('closure Agent records the exact reversement and corrections after closure'
     activity_id: 'activity-1',
     state: 'approved',
     amount: '100000',
+    observation: null,
+    decisions: [
+      {
+        id: 'supervisor-decision',
+        stage: 'supervisor',
+        outcome: 'prevalidated',
+        actor_name: 'Romuald AMOUSSOUVI',
+        decided_at: '2026-10-28T10:00:00Z',
+      },
+    ],
+    cancellation: null,
     allowed_actions: ['read'],
   }
   const fetch = vi.fn((url, options = {}) => {
@@ -483,12 +538,25 @@ test('closure Agent records the exact reversement and corrections after closure'
   expect(
     historyDialog.queryByRole('button', { name: 'Corriger le reversement' }),
   ).not.toBeInTheDocument()
+  expect(
+    historyDialog.queryByText('Aucune observation.'),
+  ).not.toBeInTheDocument()
+  expect(
+    historyDialog.getByText(
+      'Le Superviseur Romuald AMOUSSOUVI a prévalidé la demande.',
+    ),
+  ).toBeVisible()
+  expect(
+    historyDialog.queryByText(/supervisor|prevalidated|validator|approved/),
+  ).toBeNull()
   await user.click(
-    await historyDialog.findByText('Historique des reversements (2)'),
+    await historyDialog.findByText('Historique des reversements (1)'),
   )
-  expect(historyDialog.getByText('Reversement corrigé')).toBeVisible()
+  expect(
+    historyDialog.queryByText('Reversement corrigé'),
+  ).not.toBeInTheDocument()
   expect(historyDialog.getByText('Reversement initial')).toBeVisible()
-  expect(historyDialog.getAllByText(/Yoann Agent/)).toHaveLength(2)
+  expect(historyDialog.getAllByText(/Yoann Agent/)).toHaveLength(1)
   expect(historyDialog.queryByText(/^Version /)).not.toBeInTheDocument()
 }, 15000)
 

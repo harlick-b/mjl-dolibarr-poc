@@ -18,26 +18,34 @@ export function ReversementRequestReview({
   detail,
   showSummary = false,
   statusLabel,
-  heading = 'Détails de la demande',
+  heading = strings.applicantObservation,
 }) {
   return (
-    <section className="grid gap-3 rounded-card border border-border p-4 text-sm">
+    <section className="grid gap-4 text-sm">
       {showSummary && (
-        <dl className="grid gap-3 sm:grid-cols-2">
+        <dl className="grid gap-3 border-b border-border pb-4 sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">Montant demandé</dt>
             <dd className="font-medium">{formatXof(request.amount)}</dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Statut</dt>
-            <dd className="font-medium">{statusLabel || request.state}</dd>
+            <dd className="font-medium">
+              {statusLabel ||
+                strings.administrativeStates[request.state] ||
+                strings.statusUnavailable}
+            </dd>
           </div>
         </dl>
       )}
-      <h3 className="font-medium text-navy">{heading}</h3>
-      <p className="whitespace-pre-wrap break-words">
-        {request.observation || 'Aucune observation.'}
-      </p>
+      {request.observation && (
+        <div className="grid gap-1">
+          <h3 className="font-medium text-navy">{heading}</h3>
+          <p className="whitespace-pre-wrap break-words">
+            {request.observation}
+          </p>
+        </div>
+      )}
       {request.attachment && (
         <a
           className="text-primary underline"
@@ -48,18 +56,61 @@ export function ReversementRequestReview({
           Télécharger la pièce jointe
         </a>
       )}
-      {request.decisions?.length > 0 && (
-        <ol className="grid gap-2 border-l border-border pl-4">
-          {request.decisions.map((decision) => (
-            <li key={decision.id}>
-              {decision.stage} · {decision.outcome} · {decision.actor_name}{' '}
-              {decision.reason ? ` - ${decision.reason}` : ''}
-            </li>
-          ))}
-        </ol>
-      )}
-      {request.cancellation?.reason && (
-        <p>Motif d’annulation : {request.cancellation.reason}</p>
+      {(request.decisions?.length > 0 || request.cancellation?.reason) && (
+        <section className="grid gap-3 border-t border-border pt-4">
+          <h3 className="font-medium text-navy">{strings.decisions}</h3>
+          <ol className="grid gap-3 border-l border-border pl-4">
+            {(request.decisions || []).map((decision) => (
+              <li key={decision.id} className="grid gap-1 text-sm">
+                <p className="font-medium">
+                  {strings.formatString(strings.requestDecision, {
+                    role:
+                      decision.stage === 'supervisor'
+                        ? strings.supervisorTitle
+                        : strings.validatorTitle,
+                    name: decision.actor_name,
+                    action:
+                      strings.requestDecisionActions[decision.outcome] ||
+                      strings.requestDecisionActions.unknown,
+                  })}
+                </p>
+                <time
+                  className="text-xs text-muted-foreground"
+                  dateTime={decision.decided_at}
+                >
+                  {formatDateTime(decision.decided_at)}
+                </time>
+                {decision.reason && (
+                  <p className="whitespace-pre-wrap break-words">
+                    {decision.reason}
+                  </p>
+                )}
+              </li>
+            ))}
+            {request.cancellation?.reason && (
+              <li className="grid gap-1 text-sm">
+                <p className="font-medium">
+                  {strings.formatString(strings.requestCancellation, {
+                    name:
+                      request.cancellation.actor_name ||
+                      strings.unavailableUser,
+                  })}
+                </p>
+                {request.cancellation.occurred_at && (
+                  <time
+                    className="text-xs text-muted-foreground"
+                    dateTime={request.cancellation.occurred_at}
+                  >
+                    {formatDateTime(request.cancellation.occurred_at)}
+                  </time>
+                )}
+                <p className="whitespace-pre-wrap break-words">
+                  {request.cancellation.reason}
+                </p>
+              </li>
+            )}
+          </ol>
+        </section>
       )}
     </section>
   )
@@ -104,6 +155,14 @@ export function ReversementStep({
         ? currentRequest?.state === 'approved' &&
           current.reversement.allowed_actions.includes('declare')
         : current.reversement.allowed_actions.includes('declare'))
+  const currentDeclaration = current.reversement.current_declaration
+  const priorHistoryCount = Math.max(
+    0,
+    (reversementHistory?.count || 0) - (currentDeclaration ? 1 : 0),
+  )
+  const priorDeclarations = (reversementHistory?.data || []).filter(
+    (entry) => entry.id !== currentDeclaration?.id,
+  )
   return (
     <AdministrativeStep
       title={strings.unusedFundsReturn}
@@ -419,9 +478,9 @@ export function ReversementStep({
               spent: formatXof(detail.spending_total),
             })}
           </p>
-          <dl className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
-            <dt className="text-warning">{strings.amountToReverse}</dt>
-            <dd className="m-0 font-semibold text-warning">
+          <dl className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3 text-sm">
+            <dt>{strings.amountToReverse}</dt>
+            <dd className="m-0 font-semibold">
               {formatXof(current.reversement.required_amount)}
             </dd>
           </dl>
@@ -442,8 +501,8 @@ export function ReversementStep({
                 </p>
                 <StatusBadge variant="success">{strings.recorded}</StatusBadge>
               </div>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2 [&_dd]:mt-1 [&_dd]:font-medium [&_dd]:text-navy [&_dt]:text-xs [&_dt]:text-muted-foreground">
-                <div className="rounded-card border border-border p-4">
+              <dl className="grid gap-x-6 gap-y-3 border-y border-border py-3 text-sm sm:grid-cols-2 [&_dd]:mt-1 [&_dd]:font-medium [&_dd]:text-navy [&_dt]:text-xs [&_dt]:text-muted-foreground">
+                <div>
                   <dt>{strings.reversementEffectiveDate}</dt>
                   <dd>
                     {formatDate(
@@ -451,10 +510,11 @@ export function ReversementStep({
                     )}
                   </dd>
                 </div>
-                <div className="min-w-0 rounded-card border border-border p-4">
+                <div className="min-w-0">
                   <dt>{strings.referenceOrComment}</dt>
                   <dd className="break-words">
-                    {current.reversement.current_declaration.note || '-'}
+                    {current.reversement.current_declaration.note ||
+                      strings.noReference}
                   </dd>
                 </div>
               </dl>
@@ -660,28 +720,28 @@ export function ReversementStep({
               </div>
             </BusinessForm>
           )}
-          {reversementHistory?.data?.length > 0 && (
-            <details className="rounded-card border border-border px-4 py-3">
+          {priorHistoryCount > 0 && (
+            <details className="border-t border-border pt-4">
               <summary className="cursor-pointer font-medium text-navy">
                 {strings.formatString(strings.reversementHistory, {
-                  count: reversementHistory.count,
+                  count: priorHistoryCount,
                 })}
               </summary>
-              <ol className="mt-4 ml-2 grid gap-4 border-l border-l-border pl-6 text-sm [&_li::marker]:text-primary">
-                {reversementHistory.data.map((entry) => (
-                  <li key={entry.id}>
+              <ol className="mt-4 ml-2 grid gap-4 border-l border-border pl-6 text-sm [&_li::marker]:text-primary">
+                {priorDeclarations.map((entry) => (
+                  <li key={entry.id} className="grid gap-1">
                     <strong>
                       {entry.correction_reason
                         ? strings.correctedReversement
                         : strings.initialReversement}
                     </strong>
-                    <p>
-                      {formatXof(entry.returned_amount)} · Date effective :{' '}
+                    <p className="font-medium">
+                      {formatXof(entry.returned_amount)} ·{' '}
                       {formatDate(entry.return_date)}
                     </p>
                     {entry.note && <p>{entry.note}</p>}
                     <p>Déclaré par {entry.actor_name}</p>
-                    <p>
+                    <p className="text-xs text-muted-foreground">
                       <time dateTime={entry.recorded_at}>
                         Enregistré le {formatDateTime(entry.recorded_at)}
                       </time>

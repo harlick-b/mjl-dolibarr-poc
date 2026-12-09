@@ -22,6 +22,10 @@ def test_local_policy_requires_resend_and_loopback_app_configuration(monkeypatch
     policy = load_policy("postgresql+psycopg://mjl:secret@postgres/mjl_foundation")
 
     assert policy and policy.fixture == "local-v1"
+    from app.auth.policy import password_valid
+
+    assert not password_valid("Recovered!9", "Recovered!9", policy.password_min)
+    assert password_valid("Recovered!94", "Recovered!94", policy.password_min)
     assert policy.mailbox is None
     assert policy.resend_api_key == "resend-secret"
     assert policy.lifecycle_database == "mjl_foundation"
@@ -53,6 +57,10 @@ def test_staging_policy_requires_explicit_https_demo_configuration(monkeypatch):
     )
 
     assert policy and policy.fixture == "supabase-staging-v1"
+    from app.auth.policy import password_valid
+
+    assert not password_valid("Recovered!9", "Recovered!9", policy.password_min)
+    assert password_valid("Recovered!94", "Recovered!94", policy.password_min)
     assert policy.origin == "https://mjl-demo.onrender.com"
     assert policy.secure
     assert policy.cookie_name == "__Host-mjl"

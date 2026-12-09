@@ -73,7 +73,11 @@ def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
             .order_by(ReversementDecision.decided_at, ReversementDecision.id)
         )
     )
-    names = actor_display_names(db, {r.actor_id for r in rows})
+    names = actor_display_names(
+        db,
+        {r.actor_id for r in rows}
+        | {r.cancelled_by_id for r in requests if r.cancelled_by_id},
+    )
     by_request = {}
     for row in rows:
         by_request.setdefault(row.request_id, []).append(row)
@@ -105,6 +109,9 @@ def request_output(request, rows, names, role, actor_id, *, can_manage, processi
         "snapshot": request.snapshot,
         "cancellation": {
             "actor_id": request.cancelled_by_id,
+            "actor_name": names.get(
+                request.cancelled_by_id, "Utilisateur indisponible"
+            ),
             "occurred_at": request.cancelled_at.isoformat()
             if request.cancelled_at
             else None,

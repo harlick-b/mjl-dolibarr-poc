@@ -145,6 +145,24 @@ test('reset proof is scrubbed before inspection and success returns to login', a
   expect(
     await screen.findByDisplayValue('ordinary@example.test'),
   ).toHaveAttribute('readonly')
+  const passwordInput = screen.getByLabelText('Nouveau mot de passe *')
+  await userEvent.type(passwordInput, 'Recovered!9')
+  await userEvent.type(
+    screen.getByLabelText('Confirmer le mot de passe *'),
+    'Recovered!9',
+  )
+  expect(screen.getByText(/12 caractères minimum/)).toHaveAttribute(
+    'data-valid',
+    'false',
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Réinitialiser le mot de passe' }),
+  )
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/complete'))).toBe(
+    false,
+  )
+  await userEvent.clear(passwordInput)
+  await userEvent.clear(screen.getByLabelText('Confirmer le mot de passe *'))
   await userEvent.type(
     screen.getByLabelText('Nouveau mot de passe *'),
     'Recovered!94',

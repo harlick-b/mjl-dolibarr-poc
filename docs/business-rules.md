@@ -113,7 +113,7 @@ and application-level invitation reissue remain disabled. Pending invitations
 for subsequently invited Admins may be resent or revoked. Admin role changes
 and deactivation remain disabled.
 
-Passwords are 8–128 characters with matching confirmation, an uppercase letter,
+Passwords are 12–128 characters with matching confirmation, an uppercase letter,
 a lowercase letter, a decimal digit and a non-whitespace symbol; Unicode categories
 apply. Do not silently trim or normalize passwords. Invitations last seven days.
 OTP lasts ten minutes with five attempts, a

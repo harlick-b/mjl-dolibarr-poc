@@ -310,7 +310,7 @@ Tous les utilisateurs disposent de « Mon profil », de la connexion par mot de 
 
 L’accès se fait sur invitation nominative, sans inscription publique. L’invitation est valable sept jours et ne sert qu’une fois. Seule une invitation courante, délivrée et non expirée permet l’activation. Après définition ou récupération du mot de passe, l’utilisateur doit se connecter : aucune session n’est ouverte automatiquement.
 
-Le mot de passe comporte de 8 à 128 caractères, avec une majuscule, une minuscule, un chiffre et un symbole autre qu’un espace. Sa confirmation doit être identique. À la connexion, le code reçu par email est valable dix minutes : cinq essais sont permis, avec un verrouillage de dix minutes en cas d’épuisement. Il peut être renvoyé au plus trois fois, à au moins 60 secondes d’intervalle.
+Le mot de passe comporte de 12 à 128 caractères, avec une majuscule, une minuscule, un chiffre et un symbole autre qu’un espace. Sa confirmation doit être identique. À la connexion, le code reçu par email est valable dix minutes : cinq essais sont permis, avec un verrouillage de dix minutes en cas d’épuisement. Il peut être renvoyé au plus trois fois, à au moins 60 secondes d’intervalle.
 
 Le lien de récupération du mot de passe est valable dix minutes. Tant qu’une preuve valide existe, une nouvelle demande ne la remplace pas et ne prolonge pas sa durée. La réponse ne révèle pas si un compte existe ou si l’envoi a échoué. La récupération concerne les comptes métier actifs ; elle n’est pas ouverte au compte technique.
 

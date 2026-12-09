@@ -652,7 +652,7 @@ test.skip('an open role-change dialog follows the current query record', async (
   }
 })
 
-test('Admin binds a Partner invitation to the selected Partner', async () => {
+test('Admin can invite an Admin while Partner is absent from invitation choices', async () => {
   let invitationBody
   const fetch = vi.fn((url, options = {}) => {
     if (options.method === 'POST') {
@@ -661,10 +661,9 @@ test('Admin binds a Partner invitation to the selected Partner', async () => {
         new Response(
           JSON.stringify({
             id: 'invitation',
-            user_id: 'partner-user',
+            user_id: 'new-admin',
             email: invitationBody.email,
             role: invitationBody.role,
-            partner_id: invitationBody.partner_id,
             state: 'delivered',
             delivery_status: 'delivered',
             version: 1,
@@ -674,34 +673,6 @@ test('Admin binds a Partner invitation to the selected Partner', async () => {
     }
     if (String(url).includes('/auth/'))
       return Promise.resolve(new Response(JSON.stringify(session())))
-    if (String(url).includes('/partners/?'))
-      return Promise.resolve(
-        new Response(
-          JSON.stringify(
-            String(url).includes('cursor=second')
-              ? {
-                  object: 'list',
-                  count: 1,
-                  data: [
-                    {
-                      id: 'partner-1',
-                      name: 'Partenaire Démo',
-                      active: true,
-                    },
-                  ],
-                  next: null,
-                  previous: `${window.location.origin}/api/v1/partners/?limit=100`,
-                }
-              : {
-                  object: 'list',
-                  count: 1,
-                  data: [{ id: 'partner-0', name: 'Premier', active: true }],
-                  next: `${window.location.origin}/api/v1/partners/?limit=100&cursor=second`,
-                  previous: null,
-                },
-          ),
-        ),
-      )
     return Promise.resolve(
       new Response(JSON.stringify({ items: [], total: 0, page: 1, size: 20 })),
     )
@@ -724,73 +695,32 @@ test('Admin binds a Partner invitation to the selected Partner', async () => {
   fireEvent.change(within(dialog).getByLabelText('Nom de famille *'), {
     target: { value: 'Doe' },
   })
-  await selectOption(within(dialog).getByLabelText('Rôle'), 'Partenaire')
-  await waitFor(() =>
-    expect(
-      fetch.mock.calls.some(([url]) => String(url).includes('/partners/?')),
-    ).toBe(true),
-  )
-  await within(dialog).findByText('Premier')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Suivant' }))
-  expect(await screen.findByText('Partenaire Démo')).toBeVisible()
   fireEvent.change(within(dialog).getByLabelText('Adresse e-mail *'), {
-    target: { value: 'portal@example.test' },
+    target: { value: 'admin@example.test' },
   })
-  await selectOption(
-    within(dialog).getByLabelText('Partenaire *'),
-    'Partenaire Démo',
+  fireEvent.keyDown(within(dialog).getByLabelText('Rôle'), { key: 'ArrowDown' })
+  expect(
+    await screen.findByRole('option', { name: 'Admin technique' }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('option', { name: 'Partenaire' }),
+  ).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('option', { name: 'Admin technique' }))
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Envoyer l’invitation' }),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Envoyer l’invitation' }))
   await waitFor(() =>
     expect(invitationBody).toEqual({
-      email: 'portal@example.test',
+      email: 'admin@example.test',
       full_name: 'John Doe',
       first_name: 'John',
       last_name: 'Doe',
-      role: 'PARTENAIRE',
-      partner_id: 'partner-1',
+      role: 'ADMIN_PLATEFORME',
     }),
   )
-})
-
-test('Partner option authorization denial stays local to the invitation form', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((url) => {
-      const path = String(url)
-      if (path.includes('/auth/'))
-        return Promise.resolve(new Response(JSON.stringify(session())))
-      if (path.includes('/partners/?'))
-        return Promise.resolve(new Response('{}', { status: 403 }))
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({ items: [], total: 0, page: 1, size: 20 }),
-        ),
-      )
-    }),
-  )
-  HTMLDialogElement.prototype.showModal = function () {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function () {
-    this.removeAttribute('open')
-  }
-  try {
-    const router = mount()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Inviter un utilisateur' }),
-    )
-    await selectOption(
-      within(screen.getByRole('dialog')).getByLabelText('Rôle'),
-      'Partenaire',
-    )
-    expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
-    expect(router.options.context.access.getSnapshot().status).toBe('verified')
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
-  } finally {
-    delete HTMLDialogElement.prototype.showModal
-    delete HTMLDialogElement.prototype.close
-  }
+  expect(
+    fetch.mock.calls.some(([url]) => String(url).includes('/partners')),
+  ).toBe(false)
 })
 
 test('late lifecycle completion after offline invalidation cannot restore protected queries', async () => {
@@ -919,92 +849,4 @@ test('users page session failure clears the stale session and opens login withou
     screen.queryByRole('button', { name: 'Inviter un utilisateur' }),
   ).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(4)
-})
-
-test('Partner invitation choices load only on demand and paginate before submission', async () => {
-  HTMLDialogElement.prototype.showModal = function () {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function () {
-    this.removeAttribute('open')
-  }
-  const fetch = vi.fn(async (url, options = {}) => {
-    const path = String(url)
-    if (path.includes('/auth/session'))
-      return new Response(JSON.stringify(session()))
-    if (path.includes('/partners'))
-      return new Response(
-        JSON.stringify({
-          object: 'list',
-          data: [
-            {
-              id: path.includes('cursor=second') ? 'p2' : 'p1',
-              name: path.includes('cursor=second')
-                ? 'Second partenaire'
-                : 'Premier partenaire',
-              active: true,
-            },
-          ],
-          count: 2,
-          previous: null,
-          next: path.includes('cursor=second')
-            ? null
-            : `${window.location.origin}/api/v1/partners/?cursor=second`,
-        }),
-      )
-    if (options.method === 'POST')
-      return new Response(JSON.stringify({ state: 'delivered' }), {
-        status: 201,
-      })
-    return new Response(
-      JSON.stringify({ items: [], total: 0, page: 1, size: 20 }),
-    )
-  })
-  vi.stubGlobal('fetch', fetch)
-  mount()
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Inviter un utilisateur' }),
-  )
-  const dialog = screen.getByRole('dialog')
-  expect(
-    fetch.mock.calls.some(([url]) => String(url).includes('/partners')),
-  ).toBe(false)
-  await selectOption(within(dialog).getByLabelText('Rôle'), 'Partenaire')
-  expect(
-    within(dialog).getByRole('button', { name: 'Envoyer l’invitation' }),
-  ).toBeDisabled()
-  expect(within(dialog).getByRole('button', { name: 'Annuler' })).toBeEnabled()
-  fireEvent.submit(dialog.querySelector('form'))
-  expect(
-    fetch.mock.calls.some(([, options]) => options.method === 'POST'),
-  ).toBe(false)
-  expect(await within(dialog).findByText('Premier partenaire')).toBeVisible()
-  expect(
-    fetch.mock.calls.filter(([url]) => String(url).includes('/partners')),
-  ).toHaveLength(1)
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Suivant' }))
-  expect(await within(dialog).findByText('Second partenaire')).toBeVisible()
-  await selectOption(
-    within(dialog).getByLabelText('Partenaire *'),
-    'Second partenaire',
-  )
-  fireEvent.change(within(dialog).getByLabelText('Prénom *'), {
-    target: { value: 'Ada' },
-  })
-  fireEvent.change(within(dialog).getByLabelText('Nom de famille *'), {
-    target: { value: 'Lovelace' },
-  })
-  fireEvent.change(within(dialog).getByLabelText('Adresse e-mail *'), {
-    target: { value: 'ada@example.test' },
-  })
-  fireEvent.submit(dialog.querySelector('form'))
-  await waitFor(() =>
-    expect(
-      fetch.mock.calls.find(([, options]) => options.method === 'POST'),
-    ).toBeTruthy(),
-  )
-  const [, options] = fetch.mock.calls.find(
-    ([, options]) => options.method === 'POST',
-  )
-  expect(JSON.parse(options.body).partner_id).toBe('p2')
 })

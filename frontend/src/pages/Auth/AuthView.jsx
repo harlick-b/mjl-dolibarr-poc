@@ -107,7 +107,7 @@ function PasswordRequirements({ criteria }) {
 
 function criteriaFor(password) {
   return [
-    [password.length >= 8, '8 caractères minimum'],
+    [Array.from(password).length >= 12, strings.passwordMinimum],
     [/\p{Lu}/u.test(password), 'Une majuscule'],
     [/\p{Ll}/u.test(password), 'Une minuscule'],
     [/\p{Nd}/u.test(password), 'Un chiffre'],
@@ -379,13 +379,7 @@ function AuthPage({ path }) {
   const verified =
     !transition && !revalidation && !session.isFetching && state === 'verified'
   const disabled = !online || busy || !session.data?.csrf
-  const criteria = [
-    [password.length >= 8, '8 caractères minimum'],
-    [/\p{Lu}/u.test(password), 'Une majuscule'],
-    [/\p{Ll}/u.test(password), 'Une minuscule'],
-    [/\p{Nd}/u.test(password), 'Un chiffre'],
-    [/[^\p{L}\p{N}\s]/u.test(password), 'Un symbole'],
-  ]
+  const criteria = criteriaFor(password)
   let content
   if (!online)
     content = (
@@ -559,7 +553,6 @@ function AuthPage({ path }) {
             onChange={(event) => setPassword(event.target.value)}
             error={fieldErrors.password}
           />
-          <PasswordRequirements criteria={criteria} />
           <Password
             disabled={busy}
             label={strings.confirmationLabel}
@@ -568,6 +561,7 @@ function AuthPage({ path }) {
             onChange={(event) => setConfirmation(event.target.value)}
             error={fieldErrors.confirmation}
           />
+          <PasswordRequirements criteria={criteria} />
           <Button
             variant="auth"
             loading={

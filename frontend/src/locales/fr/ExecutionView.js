@@ -204,6 +204,7 @@ export const strings = new LocalizedStrings({
       approved: 'Approuvée',
       cancelled: 'Annulée',
     },
+    statusUnavailable: 'Statut indisponible',
     closureBlockers: {
       planning_not_approved:
         'L’Activité doit être approuvée sans demande en cours.',
@@ -343,6 +344,16 @@ export const strings = new LocalizedStrings({
     decisions: 'Décisions',
     supervisor: 'Superviseur',
     validator: 'Validateur',
+    supervisorTitle: 'Le Superviseur',
+    validatorTitle: 'Le Validateur',
+    requestDecision: '{role} {name} {action}.',
+    requestCancellation: 'La demande a été annulée par {name}.',
+    requestDecisionActions: {
+      prevalidated: 'a prévalidé la demande',
+      approved: 'a validé la demande',
+      returned: 'a retourné la demande pour correction',
+      unknown: 'a enregistré une décision sur la demande',
+    },
     noDecision: 'Aucune décision.',
     applicantObservation: 'Observation du demandeur',
     unavailableUser: 'Utilisateur indisponible',

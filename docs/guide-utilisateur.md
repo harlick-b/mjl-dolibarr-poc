@@ -55,7 +55,7 @@ ne donne aucun droit supplémentaire.
 
 1. Ouvrez le lien de l’invitation courante.
 2. Dans « Définir mon mot de passe », renseignez le mot de passe et sa confirmation.
-3. Utilisez de 8 à 128 caractères, avec au moins une majuscule, une minuscule,
+3. Utilisez de 12 à 128 caractères, avec au moins une majuscule, une minuscule,
    un chiffre et un symbole autre qu’un espace.
 4. Cliquez sur « Enregistrer le mot de passe », puis connectez-vous.
 

@@ -5,7 +5,6 @@ import { ListFilters } from '@/components/shared/ListFilters'
 import { EmptyTable } from '@/components/shared/EmptyContent'
 import { AdminShell, AdminMain } from '@/components/shared/layout'
 import { cursorFrom } from '@/helpers/pagination'
-import { RetryableError } from '@/components/shared/RetryableError'
 import useGetUser from '@/hooks/useGetUser'
 import { authorization, roleLabels } from '@/helpers/userRoles'
 import { useEffect, useRef, useState } from 'react'
@@ -720,10 +719,7 @@ function Pagination({ query, page, change, label }) {
   )
 }
 function AccessDialog({ dialog, pending, notice, close, submit }) {
-  const { api } = useAPI()
-  const session = useGetUser()
   const draftVersion = useRef(null)
-  const [partnerCursor, setPartnerCursor] = useState('')
   const [inviteRole, setInviteRole] = useState('AGENT_SAISIE')
   const [roleDraft, setRoleDraft] = useState(dialog.item?.role || '')
   const [fieldErrors, setFieldErrors] = useState({})
@@ -731,26 +727,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
     if (dialog.kind === 'role' && draftVersion.current === null)
       setRoleDraft(dialog.item.role)
   }, [dialog.kind, dialog.item?.role, dialog.item?.version])
-  const partners = useQuery({
-    queryKey: [
-      'access',
-      session.data.user.id,
-      'partner-options',
-      partnerCursor,
-    ],
-    queryFn: api.list(ApiUrls.partners, {
-      ...(partnerCursor ? { cursor: partnerCursor } : {}),
-    }),
-    enabled: dialog.kind === 'invite' && inviteRole === 'PARTENAIRE',
-    retry: false,
-    gcTime: 0,
-    networkMode: 'always',
-  })
   const invite = dialog.kind === 'invite'
-  const optionsBlocked =
-    invite &&
-    inviteRole === 'PARTENAIRE' &&
-    (partners.isPending || partners.isFetching || partners.isError)
   const title = invite
     ? 'Inviter un utilisateur'
     : dialog.kind === 'role'
@@ -795,11 +772,9 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                 'Le nom complet ne doit pas dépasser 200 caractères.'
             if (!/^\S+@\S+\.\S+$/.test(String(data.get('email') || '').trim()))
               nextErrors.email = 'Saisissez une adresse e-mail valide.'
-            if (inviteRole === 'PARTENAIRE' && !data.get('partner_id'))
-              nextErrors.partner_id = 'Sélectionnez un partenaire.'
           }
           setFieldErrors(nextErrors)
-          if (Object.keys(nextErrors).length || optionsBlocked) return false
+          if (Object.keys(nextErrors).length) return false
           return submit(
             event,
             draftVersion.current === null
@@ -912,77 +887,15 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                   value={inviteRole}
                   onChange={(event) => setInviteRole(event.target.value)}
                 >
-                  {Object.entries(roleLabels).map(([r, l]) => (
-                    <option key={r} value={r}>
-                      {l}
-                    </option>
-                  ))}
+                  {Object.entries(roleLabels)
+                    .filter(([role]) => role !== 'PARTENAIRE')
+                    .map(([r, l]) => (
+                      <option key={r} value={r}>
+                        {l}
+                      </option>
+                    ))}
                 </Select>
               </label>
-              {inviteRole === 'PARTENAIRE' && (
-                <div>
-                  <label>
-                    Partenaire *
-                    <Select
-                      name="partner_id"
-                      required
-                      aria-invalid={Boolean(fieldErrors.partner_id)}
-                      aria-describedby={
-                        fieldErrors.partner_id
-                          ? 'invite-partner-error'
-                          : undefined
-                      }
-                      disabled={partners.isPending}
-                    >
-                      <option value="">{strings.selectPartner}</option>
-                      {partners.data
-                        ?.filter((partner) => partner.active)
-                        .map((partner) => (
-                          <option key={partner.id} value={partner.id}>
-                            {partner.name}
-                          </option>
-                        ))}
-                    </Select>
-                  </label>
-                  {fieldErrors.partner_id && (
-                    <span
-                      id="invite-partner-error"
-                      className="text-sm text-destructive"
-                    >
-                      {fieldErrors.partner_id}
-                    </span>
-                  )}
-                  {partners.isError && (
-                    <RetryableError onRetry={() => void partners.refetch()}>
-                      Liste des Partenaires indisponible.
-                    </RetryableError>
-                  )}
-                  <span className="flex gap-2 items-end flex-wrap">
-                    <Button
-                      type="button"
-                      disabled={!partners.data?.previous || partners.isFetching}
-                      onClick={() =>
-                        setPartnerCursor(
-                          cursorFrom(partners.data.previous, '/partners/'),
-                        )
-                      }
-                    >
-                      Précédent
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={!partners.data?.next || partners.isFetching}
-                      onClick={() =>
-                        setPartnerCursor(
-                          cursorFrom(partners.data.next, '/partners/'),
-                        )
-                      }
-                    >
-                      Suivant
-                    </Button>
-                  </span>
-                </div>
-              )}
             </div>
           ) : dialog.kind === 'role' ? (
             <div className="grid gap-6">
@@ -1035,7 +948,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
           >
             Annuler
           </Button>
-          <Button disabled={pending || optionsBlocked} aria-busy={pending}>
+          <Button disabled={pending} aria-busy={pending}>
             {pending && (
               <LoaderCircle
                 className="size-4 animate-spin"
