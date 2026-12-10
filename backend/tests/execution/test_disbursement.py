@@ -176,10 +176,7 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
         "Dossier vérifié.",
         "Décaissement autorisé.",
     ]
-    assert all(
-        row["actor_name"]
-        for row in approved.json()["decisions"]
-    )
+    assert all(row["actor_name"] for row in approved.json()["decisions"])
     assert approved.json()["allowed_actions"] == ["read"]
     assert (
         planning["agent"]

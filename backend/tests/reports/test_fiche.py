@@ -1,8 +1,10 @@
 # ruff: noqa: F401, F811
 import hashlib
 import re
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from pypdf import PdfReader
@@ -18,6 +20,7 @@ from tests.execution.test_funding import decide as decide_funding
 from tests.execution.test_funding import increase
 from tests.execution.test_funding import submit as submit_funding
 from tests.execution.test_reversement import confirmed_virement, reversement_path
+from tests.execution.test_reversement_requests import approve_reversement
 from tests.planning.test_amendments import (
     approved_activity,
     cancel_amendment,
@@ -215,6 +218,12 @@ def test_fiche_access_requires_an_approved_activity_and_business_role(
 
 def test_fiche_keeps_returned_resubmission_in_initial_programming_cycle(planning):
     _partner, operation_type, project = references(planning)
+    next_pta = post(
+        planning["validator"],
+        f"/api/v1/projects/{project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     created = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -571,7 +580,7 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
     return_reason = "Justifier les dépenses enregistrées."
     returned = post(
         planning["supervisor"],
-        f"{collection(complete)}/{submitted['id']}/decisions",
+        f"{collection(complete)}{submitted['id']}/decisions/",
         {
             "expected_version": submitted["activity_version"],
             "decision": "return",
@@ -587,6 +596,9 @@ def test_fiche_renders_execution_corrections_and_financial_return(planning):
 
 
 def test_fiche_explains_external_declaration_corrections(planning):
+    now = datetime.now(ZoneInfo("Africa/Porto-Novo"))
+    yesterday = now - timedelta(days=1)
+    planning["auth"].clock = lambda: datetime.now(UTC) - timedelta(days=1)
     activity, _source, request, confirmation, confirmation_path = confirmed_virement(
         planning
     )
@@ -621,23 +633,26 @@ def test_fiche_explains_external_declaration_corrections(planning):
     assert closed.status_code == 200, closed.text
 
     path = reversement_path(activity, request)
+    approved = approve_reversement(planning, activity, closed.json()["version"])
+    return_date = yesterday.date().isoformat()
     declared = post(
         planning["agent"],
         path,
         {
-            "expected_version": closed.json()["version"],
-            "return_date": "2026-10-29",
+            "expected_version": approved["activity_version"],
+            "return_date": return_date,
             "note": "Reversement initial",
         },
     )
     assert declared.status_code == 201, declared.text
+    planning["auth"].clock = None
     reversement_reason = "Date et note du reversement corrigées."
     corrected_reversement = post(
         planning["agent2"],
         path + "corrections/",
         {
             "expected_version": declared.json()["activity_version"],
-            "return_date": "2026-10-30",
+            "return_date": now.date().isoformat(),
             "note": "Reversement corrigé",
             "reason": reversement_reason,
         },
@@ -653,13 +668,19 @@ def test_fiche_explains_external_declaration_corrections(planning):
     assert "Note supprimée : Virement externe corrigé" in content
     assert confirmation_reason in content
     assert "Déclaration de reversement corrigée" in content
-    assert "Date du reversement : 29/10/2026 → 30/10/2026" in content
+    assert f"Date du reversement : {yesterday:%d/%m/%Y} → {now:%d/%m/%Y}" in content
     assert "Note : Reversement initial → Reversement corrigé" in content
     assert reversement_reason in content
 
 
 def test_fiche_splits_valid_maximum_length_description(planning):
     _partner, operation_type, project = references(planning)
+    next_pta = post(
+        planning["validator"],
+        f"/api/v1/projects/{project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     description = "É" * 4000
     created = post(
         planning["agent"],

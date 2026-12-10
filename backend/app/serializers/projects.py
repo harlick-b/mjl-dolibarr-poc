@@ -46,7 +46,7 @@ class ProjectEdit(BaseModel):
 
     @field_validator("supervisor_ids")
     @classmethod
-    def non_null_memberships(cls, value):
+    def non_null_memberships(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("Use an empty list to remove assignments")
         return value

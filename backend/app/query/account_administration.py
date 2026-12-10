@@ -203,7 +203,12 @@ def invitations(db: Session, filters: InvitationFilters) -> Invitations:
     )
     return Invitations(
         items=[
-            invitation_item(db, user, invitation, was_bootstrap_admin)
+            invitation_item(
+                db,
+                cast(User, user),
+                cast(Invitation, invitation),
+                cast(bool | None, was_bootstrap_admin),
+            )
             for user, invitation, was_bootstrap_admin in rows
         ],
         total=total,

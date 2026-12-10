@@ -9,7 +9,7 @@ from app.planning.core.service import allowed
 def partner_item(
     item: Partner, role: str, *, include_logo_metadata: bool = False
 ) -> dict[str, object]:
-    payload = {
+    payload: dict[str, object] = {
         "description": item.description,
         "id": item.id,
         "name": item.name,

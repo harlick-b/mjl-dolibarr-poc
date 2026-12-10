@@ -60,7 +60,7 @@ def list_projects(
                 )
             ).all()
         )
-        memberships = {}
+        memberships: dict[str, list[str]] = {}
         if result["data"]:
             memberships = {}
             for project_id, supervisor_id in db.execute(

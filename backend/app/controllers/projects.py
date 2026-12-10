@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -57,7 +59,7 @@ def _set_project_supervisors(
     project: Project,
     supervisor_ids: set[str],
     recipient_id: str | None,
-    now,
+    now: datetime,
 ) -> tuple[set[str], set[str]]:
     existing = _project_supervisor_ids(db, project.id)
     users = _eligible_supervisors(db, supervisor_ids, existing)

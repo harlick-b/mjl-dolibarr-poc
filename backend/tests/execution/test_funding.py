@@ -161,10 +161,7 @@ def authorize(clients, activity):
         response = decide(clients, activity, request, role, decision)
         assert response.status_code == 201, response.text
         request = response.json()
-    assert all(
-        row["actor_name"]
-        for row in request["decisions"]
-    )
+    assert all(row["actor_name"] for row in request["decisions"])
     return request
 
 
@@ -191,9 +188,8 @@ def has_notification_for_request(planning, actor, kind, request_id):
     with Session(planning["auth"].engine) as db:
         return any(
             row["kind"] == kind
-            and (
-                notification := db.get(FinancialWorkflowNotification, row["id"])
-            ) is not None
+            and (notification := db.get(FinancialWorkflowNotification, row["id"]))
+            is not None
             and notification.request_id == request_id
             for row in rows
         )

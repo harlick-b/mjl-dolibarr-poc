@@ -2,6 +2,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
+from pydantic import BaseModel
 from starlette.responses import Response
 
 from app.controllers.activity_settlements import (
@@ -53,15 +54,17 @@ CREATED_RESPONSE: dict[int | str, dict[str, Any]] = {
 
 
 def settlement_response(
-    request: Request, result: dict[str, Any], resource: str, serializer
+    request: Request,
+    result: dict[str, Any],
+    resource: str,
+    serializer: type[BaseModel],
 ) -> Response:
     activity_id = result["activity_id"]
     request_id = result["request_id"]
     payload = serializer.model_validate(result).model_dump()
     return created(
         request,
-        f"/api/v1/activities/{activity_id}/virement-requests/"
-        f"{request_id}/{resource}/",
+        f"/api/v1/activities/{activity_id}/virement-requests/{request_id}/{resource}/",
         payload,
     )
 

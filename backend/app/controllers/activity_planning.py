@@ -225,13 +225,16 @@ def request_transfer(
         subtask_rows = list(
             db.scalars(select(Subtask).where(Subtask.activity_id == item.id))
         )
+        execution_rows = cast(
+            list[Operation | Subtask], [*operation_rows, *subtask_rows]
+        )
         has_execution_record = any(
             row.execution_started_at is not None
             or row.execution_completed
             or row.actual_spent is not None
             or bool(row.execution_observation)
             or row.manual_progress_basis_points is not None
-            for row in (*operation_rows, *subtask_rows)
+            for row in execution_rows
         )
         project = db.get(Project, item.request_project_id, with_for_update=True)
         if (

@@ -1,3 +1,4 @@
+from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -103,7 +104,7 @@ async def upload_logo(
     request: Request,
     auth: Auth,
     expected_version: int = Query(..., ge=1),
-):
+) -> dict[str, object]:
     credentials = evidence(request, auth)
     await run_in_threadpool(
         authorize_partner_logo_upload, auth, credentials, identifier
@@ -115,7 +116,7 @@ async def upload_logo(
             raise AuthError(422, "partner_logo_size_invalid")
         chunks.extend(chunk)
 
-    async def content():
+    async def content() -> AsyncGenerator[bytes, None]:
         yield bytes(chunks)
 
     try:
@@ -149,12 +150,12 @@ def remove_logo(
     request: Request,
     auth: Auth,
     expected_version: int = Query(..., ge=1),
-):
+) -> None:
     delete_partner_logo(auth, evidence(request, auth), identifier, expected_version)
 
 
 @router.get("/{identifier}/logo/", response_class=Response)
-def logo(identifier: str, request: Request, auth: Auth):
+def logo(identifier: str, request: Request, auth: Auth) -> Response:
     body, media_type = read_partner_logo(auth, evidence(request, auth)[0], identifier)
     return Response(
         body,

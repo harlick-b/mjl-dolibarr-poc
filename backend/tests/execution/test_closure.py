@@ -3,6 +3,7 @@ import os
 from datetime import UTC, datetime
 from io import BytesIO
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
@@ -28,6 +29,7 @@ from tests.execution.test_disbursement import collection as disbursement_collect
 from tests.execution.test_disbursement import finish_activity
 from tests.execution.test_execution import approved_execution_activity
 from tests.execution.test_reversement import confirmed_virement, reversement_path
+from tests.execution.test_reversement_requests import approve_reversement
 from tests.execution.test_virement import (
     approved_disbursement,
     approved_virement,
@@ -48,19 +50,22 @@ def close_path(activity):
     return f"/api/v1/activities/{activity['id']}/closure/"
 
 
-def settled_activity(clients, *, reversement=True):
+def settled_activity(clients, *, reversement=True, return_date=None):
     amounts = (80_000, 120_000) if reversement else (100_000, 200_000)
     activity, _source, request, confirmation, _ = confirmed_virement(
         clients, amounts=amounts, allocations=(100_000, 200_000)
     )
     version = confirmation["activity_version"]
     if reversement:
+        approved = approve_reversement(clients, activity, version)
+        version = approved["activity_version"]
         declaration = post(
             clients["agent"],
             reversement_path(activity, request),
             {
                 "expected_version": version,
-                "return_date": "2026-10-28",
+                "return_date": return_date
+                or datetime.now(ZoneInfo("Africa/Porto-Novo")).date().isoformat(),
                 "note": "REVERSEMENT-CLOTURE",
             },
         )
@@ -1014,7 +1019,9 @@ def test_closure_serializes_before_adjacent_mutations(planning, competing):
                 reversement_path(activity, request) + "corrections/",
                 {
                     "expected_version": version,
-                    "return_date": "2026-10-29",
+                    "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+                    .date()
+                    .isoformat(),
                     "note": "Correction concurrente",
                     "reason": "Vérification de la sérialisation.",
                 },
@@ -1050,7 +1057,9 @@ def test_closure_serializes_before_adjacent_mutations(planning, competing):
             reversement_path(activity, request) + "corrections/",
             {
                 "expected_version": version + 1,
-                "return_date": "2026-10-29",
+                "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+                .date()
+                .isoformat(),
                 "note": "Correction après clôture",
                 "reason": "Nouvelle tentative avec la version courante.",
             },

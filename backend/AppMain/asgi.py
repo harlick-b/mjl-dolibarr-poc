@@ -1,9 +1,10 @@
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -166,11 +167,11 @@ def endpoint_limit(request: Request) -> tuple[bool, int | None]:
 
 
 def validation_fields(
-    errors: list[dict[str, object]],
+    errors: Sequence[Mapping[str, object]],
 ) -> list[dict[str, object]] | None:
     fields: list[dict[str, object]] = []
     for issue in errors:
-        location = list(issue.get("loc", ()))
+        location = list(cast(Sequence[str | int], issue.get("loc", ())))
         if location and location[0] == "body":
             location = location[1:]
         if not location:
@@ -195,7 +196,7 @@ def validation_fields(
         }
         if issue_type in constraints:
             key, template = constraints[issue_type]
-            limit = (issue.get("ctx") or {}).get(key)
+            limit = cast(dict[str, object], issue.get("ctx") or {}).get(key)
             if isinstance(limit, (int, float)) and not isinstance(limit, bool):
                 message = template.format(limit)
         fields.append(
@@ -357,7 +358,10 @@ def create_app(
             request,
             422,
             "input_invalid",
-            fields=public_form_fields(request, validation_fields(error.errors())),
+            fields=public_form_fields(
+                request,
+                validation_fields(error.errors()),
+            ),
         )
 
     @app.exception_handler(SQLAlchemyError)

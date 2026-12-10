@@ -38,6 +38,12 @@ def review(clients, path, request, role, decision):
     return response.json()
 
 
+def approve_reversement(clients, activity, version):
+    path, request = submit_request(clients, activity, version)
+    request = review(clients, path, request, "supervisor", "prevalidate")
+    return review(clients, path, request, "validator", "approve")
+
+
 @pytest.mark.parametrize("view", ["list", "detail"])
 def test_confirmed_virement_reads_follow_reversement_review(planning, view):
     activity, _source, virement, confirmation, _ = confirmed_virement(planning)

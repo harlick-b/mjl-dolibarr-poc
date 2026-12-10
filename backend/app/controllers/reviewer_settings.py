@@ -20,8 +20,11 @@ def _eligible(db: Session, user_id: str | None, role: str) -> User | None:
 
 
 def update_reviewer_settings(
-    auth: AuthService, credentials, identifier: str, body: ReviewerSettings
-):
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    body: ReviewerSettings,
+) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -106,7 +109,9 @@ def update_reviewer_settings(
         }
 
 
-def reviewer_options(auth: AuthService, credentials):
+def reviewer_options(
+    auth: AuthService, credentials: tuple[str | None, str | None]
+) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         principal(
             db, auth, credentials[0], credentials[1], roles={"VALIDATEUR_DEFINITIF"}

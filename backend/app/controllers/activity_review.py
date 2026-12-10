@@ -567,31 +567,31 @@ def decide_activity(
                             .with_for_update()
                         )
                     )
-                    for financial in pending_virements:
-                        before_state = financial.state
+                    for virement in pending_virements:
+                        before_state = virement.state
                         source = db.get(
                             DisbursementRequest,
-                            financial.disbursement_request_id,
+                            virement.disbursement_request_id,
                         )
                         if not source:
                             raise AuthError(409, "financial_basis_stale")
-                        financial.state = "cancelled"
-                        financial.cancelled_by_id = actor.id
-                        financial.cancelled_at = now
-                        financial.cancelled_by_revision_id = revision.id
-                        financial.cancellation_reason = cancellation_reason
+                        virement.state = "cancelled"
+                        virement.cancelled_by_id = actor.id
+                        virement.cancelled_at = now
+                        virement.cancelled_by_revision_id = revision.id
+                        virement.cancellation_reason = cancellation_reason
                         audit_virement(
                             auth,
                             db,
                             "virement.cancel",
                             actor.id,
-                            financial,
+                            virement,
                             source,
                             before=before_state,
                         )
                         for stage in ("supervisor", "validator"):
                             mark_financial_review_handled(
-                                db, "virement", financial.id, stage, now
+                                db, "virement", virement.id, stage, now
                             )
                     pending_reversements = list(
                         db.scalars(
@@ -605,22 +605,22 @@ def decide_activity(
                             .with_for_update()
                         )
                     )
-                    for financial in pending_reversements:
-                        before_state = financial.state
-                        financial.state = "cancelled"
-                        financial.cancelled_by_id = actor.id
-                        financial.cancelled_at = now
-                        financial.cancellation_reason = cancellation_reason
+                    for reversement in pending_reversements:
+                        before_state = reversement.state
+                        reversement.state = "cancelled"
+                        reversement.cancelled_by_id = actor.id
+                        reversement.cancelled_at = now
+                        reversement.cancellation_reason = cancellation_reason
                         auth.business_audit(
                             db,
                             "reversement.cancel",
                             actor.id,
-                            financial.id,
+                            reversement.id,
                             {
                                 "context_id": CONTEXT,
                                 "activity_id": item.id,
-                                "request_id": financial.id,
-                                "amount": str(financial.amount),
+                                "request_id": reversement.id,
+                                "amount": str(reversement.amount),
                                 "before_state": before_state,
                                 "after_state": "cancelled",
                                 "reason": cancellation_reason,
@@ -628,7 +628,7 @@ def decide_activity(
                         )
                         for stage in ("supervisor", "validator"):
                             mark_financial_review_handled(
-                                db, "reversement", financial.id, stage, now
+                                db, "reversement", reversement.id, stage, now
                             )
                     pending_funding = list(
                         db.scalars(
@@ -640,23 +640,23 @@ def decide_activity(
                             .with_for_update()
                         )
                     )
-                    for financial in pending_funding:
-                        before_state = financial.state
-                        financial.state = "cancelled"
-                        financial.cancelled_by_id = actor.id
-                        financial.cancelled_at = now
-                        financial.cancellation_reason = cancellation_reason
+                    for funding in pending_funding:
+                        before_state = funding.state
+                        funding.state = "cancelled"
+                        funding.cancelled_by_id = actor.id
+                        funding.cancelled_at = now
+                        funding.cancellation_reason = cancellation_reason
                         audit_funding(
                             auth,
                             db,
                             "funding.cancel",
                             actor.id,
-                            financial,
+                            funding,
                             before_state,
                         )
                         for stage in ("supervisor", "validator"):
                             mark_financial_review_handled(
-                                db, "funding", financial.id, stage, now
+                                db, "funding", funding.id, stage, now
                             )
                     pending_zero_spending = list(
                         db.scalars(

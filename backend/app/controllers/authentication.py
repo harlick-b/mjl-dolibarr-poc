@@ -6,6 +6,7 @@ import secrets
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
+from typing import cast
 from uuid import uuid4
 
 from sqlalchemy import Engine, func, select, text
@@ -1124,10 +1125,13 @@ class AuthService:
                     and (
                         business.get("media_type") not in {"image/png", "image/jpeg"}
                         or type(business.get("byte_size")) is not int
-                        or not 0 < business["byte_size"] <= 5 * 1024 * 1024
+                        or not 0 < cast(int, business["byte_size"]) <= 5 * 1024 * 1024
                         or not isinstance(business.get("sha256"), str)
-                        or len(business["sha256"]) != 64
-                        or any(c not in "0123456789abcdef" for c in business["sha256"])
+                        or len(cast(str, business["sha256"])) != 64
+                        or any(
+                            c not in "0123456789abcdef"
+                            for c in cast(str, business["sha256"])
+                        )
                     )
                 )
             ):
@@ -1197,8 +1201,8 @@ class AuthService:
                 or not isinstance(business.get("removed_supervisor_ids"), list)
                 or any(
                     not isinstance(value, str)
-                    for value in business["added_supervisor_ids"]
-                    + business["removed_supervisor_ids"]
+                    for value in cast(list[object], business["added_supervisor_ids"])
+                    + cast(list[object], business["removed_supervisor_ids"])
                 )
                 or (
                     business.get("supervisor_recipient_id") is not None
@@ -1276,7 +1280,7 @@ class AuthService:
             "activity.transfer_approve",
             "activity.transfer_return_validator",
         }
-        required = (
+        action_required: set[str] | None = (
             {"context_id", "after"}
             if action in create_actions
             else {
@@ -1879,8 +1883,8 @@ class AuthService:
             )
         )
         if (
-            required is None
-            or set(business) != required
+            action_required is None
+            or set(business) != action_required
             or business.get("context_id") != "MJL"
             or (
                 action == "activity.replace"

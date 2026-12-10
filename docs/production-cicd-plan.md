@@ -471,7 +471,8 @@ not clear the inherited failing checks or authorize pushing/deploying the branch
 
 ## Next slice: repair inherited verification failures
 
-Drafted 2026-12-10; planning only. Work belongs on `preprod`. Outcome: correct
+In progress on `preprod` 2026-12-10. Work remains a verification repair; it does
+not enable deployment. Outcome: correct
 and verify the inherited failures without changing agreed product rules, enabling
 VM deployment, pushing the branch, or changing main/staging. The starting evidence
 is the merge record above, not a claim that these are the only possible failures.
@@ -479,20 +480,22 @@ is the merge record above, not a claim that these are the only possible failures
 1. Reproduce and group the failures against the implementation candidate. Keep
    the current check strictness and use disposable PostgreSQL. Preserve unrelated
    work and record the tested commit/tree and actual commands/results.
-2. Correct the 14 migration lint findings with import ordering/formatting only;
+2. Corrected the 14 migration lint findings with import ordering/formatting only;
    preserve SQL, revision identifiers, parent links and upgrade/downgrade behavior.
-3. Correct the 85 type findings at their owners: explicit function inputs/outputs,
+3. Corrected the 85 type findings at their owners: explicit function inputs/outputs,
    typed query results and proper narrowing of optional or loosely typed values.
    Reuse existing contracts; do not silence errors with blanket ignores, broad
    `Any`, disabled checks or speculative abstractions. Preserve HTTP/data shapes.
-4. Diagnose the 13 document/report failures by workflow, not assertion alone:
+4. Repaired document/report fixture setup using disposable PostgreSQL:
    required reversement approval before declaration/closure; responsible-Agent
    assignment; PTA years covering the Activity period; and canonical routes.
    Check failed HTTP responses before reading IDs from them. Update stale fixture
    setup while retaining workflow, access, audit, exact-XOF and report assertions.
    Change application code only for a demonstrated violation of approved rules.
    A contradictory rule or major behavior change requires clarification.
-5. Run affected checks while iterating, then the required foundation checks on
+5. Backend lint, format and mypy pass. Disposable PostgreSQL is now configured;
+   document/report checks pass; wider failures remain below. Run affected checks
+   while iterating, then the required foundation checks on
    the final candidate: backend lint/format/types and real PostgreSQL tests;
    frontend lint/format/CSS/unit/build and required browser journeys. Retain the
    existing VM package/release checks. Record skips, failures and incomplete runs
@@ -503,6 +506,58 @@ is the merge record above, not a claim that these are the only possible failures
    exact final evidence. End with a separate review-only agent inspecting the
    actual diff, requirements and verification; resolve merge/slice blocking
    findings and return corrections to that reviewer before completion.
+
+Verification repair evidence (2026-12-10, uncommitted working tree above
+`3bd38f07`; not a completed foundation gate). Backend diff SHA-256:
+`b8f6ad5d05ff8b7300c704317cb717d33b7319a79f24912d3ad506f310d8b7fc`
+(`git diff -- backend | sha256sum`, run from the repository root):
+
+- Final static checks passed: `cd backend && .venv/bin/ruff check . &&
+  .venv/bin/ruff format --check . && .venv/bin/mypy AppMain app`
+  (444 formatted files; 212 type-checked source files). AST comparison against
+  HEAD confirmed all three edited migrations retain identical non-import code.
+- Disposable PostgreSQL 17 runs locally with a unique database per test. Earlier
+  missing-URL/password setup errors were local setup issues, not an external
+  dependency. Interrupted diagnostic runs are not passing evidence.
+- With disposable `TEST_DATABASE_URL`, ran `cd backend && .venv/bin/pytest -q
+  --tb=short --show-capture=no tests/execution/test_documents.py
+  tests/reports/test_fiche.py tests/reports/test_annual_export.py
+  tests/execution/test_closure.py tests/execution/test_reversement_requests.py`:
+  **103 passed, 6 failed** in 760.83 seconds. All 64 document/report tests passed.
+  Fresh migrations execute for each isolated test database. Date-correction
+  reports retain old-to-new assertions using an advancing UTC test clock.
+- One failure was an adjacent concurrency fixture still using an old return date.
+  After updating only that test's dates, reran
+  `tests/execution/test_closure.py::test_closure_serializes_before_adjacent_mutations[reversement]`:
+  **1 passed** in 8.67 seconds. Final backend diff SHA-256:
+  `a1c3d5aef2e9fc740a33ad416f9aef275e64ed23fe1f436466a5acde9b80e36e`.
+  This focused pass does not make the earlier combined run a passing run.
+- Five remaining closure failures are recorded for follow-up: partial-virement
+  declaration, post-closure declaration and removed-Agent declaration tests omit
+  required approval; the downgrade test expects an older guard/head; the audit
+  rollback test expects an exception rather than the handled response. The full
+  backend suite has not been run; these broader gates remain open.
+- Frontend `npm run lint`, `npm run format:check`, `npm run lint:css` passed
+  (one existing AccessProvider hook warning); `npm run test:unit`: **10 failed,
+  459 passed, 5 skipped**. `npm run build` passed separately after unit failure.
+  No frontend code was changed in this repair.
+- `npm run test:e2e -- --grep-invert 'assigned Agent submits an Activity for
+  Supervisor review'`: **46 failed, 90 passed, 7 skipped**. The connected planning
+  journey has not been run. Neither counts as a passing gate.
+- VM Python package checks (`test_vm_deploy.py`, `test_vm_backup_monitor.py`,
+  `test_install_reviewer_summaries.py`): **1 failed, 43 passed, 1 skipped**;
+  malformed email validation raises Python 3.13 `HeaderParseError` in the monitor.
+  `bash scripts/tests/test-vm-security-package.sh`: passed. No VM script change.
+- Independent correction review confirmed the broad `Any` issue resolved and
+  identified lost date-correction report coverage; that coverage was restored.
+  Both independent reviewers inspected the final diff and evidence and found no
+  remaining blocker to this bounded correction commit. The overall verification
+  gate remains incomplete; this is not CI or deployment clearance.
+
+The disposable PostgreSQL container and its test data were removed after checks.
+Broader closure/frontend/monitor failures remain separate follow-up work. No deployment,
+branch push or migration-history rewrite was performed. CI is not green and this
+slice is not complete until its required verification and review are resolved.
 
 ## Following slice proposal: a fresh-database baseline
 

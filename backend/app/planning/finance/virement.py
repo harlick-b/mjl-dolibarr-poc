@@ -418,8 +418,7 @@ def outputs(
                     if reversement:
                         reversement_actions.append("correct")
                     elif (
-                        reversement_request
-                        and reversement_request.state == "approved"
+                        reversement_request and reversement_request.state == "approved"
                     ):
                         reversement_actions.append("declare")
             reversement_output = {

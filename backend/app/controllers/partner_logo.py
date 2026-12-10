@@ -30,7 +30,9 @@ def _validate(media_type: str, body: bytes) -> None:
         raise AuthError(422, "partner_logo_content_invalid") from None
 
 
-def authorize_partner_logo_upload(auth: AuthService, credentials, identifier: str):
+def authorize_partner_logo_upload(
+    auth: AuthService, credentials: tuple[str | None, str | None], identifier: str
+) -> None:
     with Session(auth.engine) as db, db.begin():
         principal(
             db,
@@ -47,12 +49,12 @@ def authorize_partner_logo_upload(auth: AuthService, credentials, identifier: st
 
 def save_partner_logo(
     auth: AuthService,
-    credentials,
+    credentials: tuple[str | None, str | None],
     identifier: str,
     media_type: str,
     body: bytes,
     expected_version: int | None = None,
-):
+) -> dict[str, object]:
     _validate(media_type, body)
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
@@ -94,8 +96,11 @@ def save_partner_logo(
 
 
 def delete_partner_logo(
-    auth: AuthService, credentials, identifier: str, expected_version: int | None = None
-):
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    expected_version: int | None = None,
+) -> None:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -124,7 +129,9 @@ def delete_partner_logo(
         )
 
 
-def read_partner_logo(auth: AuthService, secret: str | None, identifier: str):
+def read_partner_logo(
+    auth: AuthService, secret: str | None, identifier: str
+) -> tuple[bytes, str | None]:
     with Session(auth.engine) as db, db.begin():
         principal(
             db,
@@ -143,7 +150,9 @@ def read_partner_logo(auth: AuthService, secret: str | None, identifier: str):
         return item.logo_content, item.logo_media_type
 
 
-def read_own_partner_logo(auth: AuthService, secret: str):
+def read_own_partner_logo(
+    auth: AuthService, secret: str | None
+) -> tuple[bytes, str | None]:
     with Session(auth.engine) as db, db.begin():
         _actor, partner = partner_principal(db, auth, secret)
         if partner.logo_content is None:

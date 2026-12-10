@@ -1,9 +1,11 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from io import BytesIO
 from threading import Event
 from urllib.parse import urlsplit
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
@@ -26,6 +28,7 @@ from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
 from tests.execution.test_execution import approved_execution_activity
 from tests.execution.test_reversement import confirmed_virement, reversement_path
+from tests.execution.test_reversement_requests import approve_reversement
 from tests.planning.test_planning import (
     assign_agents,
     ordered_advisory_race,
@@ -334,12 +337,15 @@ def test_closure_agent_uploads_reversement_evidence_after_declaration(planning):
     assert closed.status_code == 200, closed.text
     ordinary = upload(planning["agent"], item["id"], name="hors-contexte.png")
     assert ordinary.status_code == 403, ordinary.text
+    approved = approve_reversement(planning, item, closed.json()["version"])
     declared = post(
         planning["agent"],
         reversement_path(item, request),
         {
-            "expected_version": closed.json()["version"],
-            "return_date": "2026-10-28",
+            "expected_version": approved["activity_version"],
+            "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+            .date()
+            .isoformat(),
             "note": "Reversement avec preuve.",
         },
     )

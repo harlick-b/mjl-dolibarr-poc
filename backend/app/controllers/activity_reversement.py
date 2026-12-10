@@ -47,7 +47,7 @@ class Result:
 
 def submit(
     auth: AuthService,
-    credentials,
+    credentials: tuple[str | None, str | None],
     identifier: str,
     body: Submit,
     attachment: RequestAttachment | None = None,
@@ -132,7 +132,11 @@ def submit(
 
 
 def decide(
-    auth: AuthService, credentials, identifier: str, request_id: str, body: Decision
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    request_id: str,
+    body: Decision,
 ) -> Result:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
@@ -249,7 +253,11 @@ def decide(
 
 
 def cancel(
-    auth: AuthService, credentials, identifier: str, request_id: str, body: Cancellation
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    request_id: str,
+    body: Cancellation,
 ) -> Result:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)

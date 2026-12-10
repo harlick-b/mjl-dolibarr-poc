@@ -1,7 +1,7 @@
 """Allow several Supervisors per Project."""
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0057_project_supervisors"
 down_revision = "0056_cross_year_transfer_dates"

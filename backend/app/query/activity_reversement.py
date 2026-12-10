@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.controllers.authentication import AuthError
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ReversementDeclaration, ReversementRequest
 from app.planning.core.service import (
     Cursor,
@@ -21,7 +21,9 @@ from app.planning.finance.reversement_request import output, outputs, processing
 from app.planning.finance.virement import settlement_ready_for_reversement
 
 
-def retrieve(auth, session_id, identifier, request_id):
+def retrieve(
+    auth: AuthService, session_id: str | None, identifier: str, request_id: str
+) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=False)
@@ -45,7 +47,9 @@ def retrieve(auth, session_id, identifier, request_id):
         return result
 
 
-def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentDownload:
+def retrieve_attachment(
+    auth: AuthService, session_id: str | None, identifier: str, request_id: str
+) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=False)
@@ -60,7 +64,13 @@ def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentD
         return attachment_download(row)
 
 
-def listing(auth, session_id, identifier, limit, token):
+def listing(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    limit: int,
+    token: str | None,
+) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=False)
@@ -134,7 +144,7 @@ def listing(auth, session_id, identifier, limit, token):
             except AuthError:
                 can_submit = False
 
-        def link(row, move):
+        def link(row: ReversementRequest, move: str) -> str:
             marker_value = f"{row.submitted_at.isoformat()}|{row.id}"
             query = urlencode(
                 {"limit": limit, "cursor": cursor.encode(marker_value, move)}

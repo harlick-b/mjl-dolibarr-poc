@@ -1,3 +1,5 @@
+from typing import cast
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -6,7 +8,7 @@ from app.planning.finance import actor_display_names
 from app.planning.finance.request_attachments import attachment_output
 
 
-def decisions(db: Session, request_id: str):
+def decisions(db: Session, request_id: str) -> list[ReversementDecision]:
     return list(
         db.scalars(
             select(ReversementDecision)
@@ -21,10 +23,22 @@ def processing_allowed(item: Activity) -> bool:
 
 
 def allowed_actions(
-    role, actor_id, request, rows, *, can_manage=False, processing=True
-):
+    role: str,
+    actor_id: str,
+    request: ReversementRequest,
+    rows: list[ReversementDecision],
+    *,
+    can_manage: bool = False,
+    processing: bool = True,
+) -> list[str]:
     result = ["read"]
-    excluded = set(request.snapshot.get("excluded_reviewer_ids", []))
+    excluded = {
+        value
+        for value in cast(
+            list[object], request.snapshot.get("excluded_reviewer_ids", [])
+        )
+        if isinstance(value, str)
+    }
     if (
         role == "AGENT_SAISIE"
         and can_manage
@@ -57,13 +71,21 @@ def output(
     *,
     can_manage: bool = False,
     processing: bool = True,
-):
+) -> dict[str, object]:
     return outputs(
         db, [request], role, actor_id, can_manage=can_manage, processing=processing
     )[0]
 
 
-def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
+def outputs(
+    db: Session,
+    requests: list[ReversementRequest],
+    role: str,
+    actor_id: str,
+    *,
+    can_manage: bool = False,
+    processing: bool = True,
+) -> list[dict[str, object]]:
     if not requests:
         return []
     rows = list(
@@ -78,7 +100,7 @@ def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
         {r.actor_id for r in rows}
         | {r.cancelled_by_id for r in requests if r.cancelled_by_id},
     )
-    by_request = {}
+    by_request: dict[str, list[ReversementDecision]] = {}
     for row in rows:
         by_request.setdefault(row.request_id, []).append(row)
     return [
@@ -95,7 +117,16 @@ def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
     ]
 
 
-def request_output(request, rows, names, role, actor_id, *, can_manage, processing):
+def request_output(
+    request: ReversementRequest,
+    rows: list[ReversementDecision],
+    names: dict[str, str],
+    role: str,
+    actor_id: str,
+    *,
+    can_manage: bool,
+    processing: bool,
+) -> dict[str, object]:
     return {
         "id": request.id,
         "activity_id": request.activity_id,
@@ -110,7 +141,7 @@ def request_output(request, rows, names, role, actor_id, *, can_manage, processi
         "cancellation": {
             "actor_id": request.cancelled_by_id,
             "actor_name": names.get(
-                request.cancelled_by_id, "Utilisateur indisponible"
+                request.cancelled_by_id or "", "Utilisateur indisponible"
             ),
             "occurred_at": request.cancelled_at.isoformat()
             if request.cancelled_at

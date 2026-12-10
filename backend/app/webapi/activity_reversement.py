@@ -3,8 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from fastapi.security import APIKeyCookie
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response
 
-from app.controllers.activity_reversement import cancel, decide, submit
+from app.controllers.activity_reversement import Result, cancel, decide, submit
 from app.core.api_contracts import MUTATION_HEADERS, created
 from app.core.pagination import list_args
 from app.planning.finance.request_attachments import (
@@ -41,8 +42,8 @@ router = APIRouter(
 
 
 def mutation_response(
-    request: Request, auth: Auth, background_tasks: BackgroundTasks, result
-):
+    request: Request, auth: Auth, background_tasks: BackgroundTasks, result: Result
+) -> Response:
     for notification_id in result.notification_ids:
         background_tasks.add_task(deliver_financial_notification, auth, notification_id)
     activity_id = result.payload["activity_id"]
@@ -60,7 +61,7 @@ def index(
     request: Request,
     auth: Auth,
     args: Annotated[tuple[int, str | None], Depends(list_args)],
-):
+) -> dict[str, object]:
     return listing(auth, evidence(request, auth)[0], identifier, *args)
 
 
@@ -73,7 +74,7 @@ def create(
     request: Request,
     background_tasks: BackgroundTasks,
     auth: Auth,
-):
+) -> Response:
     return mutation_response(
         request,
         auth,
@@ -100,7 +101,7 @@ async def create_with_attachment(
     x_expected_approved_revision_id: Annotated[
         str, Header(alias="X-Expected-Approved-Revision-Id")
     ],
-):
+) -> Response:
     upload = await read_request_attachment(request, x_request_metadata_length)
     body = Submit(
         expected_version=x_expected_version,
@@ -119,12 +120,16 @@ async def create_with_attachment(
 
 
 @router.get("/{request_id}/", response_model=MutationRead)
-def detail(identifier: str, request_id: str, request: Request, auth: Auth):
+def detail(
+    identifier: str, request_id: str, request: Request, auth: Auth
+) -> dict[str, object]:
     return retrieve(auth, evidence(request, auth)[0], identifier, request_id)
 
 
 @router.get("/{request_id}/attachment/")
-def attachment(identifier: str, request_id: str, request: Request, auth: Auth):
+def attachment(
+    identifier: str, request_id: str, request: Request, auth: Auth
+) -> Response:
     return attachment_response(
         retrieve_attachment(auth, evidence(request, auth)[0], identifier, request_id)
     )
@@ -143,7 +148,7 @@ def decision(
     request: Request,
     background_tasks: BackgroundTasks,
     auth: Auth,
-):
+) -> Response:
     return mutation_response(
         request,
         auth,
@@ -165,7 +170,7 @@ def cancellation(
     request: Request,
     background_tasks: BackgroundTasks,
     auth: Auth,
-):
+) -> Response:
     return mutation_response(
         request,
         auth,

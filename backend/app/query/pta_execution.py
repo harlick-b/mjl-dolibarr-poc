@@ -351,7 +351,7 @@ def list_pta_execution_agents(
             select(ActivityAssignment.id)
             .join(Activity, Activity.id == ActivityAssignment.activity_id)
             .where(
-            activity_in_pta(pta),
+                activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
                 ActivityAssignment.agent_id == User.id,

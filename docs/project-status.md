@@ -44,8 +44,14 @@ maintained.
 
 ## Known implementation gaps
 
-The main-to-preprod merge checks reproduce existing migration lint/type errors
-and thirteen document/report test failures on main. The
+The main-to-preprod merge checks originally reproduced existing migration
+lint/type errors and thirteen document/report test failures on main. The lint and
+strict mypy errors are corrected on `preprod`. Disposable PostgreSQL now runs
+the document/report checks: all 64 passed in a combined run (103 passed, 6 failed).
+One adjacent date failure then passed its focused rerun; five older closure
+failures remain, along with frontend unit/browser failures and a VM monitor email
+validation failure. The full backend and connected planning journey gates remain
+unverified. The
 [deployment plan](production-cicd-plan.md#main-integration--2026-12-10) records
 the scope and results; CI is not green and deployment remains gated.
 

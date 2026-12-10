@@ -1,9 +1,11 @@
 # ruff: noqa: F401, F811
 import csv
 import hashlib
+from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from io import StringIO
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic.migration import MigrationContext
@@ -23,6 +25,7 @@ from tests.execution.test_virement import virement_collection
 from tests.planning.test_amendments import approved_activity, open_amendment
 from tests.planning.test_planning import (
     admin,
+    assign_agents,
     ordered_advisory_race,
     plan,
     planning,
@@ -90,7 +93,7 @@ def approve_zero_and_close(clients):
         {"expected_version": approved["activity_version"]},
     )
     assert closed.status_code == 200, closed.text
-    return closed.json()
+    return {**activity, **closed.json()}
 
 
 def test_used_zero_spending_closure_refuses_destructive_downgrade(planning):
@@ -112,6 +115,12 @@ def test_used_zero_spending_closure_refuses_destructive_downgrade(planning):
 
 def approve_named(clients, name):
     _partner, operation_type, project = references(clients)
+    next_pta = post(
+        clients["validator"],
+        f"/api/v1/projects/{project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     created = post(
         clients["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -168,7 +177,14 @@ def approve_in_project(clients, project_id, operation_type, name):
 
 
 def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning):
-    activity, request, version = settled_activity(planning)
+    now = datetime.now(ZoneInfo("Africa/Porto-Novo"))
+    yesterday = now - timedelta(days=1)
+    planning["auth"].clock = lambda: datetime.now(UTC) - timedelta(days=1)
+    activity, request, version = settled_activity(
+        planning, return_date=yesterday.date().isoformat()
+    )
+    planning["auth"].clock = None
+    return_date = now.date().isoformat()
     closed = post(
         planning["agent"],
         close_path(activity),
@@ -180,7 +196,7 @@ def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning
         reversement_path(activity, request) + "corrections/",
         {
             "expected_version": closed.json()["version"],
-            "return_date": "2026-10-29",
+            "return_date": return_date,
             "note": "REVERSEMENT-CLOTURE-CORRIGE",
             "reason": "Correction synthétique de la date.",
         },
@@ -209,7 +225,7 @@ def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning
     row = rows[0]
     assert row[0:2] == [activity["id"], activity["reference"]]
     assert row[5:9] == ["Clôturée", "300000", "200000", "200000"]
-    assert row[10:13] == ["100000", "100000", "2026-10-29"]
+    assert row[10:13] == ["100000", "100000", return_date]
     assert row[13]
 
     with Session(planning["auth"].engine) as db:
@@ -261,6 +277,9 @@ def test_current_pta_csv_keeps_approved_baseline_and_current_placement(planning)
     assert [row[0] for row in activity_rows(source)[1]] == [pending["id"]]
 
     transferred, _ = approved_activity(planning)
+    transferred = assign_agents(
+        planning, transferred, planning["agent"], planning["agent2"]
+    )
     transfer = request_transfer(planning, transferred)
     pending_transfer = export(planning["supervisor"], transferred["pta_id"])
     assert transferred["id"] in {row[0] for row in activity_rows(pending_transfer)[1]}
