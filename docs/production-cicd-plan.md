@@ -307,6 +307,17 @@ explicit recipient/name. No runtime tests, email or VM actions were performed.
 
 ### Work possible before client configuration arrives
 
+#### Progress — disabled Keycloak role contract
+
+Implemented a pure, disabled-by-default contract helper for already-verified
+Keycloak claims. It requires the configured issuer and application base role,
+maps exactly one business role to the existing app roles, rejects unknown or
+conflicting mappings, rejects English/French Partner-labelled roles, and never
+changes project/activity authorization. It does not fetch or decode tokens, call
+Keycloak, assign roles or enable login. Ten focused tests, Ruff and mypy pass;
+independent review found no blockers. Exact DSI client registration, role names
+and claim location remain required for the later OIDC slice.
+
 #### Progress — settings and SMTP transport preparation
 
 Implemented in the current candidate: a typed SMTP transport now supports
