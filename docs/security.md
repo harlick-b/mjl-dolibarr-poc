@@ -4,6 +4,18 @@ Source verification date: 2026-10-22; requirements consolidated 2026-11-04.
 This guide defines requirements, not evidence of compliance or production readiness.
 Legal/source currency and external acceptance remain subject to the gates below.
 
+## Pending client VM integration revision
+
+The client's 2026-12-10 requirements supersede the old production assumptions:
+Docker, Vault-backed configuration without environment-variable injection,
+SMTP mail from Vault settings, private MinIO file storage, and optional Keycloak
+login for internal users including eligible Admins. Standard app login remains;
+Partner users are excluded from SSO for now. Staging keeps its existing behavior.
+The [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10)
+records the proposed changes and unresolved contracts. These requirements are not
+yet implemented. Older local-login/Resend descriptions below remain the current
+implementation and staging contract, not a prohibition on this approved planning.
+
 ## Authority and source register
 
 Precedence is the latest user instruction, confirmed client requirements,

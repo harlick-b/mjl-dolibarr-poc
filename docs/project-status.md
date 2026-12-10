@@ -42,6 +42,15 @@ documentation set. New feature branches start from `main` and update their
 documentation with code before promotion. Existing stale branches are not
 maintained.
 
+The client has now requested Vault, SMTP, MinIO and optional internal Keycloak SSO
+while retaining standard login and excluding Partners from SSO. This is a planning
+revision, not implemented capability; see the
+[integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10).
+Service ownership, Vault bootstrap and the precise no-environment policy remain
+unresolved. User-supplied evidence confirms VPN/SSH/admin access to the VM and
+outbound HTTPS connectivity; it does not establish automatic deployment, public
+HTTPS routing, SMTP delivery or a successful image pull.
+
 ## Known implementation gaps
 
 The main-to-preprod merge checks originally reproduced existing migration

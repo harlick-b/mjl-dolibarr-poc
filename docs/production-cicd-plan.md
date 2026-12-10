@@ -4,6 +4,230 @@ Status: repository-side slice implemented and tested, 2026-12-02. The
 client-selected VM connection and external activation gates remain pending. This
 does not authorize a deployment or change the running staging environment.
 
+## Client integration revision — 2026-12-10
+
+Status: independently reviewed conditional draft; no implementation or VM operation is
+approved by this section. This revision supersedes older production assumptions
+about Resend-only mail, PostgreSQL-only uploaded files and environment-based
+configuration. Existing code and staging still use those mechanisms. The earlier
+repository-side deployment implementation is not ready for this revised target.
+
+### Confirmed decisions and observed VM
+
+- Docker Compose remains the deployment mechanism; PostgreSQL 17 remains
+  self-hosted. `preprod` is the production-candidate branch; staging must continue
+  working. A push is still the intended automatic release trigger, with existing
+  checks and safe rollback; no automatic deployment is activated by this plan.
+- Add Keycloak SSO for internal users, potentially including Admins. Partner users
+  are excluded from SSO for now. Keep standard application password/email-OTP
+  login as well. Do not silently replace account management or grant new roles.
+- Uploaded files must use private S3-compatible MinIO storage. SMTP replaces
+  Resend for application mail in VM preprod/production. SMTP settings come from
+  Vault. The app must retrieve its configuration/secrets from Vault, not merely
+  receive Vault values exported into environment variables.
+- Client forbids environment variables; whether this means all settings or only
+  secrets is not yet clarified. Design VM application configuration without
+  environment-variable dependence; do not assume `_FILE` environment variables
+  or generated `.env` files satisfy the rule.
+- Client ownership/location of Keycloak, Vault and MinIO is unknown. Do not add
+  those three servers to this VM by assumption. No Vault connection/authentication
+  details are available yet. Existing requirement to keep sensitive files on the
+  VM remains; a client-hosted MinIO elsewhere needs explicit residency agreement.
+- User-supplied terminal evidence: Ubuntu 24.04.2 x86_64, 8 processors, 15 GiB
+  usable RAM, 97 GiB root filesystem with about 85 GiB available; Docker absent.
+  SSH to 172.17.57.20 as `apartners` works through VPN and sudo permits all commands.
+  Samba already runs; do not remove it. GitHub/Docker HTTPS endpoints respond;
+  GHCR HEAD returned 405, proving reachability, not image-pull authorization.
+  These are supplied observations, not an independent VM audit or sizing proof.
+
+### Impact found in the actual implementation
+
+| Area | Current implementation | Planned change / risk |
+| --- | --- | --- |
+| Configuration | `AppMain/settings.py`, `app/auth/policy.py` read environment variables; Compose injects DB/auth/mail secrets | One validated settings loader with direct Vault retrieval for VM runtime; retain existing staging configuration. |
+| Operations | `scripts/vm_deploy.py`, backup/restore scripts, provisioning, Alembic and scheduled mail tasks depend on env files/settings | Include every consumer and separate privileges; changing FastAPI alone cannot satisfy the rule. |
+| Login | App invitations, password + OTP, opaque cookie sessions | Add a second identity-verification path, preserve app authorization/session controls and ordinary login. |
+| Mail | `app/xlib/mail.py` supports Resend and disposable mailbox; VM policy requires Resend | SMTP transport behind the existing mail interface; change VM validation, keep templates/recipients/delivery semantics. |
+| Files | `ActivityDocument.content`, financial `attachment_content`, Partner `logo_content` store bytes in PostgreSQL | Inventory every upload/download path, move file bytes to MinIO with DB metadata/references and existing private delivery. |
+| Recovery | Current backup scripts protect PostgreSQL | Restore must recover matching DB and objects; DB-only backups no longer cover the application. |
+
+### Proposed implementation order
+
+Each slice needs its own bounded verification and independent review before the
+next is authorized. No service installation, dependency changes, schema changes,
+production values, branch push or deployment belong to this planning task.
+
+1. **Agree the integration contract and remove contradictory guidance.** Confirm
+   service ownership, addresses/trust certificates and versions; agree Vault
+   authentication and no-environment scope; agree SSO identity linking and role
+   ownership. Keep app roles and invitation/eligibility checks authoritative as
+   the smallest proposal. Update business/security rules for these decisions;
+   do not imply existing staging has adopted them. Fix/record the separate red CI
+   baseline before promoting an integration candidate. No migration squashing.
+2. **Vault configuration, then SMTP — the first code slice.** Add a small typed
+   configuration loader at application composition, reused by operator commands
+   and scheduled jobs. VM mode uses a mounted non-secret bootstrap file (address,
+   trust CA, namespace/mount/path, selected authentication method) if client policy
+   permits it. Retrieve only the application's allowed secret paths directly over
+   verified TLS; keep secrets in process memory, never serialize them to env,
+   browser configuration, logs, image layers or release descriptors. No root Vault
+   token. Authentication is one client-approved method, not a framework supporting
+   every Vault method. Model restart, token renewal/re-authentication and credential
+   rotation explicitly. If startup cannot obtain valid required configuration,
+   fail readiness with a sanitized error; preserve the current deployed release.
+   Do not call Vault on every request. Propose startup snapshots for static secrets
+   with a coordinated restart on rotation; expiring leases require proper renewal
+   and dependency refresh before they may be used. Never use stale credentials past
+   their validity or silently fall back to environment secrets.
+   Add encrypted SMTP with certificate verification, bounded timeout and one send
+   attempt. Preserve templates, exact recipients, audit/delivery distinction and
+   uncertain-delivery behavior; SMTP acceptance is not inbox receipt. Standard
+   login still needs OTP/reset/invitation email. Keep Resend in existing staging.
+   Migrate backup-monitor SMTP configuration too; it currently uses a private file.
+   A Vault outage can also prevent email alerts: document an independent operational
+   detection route rather than promising an alert the failed dependency cannot send.
+3. **Private MinIO uploads.** Keep validation and each upload category's existing
+   limits (Activity evidence: 20 MiB; Partner logos: 5 MiB), hash/size, immutable
+   evidence, withdrawal history, Partner sharing and fresh backend authorization.
+   Use opaque unique immutable object keys and store exact object identity/version
+   and SHA-256 in PostgreSQL; do not treat an S3 ETag as the content hash. Browser
+   downloads/previews still go through FastAPI with no-store and audit, without
+   public buckets or direct reusable links. Include financial evidence and logos;
+   generated reports remain generated, not new persisted files. Keep PostgreSQL
+   storage available for staging, through the smallest shared file-store interface.
+   There is no cross-system transaction: write/verify the immutable object before
+   committing its DB reference and audit; authorize again under the mutation lock.
+   Failed/uncertain DB commits must never delete an object possibly referenced by
+   committed data. Reconcile unreferenced objects through a bounded operator command
+   after a grace period. On download, fetch/validate before committing delivery audit
+   and returning bytes; an unavailable object must not become a successful response.
+   Retain existing size bounds rather than adding an upload queue or multipart system.
+   New migrations must support existing staging DB bytes and preserve evidence guards;
+   use additive changes, not history rewrites. No production backfill is assumed for
+   the fresh DB. If real existing data must move, plan that separately.
+4. **Optional Keycloak login.** Use OIDC Authorization Code with PKCE handled by
+   FastAPI; browser holds the existing opaque secure session cookie, not bearer
+   tokens. Validate state/nonce, issuer, audience, signature, expiry and exact
+   redirect URI using a maintained protocol library. Bind identity by issuer and
+   subject to an existing app identity; no automatic linking solely by matching
+   email, no public signup or automatic Admin/role grant. Propose explicit Admin
+   prebinding (or separately approved secure linking), preserving user IDs/history.
+   Partner identities cannot use the SSO path. Local password/OTP flow remains;
+   SSO must meet the approved MFA/password/attempt-limit requirements at Keycloak
+   rather than bypassing them; agree and verify the MFA assurance claims rather
+   than assume any successful SSO login proves MFA. Preserve server-side CSRF,
+   idle/absolute expiry,
+   account deactivation, resource scope and no-self-review. Define Keycloak account
+   disable/logout propagation into local sessions (back-channel logout and bounded
+   revalidation as required); merely verifying a token once is insufficient.
+   Keep app-only logout distinct from an explicitly requested global SSO logout:
+   existing PWA updates invoke app logout and should not accidentally log users out
+   of other client systems. Handle first Admin and emergency access without a default
+   credential or a new unapproved bypass; keeping local login already provides a
+   separate existing route. Keycloak's own email is a separately administered
+   setting, not automatically configured by the application's SMTP transport.
+5. **Operational integration and rehearsal.** Adapt Compose, DB initialization,
+   migration/runtime-role provisioning, backup/restore, scheduler, monitoring and
+   deployment probes to the agreed Vault/files configuration. Preserve owner/runtime
+   DB separation. Third-party containers may need private credential files provided
+   by an approved Vault bootstrap mechanism; the application cannot bootstrap its
+   own unavailable database or Vault server. Do not use an env-export workaround.
+   If services are supplied, connect to them; if hosting is assigned to us, agree
+   their persistence, recovery/unseal, administrator ownership, updates, resource
+   needs and image support first. No Kubernetes or HA cluster is proposed.
+   Rehearse coherent DB + object-store backup/restore on disposable data with a
+   short write freeze, manifest and object checksums/version references. Retain
+   24-hour loss tolerance, 30-day retention and four-hour recovery target. Keep
+   on-VM backup restriction, but count both stores, retained object versions,
+   images/logs and backups in capacity; no claim 85 GiB is sufficient without file
+   volume/retention measurement. A matching restore must recover file authorization
+   metadata and bytes. Restoring a database alone is unsafe. Credentials needed for
+   recovery and any client-owned Vault/Keycloak recovery must have defined owners.
+   Preserve rollback only for a demonstrated compatible schema/configuration and
+   object format. Test Vault/MinIO/Keycloak outages and failed candidate readiness;
+   a bad candidate must not replace the running application. Public/sensitive use
+   waits for SSO, mail, storage, restore and external approvals to be verified.
+6. **Independent review-only agent.** Inspect the approved requirements, actual
+   diff, surrounding code and fresh evidence; report severity, location, impact
+   and smallest correction. Implementer fixes accepted blockers and returns the
+   candidate to the same reviewer. Review is not production acceptance.
+
+### Focused acceptance checks
+
+- Vault: no permissions beyond assigned paths; wrong CA/identity/path, expired
+  credentials, unavailable/sealed service, restart and rotation; no secret leaks
+  through Docker inspection, logs, errors, Compose rendering or subprocess argv.
+  Use disposable credentials and prove staging remains independently usable.
+- SMTP: TLS, sender/recipient correctness, rejected and uncertain delivery,
+  notification semantics and local-login mail; external mailbox receipt remains
+  a separate live acceptance check. Check host monitoring and scheduled tasks.
+- MinIO: internal/Partner isolation, withdrawal/replacement, file validation,
+  idempotent reconciliation, interrupted upload/DB failure, missing/corrupt objects,
+  audit rollback and no cache/public URL. Verify staged DB bytes remain readable.
+- SSO: authorized internal/Admin success, Partner denial, unknown/unlinked identity
+  denial, email collision, forged/replayed callback, wrong issuer/audience, MFA,
+  local login preservation, role/deactivation enforcement and logout/expiry.
+- Rehearsal: fresh install and upgrade compatibility with real disposable
+  PostgreSQL and objects; matched restore within the four-hour target; image pull,
+  readiness and failed-release safety; existing staging and required CI checks.
+
+### Questions to send the client
+
+1. Are Keycloak, Vault and MinIO already operated by your team? If yes, provide
+   their addresses and the responsible contacts. If not, which must we host?
+   For MinIO, confirm the exact supported product/version and where files live.
+2. For Vault, how should the application identify itself initially (for example,
+   a client certificate or an application identity such as AppRole)? Who provides,
+   renews and replaces that initial credential, including after a VM restart?
+   We need the TLS trust certificate, namespace if used, secret engine/mount/path,
+   field names and a read-only application policy. Values travel via an approved
+   secure channel, not Git or chat. SMTP host/port/encryption/auth/from/reply-to,
+   DB credentials, application signing key, Keycloak client secret and MinIO access
+   credentials must have agreed owners and paths. Do not request all privileges.
+3. Does "no environment variables" cover every setting, including third-party
+   containers/deployment jobs, or only secrets? May non-secret connection settings
+   and the protected initial Vault identity be supplied as mounted files? Is the
+   requirement HashiCorp Vault specifically, and which supported version/edition?
+4. For Keycloak, provide the realm/issuer, application registration, approved
+   callback/logout URLs and test users. Who manages MFA, password strength and
+   login lockout? Confirm that app-managed roles/access and explicit identity
+   linking are acceptable, with local login retained and Partners excluded. If a
+   user is disabled in Keycloak, must their standard app login also be blocked?
+   Decide this explicitly before implementing lifecycle checks; retaining local
+   login must not silently bypass an intended organization-wide suspension.
+5. Where are the SMTP settings stored in Vault, and may this VM send mail through
+   that server as `noreply-finex@justice.bj`? Confirm the SMTP authentication method
+   (password or another mechanism), test recipient and alert recipient.
+
+Missing real values block client integration/rehearsal, not this review. Before
+code, settle the authentication/bootstrap contracts and no-env scope; otherwise
+implementing a guessed Vault login would create rework. Disposable contract tests
+can follow without production credentials. Public routing/certificates and the
+GitHub-to-VM deployment method remain separate open inputs; human VPN/SSH access
+does not settle automated access.
+
+### Source checks and review status
+
+- [Keycloak OIDC documentation](https://www.keycloak.org/securing-apps/oidc-layers)
+  describes discovery, code exchange and standard logout; these support the
+  proposed backend OIDC path, not proof of our implementation.
+- [Vault AppRole guidance](https://developer.hashicorp.com/vault/docs/auth/approle/approle-pattern)
+  documents initial identity delivery and limited credentials. AppRole is an
+  example for discussion, not a client-approved selection.
+- [MinIO upstream](https://github.com/minio/minio), checked 2026-12-10, is marked
+  archived/read-only since 2026-04-25. Therefore require a client-approved supported
+  service/distribution and image provenance; do not silently deploy an old public
+  image or substitute another storage product.
+
+Documentation checks: inspected `git status --short`, `git diff --stat`, the
+full four-file diff, new plan text and local references; `git diff --check` passes.
+Independent review inspected the plan and actual configuration/auth/mail/file
+code: no blocking findings; clarified category-specific upload limits after its
+minor finding. External source checks above were performed by the plan author.
+No runtime tests or VM operations were performed for this documentation-only task.
+Known existing CI failures remain recorded below. This is a conditional reviewed
+plan, not implementation readiness or production acceptance.
+
 ## Outcome and exclusions
 
 Every pushed commit on GitHub's `preprod` branch must first pass the required
