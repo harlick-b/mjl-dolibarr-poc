@@ -47,8 +47,11 @@ while retaining standard login and excluding Partners from SSO. This is a planni
 revision, not implemented capability; see the
 [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10).
 All VM application settings and secrets must come from Vault, without environment
-variables. Service ownership, Vault bootstrap and third-party tooling scope remain
-unresolved. Settings-contract and SMTP preparation can proceed with disposable
+variables. The DSI guide identifies central Keycloak (`authenticate.justice.bj`,
+realm `Justice`); registration/access are unverified. Vault/MinIO hosting, Vault
+bootstrap and third-party tooling scope remain unresolved. Keycloak-managed
+business roles with app-managed resource access are proposed, not yet approved.
+Settings-contract and SMTP preparation can proceed with disposable
 tests; client-connected verification and real-use deployment remain gated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH

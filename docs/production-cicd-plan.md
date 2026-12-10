@@ -32,8 +32,10 @@ repository-side deployment implementation is not ready for this revised target.
   without environment-variable injection or fallback. Do not assume `_FILE`
   variables or generated `.env` files satisfy the rule. Initial Vault connection
   and identity delivery still need an approved bootstrap mechanism.
-- Client ownership/location of Keycloak, Vault and MinIO is unknown. Do not add
-  those three servers to this VM by assumption. No Vault connection/authentication
+- The supplied DSI guide identifies central Keycloak at
+  `https://authenticate.justice.bj`, realm `Justice`; plan to use it, not install
+  another Keycloak. Availability and app registration are not yet verified.
+  Vault and MinIO hosting remain unknown; do not install them by assumption. No Vault connection/authentication
   details are available yet. Existing requirement to keep sensitive files on the
   VM remains; a client-hosted MinIO elsewhere needs explicit residency agreement.
 - User-supplied terminal evidence: Ubuntu 24.04.2 x86_64, 8 processors, 15 GiB
@@ -63,8 +65,9 @@ production values, branch push or deployment belong to this planning task.
 1. **Agree the integration contract and remove contradictory guidance.** Confirm
    service ownership, addresses/trust certificates and versions; agree Vault
    authentication/bootstrap and third-party tooling scope; agree SSO identity
-   linking and role ownership. Keep app roles and invitation/eligibility checks authoritative as
-   the smallest proposal. Update business/security rules for these decisions;
+   linking and role ownership. Resolve the DSI role model described below before
+   changing role assignment; preserve app invitation/eligibility and resource checks.
+   Update business/security rules for these decisions;
    do not imply existing staging has adopted them. Fix/record the separate red CI
    baseline before promoting an integration candidate. No migration squashing.
 2. **Vault configuration, then SMTP — the first code slice.** Add a small typed
@@ -177,7 +180,7 @@ production values, branch push or deployment belong to this planning task.
 
 ### Questions to send the client
 
-1. Are Keycloak, Vault and MinIO already operated by your team? If yes, provide
+1. Are Vault and MinIO already operated by your team? If yes, provide
    their addresses and the responsible contacts. If not, which must we host?
    For MinIO, confirm the exact supported product/version and where files live.
 2. For Vault, how should the application identify itself initially (for example,
@@ -192,10 +195,11 @@ production values, branch push or deployment belong to this planning task.
    May its initial address/trust settings and protected access identity be supplied
    through mounted files? Does the restriction also cover third-party server
    bootstrap and CI tooling? Confirm the Vault product/version/edition.
-4. For Keycloak, provide the realm/issuer, application registration, approved
-   callback/logout URLs and test users. Who manages MFA, password strength and
-   login lockout? Confirm that app-managed roles/access and explicit identity
-   linking are acceptable, with local login retained and Partners excluded. If a
+4. For the documented central Keycloak/Justice realm, provide application
+   registration, exact issuer/discovery confirmation, approved callback/logout URLs
+   and test users. Who manages MFA, password strength and login lockout? Agree
+   DSI role mappings/assignment ownership and explicit identity linking, with
+   local login retained and Partners excluded. If a
    business user is disabled in Keycloak, their standard app login must also be blocked
    (confirmed). Agree the status-check/event mechanism and maximum revocation delay
    for existing sessions; do not treat logout alone as a guaranteed disable event.
@@ -212,6 +216,69 @@ pending; do not guess the client authentication method. Disposable contract test
 do not require production credentials. Public routing/certificates and the
 operator release procedure remain separate work. The user will deploy through
 their established VPN/SSH access; GitHub-to-VM access is no longer required.
+
+### DSI Keycloak guide and role-assignment proposal
+
+Source: [DSI integration guide v1.0](../ressources/guide-sso-keycloak.pdf), sections
+2.2, 3.1–3.5, 4–7, read from its text on 2026-12-10. It documents central Keycloak
+and requires DSI application registration, a mandatory base application role,
+application-role naming, security checks and DSI approval before production use.
+Do not treat the guide as evidence that our client registration already exists.
+Submit the application name, exact callback/logout URLs and role codes/descriptions
+to DSI. Obtain the assigned client ID, server-side secret where applicable, test
+identities and the final role names/claim location; placeholders are not real values.
+
+Proposed model, pending approval because it changes existing role administration:
+
+- DSI-authorized administrators assign business roles in Keycloak (directly or
+  through controlled groups). Keycloak supplies the base app-access role and
+  Agent/Supervisor/Validator/Admin role information; it does not choose roles
+  autonomously. Use app-specific roles, not Keycloak server-administrator roles.
+- The app validates identity/role information and enforces the mapped permissions
+  on the server. It retains project/activity assignments, Partner isolation,
+  approval rules, no-self-validation and immutable history. Role mapping preserves
+  existing role-based visibility and resource checks; assignments continue to govern
+  the actions they currently restrict, without new project restrictions. Optional
+  jurisdiction roles in the guide do not authorize changing current visibility.
+- Require the base app role for governed users even if another app role exists;
+  show the guide's clear access-denied page when it is absent. Preserve existing
+  linked identity IDs; do not auto-create/link users or grant Admin by email/name.
+- Have one authority for governed role assignment, not two competing edit screens.
+  Agree changes to local invitation/role-edit flows and account lifecycle before
+  implementation, including protected bootstrap Admin and optional Admin SSO.
+  Partners remain outside SSO; do not extend this model to them silently.
+- Agree behavior for multiple/conflicting roles; never union permissions or select
+  the most powerful role by default. Unknown/unmapped roles grant no access.
+  Role/base-role removal must affect both SSO and retained standard login, and
+  existing sessions within an agreed delay, just like account suspension. Define
+  authoritative status/role retrieval for local login rather than trusting an old
+  token. Keep an audit of effective changes without rewriting historical actions.
+
+Keycloak supports role assignment through its administration console and group
+membership ([official administration guide](https://www.keycloak.org/docs/latest/server_admin/)).
+Use DSI's existing administration interface first; building an in-app Keycloak
+administration console or giving the API broad role-writing permissions is not
+part of this proposal.
+
+Guide adaptations to agree with DSI: our proposed backend-managed code/PKCE flow
+and server-held tokens versus its SPA examples; server-side renewal versus silent
+browser SSO; retained local login/Partner exclusion; final role mapping and session
+revocation. Review its header/CSP/rate-limit requirements against current policy
+rather than copying sample configuration blindly. The latest Vault-only instruction
+supersedes its `.env` examples. Keep exact approved redirect URLs and environment
+separation; no frontend secret or browser token persistence. DSI compliance review
+and final authorization remain required before real production use.
+
+Keep `deploy/`: Compose, release packaging and operating scripts reference its
+SQL provisioning, configuration examples and scheduled-job definitions. SSH
+changes who starts deployment, not the need for these files. Adapt existing env
+references for Vault in the appropriate implementation slices; do not delete the
+folder or add a second deployment framework.
+
+Guide update review: independent review of the two-file planning diff found no
+remaining blockers after correcting wording to preserve existing visibility.
+`git diff --check` and local reference checks passed. No runtime tests were run
+for this documentation-only change; no VM operation or role change occurred.
 
 ### Work possible before client configuration arrives
 
