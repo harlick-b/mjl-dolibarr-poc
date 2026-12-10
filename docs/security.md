@@ -10,7 +10,10 @@ The client's 2026-12-10 requirements supersede the old production assumptions:
 Docker, Vault-backed configuration without environment-variable injection,
 SMTP mail from Vault settings, private MinIO file storage, and optional Keycloak
 login for internal users including eligible Admins. Standard app login remains;
-Partner users are excluded from SSO for now. Staging keeps its existing behavior.
+Partner users are excluded from SSO for now. Keycloak controls business-user login
+eligibility: suspension there must block both SSO and standard login; existing
+sessions need an agreed revocation mechanism/delay. Admin SSO remains optional.
+Staging keeps its existing behavior.
 The [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10)
 records the proposed changes and unresolved contracts. These requirements are not
 yet implemented. Older local-login/Resend descriptions below remain the current

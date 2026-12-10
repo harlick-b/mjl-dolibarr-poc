@@ -20,7 +20,9 @@ repository-side deployment implementation is not ready for this revised target.
   checks and safe rollback; no automatic deployment is activated by this plan.
 - Add Keycloak SSO for internal users, potentially including Admins. Partner users
   are excluded from SSO for now. Keep standard application password/email-OTP
-  login as well. Do not silently replace account management or grant new roles.
+  login as well. Keycloak controls business-user login eligibility: disabling a
+  business user there must block both login routes, not only SSO. App permissions
+  remain separate. Do not silently replace account management or grant new roles.
 - Uploaded files must use private S3-compatible MinIO storage. SMTP replaces
   Resend for application mail in VM preprod/production. SMTP settings come from
   Vault. The app must retrieve its configuration/secrets from Vault, not merely
@@ -124,7 +126,8 @@ production values, branch push or deployment belong to this planning task.
    existing PWA updates invoke app logout and should not accidentally log users out
    of other client systems. Handle first Admin and emergency access without a default
    credential or a new unapproved bypass; keeping local login already provides a
-   separate existing route. Keycloak's own email is a separately administered
+   separate existing route for eligible users, not a bypass of Keycloak suspension.
+   Keycloak's own email is a separately administered
    setting, not automatically configured by the application's SMTP transport.
 5. **Operational integration and rehearsal.** Adapt Compose, DB initialization,
    migration/runtime-role provisioning, backup/restore, scheduler, monitoring and
@@ -192,9 +195,12 @@ production values, branch push or deployment belong to this planning task.
    callback/logout URLs and test users. Who manages MFA, password strength and
    login lockout? Confirm that app-managed roles/access and explicit identity
    linking are acceptable, with local login retained and Partners excluded. If a
-   user is disabled in Keycloak, must their standard app login also be blocked?
-   Decide this explicitly before implementing lifecycle checks; retaining local
-   login must not silently bypass an intended organization-wide suspension.
+   business user is disabled in Keycloak, their standard app login must also be blocked
+   (confirmed). Agree the status-check/event mechanism and maximum revocation delay
+   for existing sessions; do not treat logout alone as a guaranteed disable event.
+   Business-user login must fail closed when authoritative eligibility cannot be
+   established. Admin participation remains optional; clarify whether any standalone
+   Admin is outside this business-user rule, without inventing an exemption.
 5. Where are the SMTP settings stored in Vault, and may this VM send mail through
    that server as `noreply-finex@justice.bj`? Confirm the SMTP authentication method
    (password or another mechanism), test recipient and alert recipient.
@@ -205,6 +211,56 @@ implementing a guessed Vault login would create rework. Disposable contract test
 can follow without production credentials. Public routing/certificates and the
 GitHub-to-VM deployment method remain separate open inputs; human VPN/SSH access
 does not settle automated access.
+
+### Clarifications and precise Vault handoff
+
+We can inspect this VM's installed services, packages and listening ports. The
+supplied output shows no Docker and no usual Vault/MinIO/Keycloak listening ports;
+that does not prove absence (stopped services, alternative ports or remote shared
+services remain possible). A local read-only inventory should precede asking the
+client to install anything. It cannot discover the client's complete service
+catalog or establish authorization to use a remote service. Do not scan the
+client network. The user currently operates the terminal; no agent connection.
+
+An environment variable is a named setting handed to a running program, such as
+`SMTP_PASSWORD` or `APP_BASE_URL`. Both secret and ordinary values can be supplied
+that way. Proposed VM target: no app configuration in environment variables;
+Vault contains runtime values, while an approved mounted bootstrap file tells the
+app where Vault is and how to identify itself. The initial credential cannot be
+locked inside the same Vault it is required to open. If only secrets are banned,
+ordinary values could technically remain in env, but this is not assumed or
+required by the proposal. Basic OS/container variables are distinct from app
+configuration; clarify third-party container/CI scope rather than promise an
+entire operating system with literally no environment.
+
+Request this concrete handoff from the Vault administrator:
+
+| Needed | What the client should provide |
+| --- | --- |
+| Service identity | Vault product/version, HTTPS address, private CA chain if needed, network permission from this VM, namespace if used. |
+| App authentication | One approved machine-auth method and mount; for AppRole, RoleID and secure SecretID/response-wrapped delivery; for certificate auth, certificate/key provisioning and renewal. No root token. |
+| Restart and expiry | Token/credential lifetimes, renewal/re-auth rules, who replaces bootstrap credentials, and how unattended reboot recovers access. |
+| Secret layout | KV engine version (v1/v2 or another agreed engine), mount and paths, field names/types; separate runtime and privileged operator access. |
+| Minimum permissions | App can authenticate and read only its settings; operator DB/provisioning credentials are inaccessible to normal API runtime. |
+| Values and ownership | SMTP host/port/TLS mode/auth method/login/password/from/reply-to; DB runtime credentials; app signing key; Keycloak client secret; MinIO bucket-scoped credentials. Public endpoints/bucket/realm settings also have an agreed home. |
+| Test handoff | Disposable credentials/test paths, administrator contact, approved rotation procedure and a permitted SMTP test recipient. |
+
+We can agree field names and settings contracts without real secret values.
+Actual connection tests require a test endpoint and bootstrap identity. Do not
+invent a Vault host, AppRole name or secret path in production configuration.
+
+MinIO source-version proposal for disposable evaluation only:
+`RELEASE.2025-10-15T17-29-55Z`, the latest upstream release listed when checked
+2026-12-10; its notes include a service-account/STS privilege-escalation fix.
+[Release notes](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z).
+The upstream README now describes source-only distribution and building your own
+container. A source release tag is not evidence that an official registry image
+with that tag exists or is maintained. No image reference/digest is selected.
+If evaluating community MinIO, build the exact reviewed source into our registry,
+scan and test the resulting image and pin its digest; do not use `latest` or fall
+back to a pre-fix image. The archived project's ongoing maintenance still needs
+an owner; a client-supplied supported service/distribution is preferred for
+production. This is a version proposal, not authorization to build or deploy.
 
 ### Source checks and review status
 
@@ -227,6 +283,11 @@ minor finding. External source checks above were performed by the plan author.
 No runtime tests or VM operations were performed for this documentation-only task.
 Known existing CI failures remain recorded below. This is a conditional reviewed
 plan, not implementation readiness or production acceptance.
+
+Incremental clarification review against `60774566`: inspected the three-file
+documentation diff and ran `git diff --check`; both independent review and author
+checks found no blocking issue. Clarified business-user scope after review. No
+runtime test, VM connection or installation was performed.
 
 ## Outcome and exclusions
 
