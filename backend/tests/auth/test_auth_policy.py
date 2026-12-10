@@ -131,7 +131,7 @@ def test_vm_rehearsal_policy_requires_https_disposable_mailbox_and_acknowledgmen
         load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_vm_rehearsal")
 
 
-def test_vm_production_policy_requires_https_and_live_resend_configuration(monkeypatch):
+def test_vm_production_policy_rejects_environment_mail_configuration(monkeypatch):
     from app.auth.policy import load_policy
 
     monkeypatch.setenv("MJL_AUTH_MODE", "vm")
@@ -143,20 +143,12 @@ def test_vm_production_policy_requires_https_and_live_resend_configuration(monke
     monkeypatch.delenv("MJL_VM_MAILBOX", raising=False)
     monkeypatch.setenv("MJL_VM_GATEWAY_IP", "192.168.240.254")
 
-    policy = load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_production")
-
-    assert policy and policy.fixture == "vm-v1"
-    assert policy.origin == "https://mjl.example.bj"
-    assert policy.mailbox is None
-    assert policy.resend_api_key == "resend-production-secret"
-    assert policy.email_from == "MJL <connexion@example.bj>"
-    assert policy.lifecycle_database == "mjl_production"
-    assert policy.recovery_enabled
+    with pytest.raises(ValueError, match="Invalid VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_production")
 
     monkeypatch.setenv("MJL_ENVIRONMENT", "vm-preprod")
-    preprod = load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_preprod")
-    assert preprod and preprod.fixture == "vm-v1"
-    assert preprod.lifecycle_database == "mjl_preprod"
+    with pytest.raises(ValueError, match="Invalid VM authentication"):
+        load_policy("postgresql+psycopg://mjl:secret@postgres:5432/mjl_preprod")
 
     monkeypatch.setenv("MJL_ENVIRONMENT", "vm-production")
     monkeypatch.setenv("MJL_VM_MAILBOX", "/tmp/mjl-vm-mail-forbidden")

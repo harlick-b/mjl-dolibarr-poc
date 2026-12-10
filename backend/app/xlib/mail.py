@@ -1,12 +1,16 @@
 import json
 import os
+import smtplib
+import ssl
 from dataclasses import dataclass
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import httpx
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+from pydantic import NameEmail, TypeAdapter
 
 from app.auth.policy import normalize_email
 from app.core.branding import APP_NAME
@@ -179,3 +183,69 @@ class ResendMailer:
             raise OSError("Email provider rejected the message") from None
         except (httpx.RequestError, ValueError, TypeError):
             raise MailDeliveryUncertain("Email delivery outcome is uncertain") from None
+
+
+class SMTPMailer:
+    """SMTP transport with the same delivery semantics as the other mailers."""
+
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        sender: str,
+        reply_to: str | None,
+        *,
+        security: str = "starttls",
+        username: str | None = None,
+        password: str | None = None,
+        timeout: float = 10.0,
+    ) -> None:
+        if not host or not 1 <= port <= 65535 or not sender:
+            raise ValueError("SMTP configuration is incomplete")
+        if security not in {"starttls", "ssl"}:
+            raise ValueError("SMTP security must be starttls or ssl")
+        if bool(username) != bool(password):
+            raise ValueError("SMTP username and password must be provided together")
+        self.host = host
+        self.port = port
+        self.sender = str(TypeAdapter(NameEmail).validate_python(sender))
+        self.reply_to = normalize_email(reply_to) if reply_to else None
+        self.security = security
+        self.username = username
+        self.password = password
+        self.timeout = timeout
+
+    def send(self, recipient: str, kind: str, message: RenderedEmail) -> str:
+        del kind
+        normalized = normalize_email(recipient)
+        email = EmailMessage()
+        email["From"] = self.sender
+        email["To"] = normalized
+        email["Subject"] = message.subject
+        if self.reply_to:
+            email["Reply-To"] = self.reply_to
+        email.set_content(message.text)
+        if message.html is not None:
+            email.add_alternative(message.html, subtype="html")
+
+        smtp: smtplib.SMTP | smtplib.SMTP_SSL
+        try:
+            if self.security == "ssl":
+                smtp = smtplib.SMTP_SSL(
+                    self.host,
+                    self.port,
+                    timeout=self.timeout,
+                    context=ssl.create_default_context(),
+                )
+            else:
+                smtp = smtplib.SMTP(self.host, self.port, timeout=self.timeout)
+                smtp.starttls(context=ssl.create_default_context())
+            with smtp:
+                if self.username and self.password:
+                    smtp.login(self.username, self.password)
+                smtp.send_message(email)
+        except smtplib.SMTPRecipientsRefused:
+            raise OSError("Email provider rejected the recipient") from None
+        except (OSError, smtplib.SMTPException):
+            raise MailDeliveryUncertain("Email delivery outcome is uncertain") from None
+        return uuid4().hex

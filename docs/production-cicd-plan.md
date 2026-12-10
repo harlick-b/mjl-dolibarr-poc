@@ -307,12 +307,23 @@ explicit recipient/name. No runtime tests, email or VM actions were performed.
 
 ### Work possible before client configuration arrives
 
-Prepare the shared typed settings contract and validation, plus an SMTP transport
-using the existing mail interface. Preserve templates, recipients and delivery
-semantics. Test with disposable settings and a local SMTP capture service,
-including TLS/authentication failures and uncertain delivery; preserve existing
-staging Resend behavior. Fixtures must not become a VM runtime bypass or an
-alternative production settings source.
+#### Progress — settings and SMTP transport preparation
+
+Implemented in the current candidate: a typed SMTP transport now supports
+STARTTLS or implicit TLS, optional authentication, validated sender/reply-to
+addresses, bounded timeouts and the existing uncertain-delivery behavior. The
+existing mail interface and templates are reused. Staging Resend and disposable
+VM rehearsal mailboxes remain unchanged. VM preprod/production now fail closed
+instead of reading Resend credentials from environment variables; they remain
+unstartable until the Vault loader supplies the SMTP settings. Focused SMTP,
+staging/rehearsal policy tests, Ruff and mypy pass. PostgreSQL-dependent tests
+were not run because no `TEST_DATABASE_URL` is configured. Independent review
+found no blocking findings. No VM operation or real email was performed.
+
+The remaining work in this area is the shared typed settings loader and Vault
+boundary. Preserve the transport, templates, recipients and delivery semantics
+above. Fixtures must not become a VM runtime bypass or an alternative production
+settings source.
 
 Define the small boundary supplying validated settings from Vault and document
 proposed fields. Defer client authentication, secret-engine mapping and bootstrap

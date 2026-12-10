@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import OTP, Abuse, Audit, Context, Invitation, Recovery, User
 from app.auth.policy import Policy, normalize_email, normalize_full_name
-from app.xlib.mail import MailRenderer, ResendMailer, TestMailbox
+from app.xlib.mail import MailRenderer, ResendMailer, SMTPMailer, TestMailbox
 
 request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 logger = logging.getLogger(__name__)
@@ -72,8 +72,26 @@ class AuthService:
         self.security_log = SecurityLog()
         self.engine = engine
         self.policy = policy
-        if policy.mailbox:
-            self.mail: TestMailbox | ResendMailer = TestMailbox(policy.mailbox)
+        if policy.smtp_host:
+            if policy.mailbox:
+                raise AuthError(503, "authentication_unavailable")
+            if (
+                policy.smtp_port is None
+                or policy.smtp_security is None
+                or policy.email_from is None
+            ):
+                raise AuthError(503, "authentication_unavailable")
+            self.mail: TestMailbox | ResendMailer | SMTPMailer = SMTPMailer(
+                policy.smtp_host,
+                policy.smtp_port,
+                policy.email_from,
+                policy.email_reply_to,
+                security=policy.smtp_security,
+                username=policy.smtp_username,
+                password=policy.smtp_password,
+            )
+        elif policy.mailbox:
+            self.mail = TestMailbox(policy.mailbox)
         else:
             assert policy.resend_api_key and policy.email_from
             self.mail = ResendMailer(

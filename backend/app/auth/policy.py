@@ -38,6 +38,11 @@ class Policy(BaseModel):
     resend_api_key: str | None = None
     email_from: str | None = None
     email_reply_to: str | None = None
+    smtp_host: str | None = None
+    smtp_port: PositiveInt | None = None
+    smtp_security: str | None = None
+    smtp_username: str | None = None
+    smtp_password: str | None = None
     vm_gateway_address: str | None = None
     # Operator attestation, only after verifying a fresh isolated database.
     lifecycle_database: str | None = None
@@ -152,9 +157,6 @@ def load_policy(url: str | URL) -> Policy | None:
             key = os.environ["MJL_AUTH_KEY"]
             environment = os.environ.get("MJL_ENVIRONMENT")
             mailbox: Path | None = None
-            vm_api_key: str | None = None
-            vm_sender: str | None = None
-            vm_reply_to: str | None = None
             if environment == "vm-rehearsal":
                 mailbox = Path(os.environ["MJL_VM_MAILBOX"])
                 delivery_invalid = (
@@ -168,21 +170,9 @@ def load_policy(url: str | URL) -> Policy | None:
                 fixture = "vm-rehearsal-v1"
                 recovery_fixture = "VM_REHEARSAL"
             elif environment in {"vm-preprod", "vm-production"}:
-                vm_api_key = os.environ["RESEND_API_KEY"]
-                vm_sender = str(
-                    TypeAdapter(NameEmail).validate_python(os.environ["EMAIL_FROM"])
+                raise ValueError(
+                    "VM authentication requires Vault-backed SMTP configuration"
                 )
-                vm_reply_to = os.environ.get("EMAIL_REPLY_TO") or None
-                if vm_reply_to:
-                    vm_reply_to = normalize_email(vm_reply_to)
-                delivery_invalid = (
-                    not vm_api_key
-                    or not vm_sender
-                    or bool(os.environ.get("MJL_VM_MAILBOX"))
-                    or bool(os.environ.get("MJL_VM_ACK"))
-                )
-                fixture = "vm-v1"
-                recovery_fixture = "VM"
             else:
                 raise ValueError
             common_invalid = (
@@ -226,9 +216,6 @@ def load_policy(url: str | URL) -> Policy | None:
                 origin=origin_value.rstrip("/"),
                 key=key,
                 mailbox=mailbox,
-                resend_api_key=vm_api_key,
-                email_from=vm_sender,
-                email_reply_to=vm_reply_to,
                 vm_gateway_address=str(gateway_ip),
                 lifecycle_database=parsed_url.database,
                 recovery_fixture=recovery_fixture,
