@@ -56,8 +56,9 @@ disabled claim-contract helper is implemented and tested, but live OIDC login,
 session revocation and role assignment are not. Access removal must take effect
 within five minutes for both login routes and existing sessions. The first Admin
 recipient is unset.
-Settings-contract and SMTP preparation can proceed with disposable
-tests; client-connected verification and real-use deployment remain gated.
+SMTP transport and a typed database/auth/SMTP settings boundary are implemented
+with disposable tests. Vault retrieval and startup/worker/CLI wiring remain
+pending; client-connected verification and real-use deployment remain gated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH
 access; pushes to `preprod` prepare candidates only. The operator procedure still

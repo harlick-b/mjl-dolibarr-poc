@@ -1,0 +1,141 @@
+import traceback
+
+import pytest
+from sqlalchemy import create_engine
+from starlette.requests import Request
+
+from app.auth.client_address import client_address
+from app.controllers.authentication import AuthService
+from app.core.vm_settings import load_vm_settings
+from app.xlib.mail import SMTPMailer
+
+
+def settings_payload():
+    # Disposable values, never a runtime configuration source.
+    return {
+        "environment": "vm-preprod",
+        "database_url": "postgresql+psycopg://runtime:disposable@postgres:5432/mjl_test_settings",
+        "app_base_url": "https://app.example.com",
+        "auth_key": "a" * 64,
+        "gateway_address": "192.168.240.254",
+        "smtp": {
+            "host": "smtp.example.com",
+            "port": 587,
+            "security": "starttls",
+            "username": "mailer",
+            "password": "disposable-smtp-password",
+            "sender": "SIGRE <noreply@example.com>",
+        },
+    }
+
+
+def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://ignored.example.com")
+    monkeypatch.setenv("RESEND_API_KEY", "must-not-be-used")
+    settings = load_vm_settings(settings_payload())
+    policy = settings.auth_policy()
+
+    assert policy.origin == "https://app.example.com"
+    assert policy.secure and policy.recovery_enabled
+    assert policy.password_min == 12
+    assert policy.login_limit == 10
+    assert policy.smtp_host == "smtp.example.com"
+    assert policy.smtp_port == 587
+    assert policy.smtp_security == "starttls"
+    assert policy.smtp_password == "disposable-smtp-password"
+    assert policy.email_from == "SIGRE <noreply@example.com>"
+    assert policy.mailbox is None and policy.resend_api_key is None
+    assert policy.lifecycle_database == "mjl_test_settings"
+    assert policy.vm_gateway_address == "192.168.240.254"
+    request = Request(
+        {
+            "type": "http",
+            "client": ("192.168.240.254", 1234),
+            "headers": [(b"x-mjl-client-ip", b"192.0.2.10")],
+        }
+    )
+    assert (
+        client_address(request, policy.fixture, policy.vm_gateway_address)
+        == "192.0.2.10"
+    )
+    # Engine construction and mailer selection do not connect or send mail.
+    engine = create_engine(settings.database_url.get_secret_value())
+    try:
+        auth = AuthService(engine, policy)
+        assert isinstance(auth.mail, SMTPMailer)
+        assert auth.mail.sender == "SIGRE <noreply@example.com>"
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("database_url", "not-a-url-with-secret"),
+        (
+            "database_url",
+            "postgresql+psycopg://runtime:secret@public.example.com:5432/db",
+        ),
+        (
+            "database_url",
+            "postgresql+psycopg://runtime:secret@postgres:5432/db?host=public.example.com",
+        ),
+        ("app_base_url", "http://app.example.com"),
+        ("app_base_url", "https://app.example.com:99999"),
+        ("auth_key", "short-secret"),
+        ("gateway_address", "127.0.0.1"),
+        ("environment", "demo-staging"),
+        ("resend_api_key", "forbidden-secret"),
+    ],
+)
+def test_invalid_values_fail_without_echoing_inputs(field, value):
+    payload = settings_payload()
+    payload[field] = value
+    with pytest.raises(ValueError, match="^Invalid VM settings from Vault$") as error:
+        load_vm_settings(payload)
+    assert value not in "".join(traceback.format_exception(error.value))
+
+
+def test_missing_vault_values_do_not_fall_back_to_environment(monkeypatch):
+    for name in ("DATABASE_URL", "APP_BASE_URL", "MJL_AUTH_KEY", "SMTP_HOST"):
+        monkeypatch.setenv(name, "must-not-be-read")
+    with pytest.raises(ValueError, match="Invalid VM settings from Vault"):
+        load_vm_settings({})
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("security", "plain"),
+        ("port", 65536),
+        ("port", "587"),
+        ("password", None),
+        ("sender", "invalid-address"),
+        ("host", "https://smtp.example.com"),
+    ],
+)
+def test_invalid_smtp_settings_fail_before_mailer_creation(field, value):
+    payload = settings_payload()
+    payload["smtp"][field] = value
+    with pytest.raises(ValueError, match="Invalid VM settings from Vault"):
+        load_vm_settings(payload)
+
+
+def test_settings_and_policy_representations_hide_secrets():
+    payload = settings_payload()
+    settings = load_vm_settings(payload)
+    policy = settings.auth_policy()
+    for value in (payload["auth_key"], "disposable", "disposable-smtp-password"):
+        assert value not in repr(settings)
+        assert value not in settings.model_dump_json()
+        assert value not in repr(policy)
+
+
+def test_unauthenticated_tls_relay_and_production_use_existing_policy():
+    payload = settings_payload()
+    payload["environment"] = "vm-production"
+    payload["smtp"].update(security="ssl", port=465, username=None, password=None)
+    policy = load_vm_settings(payload).auth_policy()
+    assert policy.fixture == "vm-v1"
+    assert policy.smtp_username is None and policy.smtp_password is None
+    assert policy.smtp_security == "ssl" and policy.smtp_port == 465

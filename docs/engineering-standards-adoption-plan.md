@@ -28,6 +28,10 @@ Git history or the relevant review record.
   stream without buffering. Safe form errors coexist with generic authentication
   failures and `Retry-After`; the grouped history endpoints share the existing
   request budget and private-response cache policy.
+- The VM settings boundary validates an explicit mapping from the future Vault
+  adapter, with no environment/file fallback. It reuses the auth policy and SMTP
+  transport, hides secret inputs in errors, and adds no HTTP/API contract or
+  provider framework. Startup integration remains separately gated.
 
 ## Remaining adoption work
 

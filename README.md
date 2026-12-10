@@ -324,10 +324,10 @@ range conflicts with another Docker or VM network. Generic forwarded headers rem
 If the client later adds a load balancer, VPN gateway or security portal, its exact
 address contract must be reviewed before enabling it.
 
-For a future real VM, use `MJL_ENVIRONMENT=vm-preprod` or `vm-production`, remove
-the rehearsal acknowledgment and mailbox, and provide approved live email
-settings. The current live transport is Resend; use it only if the client approves
-it. A different client email system requires its specific later integration.
+Real VM preproduction/production requires settings retrieved from Vault and SMTP
+mail. The current environment-based VM startup rejects both real VM modes; do
+not use the rehearsal mailbox or acknowledgment for real use. Staging retains
+its existing Resend configuration. See the settings boundary below.
 Use separate project names, databases, volumes, authentication keys, passwords,
 certificates and accounts for preproduction and production. Authentication can
 still be deliberately disabled with `MJL_AUTH_MODE=off` for an empty scaffold.
@@ -339,6 +339,33 @@ decision. They can recover database damage or operator mistakes but cannot recov
 loss of the VM or its disk. Confirm disk capacity from measured PostgreSQL data,
 uploaded documents, write-ahead logs and 30 retained days of backups; the proposed
 100–200 GB is not yet an accepted capacity.
+
+### VM settings boundary (preparation only)
+
+`backend/app/core/vm_settings.py` validates the following normalized mapping for
+the future Vault adapter. This is an internal Python contract, not a config file
+to install on the VM or a committed secret. The client must still provide Vault
+authentication, mount/path and source field names. No Vault fetch, startup,
+worker or CLI wiring is enabled yet.
+
+| Field | Required value |
+| --- | --- |
+| `environment` | `vm-preprod` or `vm-production` |
+| `database_url` | Runtime PostgreSQL credentials in a `postgresql+psycopg` URL; current Compose host `postgres`, explicit port `5432`, database name, no query overrides. Not an operator/migration credential. |
+| `app_base_url` | HTTPS origin, without credentials, path, query or fragment |
+| `auth_key` | At least 64 lowercase hexadecimal characters, generated securely |
+| `gateway_address` | Private IPv4 address assigned to Nginx on the application network |
+| `smtp.host`, `smtp.port` | Mail server host and integer port 1–65535 |
+| `smtp.security` | `starttls` or `ssl`; plaintext is rejected |
+| `smtp.sender`, `smtp.reply_to` | Valid sender and optional reply address |
+| `smtp.username`, `smtp.password` | Both supplied, or both omitted for a client-approved TLS relay |
+
+The boundary rejects missing required values and unknown fields. It never reads
+environment variables or files. `auth_policy()` supplies the existing SMTP/login
+policy without contacting services; callers must not log or serialize that policy
+as it contains runtime secrets (its debug representation hides them). MinIO and
+Keycloak integration are separate pending work. Validation alone does not prove
+credentials work or establish deployment readiness.
 
 ### Prepare releases for operator deployment over SSH
 

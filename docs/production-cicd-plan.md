@@ -311,8 +311,8 @@ explicit recipient/name. No runtime tests, email or VM actions were performed.
 
 Implemented a pure, disabled-by-default contract helper for already-verified
 Keycloak claims. It requires the configured issuer and application base role,
-maps exactly one business role to the existing app roles, rejects unknown or
-conflicting mappings, rejects English/French Partner-labelled roles, and never
+maps exactly one business role to the existing app roles, rejects missing or
+conflicting business roles, rejects English/French Partner-labelled roles, and never
 changes project/activity authorization. It does not fetch or decode tokens, call
 Keycloak, assign roles or enable login. Review correction: require a JSON list
 of role strings; an object with false-valued role keys must never grant a role.
@@ -338,10 +338,34 @@ staging/rehearsal policy tests, Ruff and mypy pass. PostgreSQL-dependent tests
 were not run because no `TEST_DATABASE_URL` is configured. Independent review
 found no blocking findings. No VM operation or real email was performed.
 
-The remaining work in this area is the shared typed settings loader and Vault
-boundary. Preserve the transport, templates, recipients and delivery semantics
-above. Fixtures must not become a VM runtime bypass or an alternative production
-settings source.
+#### Progress — validated settings boundary
+
+Implemented a bounded settings slice that validates one mapping from the future Vault
+adapter: environment, private Compose database URL, HTTPS app origin, signing
+key, trusted Nginx address and SMTP settings. It adapts those values to the
+existing auth/mail policy; it does not fetch Vault data or wire startup. SMTP
+requires TLS, a valid port/sender and paired credentials when authentication is
+used. Missing/invalid/unknown fields fail without environment or file fallback;
+validation errors and settings representations must not reveal secret values.
+The existing policy representation also hides keys and SMTP passwords. Startup,
+CLI, workers and Compose remain outside this slice; a successful validation is
+not deployment readiness. MinIO and Keycloak settings belong to their later
+integration slices, not guessed optional fields here.
+
+Focused verification covers policy/mail selection, trusted proxy compatibility,
+malformed/missing values, safe errors, and existing staging/rehearsal behavior.
+Candidate based on `e7d643e5`: from `backend`,
+`UV_CACHE_DIR=/tmp/mjl-uv-cache uv run pytest -q tests/core/test_vm_settings.py tests/auth/test_keycloak_contract.py tests/auth/test_mail_smtp.py tests/auth/test_auth_policy.py tests/auth/test_client_address.py -k 'not real_identity and not migration_preserves'`
+passed 46 tests; the two database migration tests were deliberately deselected
+because this slice changes no database behavior. Ruff on the settings/policy
+modules and new tests, mypy on both app modules, and `git diff --check` passed.
+Separate read-only review inspected the actual diff and surrounding auth/mail
+code, independently reproduced the 46 passes and static checks, and found no
+blocking findings. No live service, database, email or VM operation was performed.
+Client Vault retrieval/authentication and full startup wiring remain pending.
+Fixtures must not become a VM runtime bypass or an alternative production
+settings source. The field contract is in README; Vault mount/path and source
+field names remain client inputs, mapped by the later adapter.
 
 Define the small boundary supplying validated settings from Vault and document
 proposed fields. Defer client authentication, secret-engine mapping and bootstrap

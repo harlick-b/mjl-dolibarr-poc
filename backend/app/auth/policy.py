@@ -9,6 +9,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     EmailStr,
+    Field,
     NameEmail,
     PositiveInt,
     TypeAdapter,
@@ -17,7 +18,7 @@ from sqlalchemy.engine import URL, make_url
 
 
 class Policy(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     fixture: str
     password_min: PositiveInt
     invitation_seconds: PositiveInt
@@ -33,16 +34,16 @@ class Policy(BaseModel):
     ip_limit: PositiveInt
     concurrent_sessions: str
     origin: str
-    key: str
+    key: str = Field(repr=False)
     mailbox: Path | None = None
-    resend_api_key: str | None = None
+    resend_api_key: str | None = Field(default=None, repr=False)
     email_from: str | None = None
     email_reply_to: str | None = None
     smtp_host: str | None = None
     smtp_port: PositiveInt | None = None
     smtp_security: str | None = None
     smtp_username: str | None = None
-    smtp_password: str | None = None
+    smtp_password: str | None = Field(default=None, repr=False)
     vm_gateway_address: str | None = None
     # Operator attestation, only after verifying a fresh isolated database.
     lifecycle_database: str | None = None
