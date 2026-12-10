@@ -50,7 +50,10 @@ All VM application settings and secrets must come from Vault, without environmen
 variables. The DSI guide identifies central Keycloak (`authenticate.justice.bj`,
 realm `Justice`); registration/access are unverified. Vault/MinIO hosting, Vault
 bootstrap and third-party tooling scope remain unresolved. Keycloak-managed
-business roles with app-managed resource access are proposed, not yet approved.
+business roles with app-managed resource access are approved: DSI assigns one
+business role per governed user, and the app displays it without editing. Access
+removal must take effect within five minutes for both login routes and existing
+sessions. These changes are not implemented; the first Admin recipient is unset.
 Settings-contract and SMTP preparation can proceed with disposable
 tests; client-connected verification and real-use deployment remain gated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and

@@ -12,7 +12,11 @@ SMTP mail from Vault settings, private MinIO file storage, and optional Keycloak
 login for internal users including eligible Admins. Standard app login remains;
 Partner users are excluded from SSO for now. Keycloak controls business-user login
 eligibility: suspension there must block both SSO and standard login; existing
-sessions need an agreed revocation mechanism/delay. Admin SSO remains optional.
+sessions must lose access within five minutes at most; the enforcement mechanism
+is still pending. DSI assigns exactly one business role per governed person in
+Keycloak; the app displays but does not edit that role. Existing resource access,
+assignments and no-self-validation rules remain. Partner users stay outside this
+SSO scope; Admin SSO remains optional. These VM changes are not yet implemented.
 Staging keeps its existing behavior.
 The [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10)
 records the proposed changes and unresolved contracts. These requirements are not

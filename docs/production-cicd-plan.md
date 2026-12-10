@@ -65,8 +65,8 @@ production values, branch push or deployment belong to this planning task.
 1. **Agree the integration contract and remove contradictory guidance.** Confirm
    service ownership, addresses/trust certificates and versions; agree Vault
    authentication/bootstrap and third-party tooling scope; agree SSO identity
-   linking and role ownership. Resolve the DSI role model described below before
-   changing role assignment; preserve app invitation/eligibility and resource checks.
+   linking and final role mapping. Implement the approved DSI role ownership below
+   only after the integration details are settled; preserve app invitation/eligibility and resource checks.
    Update business/security rules for these decisions;
    do not imply existing staging has adopted them. Fix/record the separate red CI
    baseline before promoting an integration candidate. No migration squashing.
@@ -201,8 +201,9 @@ production values, branch push or deployment belong to this planning task.
    DSI role mappings/assignment ownership and explicit identity linking, with
    local login retained and Partners excluded. If a
    business user is disabled in Keycloak, their standard app login must also be blocked
-   (confirmed). Agree the status-check/event mechanism and maximum revocation delay
-   for existing sessions; do not treat logout alone as a guaranteed disable event.
+   (confirmed). Agree the status-check/event mechanism to meet the approved
+   maximum five-minute revocation delay for existing sessions; do not treat logout
+   alone as a guaranteed disable event.
    Business-user login must fail closed when authoritative eligibility cannot be
    established. Admin participation remains optional; clarify whether any standalone
    Admin is outside this business-user rule, without inventing an exemption.
@@ -217,7 +218,7 @@ do not require production credentials. Public routing/certificates and the
 operator release procedure remain separate work. The user will deploy through
 their established VPN/SSH access; GitHub-to-VM access is no longer required.
 
-### DSI Keycloak guide and role-assignment proposal
+### DSI Keycloak guide and approved role ownership
 
 Source: [DSI integration guide v1.0](../ressources/guide-sso-keycloak.pdf), sections
 2.2, 3.1–3.5, 4–7, read from its text on 2026-12-10. It documents central Keycloak
@@ -228,12 +229,13 @@ Submit the application name, exact callback/logout URLs and role codes/descripti
 to DSI. Obtain the assigned client ID, server-side secret where applicable, test
 identities and the final role names/claim location; placeholders are not real values.
 
-Proposed model, pending approval because it changes existing role administration:
+Approved VM model (not yet implemented):
 
 - DSI-authorized administrators assign business roles in Keycloak (directly or
   through controlled groups). Keycloak supplies the base app-access role and
   Agent/Supervisor/Validator/Admin role information; it does not choose roles
-  autonomously. Use app-specific roles, not Keycloak server-administrator roles.
+  autonomously. The app displays these roles but does not assign or edit them for
+  governed users. Use app-specific roles, not Keycloak server-administrator roles.
 - The app validates identity/role information and enforces the mapped permissions
   on the server. It retains project/activity assignments, Partner isolation,
   approval rules, no-self-validation and immutable history. Role mapping preserves
@@ -247,10 +249,12 @@ Proposed model, pending approval because it changes existing role administration
   Agree changes to local invitation/role-edit flows and account lifecycle before
   implementation, including protected bootstrap Admin and optional Admin SSO.
   Partners remain outside SSO; do not extend this model to them silently.
-- Agree behavior for multiple/conflicting roles; never union permissions or select
-  the most powerful role by default. Unknown/unmapped roles grant no access.
+- Exactly one business role per person. The mandatory base-access role and any
+  non-business grouping metadata do not count as additional business roles. Reject
+  missing or multiple mapped business roles; never union permissions or choose
+  the most powerful role. Unknown/unmapped roles grant no permissions.
   Role/base-role removal must affect both SSO and retained standard login, and
-  existing sessions within an agreed delay, just like account suspension. Define
+  existing sessions within five minutes at most, just like account suspension. Define
   authoritative status/role retrieval for local login rather than trusting an old
   token. Keep an audit of effective changes without rewriting historical actions.
 
@@ -258,7 +262,23 @@ Keycloak supports role assignment through its administration console and group
 membership ([official administration guide](https://www.keycloak.org/docs/latest/server_admin/)).
 Use DSI's existing administration interface first; building an in-app Keycloak
 administration console or giving the API broad role-writing permissions is not
-part of this proposal.
+part of this scope.
+
+The five-minute limit is a requirement, not verified capability. DSI must supply
+an account/role status or event mechanism that can meet it. Test both login routes,
+active sessions, missed events and outages; after the allowed freshness window,
+fail closed rather than accepting stale eligibility. This check must protect
+server requests, not merely hide UI actions. Do not assume an unexpired login
+token alone proves current access.
+
+First Admin handoff: no production recipient email has been agreed. The current
+operator bootstrap requires explicit `--email` and `--name`; there is no default
+Admin email. `noreply-finex@justice.bj` is the mail sender, not the Admin recipient.
+Obtain the designated administrator's name/mailbox and, for Keycloak-governed
+access, the preassigned base/Admin role and explicit identity binding. Reconcile
+the protected bootstrap procedure with this authority before implementation; do
+not invent a local exemption, default account or self-service role grant. Do not
+run bootstrap or send invitations as part of this planning update.
 
 Guide adaptations to agree with DSI: our proposed backend-managed code/PKCE flow
 and server-held tokens versus its SPA examples; server-side renewal versus silent
@@ -279,6 +299,11 @@ Guide update review: independent review of the two-file planning diff found no
 remaining blockers after correcting wording to preserve existing visibility.
 `git diff --check` and local reference checks passed. No runtime tests were run
 for this documentation-only change; no VM operation or role change occurred.
+
+Approved-decisions update: independent four-file documentation review found no
+blocking findings. Updated stale ownership wording to distinguish approved policy
+from pending integration details. `git diff --check` passed; bootstrap CLI requires
+explicit recipient/name. No runtime tests, email or VM actions were performed.
 
 ### Work possible before client configuration arrives
 
