@@ -16,8 +16,9 @@ repository-side deployment implementation is not ready for this revised target.
 
 - Docker Compose remains the deployment mechanism; PostgreSQL 17 remains
   self-hosted. `preprod` is the production-candidate branch; staging must continue
-  working. A push is still the intended automatic release trigger, with existing
-  checks and safe rollback; no automatic deployment is activated by this plan.
+  working. The user publishes/deploys the selected release through their own
+  VPN/SSH access. A push prepares a candidate only; it must not deploy to the VM.
+  Required checks and compatible rollback remain necessary.
 - Add Keycloak SSO for internal users, potentially including Admins. Partner users
   are excluded from SSO for now. Keep standard application password/email-OTP
   login as well. Keycloak controls business-user login eligibility: disabling a
@@ -209,8 +210,8 @@ Missing real values block client-connected integration/rehearsal, not all code
 preparation. Proceed with the independent work below while bootstrap details are
 pending; do not guess the client authentication method. Disposable contract tests
 do not require production credentials. Public routing/certificates and the
-GitHub-to-VM deployment method remain separate open inputs; human VPN/SSH access
-does not settle automated access.
+operator release procedure remain separate work. The user will deploy through
+their established VPN/SSH access; GitHub-to-VM access is no longer required.
 
 ### Work possible before client configuration arrives
 
@@ -246,10 +247,22 @@ Deployment has three distinct meanings:
   appear healthy. Missing required settings leave the candidate unready.
 
 The GitHub workflow currently publishes candidate images/artifacts from `preprod`;
-it does not deliver them to the VM. Automated VM access/deployment still needs
-implementation and verification; human VPN/SSH access does not establish it.
+it does not deliver them to the VM. This now matches the chosen separation:
+GitHub prepares candidates; the user selects and deploys one through VPN/SSH.
+Do not add a GitHub SSH key, VPN integration or self-hosted runner for delivery.
 
-Review of this update: independent review of the two-file documentation diff
+The operator procedure must identify the exact checked commit/image digests,
+transfer its matching descriptor/operator files, verify them and invoke the
+deployment command on the VM. The VM may pull the images from GHCR with scoped
+read access; GitHub needs no inbound access to the VM. If image download is
+unavailable, a versioned image archive transferred over SSH can be planned
+separately; do not add both delivery paths now. Before an upgrade, bind migration
+and rollback compatibility to the actually installed predecessor. Do not replace
+this with a bare `docker compose up` that skips backup/migration/health checks.
+The safe operator procedure still needs adaptation to Vault and rehearsal; this
+requirement change does not make the existing tooling production-ready.
+
+Review of the SSH requirement update: independent review of the four-file documentation diff
 found no blocking findings. `git diff --check` passed; local document references
 were checked. No runtime tests were needed because application behavior did not
 change. No VM connection, installation, merge, push or deployment was performed.
@@ -264,8 +277,9 @@ integrations explicitly selected so staging retains its current settings, Resend
 and PostgreSQL file storage. Preserve existing data/migration compatibility.
 
 Actual client application settings and secrets belong in Vault, not Git. Keep
-`preprod` as the intended production release branch; no additional `prod` branch
-or trigger change is proposed. Render continues to follow `staging`.
+`preprod` as the production release branch; no additional `prod` branch is needed.
+No GitHub workflow change is required for this planning update: it already only
+publishes candidates. Render continues to follow `staging`.
 
 ### Clarifications and precise Vault handoff
 
@@ -344,7 +358,15 @@ documentation diff and ran `git diff --check`; both independent review and autho
 checks found no blocking issue. Clarified business-user scope after review. No
 runtime test, VM connection or installation was performed.
 
-## Outcome and exclusions
+## Historical automatic-delivery plan — superseded
+
+The following original plan and its implementation history are retained as
+evidence. Its push-to-deploy trigger, GitHub-to-VM delivery adapter and old secret
+placement are superseded by the client integration revision above. They are not
+current requirements. Reuse applicable release verification, migration and
+compatible rollback safeguards in the operator-driven SSH procedure.
+
+### Original outcome and exclusions
 
 Every pushed commit on GitHub's `preprod` branch must first pass the required
 checks, then publish immutable Docker images to the private GitHub Container

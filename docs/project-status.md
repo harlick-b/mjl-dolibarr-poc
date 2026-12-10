@@ -33,7 +33,7 @@ in [the technical architecture](document-technique-architecture.md). The
 `preprod` branch carries the production candidate configuration, but repository
 configuration is not evidence that a live deployment, client access, email
 delivery or external acceptance has completed. The main-to-preprod integration
-retains VM security, backup and automatic-release tooling alongside current
+retains VM security, backup and release-preparation tooling alongside current
 features; integration evidence and outstanding checks are recorded in the
 [production deployment plan](production-cicd-plan.md).
 
@@ -51,7 +51,9 @@ variables. Service ownership, Vault bootstrap and third-party tooling scope rema
 unresolved. Settings-contract and SMTP preparation can proceed with disposable
 tests; client-connected verification and real-use deployment remain gated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
-outbound HTTPS connectivity; it does not establish automatic deployment, public
+outbound HTTPS connectivity. The user will deploy through their own VPN/SSH
+access; pushes to `preprod` prepare candidates only. The operator procedure still
+needs Vault adaptation and rehearsal. This does not establish public
 HTTPS routing, SMTP delivery or a successful image pull.
 
 ## Known implementation gaps

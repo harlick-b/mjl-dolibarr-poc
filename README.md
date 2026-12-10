@@ -340,13 +340,19 @@ loss of the VM or its disk. Confirm disk capacity from measured PostgreSQL data,
 uploaded documents, write-ahead logs and 30 retained days of backups; the proposed
 100–200 GB is not yet an accepted capacity.
 
-### Prepare automatic production releases
+### Prepare releases for operator deployment over SSH
 
 A push to `preprod` runs the existing complete foundation checks. After they pass,
 GitHub Actions builds the backend and Nginx gateway once, publishes commit-tagged
 images to private GHCR, resolves their immutable digests and scans the published
 images. An unresolved high or critical finding stops release processing. The
 Render service still follows only `staging`.
+
+The user selects and deploys a release through their own VPN/SSH access; a push
+does not deploy to the VM. GitHub does not need VM access. The interface below
+reflects existing tooling and still requires the Vault integration and disposable
+rehearsal described in [the plan](docs/production-cicd-plan.md#client-integration-revision--2026-12-10)
+before real client use.
 
 The VM deployment interface is:
 
@@ -427,16 +433,17 @@ the PostgreSQL digest and operator-file checksum into the descriptor.
 The default 2-GiB deployment free-space check assumes the release state, Docker
 storage and on-VM backup directory use the VM's single SSD filesystem. If the
 client mounts any of them separately, configure and verify free space for each
-mount before enabling automatic delivery.
+mount before the first operator deployment.
 
 The repository currently publishes and scans immutable candidates, then preserves
 a checksummed descriptor plus the exact operator files as one GitHub artifact.
 That initial artifact supports a first installation. For an upgrade, the future
-VM adapter must read the installed release, run the compatibility check and build
-the final descriptor with that exact tested predecessor. Automatic VM delivery
-remains inactive until the client selects restricted SSH or a dedicated self-
-hosted GitHub runner and supplies the corresponding network identity. Add only
-that selected adapter; do not give a general GitHub job an interactive root shell.
+operator procedure must read the installed release, run the compatibility check
+and build the final descriptor with that exact tested predecessor. The user will
+transfer the matching release files and run deployment over SSH. The VM needs
+scoped read access to download private images from GHCR; GitHub does not need an
+SSH key, VPN access or a self-hosted runner to deliver the release. This procedure
+still needs adaptation and rehearsal; it is not a completed deployment runbook.
 
 ### Back up and restore the VM database
 

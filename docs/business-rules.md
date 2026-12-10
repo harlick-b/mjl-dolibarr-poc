@@ -16,6 +16,8 @@ login for internal users including eligible Admins. Standard app login remains;
 Partner users are excluded from SSO for now. Keycloak controls business-user login
 eligibility: suspension there must block both SSO and standard login; existing
 sessions need an agreed revocation mechanism/delay. Admin SSO remains optional.
+The user deploys/publishes VM releases through their own VPN/SSH access. A push
+to `preprod` prepares a release candidate, not an automatic VM deployment.
 Staging keeps its existing behavior.
 The [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10)
 records the proposed changes and unresolved contracts. These requirements are not
