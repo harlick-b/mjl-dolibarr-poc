@@ -27,10 +27,10 @@ repository-side deployment implementation is not ready for this revised target.
   Resend for application mail in VM preprod/production. SMTP settings come from
   Vault. The app must retrieve its configuration/secrets from Vault, not merely
   receive Vault values exported into environment variables.
-- Client forbids environment variables; whether this means all settings or only
-  secrets is not yet clarified. Design VM application configuration without
-  environment-variable dependence; do not assume `_FILE` environment variables
-  or generated `.env` files satisfy the rule.
+- Confirmed: all VM application settings and secrets must come from Vault,
+  without environment-variable injection or fallback. Do not assume `_FILE`
+  variables or generated `.env` files satisfy the rule. Initial Vault connection
+  and identity delivery still need an approved bootstrap mechanism.
 - Client ownership/location of Keycloak, Vault and MinIO is unknown. Do not add
   those three servers to this VM by assumption. No Vault connection/authentication
   details are available yet. Existing requirement to keep sensitive files on the
@@ -61,8 +61,8 @@ production values, branch push or deployment belong to this planning task.
 
 1. **Agree the integration contract and remove contradictory guidance.** Confirm
    service ownership, addresses/trust certificates and versions; agree Vault
-   authentication and no-environment scope; agree SSO identity linking and role
-   ownership. Keep app roles and invitation/eligibility checks authoritative as
+   authentication/bootstrap and third-party tooling scope; agree SSO identity
+   linking and role ownership. Keep app roles and invitation/eligibility checks authoritative as
    the smallest proposal. Update business/security rules for these decisions;
    do not imply existing staging has adopted them. Fix/record the separate red CI
    baseline before promoting an integration candidate. No migration squashing.
@@ -187,10 +187,10 @@ production values, branch push or deployment belong to this planning task.
    secure channel, not Git or chat. SMTP host/port/encryption/auth/from/reply-to,
    DB credentials, application signing key, Keycloak client secret and MinIO access
    credentials must have agreed owners and paths. Do not request all privileges.
-3. Does "no environment variables" cover every setting, including third-party
-   containers/deployment jobs, or only secrets? May non-secret connection settings
-   and the protected initial Vault identity be supplied as mounted files? Is the
-   requirement HashiCorp Vault specifically, and which supported version/edition?
+3. All VM application settings and secrets will come from Vault (confirmed).
+   May its initial address/trust settings and protected access identity be supplied
+   through mounted files? Does the restriction also cover third-party server
+   bootstrap and CI tooling? Confirm the Vault product/version/edition.
 4. For Keycloak, provide the realm/issuer, application registration, approved
    callback/logout URLs and test users. Who manages MFA, password strength and
    login lockout? Confirm that app-managed roles/access and explicit identity
@@ -205,31 +205,86 @@ production values, branch push or deployment belong to this planning task.
    that server as `noreply-finex@justice.bj`? Confirm the SMTP authentication method
    (password or another mechanism), test recipient and alert recipient.
 
-Missing real values block client integration/rehearsal, not this review. Before
-code, settle the authentication/bootstrap contracts and no-env scope; otherwise
-implementing a guessed Vault login would create rework. Disposable contract tests
-can follow without production credentials. Public routing/certificates and the
+Missing real values block client-connected integration/rehearsal, not all code
+preparation. Proceed with the independent work below while bootstrap details are
+pending; do not guess the client authentication method. Disposable contract tests
+do not require production credentials. Public routing/certificates and the
 GitHub-to-VM deployment method remain separate open inputs; human VPN/SSH access
 does not settle automated access.
+
+### Work possible before client configuration arrives
+
+Prepare the shared typed settings contract and validation, plus an SMTP transport
+using the existing mail interface. Preserve templates, recipients and delivery
+semantics. Test with disposable settings and a local SMTP capture service,
+including TLS/authentication failures and uncertain delivery; preserve existing
+staging Resend behavior. Fixtures must not become a VM runtime bypass or an
+alternative production settings source.
+
+Define the small boundary supplying validated settings from Vault and document
+proposed fields. Defer client authentication, secret-engine mapping and bootstrap
+wiring until the client supplies those inputs. Do not implement multiple guessed
+Vault authentication methods. Fake-provider checks cannot prove Vault integration.
+Prepare non-secret examples, operator instructions and focused checks for missing
+settings; do not invent real endpoints or passwords. Incomplete required runtime
+configuration must fail readiness. Service installation/ownership, live Vault
+connection, SMTP delivery and full VM wiring remain dependent work. MinIO and
+Keycloak remain separate slices with their existing decisions/gates. Each
+implementation slice ends with the independent review specified above.
+
+Deployment has three distinct meanings:
+
+- Build and test Docker images with disposable local services: possible without
+  client configuration once the relevant code exists and checks pass.
+- Prepare or rehearse an isolated VM stack: a separately authorized operation
+  with disposable data and explicitly approved test configuration, not authorized
+  by this plan update. The current scaffold uses environment configuration and
+  must not be presented as compliant with the new VM policy.
+- Open the app for real client use: blocked until Vault/bootstrap, SMTP, required
+  MinIO/Keycloak integration, HTTPS, restore and existing acceptance gates are
+  verified. Never bypass authentication or configuration to make a deployment
+  appear healthy. Missing required settings leave the candidate unready.
+
+The GitHub workflow currently publishes candidate images/artifacts from `preprod`;
+it does not deliver them to the VM. Automated VM access/deployment still needs
+implementation and verification; human VPN/SSH access does not establish it.
+
+Review of this update: independent review of the two-file documentation diff
+found no blocking findings. `git diff --check` passed; local document references
+were checked. No runtime tests were needed because application behavior did not
+change. No VM connection, installation, merge, push or deployment was performed.
+
+### Branch ownership
+
+Keep production preparation on `preprod` under the user's current instruction.
+Shared integration code, tests, non-secret templates and documentation should
+ultimately reach `main` through deliberate reviewed integration, then travel with
+future feature promotions. This does not authorize a merge or push now. Keep VM
+integrations explicitly selected so staging retains its current settings, Resend
+and PostgreSQL file storage. Preserve existing data/migration compatibility.
+
+Actual client application settings and secrets belong in Vault, not Git. Keep
+`preprod` as the intended production release branch; no additional `prod` branch
+or trigger change is proposed. Render continues to follow `staging`.
 
 ### Clarifications and precise Vault handoff
 
 We can inspect this VM's installed services, packages and listening ports. The
 supplied output shows no Docker and no usual Vault/MinIO/Keycloak listening ports;
 that does not prove absence (stopped services, alternative ports or remote shared
-services remain possible). A local read-only inventory should precede asking the
-client to install anything. It cannot discover the client's complete service
+services remain possible). The supplied service-name search and
+`command -v vault minio kc.sh` returned no matches: no matching service units or
+commands on PATH were found. This cannot discover the client's complete service
 catalog or establish authorization to use a remote service. Do not scan the
 client network. The user currently operates the terminal; no agent connection.
 
 An environment variable is a named setting handed to a running program, such as
 `SMTP_PASSWORD` or `APP_BASE_URL`. Both secret and ordinary values can be supplied
-that way. Proposed VM target: no app configuration in environment variables;
+that way. Confirmed VM target: no app configuration in environment variables;
 Vault contains runtime values, while an approved mounted bootstrap file tells the
 app where Vault is and how to identify itself. The initial credential cannot be
-locked inside the same Vault it is required to open. If only secrets are banned,
-ordinary values could technically remain in env, but this is not assumed or
-required by the proposal. Basic OS/container variables are distinct from app
+locked inside the same Vault it is required to open. The bootstrap-file proposal
+still needs client approval. Basic OS/container variables are distinct from app
 configuration; clarify third-party container/CI scope rather than promise an
 entire operating system with literally no environment.
 
@@ -242,7 +297,7 @@ Request this concrete handoff from the Vault administrator:
 | Restart and expiry | Token/credential lifetimes, renewal/re-auth rules, who replaces bootstrap credentials, and how unattended reboot recovers access. |
 | Secret layout | KV engine version (v1/v2 or another agreed engine), mount and paths, field names/types; separate runtime and privileged operator access. |
 | Minimum permissions | App can authenticate and read only its settings; operator DB/provisioning credentials are inaccessible to normal API runtime. |
-| Values and ownership | SMTP host/port/TLS mode/auth method/login/password/from/reply-to; DB runtime credentials; app signing key; Keycloak client secret; MinIO bucket-scoped credentials. Public endpoints/bucket/realm settings also have an agreed home. |
+| Values and ownership | SMTP host/port/TLS mode/auth method/login/password/from/reply-to; DB runtime credentials; app signing key; Keycloak client secret; MinIO bucket-scoped credentials. Application public endpoints/bucket/realm settings also belong in Vault. |
 | Test handoff | Disposable credentials/test paths, administrator contact, approved rotation procedure and a permitted SMTP test recipient. |
 
 We can agree field names and settings contracts without real secret values.

@@ -46,8 +46,11 @@ The client has now requested Vault, SMTP, MinIO and optional internal Keycloak S
 while retaining standard login and excluding Partners from SSO. This is a planning
 revision, not implemented capability; see the
 [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10).
-Service ownership, Vault bootstrap and the precise no-environment policy remain
-unresolved. User-supplied evidence confirms VPN/SSH/admin access to the VM and
+All VM application settings and secrets must come from Vault, without environment
+variables. Service ownership, Vault bootstrap and third-party tooling scope remain
+unresolved. Settings-contract and SMTP preparation can proceed with disposable
+tests; client-connected verification and real-use deployment remain gated.
+User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity; it does not establish automatic deployment, public
 HTTPS routing, SMTP delivery or a successful image pull.
 
