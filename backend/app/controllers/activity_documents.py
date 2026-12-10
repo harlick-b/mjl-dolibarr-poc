@@ -1,9 +1,8 @@
-import hashlib
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, load_only
+from sqlalchemy.orm import Session, defer, load_only
 
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
@@ -16,6 +15,7 @@ from app.planning.core.service import (
     principal,
     require_agent_assignment,
 )
+from app.planning.operations.document_storage import PostgresActivityDocumentStore
 from app.planning.operations.execution import reversement_status
 from app.query.activity_documents import (
     activity_parent,
@@ -84,6 +84,8 @@ def store_activity_document(
     media_type: str,
     body: bytes,
     purpose: str | None = None,
+    *,
+    storage: PostgresActivityDocumentStore,
 ) -> StoredActivityDocument:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
@@ -101,12 +103,10 @@ def store_activity_document(
             activity_id=activity_id,
             display_name=name,
             media_type=media_type,
-            byte_size=len(body),
-            sha256=hashlib.sha256(body).hexdigest(),
-            content=body,
             uploaded_by_id=actor.id,
             uploaded_at=auth.now(db),
         )
+        storage.write(item, body)
         db.add(item)
         db.flush()
         auth.audit(
@@ -214,18 +214,22 @@ def read_activity_document_content(
     document_id: str,
     *,
     preview: bool,
+    storage: PostgresActivityDocumentStore,
 ) -> ActivityDocumentContent:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id)
         activity_parent(db, activity_id, actor)
-        item = db.get(ActivityDocument, document_id)
+        item = db.get(
+            ActivityDocument, document_id, options=[defer(ActivityDocument.content)]
+        )
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
             raise AuthError(404, "document_not_found")
         if db.get(ActivityDocumentWithdrawal, item.id):
             raise AuthError(409, "document_withdrawn")
         if preview and item.media_type not in {"image/jpeg", "image/png"}:
             raise AuthError(422, "document_preview_unsupported")
+        content = storage.read(item)
         auth.audit(
             db,
             "document.preview" if preview else "document.download",
@@ -233,7 +237,7 @@ def read_activity_document_content(
             item.id,
             details={"activity_id": activity_id},
         )
-        return ActivityDocumentContent(item.content, item.media_type, item.display_name)
+        return ActivityDocumentContent(content, item.media_type, item.display_name)
 
 
 def share_activity_document(

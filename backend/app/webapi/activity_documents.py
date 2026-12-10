@@ -18,6 +18,7 @@ from app.controllers.activity_documents import (
 from app.core.api_contracts import MUTATION_HEADERS, created
 from app.core.pagination import list_args
 from app.planning.operations import documents as document_service
+from app.planning.operations.document_storage import PostgresActivityDocumentStore
 from app.query.activity_documents import (
     get_activity_document,
     list_activity_documents,
@@ -31,6 +32,11 @@ from app.serializers.activity_documents import (
 )
 from app.serializers.authentication import ErrorResponse
 from app.webapi.authentication import Auth, evidence
+
+# Shared by internal and Partner delivery; no runtime backend selector yet.
+DocumentStore = Annotated[
+    PostgresActivityDocumentStore, Depends(PostgresActivityDocumentStore)
+]
 
 router = APIRouter(
     prefix="/api/v1/activities/{activity_id}/documents",
@@ -95,6 +101,7 @@ async def upload(
     activity_id: str,
     request: Request,
     auth: Auth,
+    storage: DocumentStore,
     x_file_name: Annotated[str, Header(alias="X-File-Name")],
     x_document_purpose: Annotated[
         str | None, Header(alias="X-Document-Purpose")
@@ -121,6 +128,7 @@ async def upload(
         media_type,
         body,
         x_document_purpose,
+        storage=storage,
     )
     payload = ActivityDocumentRead.model_validate(result.payload).model_dump()
     return created(
@@ -184,7 +192,11 @@ def _file_response(item: ActivityDocumentContent, *, preview: bool) -> Response:
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
 def download(
-    activity_id: str, document_id: str, request: Request, auth: Auth
+    activity_id: str,
+    document_id: str,
+    request: Request,
+    auth: Auth,
+    storage: DocumentStore,
 ) -> Response:
     return _file_response(
         read_activity_document_content(
@@ -193,6 +205,7 @@ def download(
             activity_id,
             document_id,
             preview=False,
+            storage=storage,
         ),
         preview=False,
     )
@@ -204,7 +217,11 @@ def download(
     responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}},
 )
 def preview(
-    activity_id: str, document_id: str, request: Request, auth: Auth
+    activity_id: str,
+    document_id: str,
+    request: Request,
+    auth: Auth,
+    storage: DocumentStore,
 ) -> Response:
     return _file_response(
         read_activity_document_content(
@@ -213,6 +230,7 @@ def preview(
             activity_id,
             document_id,
             preview=True,
+            storage=storage,
         ),
         preview=True,
     )

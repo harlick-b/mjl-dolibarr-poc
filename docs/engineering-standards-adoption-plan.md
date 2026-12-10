@@ -32,6 +32,11 @@ Git history or the relevant review record.
   adapter, with no environment/file fallback. It reuses the auth policy and SMTP
   transport, hides secret inputs in errors, and adds no HTTP/API contract or
   provider framework. Startup integration remains separately gated.
+- Activity document byte storage uses one injected PostgreSQL implementation
+  for internal and Partner delivery. Use cases retain transactions/authorization
+  and audit, and storage errors become safe 503 responses at the HTTP layer.
+  This introduces no schema or frontend contract change; remote IO needs a later
+  transaction/reauthorization design before MinIO activation.
 
 ## Remaining adoption work
 

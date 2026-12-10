@@ -19,6 +19,75 @@ def share(client, activity_id, document_id, shared=True, version=0):
     )
 
 
+def test_partner_storage_failure_has_no_delivery_audit_and_still_checks_sharing(
+    planning, auth_env
+):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.auth.models import Audit
+    from app.planning.operations.document_storage import (
+        DocumentStorageError,
+        PostgresActivityDocumentStore,
+    )
+
+    partner, operation, project = references(planning)
+    activity = approve_in_project(planning, project, operation)
+    created = upload(planning["agent"], activity["id"])
+    assert created.status_code == 201
+    document = created.json()
+    reads = []
+
+    class UnavailableStore(PostgresActivityDocumentStore):
+        def read(self, document):
+            reads.append(document.id)
+            raise DocumentStorageError("private object location")
+
+    with ExitStack() as stack:
+        portal, _, _ = invite_partner(
+            planning, auth_env, stack, partner["id"], "storage-failure@example.test"
+        )
+        path = (
+            f"/api/v1/partner-portal/activities/{activity['id']}"
+            f"/documents/{document['id']}"
+        )
+        portal.app.dependency_overrides[PostgresActivityDocumentStore] = (
+            UnavailableStore
+        )
+        try:
+            assert portal.get(f"{path}/download/").status_code == 404
+            assert reads == []
+            assert (
+                share(planning["validator"], activity["id"], document["id"]).status_code
+                == 200
+            )
+            for action in ("download", "preview"):
+                response = portal.get(f"{path}/{action}/")
+                assert response.status_code == 503
+                assert response.json()["code"] == "document_storage_unavailable"
+                assert response.headers["cache-control"] == "no-store"
+                assert "private object location" not in response.text
+                assert png() not in response.content
+            assert reads == [document["id"], document["id"]]
+            assert (
+                share(
+                    planning["validator"], activity["id"], document["id"], False, 1
+                ).status_code
+                == 200
+            )
+            assert portal.get(f"{path}/preview/").status_code == 404
+            assert reads == [document["id"], document["id"]]
+            with Session(planning["auth"].engine) as db:
+                assert not db.scalar(
+                    select(Audit.id).where(
+                        Audit.target == document["id"],
+                        Audit.action.in_(("document.download", "document.preview")),
+                    )
+                )
+        finally:
+            portal.app.dependency_overrides.pop(PostgresActivityDocumentStore)
+
+
 def test_partner_fiche_projects_shared_document_metadata_without_content(
     planning, auth_env
 ):

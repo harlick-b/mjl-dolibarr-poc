@@ -56,6 +56,20 @@ def activity_partner(auth, activity_id):
 
 
 def approve_in_project(clients, project, operation_type, *, name="Activité portail"):
+    # The standard plan spans 2027–2028; both PTAs must exist before submission.
+    with Session(clients["auth"].engine) as db:
+        next_pta = db.scalar(
+            select(AnnualPTA.id).where(
+                AnnualPTA.project_id == project["id"], AnnualPTA.year == 2028
+            )
+        )
+    if next_pta is None:
+        response = post(
+            clients["validator"],
+            f"/api/v1/projects/{project['id']}/ptas/",
+            {"year": 2028, "name": "PTA 2028"},
+        )
+        assert response.status_code == 201, response.text
     created = post(
         clients["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -65,7 +79,9 @@ def approve_in_project(clients, project, operation_type, *, name="Activité port
         clients["agent"],
         f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
-    ).json()
+    )
+    assert revision.status_code == 201, revision.text
+    revision = revision.json()
     prevalidated = post(
         clients["supervisor"],
         f"/api/v1/activities/{created['id']}/revisions/{revision['id']}/decisions/",

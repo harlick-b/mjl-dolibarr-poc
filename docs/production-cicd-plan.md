@@ -307,6 +307,45 @@ explicit recipient/name. No runtime tests, email or VM actions were performed.
 
 ### Work possible before client configuration arrives
 
+#### Progress — Activity document storage preparation
+
+This slice routes Activity upload and internal/Partner download/preview through
+one PostgreSQL storage implementation with two operations: write and read. It
+owns bytes, size and SHA-256 consistency; existing use cases retain authorization,
+locks, withdrawal/sharing rules, transactions and audit. Reads fetch the content
+column only after authorization and verify its size/hash before delivery audit.
+Unavailable or inconsistent bytes produce a safe, non-cacheable 503 response;
+failed writes roll back document metadata and upload audit together.
+
+No schema/migration, successful document payload, file limit, staging provider or
+frontend change is needed. Failures use the existing error shape with code
+`document_storage_unavailable` and status 503. No backend registry, object cleanup job, MinIO client,
+credential setting or VM action is added. Finance attachments and Partner logos
+remain outside this bounded slice. The concrete PostgreSQL implementation is
+injected at the existing routes; no speculative provider framework is needed.
+
+Checks cover upload/download, validation, withdrawal/replacement, Partner sharing,
+denied access before storage, storage failures and absence of false success audit.
+Use disposable PostgreSQL 17 and the existing document workflow tests; finish
+with separate review-only inspection. The later MinIO slice still requires
+additive storage references and DB guards, an approved client/service contract,
+and external IO outside long-held transactions with reauthorization before
+commit/delivery. This preparation is not a drop-in activation of remote storage.
+
+Verification candidate is based on `51edfc70`. The Partner approval test helper
+needed one prerequisite correction: create the 2028 PTA required by its existing
+2027–2028 plan before submitting (the failure was `409 pta_required`). This changes
+test setup only and retains the approved business rule. Against this candidate,
+`uv run pytest -q tests/execution/test_document_storage.py tests/execution/test_documents.py tests/partner_portal/test_partner_documents.py tests/webapi/activity_documents/test_contract.py tests/webapi/partner_activity_documents/test_contract.py --tb=short`
+from `backend` with `TEST_DATABASE_URL` pointing to isolated local PostgreSQL 17
+passed all 49 tests in 220.09s, with no skips. This includes the existing migration
+guards against the current candidate, with no schema changes. The sole warning
+is the existing Starlette/httpx test-client deprecation. Ruff check and formatting
+on all nine touched Python files, mypy on the six touched app modules, and
+`git diff --check` pass. Independent review inspected the diff, surrounding code
+and final test log and closed the evidence gate with no blocking findings.
+No client VM or real-service action occurred.
+
 #### Progress — disabled Keycloak role contract
 
 Implemented a pure, disabled-by-default contract helper for already-verified

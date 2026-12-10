@@ -24,6 +24,7 @@ from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
+from app.planning.operations.document_storage import DocumentStorageError
 from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
@@ -368,6 +369,18 @@ def create_app(
     def database_failure(request: Request, error: SQLAlchemyError) -> JSONResponse:
         log_database_failure(error)
         return failure(request, 503, "service_unavailable")
+
+    @app.exception_handler(DocumentStorageError)
+    def document_storage_failure(
+        request: Request, error: DocumentStorageError
+    ) -> JSONResponse:
+        return failure(
+            request,
+            503,
+            "document_storage_unavailable",
+            "Le stockage des documents est temporairement indisponible. "
+            "Réessayez plus tard.",
+        )
 
     app.add_middleware(SecurityHeadersMiddleware, secure=bool(policy and policy.secure))
 
