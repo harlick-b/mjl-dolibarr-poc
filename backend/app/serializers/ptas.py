@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.planning.core.models import AnnualPTA
-from app.serializers.projects import ProjectRead
+from app.serializers.projects import ProjectContextRead
 
 
 def pta_item(item: AnnualPTA, role: str) -> dict[str, object]:
@@ -18,6 +18,12 @@ def pta_item(item: AnnualPTA, role: str) -> dict[str, object]:
         if role in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
         else ["read"],
     }
+
+
+def pta_list_item(item: AnnualPTA, role: str) -> dict[str, object]:
+    value = pta_item(item, role)
+    value.pop("version")
+    return value
 
 
 class PTAFields(BaseModel):
@@ -61,12 +67,39 @@ class PTARead(BaseModel):
     allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
 
 
+class PTAMetadataContextRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str | None
+    version: int
+    id: str
+    project_id: str
+    year: int
+    allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
+
+
+class PTAListRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    description: str | None
+    project_name: str | None = None
+    partner_name: str | None = None
+    project_state: str | None = None
+    summary: dict[str, int | str] | None = None
+    id: str
+    project_id: str
+    year: int
+    allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
+
+
 class PTAList(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     object: Literal["list"]
     count: int
-    data: list[PTARead]
+    data: list[PTAListRead]
     next: str | None
     previous: str | None
 
@@ -100,9 +133,9 @@ class PTAContextRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     summary: dict[str, int | str]
-    project: ProjectRead
+    project: ProjectContextRead
     year: int
-    pta: PTARead | None
+    pta: PTAMetadataContextRead | None
     allowed_actions: list[str]
     approved_plan: ApprovedPlanRead
 
@@ -175,5 +208,7 @@ class DashboardAttentionOutput(BaseModel):
 
 
 class DashboardOutput(AnnualMetricsOutput):
+    pta_id: str = Field(exclude=True)
+    as_of: str = Field(exclude=True)
     finance: DashboardFinanceOutput
     attention: DashboardAttentionOutput

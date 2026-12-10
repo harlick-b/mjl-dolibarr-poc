@@ -2,13 +2,13 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_review import decide_activity
 from app.planning.notifications.workflow_notifications import (
     deliver_workflow_notification,
 )
 from app.serializers.activity_revision import DecisionInput, DecisionOutput
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(
@@ -60,6 +60,9 @@ def create(
             background_tasks.add_task(
                 deliver_workflow_notification, auth, notification_id
             )
-    response = JSONResponse(result.payload, status_code=201)
+    # The controller payload contains audit identity for internal follow-up;
+    # apply the public response contract before it crosses the HTTP boundary.
+    payload = DecisionOutput.model_validate(result.payload).model_dump()
+    response = JSONResponse(payload, status_code=201)
     response.headers["Location"] = f"{auth.policy.origin}{result.location}"
     return response

@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import axios from 'axios'
 import { RestClient } from './index'
 import { QueryClient } from '@tanstack/react-query'
-import { createAccessCoordinator } from '@/features/auth/session/access-verification'
+import { createAccessCoordinator } from '@/context/AccessProvider'
 
 vi.mock('axios', () => ({
   default: {
@@ -201,7 +201,7 @@ test('sends protected file bodies without forcing a JSON content type', async ()
     headers: {},
   })
 
-  await new RestClient().request('/api/v1/activities/activity-1/documents', {
+  await new RestClient().request('/api/v1/activities/activity-1/documents/', {
     method: 'POST',
     csrf: 'csrf-current',
     rawBody: file,
@@ -252,6 +252,37 @@ test('rejects malformed success data without exposing the Axios response', async
   await expect(
     new RestClient().request('/api/v1/projects'),
   ).rejects.toMatchObject({ name: 'ApiError', kind: 'malformed' })
+})
+
+test('preserves safe API messages and field issues for form owners', async () => {
+  axios.request.mockResolvedValueOnce({
+    status: 422,
+    data: JSON.stringify({
+      code: 'input_invalid',
+      message: 'Vérifiez les informations saisies.',
+      fields: [
+        {
+          path: ['name'],
+          code: 'missing',
+          message: 'Renseignez le nom du PTA.',
+        },
+      ],
+    }),
+    headers: {},
+  })
+
+  await expect(
+    new RestClient().request('/api/v1/projects/project-1/ptas/', {
+      method: 'POST',
+      body: {},
+    }),
+  ).rejects.toMatchObject({
+    message: 'Vérifiez les informations saisies.',
+    code: 'input_invalid',
+    fields: [
+      { path: ['name'], code: 'missing', message: 'Renseignez le nom du PTA.' },
+    ],
+  })
 })
 
 test('normalizes Axios network failures to the safe client error', async () => {

@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -17,9 +17,15 @@ from app.planning.core.models import (
     ActivityRevision,
     ActivityRevisionDecision,
     AnnualPTA,
+    DisbursementRequest,
+    FundingRequest,
     Operation,
     Project,
+    ReversementRequest,
     Subtask,
+    VirementConfirmation,
+    VirementRequest,
+    ZeroSpendingDeclaration,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -29,13 +35,26 @@ from app.planning.core.service import (
     fingerprint,
     get_activity,
     get_activity_for_command,
+    has_approved_transfer_history,
     locked_mutation,
     principal,
     require_agent_assignment,
+    require_covered_ptas,
     revision_item,
     structural_content,
     validate_plan,
     xof,
+)
+from app.planning.finance.disbursement import audit as audit_disbursement
+from app.planning.finance.funding import audit as audit_funding
+from app.planning.finance.reviewer_eligibility import (
+    expense_correction_excludes,
+    financial_review_exclusions,
+)
+from app.planning.finance.virement import audit as audit_virement
+from app.planning.finance.zero_spending import audit as audit_zero_spending
+from app.planning.notifications.financial_notifications import (
+    mark_review_handled as mark_financial_review_handled,
 )
 from app.planning.notifications.workflow_notifications import (
     mark_review_handled,
@@ -85,18 +104,35 @@ def submit_activity(
         }:
             raise AuthError(409, "activity_not_submittable")
         before = activity_item(db, item, actor.role, actor.id)
-        previous = (
-            db.get(ActivityRevision, item.current_revision_id)
-            if item.current_revision_id
-            else None
+        baseline_id = (
+            item.approved_revision_id
+            if item.amendment_expense_facts
+            else item.current_revision_id
         )
+        previous = db.get(ActivityRevision, baseline_id) if baseline_id else None
         current_structure = structural_content(db, item)
-        try:
-            _, normalized = validate_plan(current_structure, item.placement_year)
-            assert_types(db, normalized)
-        except AuthError:
-            raise AuthError(409, "activity_incomplete") from None
-        if item.state == "amendment_draft" and previous:
+        approved_transfer = has_approved_transfer_history(db, item)
+        if not item.amendment_expense_facts:
+            try:
+                plan, normalized = validate_plan(
+                    current_structure,
+                    item.placement_year,
+                    allow_cross_year_start=approved_transfer,
+                )
+                assert_types(db, normalized)
+            except AuthError:
+                raise AuthError(409, "activity_incomplete") from None
+            require_covered_ptas(
+                db,
+                item.request_project_id,
+                plan["planned_start"],
+                plan["planned_end"],
+            )
+        elif previous is None:
+            raise AuthError(409, "financial_basis_stale")
+        if previous and (
+            item.state == "amendment_draft" or item.amendment_expense_facts
+        ):
             previous_operations = cast(
                 list[dict[str, str | int]], previous.snapshot["operations"]
             )
@@ -125,9 +161,39 @@ def submit_activity(
                 }
                 for row in previous_operations
             ]
-            if current_structure == previous_structure:
+            correction_changed = bool(item.amendment_expense_facts)
+            if correction_changed and current_structure != previous_structure:
+                raise AuthError(409, "financial_basis_stale")
+            if current_structure == previous_structure and not correction_changed:
                 raise AuthError(409, "correction_unchanged")
         now = auth.now(db)
+        cancelled_payments = []
+        if item.amendment_correction_amount is not None:
+            from app.planning.finance.disbursement import pending_request
+
+            if pending_request(db, item.id, lock=True):
+                raise AuthError(409, "disbursement_exists")
+            if db.scalar(
+                select(VirementConfirmation.id)
+                .join(
+                    VirementRequest,
+                    VirementRequest.id == VirementConfirmation.request_id,
+                )
+                .where(VirementRequest.activity_id == item.id)
+            ):
+                raise AuthError(409, "correction_after_transfer")
+            cancelled_payments = list(
+                db.scalars(
+                    select(VirementRequest)
+                    .where(
+                        VirementRequest.activity_id == item.id,
+                        VirementRequest.state.in_(
+                            ("submitted", "prevalidated", "approved")
+                        ),
+                    )
+                    .with_for_update()
+                )
+            )
         if not db.scalar(
             select(ActivityContributor.id).where(
                 ActivityContributor.activity_id == item.id,
@@ -144,6 +210,19 @@ def submit_activity(
                 )
             )
             db.flush()
+        if item.amendment_expense_facts:
+            item.amendment_expense_facts = {
+                **item.amendment_expense_facts,
+                "excluded_reviewer_ids": sorted(
+                    set(
+                        cast(
+                            list[str],
+                            item.amendment_expense_facts["excluded_reviewer_ids"],
+                        )
+                    )
+                    | financial_review_exclusions(db, item.id, actor.id)
+                ),
+            }
         snapshot = build_revision_snapshot(db, item, actor, now)
         content_fingerprint = fingerprint(current_structure)
         snapshot["content_fingerprint"] = content_fingerprint
@@ -171,6 +250,26 @@ def submit_activity(
         )
         db.add(revision)
         db.flush()
+        for request in cancelled_payments:
+            previous_state = request.state
+            request.state = "cancelled"
+            request.cancelled_by_id = actor.id
+            request.cancelled_at = now
+            request.cancelled_by_revision_id = revision.id
+            request.cancellation_reason = item.amendment_reason
+            source = db.get(DisbursementRequest, request.disbursement_request_id)
+            if source:
+                audit_virement(
+                    auth,
+                    db,
+                    "virement.cancel",
+                    actor.id,
+                    request,
+                    source,
+                    before=previous_state,
+                )
+            for stage in ("supervisor", "validator"):
+                mark_financial_review_handled(db, "virement", request.id, stage, now)
         item.current_revision_id = revision.id
         item.state = "submitted"
         item.version += 1
@@ -181,7 +280,16 @@ def submit_activity(
             auth, db, "activity.submit", actor, item, before, after, revision
         )
         notification_ids = record_review_notifications(
-            db, auth, item, revision, "supervisor"
+            db,
+            auth,
+            item,
+            revision,
+            "supervisor",
+            exclude_user_ids=(
+                financial_review_exclusions(db, item.id, actor.id)
+                if item.amendment_correction_amount is not None
+                else None
+            ),
         )
         payload = revision_item(db, revision)
         payload["activity_version"] = item.version
@@ -274,7 +382,7 @@ def decide_activity(
             ):
                 raise AuthError(409, "withdrawal_stale")
         if item.transfer_id:
-            lifecycle_eligible(db, auth, item)
+            lifecycle_eligible(db, auth, item, allow_execution=True)
             if (
                 not transfer_request
                 or transfer_request.get("id") != item.transfer_id
@@ -294,6 +402,8 @@ def decide_activity(
                 ActivityContributor.kind == "content",
             )
         ):
+            raise AuthError(409, "reviewer_contributed")
+        if expense_correction_excludes(item, snapshot, actor.id):
             raise AuthError(409, "reviewer_contributed")
         if decision_value == "return" and not reason:
             raise AuthError(422, "reason_required")
@@ -380,15 +490,204 @@ def decide_activity(
                     if not transfer_project or transfer_project.state != "active":
                         raise AuthError(409, "transfer_ineligible")
                     target_year = int(transfer_request["target_year"])
-                    target = db.scalar(
-                        select(AnnualPTA).where(
-                            AnnualPTA.project_id == item.request_project_id,
-                            AnnualPTA.year == target_year,
+                    target = (
+                        db.get(
+                            AnnualPTA,
+                            transfer_request.get("target_pta_id"),
+                            with_for_update=True,
+                        )
+                        if transfer_request.get("target_pta_id")
+                        else db.scalar(
+                            select(AnnualPTA)
+                            .where(
+                                AnnualPTA.project_id == item.request_project_id,
+                                AnnualPTA.year == target_year,
+                            )
+                            .with_for_update()
                         )
                     )
+                    if target and (
+                        target.project_id != item.request_project_id
+                        or target.year != target_year
+                    ):
+                        target = None
                     if not target:
                         raise AuthError(409, "pta_required")
+                    require_covered_ptas(
+                        db,
+                        item.request_project_id,
+                        date.fromisoformat(cast(str, snapshot["planned_start"])),
+                        date.fromisoformat(cast(str, snapshot["planned_end"])),
+                    )
                     persist_transfer_dates(db, item, snapshot)
+                    cancellation_reason = (
+                        "Demande annulée automatiquement après approbation du "
+                        "transfert. "
+                        "Une nouvelle demande peut être soumise après le transfert."
+                    )
+                    pending_disbursements = list(
+                        db.scalars(
+                            select(DisbursementRequest)
+                            .where(
+                                DisbursementRequest.activity_id == item.id,
+                                DisbursementRequest.state.in_(
+                                    ("submitted", "prevalidated")
+                                ),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    for financial in pending_disbursements:
+                        before_state = financial.state
+                        financial.state = "cancelled"
+                        financial.cancelled_by_id = actor.id
+                        financial.cancelled_at = now
+                        financial.cancellation_reason = cancellation_reason
+                        audit_disbursement(
+                            auth,
+                            db,
+                            "disbursement.cancel",
+                            actor.id,
+                            financial,
+                            before_state,
+                        )
+                        for stage in ("supervisor", "validator"):
+                            mark_financial_review_handled(
+                                db, "disbursement", financial.id, stage, now
+                            )
+                    pending_virements = list(
+                        db.scalars(
+                            select(VirementRequest)
+                            .where(
+                                VirementRequest.activity_id == item.id,
+                                VirementRequest.state.in_(
+                                    ("submitted", "prevalidated")
+                                ),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    for financial in pending_virements:
+                        before_state = financial.state
+                        source = db.get(
+                            DisbursementRequest,
+                            financial.disbursement_request_id,
+                        )
+                        if not source:
+                            raise AuthError(409, "financial_basis_stale")
+                        financial.state = "cancelled"
+                        financial.cancelled_by_id = actor.id
+                        financial.cancelled_at = now
+                        financial.cancelled_by_revision_id = revision.id
+                        financial.cancellation_reason = cancellation_reason
+                        audit_virement(
+                            auth,
+                            db,
+                            "virement.cancel",
+                            actor.id,
+                            financial,
+                            source,
+                            before=before_state,
+                        )
+                        for stage in ("supervisor", "validator"):
+                            mark_financial_review_handled(
+                                db, "virement", financial.id, stage, now
+                            )
+                    pending_reversements = list(
+                        db.scalars(
+                            select(ReversementRequest)
+                            .where(
+                                ReversementRequest.activity_id == item.id,
+                                ReversementRequest.state.in_(
+                                    ("submitted", "prevalidated")
+                                ),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    for financial in pending_reversements:
+                        before_state = financial.state
+                        financial.state = "cancelled"
+                        financial.cancelled_by_id = actor.id
+                        financial.cancelled_at = now
+                        financial.cancellation_reason = cancellation_reason
+                        auth.business_audit(
+                            db,
+                            "reversement.cancel",
+                            actor.id,
+                            financial.id,
+                            {
+                                "context_id": CONTEXT,
+                                "activity_id": item.id,
+                                "request_id": financial.id,
+                                "amount": str(financial.amount),
+                                "before_state": before_state,
+                                "after_state": "cancelled",
+                                "reason": cancellation_reason,
+                            },
+                        )
+                        for stage in ("supervisor", "validator"):
+                            mark_financial_review_handled(
+                                db, "reversement", financial.id, stage, now
+                            )
+                    pending_funding = list(
+                        db.scalars(
+                            select(FundingRequest)
+                            .where(
+                                FundingRequest.activity_id == item.id,
+                                FundingRequest.state.in_(("submitted", "prevalidated")),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    for financial in pending_funding:
+                        before_state = financial.state
+                        financial.state = "cancelled"
+                        financial.cancelled_by_id = actor.id
+                        financial.cancelled_at = now
+                        financial.cancellation_reason = cancellation_reason
+                        audit_funding(
+                            auth,
+                            db,
+                            "funding.cancel",
+                            actor.id,
+                            financial,
+                            before_state,
+                        )
+                        for stage in ("supervisor", "validator"):
+                            mark_financial_review_handled(
+                                db, "funding", financial.id, stage, now
+                            )
+                    pending_zero_spending = list(
+                        db.scalars(
+                            select(ZeroSpendingDeclaration)
+                            .where(
+                                ZeroSpendingDeclaration.activity_id == item.id,
+                                ZeroSpendingDeclaration.state.in_(
+                                    ("submitted", "prevalidated")
+                                ),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    for declaration in pending_zero_spending:
+                        before_state = declaration.state
+                        declaration.state = "cancelled"
+                        declaration.cancelled_by_id = actor.id
+                        declaration.cancelled_at = now
+                        declaration.cancellation_reason = cancellation_reason
+                        audit_zero_spending(
+                            auth,
+                            db,
+                            "zero_spending.cancel",
+                            actor.id,
+                            declaration,
+                            before_state,
+                        )
+                        for stage in ("supervisor", "validator"):
+                            mark_financial_review_handled(
+                                db, "zero_spending", declaration.id, stage, now
+                            )
                     item.pta_id = target.id
                     item.placement_year = target_year
                     item.planned_start = date.fromisoformat(
@@ -401,10 +700,28 @@ def decide_activity(
                     item.approved_revision_id = revision.id
                     item.transfer_id = None
                 else:
+                    require_covered_ptas(
+                        db,
+                        item.request_project_id,
+                        date.fromisoformat(cast(str, snapshot["planned_start"])),
+                        date.fromisoformat(cast(str, snapshot["planned_end"])),
+                    )
+                    if item.amendment_correction_amount is not None:
+                        from app.planning.finance.expense_correction import (
+                            apply_approved,
+                        )
+
+                        apply_approved(db, snapshot["expense_correction"])
+                        item.effective_spending_amount = (
+                            item.amendment_correction_amount
+                        )
                     item.state = "approved"
                     item.approved_revision_id = revision.id
                     item.amendment_id = None
                     item.amendment_reason = None
+                    item.amendment_correction_amount = None
+                    item.amendment_original_spending_amount = None
+                    item.amendment_expense_facts = None
                     recalculate_hierarchical_task_facts(
                         db,
                         cast(list[dict[str, Any]], snapshot["operations"]),
@@ -454,6 +771,11 @@ def decide_activity(
                 revision,
                 "validator",
                 exclude_user_id=actor.id,
+                exclude_user_ids=(
+                    set(snapshot["expense_correction"]["excluded_reviewer_ids"])
+                    if item.amendment_correction_amount is not None
+                    else None
+                ),
             )
         elif outcome == "returned":
             notification_ids = record_agent_notifications(
@@ -589,15 +911,20 @@ def workflow_audit(
 
 
 def lifecycle_environment(auth: AuthService) -> None:
-    if auth.policy.planning_lifecycle_fixture != "SYNTHETIC_EXECUTION_TEST_ONLY":
-        raise AuthError(409, "eligibility_unverified")
+    """Retained for older callers; lifecycle commands are no longer test-only."""
 
 
-def lifecycle_eligible(db: Session, auth: AuthService, item: Activity) -> None:
+def lifecycle_eligible(
+    db: Session,
+    auth: AuthService,
+    item: Activity,
+    *,
+    allow_execution: bool = False,
+) -> None:
     from app.planning.operations.execution import assert_never_started
 
-    lifecycle_environment(auth)
-    assert_never_started(db, item)
+    if not allow_execution:
+        assert_never_started(db, item)
 
 
 def shifted_date(value: object, delta: timedelta) -> str | None:
@@ -648,26 +975,30 @@ def persist_transfer_dates(
         base_operations = cast(list[dict[str, Any]], base.snapshot["operations"])
     except (KeyError, TypeError, ValueError):
         raise AuthError(409, "transfer_base_invalid") from None
-    delta = target_start - source_start
-    expected_dates = [
-        {
-            "id": row.get("id"),
-            "planned_start": shifted_date(row.get("planned_start"), delta),
-            "planned_end": shifted_date(row.get("planned_end"), delta),
-            "subtasks": [
-                {
-                    "id": child.get("id"),
-                    "planned_start": shifted_date(child.get("planned_start"), delta),
-                    "planned_end": shifted_date(child.get("planned_end"), delta),
-                }
-                for child in row.get("subtasks", [])
-                if isinstance(child, dict)
-            ],
-        }
-        for row in base_operations
-    ]
-    if transfer_date_facts(operations) != expected_dates:
-        raise AuthError(409, "transfer_dates_invalid")
+    manual_dates = bool(transfer.get("manual_dates"))
+    if not manual_dates:
+        delta = target_start - source_start
+        expected_dates = [
+            {
+                "id": row.get("id"),
+                "planned_start": shifted_date(row.get("planned_start"), delta),
+                "planned_end": shifted_date(row.get("planned_end"), delta),
+                "subtasks": [
+                    {
+                        "id": child.get("id"),
+                        "planned_start": shifted_date(
+                            child.get("planned_start"), delta
+                        ),
+                        "planned_end": shifted_date(child.get("planned_end"), delta),
+                    }
+                    for child in row.get("subtasks", [])
+                    if isinstance(child, dict)
+                ],
+            }
+            for row in base_operations
+        ]
+        if transfer_date_facts(operations) != expected_dates:
+            raise AuthError(409, "transfer_dates_invalid")
     task_rows = {
         row.id: row
         for row in db.scalars(
@@ -700,6 +1031,47 @@ def persist_transfer_dates(
     }
     if set(child_rows) != snapshot_child_ids:
         raise AuthError(409, "transfer_hierarchy_stale")
+    if manual_dates:
+        base_tasks = {cast(str, row["id"]): row for row in base_operations}
+        base_children = {
+            cast(str, child["id"]): child
+            for row in base_operations
+            for child in row.get("subtasks", [])
+            if isinstance(child, dict)
+        }
+
+        def has_execution(row: Operation | Subtask) -> bool:
+            return bool(
+                row.execution_started_at
+                or row.execution_completed
+                or row.actual_spent is not None
+                or row.execution_observation
+                or row.manual_progress_basis_points is not None
+            )
+
+        for fact in operations:
+            row = task_rows[cast(str, fact["id"])]
+            base_fact = base_tasks[cast(str, fact["id"])]
+            if has_execution(row) and (
+                fact.get("planned_start") != base_fact.get("planned_start")
+                or (
+                    row.execution_completed
+                    and fact.get("planned_end") != base_fact.get("planned_end")
+                )
+            ):
+                raise AuthError(409, "transfer_dates_invalid")
+            for child_fact in fact.get("subtasks", []):
+                child = child_rows[cast(str, child_fact["id"])]
+                base_child = base_children[cast(str, child_fact["id"])]
+                if has_execution(child) and (
+                    child_fact.get("planned_start") != base_child.get("planned_start")
+                    or (
+                        child.execution_completed
+                        and child_fact.get("planned_end")
+                        != base_child.get("planned_end")
+                    )
+                ):
+                    raise AuthError(409, "transfer_dates_invalid")
     activity_start = date.fromisoformat(cast(str, snapshot["planned_start"]))
     activity_end = date.fromisoformat(cast(str, snapshot["planned_end"]))
     for fact in operations:

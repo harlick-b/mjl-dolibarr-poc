@@ -1,6 +1,7 @@
-# MJL
+# SIGRE
 
-MJL manages annual activity plans, approvals, execution, financial requests and
+**SIGRE — Système Informatique de Gestion des Ressources Extérieures** manages
+annual activity plans, approvals, execution, financial requests and
 supporting documents. Internal teams plan and track work; partner organizations
 have a separate read-only view of their approved activities and shared documents.
 The interface is French-first, with amounts in XOF (F CFA).
@@ -15,7 +16,7 @@ features and remaining limits.
 Accepted backend and frontend rules live in the
 [API engineering standard](docs/engineering-standards-api.md) and
 [UI engineering standard](docs/engineering-standards-ui.md). New and substantially
-modified code follows their accepted sections, with MJL product decisions and
+modified code follows their accepted sections, with SIGRE product decisions and
 recorded adaptations taking precedence over source-project examples. The
 [adoption plan](docs/engineering-standards-adoption-plan.md) records the staged
 migration, evidence and remaining work.
@@ -61,10 +62,10 @@ docker compose up -d --build --wait
 docker compose exec -T backend alembic upgrade head
 ```
 
-| Service                       | Local address              |
-| ----------------------------- | -------------------------- |
-| Application                   | http://localhost:5173      |
-| Interactive API documentation | http://127.0.0.1:8000/docs |
+| Service                | Local address                      |
+| ---------------------- | ---------------------------------- |
+| Application            | http://localhost:5173              |
+| Generated API contract | http://127.0.0.1:8000/openapi.json |
 
 PostgreSQL is available only inside the Compose network. Migrations create the
 schema without users or sample business data.
@@ -72,7 +73,7 @@ schema without users or sample business data.
 Invite the first administrator, replacing the example name and email with yours:
 
 ```bash
-docker compose exec -T backend python -m app.auth.bootstrap \
+docker compose exec -T backend python -m app.tasks.bootstrap_admin \
   --email 'you@example.com' --name 'Your Name'
 ```
 
@@ -110,11 +111,11 @@ settings. This enables local development, not production hosting.
 
 Run `./scripts/dev.sh` from the repository root. The Docker stack is not needed
 for this mode; stop its services first if they already use the configured ports.
-If this is a new empty database, initialize the single MJL ownership record once
-with `uv run python -m app.planning.core.provision --reason 'Initialize local
+If this is a new empty database, initialize the single ownership-context record once
+with `uv run python -m app.tasks.provision_context --reason 'Initialize local
 development'` from `backend/` after loading `.env`. This does not create sample
 business data. For the first Admin invitation, load `.env` and run `uv run python
--m app.auth.bootstrap --email 'you@example.com' --name 'Your Name'` from
+-m app.tasks.bootstrap_admin --email 'you@example.com' --name 'Your Name'` from
 `backend/`.
 
 Keep integration tests on a separate disposable local PostgreSQL database.
@@ -197,14 +198,14 @@ Apply pending migrations explicitly before deploying code that requires them:
 (cd backend && .venv/bin/alembic upgrade head)
 ```
 
-Keep the existing MJL ownership record and administrator. The following commands
+Keep the existing ownership-context record and administrator. The following commands
 are only for a database missing its ownership record or, for bootstrap, an empty
 identity store; skip them when already initialized:
 
 ```bash
-(cd backend && .venv/bin/python -m app.planning.core.provision \
+(cd backend && .venv/bin/python -m app.tasks.provision_context \
   --reason 'Initialize non-sensitive demo staging')
-(cd backend && .venv/bin/python -m app.auth.bootstrap \
+(cd backend && .venv/bin/python -m app.tasks.bootstrap_admin \
   --email 'you@example.com' --name 'Your Name')
 ```
 
@@ -285,9 +286,9 @@ docker compose up -d postgres --wait
 docker compose --profile operator run --rm migrate alembic upgrade head
 docker compose --profile operator run --rm database-provision
 docker compose up -d --build --wait
-docker compose exec -T backend python -m app.planning.core.provision \
+docker compose exec -T backend python -m app.tasks.provision_context \
   --reason 'Initialize disposable VM rehearsal'
-docker compose exec -T backend python -m app.auth.bootstrap \
+docker compose exec -T backend python -m app.tasks.bootstrap_admin \
   --email 'you@example.com' --name 'Your Name'
 curl --fail --insecure https://127.0.0.1:8443/api/health/ready
 ```
@@ -604,19 +605,19 @@ Confirm that exact disposable project name before running the command. Never use
 
 ## Find your way around
 
-| Location                                                                | Contents                                                                                                  |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `backend/AppMain/`                                                      | FastAPI application composition and environment-backed settings                                           |
-| `backend/app/`                                                          | Resource routers/controllers/queries/serializers plus existing feature packages and `core` infrastructure |
-| `backend/migrations/versions/`                                          | Ordered database migrations with descriptive filenames                                                    |
-| `backend/tests/`                                                        | Tests grouped by feature, with shared disposable fixtures in `conftest.py`                                |
-| `frontend/src/App/`                                                     | Routing, application setup and PWA updates                                                                |
-| `frontend/src/assets/`                                                  | Global styles and source-side visual assets                                                               |
-| `frontend/src/context/`, `frontend/src/hooks/`, `frontend/src/helpers/` | Shared providers, hooks and non-visual helpers                                                            |
-| `frontend/src/features/`                                                | Business screens and their unit tests                                                                     |
-| `frontend/src/pages/`                                                   | Resource pages adopted into the standards layout, currently Partners                                      |
-| `frontend/src/shared/`                                                  | Reusable UI controls and primitive helpers                                                                |
-| `frontend/e2e/`                                                         | Browser journeys grouped by feature                                                                       |
+| Location                                                         | Contents                                                                                                  |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `backend/AppMain/`                                               | FastAPI application composition and environment-backed settings                                           |
+| `backend/app/`                                                   | Resource routers/controllers/queries/serializers plus existing feature packages and `core` infrastructure |
+| `backend/migrations/versions/`                                   | Ordered database migrations with descriptive filenames                                                    |
+| `backend/tests/`                                                 | Tests grouped by feature, with shared disposable fixtures in `conftest.py`                                |
+| `frontend/src/App/`                                              | Routing, application setup and PWA updates                                                                |
+| `frontend/src/assets/`                                           | Global styles and source-side visual assets                                                               |
+| `frontend/src/context/`, `frontend/src/hooks/`                   | Shared providers and hooks                                                                                |
+| `frontend/src/pages/`                                            | Business screens and their unit tests                                                                     |
+| `frontend/src/components/shared/`, `frontend/src/components/ui/` | Reusable application controls and UI primitives                                                           |
+| `frontend/src/helpers/`, `frontend/src/lib/`                     | Non-visual helpers and shared library adapters                                                            |
+| `frontend/e2e/`                                                  | Browser journeys grouped by feature                                                                       |
 
 Package-root files configure dependencies, builds, linting and tests. Keep
 migration revision IDs and parent links unchanged when reorganizing files.
@@ -679,6 +680,45 @@ changing a rule, interface or setup requirement:
 - [Design](docs/design.md): interface patterns and visual standards.
 - [Security](docs/security.md): authentication, authorization and data protection.
 - [Project status](docs/project-status.md): implemented capabilities and open work.
+- [Functional guide](docs/documentation-fonctionnelle.md): French application
+  behavior for testers, security and business readers.
+- [Role guide](docs/fiche-fonctionnalites-par-role.md): actions available to
+  each internal role.
+- [Technical architecture](docs/document-technique-architecture.md): UI, API,
+  database and intended production topology.
+- [VM operations runbook](docs/vm-operations-runbook.md): intended release,
+  backup and restore procedures for production operators.
 
 Include a short explanation of the change and the checks you ran in your pull
 request. Keep credentials, local configuration and test data out of commits.
+
+## Reviewer summary scheduling
+
+Reviewer mail always uses the weekday summary; the former
+`MJL_REVIEWER_SUMMARY_ENABLED` switch is no longer used. Individual reviewer
+emails, including older pending notification records, are never replayed.
+Correction emails go to one eligible responsible Agent; in-app notices remain
+available to all responsible Agents. No migration or new application secret is
+required for this change.
+
+Activate scheduling once after deploying the updated application:
+
+- **Render staging:** sync the existing Blueprint after the code reaches
+  `staging`. It creates `mjl-staging-reviewer-summaries` and inherits the existing
+  web service's settings; no manual copying of credentials is needed. Check the
+  job's execution log after its first run. The cron job is billed separately.
+- **Production VM:** from the compatible release's repository directory, run
+  `sudo python3 scripts/install_reviewer_summaries.py`. It reuses
+  `/etc/mjl/vm-deploy.conf` and enables the timer. See the
+  [VM runbook](docs/vm-operations-runbook.md#reviewer-summary-schedule) for
+  prerequisites and verification.
+
+Both schedules run Monday through Friday at 08:00 Africa/Porto-Novo
+(07:00 UTC). Select each project's Supervisor recipient and the global Validator
+recipient in the application. Summaries include older requests still awaiting
+approval; no eligible recipient means no summary. Failed or uncertain sends are
+not retried that day. Verify the first delivery in the recipients' mailboxes.
+
+Only one scheduler should use each database. Development may share staging's
+database but must not run an additional timer; production uses its own database.
+These repository files prepare activation; they do not activate the live services.

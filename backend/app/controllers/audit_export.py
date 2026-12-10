@@ -11,11 +11,13 @@ from sqlalchemy.orm import Session
 
 from app.audit.filters import (
     history_conditions,
+    significant_history_condition,
 )
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
 from app.auth.models import Audit
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
+from app.core.branding import APP_NAME, APP_SLUG
 from app.planning.core.service import (
     principal,
 )
@@ -50,7 +52,7 @@ def export_csv(
         ("Généré par", actor_email),
         ("Date de génération UTC", generated_at),
         ("Données capturées UTC", snapshot_at),
-        ("Périmètre", "Historique global MJL autorisé"),
+        ("Périmètre", f"Historique global {APP_NAME} autorisé"),
     )
     writer.writerows((csv_cell(key), csv_cell(value)) for key, value in metadata)
     writer.writerow(())
@@ -86,8 +88,8 @@ def export_csv(
                     activity.get("reference"),
                     activity.get("name"),
                     " ; ".join(
-                        f"{change['field']} : {change['before'] or '—'}"
-                        f" → {change['after'] or '—'}"
+                        f"{change['field']} : {change['before'] or '-'}"
+                        f" → {change['after'] or '-'}"
                         for change in row["changes"]
                     ),
                     row["subject"],
@@ -119,6 +121,7 @@ def create_audit_export(
         export_conditions = history_conditions(
             filters, ACTION_LABELS, visible_actions(actor.role)
         )
+        export_conditions.append(significant_history_condition())
         if actor.role == "VALIDATEUR_DEFINITIF":
             export_conditions.append(visible_audit_condition(actor))
         selected = (
@@ -155,7 +158,7 @@ def create_audit_export(
         export_id = str(uuid4())
         generated_at = auth.now(db).isoformat()
         artifact = export_csv(
-            projected_rows(db, rows),
+            projected_rows(db, rows, human_details=True),
             export_id,
             snapshot_at,
             generated_at,
@@ -175,5 +178,5 @@ def create_audit_export(
                 "as_of": snapshot_at,
             },
         )
-        filename = f"historique-audit-{export_id}.csv"
+        filename = f"{APP_SLUG}-historique-audit-{export_id}.csv"
         return AuditExportArtifact(content=artifact, filename=filename)

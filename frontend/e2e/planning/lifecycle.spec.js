@@ -41,7 +41,7 @@ async function login(page, email) {
   await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible()
 }
 
-test('L13–L14 restricted lifecycle, conflicts, Query refresh and offline non-replay', async ({
+test('L13-L14 restricted lifecycle, conflicts, Query refresh and offline non-replay', async ({
   page,
   browser,
   context,

@@ -31,6 +31,10 @@ def test_partner_exports_only_public_approved_rows(planning, auth_env):
         response = export(portal, activity["pta_id"])
         assert response.status_code == 200, response.text
         assert response.headers["content-type"].startswith("text/csv")
+        assert response.headers["content-disposition"].startswith(
+            'attachment; filename="sigre-pta-partenaire-'
+        )
+        assert response.headers["content-disposition"].endswith('.csv"')
         assert response.headers["cache-control"] == "no-store"
         _content, rows = exported_activities(response)
         assert len(rows) == 1

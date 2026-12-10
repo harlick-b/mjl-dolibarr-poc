@@ -1,19 +1,25 @@
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
-    ReversementDeclaration as ReversementDeclarationModel,
-)
-from app.planning.core.models import (
+    ReversementDecision,
+    ReversementRequest,
     VirementConfirmation,
     VirementRequest,
 )
+from app.planning.core.models import (
+    ReversementDeclaration as ReversementDeclarationModel,
+)
 from app.planning.core.service import (
     CONTEXT,
+    can_manage_reversement,
+    get_activity,
     get_activity_for_command,
+    has_approved_transfer_history,
     locked_mutation,
     principal,
 )
@@ -44,6 +50,8 @@ from app.serializers.activity_settlements import (
     VirementConfirmationCorrection,
     VirementConfirmationDeclaration,
 )
+
+PORTO_NOVO = ZoneInfo("Africa/Porto-Novo")
 
 
 def record_virement_confirmation(
@@ -142,22 +150,73 @@ def record_reversement(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        item = get_activity(db, identifier, actor=actor)
+        db.refresh(item, with_for_update=True)
+        if not can_manage_reversement(db, item, actor.role, actor.id, lock=True):
+            raise AuthError(403, "activity_assignment_required")
+        if item.state not in {"approved", "closed"}:
+            raise AuthError(409, "activity_not_approved")
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)
-        source = verified_source(db, item, financial.disbursement_request_id, lock=True)
+        source = verified_source(
+            db,
+            item,
+            financial.disbursement_request_id,
+            lock=True,
+            allow_closed=True,
+        )
         if financial.state != "approved":
             raise AuthError(409, "virement_not_approved")
+        approved_request = None
         confirmation = current_confirmation(db, financial.id, lock=True)
         if not confirmation:
             raise AuthError(409, "virement_confirmation_required")
         if not settlement_ready_for_reversement(db, item, lock=True):
             raise AuthError(409, "virement_not_settled")
-        amount = required_amount(source.snapshot, snapshot_spending(source))
+        amount = required_amount(
+            source.snapshot,
+            item.effective_spending_amount
+            if item.effective_spending_amount is not None
+            else snapshot_spending(source),
+        )
+        current_spending = (
+            item.effective_spending_amount
+            if item.effective_spending_amount is not None
+            else snapshot_spending(source)
+        )
+        previous = current_reversement(db, financial.id, lock=True)
+        if correction and previous and previous.reversement_request_id:
+            approved_request = db.scalar(
+                select(ReversementRequest)
+                .where(ReversementRequest.id == previous.reversement_request_id)
+                .with_for_update()
+            )
+        elif not correction:
+            approved_request = db.scalar(
+                select(ReversementRequest)
+                .where(
+                    ReversementRequest.activity_id == item.id,
+                    ReversementRequest.state == "approved",
+                )
+                .order_by(ReversementRequest.submitted_at.desc())
+                .limit(1)
+                .with_for_update()
+            )
+            if approved_request is None:
+                raise AuthError(409, "reversement_approval_required")
+        if approved_request is not None and (
+            amount != approved_request.amount
+            or (
+                approved_request.approved_revision_id != item.approved_revision_id
+                and not has_approved_transfer_history(db, item)
+            )
+            or approved_request.snapshot.get("allocation") != str(item.allocation)
+            or approved_request.snapshot.get("spending") != str(current_spending)
+        ):
+            raise AuthError(409, "reversement_basis_stale")
         if amount == 0:
             raise AuthError(409, "reversement_not_required")
-        previous = current_reversement(db, financial.id, lock=True)
         existing = db.scalar(
             select(ReversementDeclarationModel)
             .join(
@@ -188,6 +247,26 @@ def record_reversement(
             or body.return_date < confirmation.transfer_date
         ):
             raise AuthError(422, "return_date_invalid")
+        if approved_request is not None:
+            approved_at = db.scalar(
+                select(ReversementDecision.decided_at).where(
+                    ReversementDecision.request_id == approved_request.id,
+                    ReversementDecision.stage == "validator",
+                    ReversementDecision.outcome == "approved",
+                )
+            )
+            approved_business_date = (
+                approved_at.astimezone(PORTO_NOVO).date()
+                if approved_at is not None and approved_at.tzinfo is not None
+                else approved_at.date()
+                if approved_at is not None
+                else None
+            )
+            if (
+                approved_business_date is None
+                or body.return_date < approved_business_date
+            ):
+                raise AuthError(422, "return_date_invalid")
         if previous and (
             previous.return_date == body.return_date and previous.note == body.note
         ):
@@ -196,6 +275,7 @@ def record_reversement(
         created = ReversementDeclarationModel(
             activity_id=item.id,
             request_id=financial.id,
+            reversement_request_id=approved_request.id if approved_request else None,
             confirmation_id=confirmation.id,
             revision=(previous.revision + 1) if previous else 1,
             amount=amount,

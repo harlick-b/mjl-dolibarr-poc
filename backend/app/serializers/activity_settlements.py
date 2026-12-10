@@ -36,7 +36,7 @@ class VirementConfirmationRead(Input):
     amount: str
     transfer_date: str
     note: str | None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     recorded_at: str
     correction_reason: str | None
 
@@ -81,12 +81,13 @@ class ReversementRead(Input):
     id: str
     activity_id: str
     request_id: str
+    reversement_request_id: str | None
     confirmation_id: str
     revision: int
     returned_amount: str
     return_date: str
     note: str | None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     recorded_at: str
     correction_reason: str | None
 

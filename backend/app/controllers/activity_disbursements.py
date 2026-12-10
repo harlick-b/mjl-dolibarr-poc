@@ -3,7 +3,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     DisbursementDecision as DisbursementDecisionModel,
 )
@@ -67,7 +67,9 @@ def submit_activity_disbursement(
         if item.approved_revision_id != body.expected_approved_revision_id:
             raise AuthError(409, "approved_revision_stale")
         project = db.get(Project, item.request_project_id, with_for_update=True)
-        reason = pause_reason(db, item, project)
+        reason = pause_reason(
+            db, item, project, allow_amendment_draft=bool(item.amendment_expense_facts)
+        )
         if reason:
             raise AuthError(409, reason)
         if pending_request(db, item.id, lock=True):

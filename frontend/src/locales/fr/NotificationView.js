@@ -26,6 +26,7 @@ export const strings = new LocalizedStrings({
     disbursementRequest: 'demande d’autorisation de décaissement',
     virementRequest: 'demande de virement',
     zeroSpendingRequest: 'déclaration sans dépense',
+    reversementRequest: 'demande de reversement',
     handled: 'Déjà traitée',
     handledUnread: 'Non lue - déjà traitée',
     handledRequestTitle: 'Demande déjà traitée',

@@ -1,3 +1,8 @@
+from app.serializers.activity_execution import (
+    ExecutionDetailOutput,
+    ExecutionSubtaskOutput,
+    ExecutionTaskOutput,
+)
 from AppMain.asgi import create_app
 
 
@@ -59,3 +64,28 @@ def test_activity_execution_openapi_uses_the_canonical_resources() -> None:
         if parameter["in"] == "header"
     } == {"Origin", "X-CSRF-Token"}
     assert closure.removesuffix("/") not in paths
+
+    detail = ExecutionDetailOutput.model_construct(
+        description="Description",
+        planned_start="2028-01-01",
+    )
+    assert all(
+        field not in detail.model_dump()
+        for field in (
+            "project_name",
+            "partner_name",
+            "pta_name",
+            "agents",
+            "description",
+            "planned_start",
+        )
+    )
+
+    task = ExecutionTaskOutput.model_construct(
+        description="Internal task note", position=2, variance="-100"
+    )
+    subtask = ExecutionSubtaskOutput.model_construct(description="Internal note")
+    assert "description" not in task.model_dump()
+    assert "description" not in subtask.model_dump()
+    assert "position" not in task.model_dump()
+    assert "variance" not in task.model_dump()

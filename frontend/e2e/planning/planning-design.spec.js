@@ -30,7 +30,7 @@ const activity = {
     'Renforcer l’accès à la justice et la coordination des acteurs de terrain.',
   project_name: project.name,
   partner_name: 'UNICEF',
-  pta_name: 'PTA 2027 — Protection de l’enfant et accès à la justice',
+  pta_name: 'PTA 2027 - Protection de l’enfant et accès à la justice',
   planned_start: '2027-01-10',
   planned_end: '2027-03-10',
   allocation: '3000000',
@@ -77,7 +77,7 @@ async function setup(page, role = 'AGENT_SAISIE', detail = {}) {
     id: 'pta-1',
     project_id: project.id,
     year: 2027,
-    name: 'PTA 2027 — Protection de l’enfant et accès à la justice',
+    name: 'PTA 2027 - Protection de l’enfant et accès à la justice',
     description: 'Programme annuel de coopération UNICEF / MJL.',
     version: 1,
     allowed_actions: role === 'AGENT_SAISIE' ? ['read'] : ['read', 'edit'],
@@ -875,7 +875,7 @@ test('a failed editor attachment keeps the saved Draft and skips submission', as
       },
     ],
   })
-  await page.route('**/api/v1/activities/activity-1/documents', (route) =>
+  await page.route('**/api/v1/activities/activity-1/documents/', (route) =>
     route.fulfill({ status: 500, json: { code: 'upload_failed' } }),
   )
   await page.route('**/api/v1/activities/activity-1/submissions/', (route) => {
@@ -905,4 +905,80 @@ test('a failed editor attachment keeps the saved Draft and skips submission', as
   await expect(
     page.getByRole('heading', { name: 'Programmation' }),
   ).toBeVisible()
+})
+
+test('a zero-budget Activity survives save, reload and submission', async ({
+  page,
+}) => {
+  let current = {
+    ...activity,
+    allocation: '0',
+    planned_end: activity.planned_end,
+    tasks: [
+      {
+        ...activity.tasks[0],
+        allocation: '0',
+        weight: '100.00',
+        planned_start: activity.planned_start,
+        planned_end: activity.planned_end,
+        subtasks: [],
+      },
+    ],
+  }
+  const submissions = []
+  await setup(page, 'AGENT_SAISIE', current)
+  await page.route('**/api/v1/activities/activity-1/', (route) => {
+    if (route.request().method() === 'PATCH') {
+      current = {
+        ...current,
+        ...route.request().postDataJSON(),
+        version: current.version + 1,
+      }
+    }
+    return route.fulfill({ json: current })
+  })
+  await page.route('**/api/v1/activities/activity-1/submissions/', (route) => {
+    submissions.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        id: 'revision-zero',
+        activity_id: current.id,
+        state: 'submitted',
+      },
+    })
+  })
+
+  await page.goto('/planning/activities/activity-1')
+  await page
+    .getByRole('button', { name: 'Modifier la programmation', exact: true })
+    .click()
+  const amount = page.getByLabel('Montant prévu de l’activité (F CFA)')
+  await amount.fill('')
+  await amount.fill('0')
+  await page
+    .getByRole('button', { name: 'Enregistrer le brouillon', exact: true })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Programmation' }),
+  ).toBeVisible()
+
+  await page.reload()
+  await page
+    .getByRole('button', { name: 'Modifier la programmation', exact: true })
+    .click()
+  await expect(amount).toHaveValue('0')
+  const submitted = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname ===
+        '/api/v1/activities/activity-1/submissions/',
+  )
+  await page
+    .getByRole('button', { name: 'Soumettre pour prévalidation' })
+    .click()
+  await submitted
+
+  expect(current.allocation).toBe('0')
+  expect(current.tasks[0].allocation).toBe('0')
+  await expect.poll(() => submissions).toHaveLength(1)
 })

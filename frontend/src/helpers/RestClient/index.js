@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { ApiUrls } from '@/data/ApiUrls'
 
 export class ApiError extends Error {
   constructor(message, { status, code, fields, kind = 'http', retryAt } = {}) {
@@ -58,12 +59,17 @@ async function parseErrorPayload(data) {
 }
 
 async function headerAwareAdapter(config) {
+  const headers =
+    typeof config.headers?.toJSON === 'function'
+      ? config.headers.toJSON()
+      : { ...(config.headers || {}) }
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete headers['Content-Type']
+    delete headers['content-type']
+  }
   const response = await fetch(config.url, {
     method: config.method?.toUpperCase(),
-    headers:
-      typeof config.headers?.toJSON === 'function'
-        ? config.headers.toJSON()
-        : config.headers,
+    headers,
     body: config.data,
     signal: config.signal,
     credentials: config.withCredentials ? 'include' : 'same-origin',
@@ -159,7 +165,10 @@ export class RestClient {
                 ? {}
                 : { 'X-CSRF-Token': csrf }
               : {
-                  'Content-Type': 'application/json',
+                  ...(typeof FormData !== 'undefined' &&
+                  body instanceof FormData
+                    ? {}
+                    : { 'Content-Type': 'application/json' }),
                   'X-CSRF-Token': csrf,
                 }),
           },
@@ -196,12 +205,15 @@ export class RestClient {
           : undefined
         if (response.status === 429 && Number.isFinite(retryAt))
           this.limitedUntil.set(path, retryAt)
-        const error = new ApiError(messageFor(response.status), {
-          status: response.status,
-          code: payload.code,
-          fields: payload.fields,
-          retryAt: Number.isFinite(retryAt) ? retryAt : undefined,
-        })
+        const error = new ApiError(
+          payload.message || messageFor(response.status),
+          {
+            status: response.status,
+            code: payload.code,
+            fields: payload.fields,
+            retryAt: Number.isFinite(retryAt) ? retryAt : undefined,
+          },
+        )
         if (access === 'protected')
           accessCoordinator?.requestFailed(path, error)
         throw error
@@ -244,7 +256,9 @@ export class RestClient {
   }
 
   auth(path, options) {
-    return this.request(`/api/v1/auth/${path}`, {
+    const endpoint = ApiUrls.authentication[path]
+    if (!endpoint) throw new Error(`Unknown authentication endpoint: ${path}`)
+    return this.request(endpoint, {
       ...options,
       access: path === 'session' ? 'session' : 'public',
     })

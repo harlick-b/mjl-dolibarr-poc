@@ -152,6 +152,123 @@ const activity = {
   allowed_actions: ['read'],
 }
 
+test('expense correction draft exposes exact values and the next submission on mobile', async ({
+  page,
+}) => {
+  let detail = {
+    ...activity,
+    allowed_actions: ['read', 'open_amendment'],
+    expense_correction_context: {
+      items: [
+        {
+          task_id: 'task-1',
+          subtask_id: null,
+          name: 'Salle',
+          old_amount: '80000',
+          new_amount: '80000',
+        },
+      ],
+      payments: [{ id: 'payment-1', amount: '80000', state: 'approved' }],
+      disbursement_pending: false,
+    },
+  }
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/session')
+      return route.fulfill({
+        json: {
+          state: 'verified',
+          csrf: 'csrf',
+          user: {
+            id: 'agent',
+            full_name: 'Aïcha Agent',
+            email: 'agent@example.test',
+            role: 'AGENT_SAISIE',
+          },
+          expires_at: new Date(Date.now() + 60000).toISOString(),
+        },
+      })
+    if (path.endsWith('/amendments/')) {
+      const body = route.request().postDataJSON()
+      expect(body.expense_changes).toEqual([
+        { task_id: 'task-1', subtask_id: null, amount: '70000' },
+      ])
+      detail = {
+        ...detail,
+        state: 'amendment_draft',
+        version: 5,
+        allowed_actions: ['read', 'submit', 'cancel_amendment'],
+        amendment: {
+          id: 'amendment-1',
+          reason: body.reason,
+          correction_amount: '70000',
+          original_spending_amount: '80000',
+          expense_items: [
+            {
+              ...detail.expense_correction_context.items[0],
+              new_amount: '70000',
+            },
+          ],
+        },
+      }
+      return route.fulfill({ status: 201, json: detail })
+    }
+    if (path === '/api/v1/activities/activity-1/')
+      return route.fulfill({ json: detail })
+    if (path.replace(/\/$/, '') === '/api/v1/activities/activity-1/execution')
+      return route.fulfill({ json: execution })
+    return route.fulfill({ json: empty })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/execution/activities/activity-1#realization')
+  await page.getByRole('button', { name: 'Demander une modification' }).click()
+  const expense = page.getByLabel('Dépense proposée - Salle *')
+  await expense.focus()
+  await expect(expense).toHaveValue('80000')
+  await expense.press('ControlOrMeta+A')
+  await expense.press('Backspace')
+  await expect(expense).toHaveValue('')
+  await expense.pressSequentially('70000')
+  await page
+    .getByLabel('Motif de la modification *')
+    .fill('Erreur sur la facture de salle.')
+  await expect(
+    page.getByText('Virements annulés à la soumission'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Correction des dépenses' }),
+  ).toBeVisible()
+  const submit = page.getByRole('button', {
+    name: 'Soumettre pour prévalidation',
+  })
+  await expect(submit).toBeVisible()
+  await submit.focus()
+  await submit.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(
+    await page.getByRole('dialog').evaluate((dialog) => {
+      const bounds = dialog.getBoundingClientRect()
+      return (
+        bounds.left >= 0 &&
+        bounds.right <= window.innerWidth &&
+        dialog.scrollWidth <= dialog.clientWidth
+      )
+    }),
+  ).toBe(true)
+  await page.screenshot({
+    path: '/tmp/mjl-expense-correction-mobile.png',
+    fullPage: false,
+  })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.screenshot({
+    path: '/tmp/mjl-expense-correction-desktop.png',
+    fullPage: false,
+  })
+})
+
 test('Activity realization and finance follow the approved detail composition', async ({
   page,
 }) => {
@@ -384,4 +501,93 @@ test('Activity realization and finance follow the approved detail composition', 
   await expect(
     page.getByText('Le suivi de réalisation est temporairement indisponible.'),
   ).toBeVisible()
+})
+
+test('partial Subtask progress survives save and reload', async ({ page }) => {
+  let current = structuredClone(execution)
+  current.version = 6
+  current.tasks[1].subtasks[1] = {
+    ...current.tasks[1].subtasks[1],
+    progress: '0.00',
+    allowed_actions: ['record'],
+  }
+  current.tasks[1].subtasks[0] = {
+    ...current.tasks[1].subtasks[0],
+    progress: '0.00',
+  }
+  const writes = []
+  await page.route('**/api/v1/**', (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/api/v1/auth/session')
+      return route.fulfill({
+        json: {
+          state: 'verified',
+          csrf: 'csrf',
+          user: {
+            id: 'agent',
+            full_name: 'Aïcha HOUNKPATIN',
+            email: 'aicha@example.test',
+            role: 'AGENT_SAISIE',
+          },
+          expires_at: new Date(Date.now() + 60000).toISOString(),
+        },
+      })
+    if (
+      path ===
+        '/api/v1/activities/activity-1/tasks/task-2/subtasks/subtask-2/execution/' &&
+      request.method() === 'PATCH'
+    ) {
+      const body = request.postDataJSON()
+      writes.push(body)
+      current = structuredClone(current)
+      current.version += 1
+      current.tasks[1].subtasks[1] = {
+        ...current.tasks[1].subtasks[1],
+        progress: `${Number(body.progress).toFixed(2)}`,
+        execution_started_at: '2026-12-02T09:00:00Z',
+        execution_completed: body.execution_completed,
+        actual_spent: body.actual_spent,
+        execution_observation: body.execution_observation,
+      }
+      return route.fulfill({ json: current })
+    }
+    if (path === '/api/v1/activities/activity-1/execution/')
+      return route.fulfill({ json: current })
+    if (path === '/api/v1/activities/activity-1/')
+      return route.fulfill({ json: { ...activity, tasks: current.tasks } })
+    return route.fulfill({ json: empty })
+  })
+
+  await page.goto('/execution/activities/activity-1#realization')
+  await page.getByRole('button', { name: 'Développer' }).click()
+  await page
+    .getByRole('button', { name: 'Renseigner Compte rendu des missions' })
+    .click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Compte rendu des missions',
+  })
+  const progress = dialog.getByLabel('Avancement physique (%)')
+  await expect(progress).toHaveAttribute('step', '1')
+  await progress.fill('25')
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('25 %', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Développer' }).click()
+  await page
+    .getByRole('button', { name: 'Modifier Compte rendu des missions' })
+    .click()
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Compte rendu des missions' })
+      .getByLabel('Avancement physique (%)'),
+  ).toHaveValue('25')
+  expect(writes).toEqual([
+    expect.objectContaining({
+      progress: '25',
+      execution_completed: false,
+      actual_spent: null,
+    }),
+  ])
 })

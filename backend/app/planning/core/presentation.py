@@ -3,7 +3,8 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import bindparam, func, select, text
+from sqlalchemy import Date, and_, bindparam, func, or_, select, text
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -16,7 +17,11 @@ from app.planning.core.models import (
     AnnualPTA,
     Operation,
 )
-from app.planning.core.service import CONTEXT, visible_activity_condition
+from app.planning.core.service import (
+    CONTEXT,
+    activity_in_pta,
+    visible_activity_condition,
+)
 
 
 def approved_plans(
@@ -28,24 +33,31 @@ def approved_plans(
     rows = db.execute(
         text(
             """
-            WITH effective AS (
+            WITH latest AS (
               SELECT DISTINCT ON (r.activity_id)
-                p.project_id, r.activity_id, r.snapshot
+                r.activity_id, r.snapshot
               FROM pta_activity_revision r
               JOIN pta_activity_revision_decision d
                 ON d.revision_id=r.id AND d.stage='validator' AND d.outcome='approved'
-              JOIN pta_activity a ON a.id=r.activity_id
-              JOIN pta_annual p ON p.id=a.pta_id
-              WHERE p.project_id IN :project_ids AND p.context_id=:context_id
-                AND d.decided_at<=:cutoff
+              WHERE d.decided_at<=:cutoff
               ORDER BY r.activity_id, r.revision_number DESC
+            ), effective AS (
+              SELECT DISTINCT ON (l.activity_id, p.year)
+                p.project_id, p.year, l.activity_id, l.snapshot
+              FROM latest l
+              JOIN pta_activity a ON a.id=l.activity_id
+              JOIN pta_annual p ON p.project_id=a.request_project_id
+                AND (l.snapshot->>'planned_start')::date <= make_date(p.year,12,31)
+                AND (l.snapshot->>'planned_end')::date >= make_date(p.year,1,1)
+              WHERE p.project_id IN :project_ids AND p.context_id=:context_id
+              ORDER BY l.activity_id, p.year
             )
-            SELECT project_id, (snapshot->'pta'->>'year')::integer AS year,
+            SELECT project_id, year,
               count(*) AS activity_count,
               sum((snapshot->>'allocation')::numeric)::text AS allocation
             FROM effective
             WHERE NOT (snapshot ? 'withdrawal')
-            GROUP BY project_id, (snapshot->'pta'->>'year')::integer
+            GROUP BY project_id, year
             """
         ).bindparams(bindparam("project_ids", expanding=True)),
         {
@@ -78,7 +90,7 @@ def annual_metrics_data(
         )
         .join(Operation, Operation.activity_id == Activity.id)
         .where(
-            Activity.pta_id == pta.id,
+            activity_in_pta(pta),
             Activity.state == "closed",
             Operation.removed_at.is_(None),
         )
@@ -101,14 +113,38 @@ def planning_state_counts(
     db: Session, pta_ids: list[str], actor_id: str
 ) -> dict[str, dict[str, int]]:
     counts: dict[str, dict[str, int]] = {}
+    approved_start = sql_cast(
+        select(ActivityRevision.snapshot["planned_start"].as_string())
+        .where(ActivityRevision.id == Activity.approved_revision_id)
+        .scalar_subquery(),
+        Date,
+    )
+    approved_end = sql_cast(
+        select(ActivityRevision.snapshot["planned_end"].as_string())
+        .where(ActivityRevision.id == Activity.approved_revision_id)
+        .scalar_subquery(),
+        Date,
+    )
     for pta_id, state, count in db.execute(
-        select(Activity.pta_id, Activity.state, func.count())
+        select(AnnualPTA.id, Activity.state, func.count())
+        .join(AnnualPTA, AnnualPTA.project_id == Activity.request_project_id)
         .where(
-            Activity.pta_id.in_(pta_ids),
+            AnnualPTA.id.in_(pta_ids),
+            or_(
+                and_(
+                    Activity.pta_id == AnnualPTA.id,
+                    Activity.approved_revision_id.is_(None),
+                ),
+                (
+                    Activity.approved_revision_id.is_not(None)
+                    & (approved_start <= func.make_date(AnnualPTA.year, 12, 31))
+                    & (approved_end >= func.make_date(AnnualPTA.year, 1, 1))
+                ),
+            ),
             Activity.state != "withdrawn",
             visible_activity_condition(actor_id),
         )
-        .group_by(Activity.pta_id, Activity.state)
+        .group_by(AnnualPTA.id, Activity.state)
     ):
         counts.setdefault(pta_id, {})[state] = count
     return counts
@@ -176,15 +212,25 @@ def activity_rows(
         .order_by(User.full_name, User.email)
     ):
         names.setdefault(activity_id, []).append(name or email)
-    revisions = dict(
-        db.execute(
-            select(ActivityRevision.id, ActivityRevision.revision_number).where(
+    approved_values = {
+        revision_id: (planned_start, planned_end, allocation)
+        for revision_id, planned_start, planned_end, allocation in db.execute(
+            select(
+                ActivityRevision.id,
+                ActivityRevision.snapshot["planned_start"].as_string(),
+                ActivityRevision.snapshot["planned_end"].as_string(),
+                ActivityRevision.snapshot["allocation"].as_string(),
+            ).where(
                 ActivityRevision.id.in_(
-                    [row.current_revision_id for row in rows if row.current_revision_id]
+                    [
+                        row.approved_revision_id
+                        for row in rows
+                        if row.approved_revision_id
+                    ]
                 )
             )
-        ).all()
-    )
+        )
+    }
     contributor_ids = set(
         db.scalars(
             select(ActivityContributor.activity_id).where(
@@ -217,10 +263,18 @@ def activity_rows(
                 row.planned_start.isoformat() if row.planned_start else None
             ),
             "planned_end": (row.planned_end.isoformat() if row.planned_end else None),
+            "approved_planned_start": approved_values.get(
+                row.approved_revision_id, (None, None, None)
+            )[0],
+            "approved_planned_end": approved_values.get(
+                row.approved_revision_id, (None, None, None)
+            )[1],
+            "approved_allocation": approved_values.get(
+                row.approved_revision_id, (None, None, None)
+            )[2],
             "state": row.state,
             "operation_count": operations.get(row.id, 0),
             "agents": names.get(row.id, []),
-            "revision_number": revisions.get(row.current_revision_id or ""),
             "review_action": activity_review_action(
                 role=actor_role,
                 state=row.state,

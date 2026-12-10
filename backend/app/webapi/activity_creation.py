@@ -2,14 +2,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_creation import create_activity
 from app.planning.notifications.assignment_notifications import (
     deliver_assignment_notification,
 )
 from app.serializers.activity_creation import ActivityBriefCreate, ActivityCreate
 from app.serializers.activity_detail import ActivityOutput
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(
@@ -52,7 +52,8 @@ def create(
         background_tasks.add_task(
             deliver_assignment_notification, auth, notification_id
         )
-    response = JSONResponse(result.payload, status_code=result.status)
+    payload = ActivityOutput.model_validate(result.payload).model_dump()
+    response = JSONResponse(payload, status_code=result.status)
     if result.status == 201:
         response.headers["Location"] = (
             f"{auth.policy.origin}/api/v1/activities/{result.identifier}/"

@@ -4,8 +4,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.security import APIKeyCookie
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_funding import (
     ActivityFundingResult,
     cancel_activity_funding,
@@ -25,6 +23,8 @@ from app.serializers.activity_funding import (
     FundingMutationRead,
     FundingSubmit,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}/funding-requests",
@@ -59,10 +59,11 @@ def mutation_response(
 ) -> Response:
     for notification_id in result.notification_ids:
         background_tasks.add_task(deliver_financial_notification, auth, notification_id)
-    payload = result.payload
+    activity_id = result.payload["activity_id"]
+    payload = FundingMutationRead.model_validate(result.payload).model_dump()
     return created(
         request,
-        f"/api/v1/activities/{payload['activity_id']}/funding-requests/{payload['id']}/",
+        f"/api/v1/activities/{activity_id}/funding-requests/{payload['id']}/",
         payload,
     )
 

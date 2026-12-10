@@ -1,13 +1,15 @@
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Date, and_, func, or_, select
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityDocument,
     ActivityDocumentWithdrawal,
+    ActivityRevision,
     AnnualPTA,
     Partner,
     Project,
@@ -16,11 +18,32 @@ from app.planning.core.service import CONTEXT
 
 
 def visible_pta(pta_id: Any) -> Any:
+    approved_start = sql_cast(
+        select(ActivityRevision.snapshot["planned_start"].as_string())
+        .where(ActivityRevision.id == Activity.approved_revision_id)
+        .scalar_subquery(),
+        Date,
+    )
+    approved_end = sql_cast(
+        select(ActivityRevision.snapshot["planned_end"].as_string())
+        .where(ActivityRevision.id == Activity.approved_revision_id)
+        .scalar_subquery(),
+        Date,
+    )
     return (
         select(Activity.id)
+        .select_from(Activity)
+        .join(AnnualPTA, AnnualPTA.id == pta_id)
         .where(
             Activity.context_id == CONTEXT,
-            Activity.pta_id == pta_id,
+            or_(
+                Activity.pta_id == pta_id,
+                and_(
+                    Activity.request_project_id == AnnualPTA.project_id,
+                    approved_start <= func.make_date(AnnualPTA.year, 12, 31),
+                    approved_end >= func.make_date(AnnualPTA.year, 1, 1),
+                ),
+            ),
             Activity.approved_revision_id.is_not(None),
             Activity.state != "withdrawn",
         )

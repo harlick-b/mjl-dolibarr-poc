@@ -3,10 +3,10 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.query.partner_activity_detail import retrieve_partner_activity
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_activity_detail import PartnerActivityDetail
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/partner-portal/activities/{activity_id}",

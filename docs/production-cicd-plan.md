@@ -371,3 +371,100 @@ reported incomplete, and later deployment preflight stops before maintenance
 until the state is repaired. Rollback startup and health failures use a separate
 failure outcome and keep maintenance enabled. Twenty-one focused command tests now
 cover these paths.
+
+## Main integration — 2026-12-10
+
+The local merge combines `main` at `a17c8a3a` with `preprod` at `4fa25e71`.
+It retains current product features and the VM security, backup and release
+configuration. The operator commands follow the new `app.tasks` locations;
+structured form errors coexist with `Retry-After`, PDF validation survives the
+module moves, and grouped history shares the existing private-response and
+request-limit policy. Canonical main migration 0042 is retained with the current
+0059 head and schema fingerprint. Main and staging branch references are unchanged.
+No push, VM access or deployment is part of this merge.
+
+Verification is against the merged working tree using an isolated PostgreSQL 17
+container and disposable databases, not client data. The full foundation pipeline
+and image/VM release rehearsal are not claimed. Main's existing 14 migration lint
+errors and 85 mypy errors were reproduced in an untouched `git archive main`
+snapshot; the merged mypy error messages match exactly after removing line numbers.
+These remain CI blockers for a later correction, not a production-ready verdict.
+
+Checks used (all backend pytest commands run from `backend` with
+`TEST_DATABASE_URL` pointing only to the disposable `mjl_test_merge` database;
+the fixture creates/removes a separate database per case):
+
+```sh
+.venv/bin/ruff check AppMain app tests
+.venv/bin/ruff format --check AppMain/asgi.py app/controllers/authentication.py app/planning/operations/documents.py app/query/activity_fiche.py tests/auth/test_auth.py tests/auth/test_recovery.py tests/auth/test_auth_security.py tests/execution/test_documents.py tests/reports/test_annual_export.py tests/reports/test_fiche.py
+.venv/bin/mypy AppMain app
+.venv/bin/pytest -q tests/auth/test_access.py::test_admin_invites_and_activates_another_admin tests/core/test_health.py tests/core/test_frontend.py tests/execution/test_closure.py::test_zero_spending_closure_migration_round_trips_clean_predecessor tests/reports/test_fiche.py::test_failed_render_rolls_back_generation_audit
+.venv/bin/pytest -q --tb=short tests/auth/test_recovery.py tests/auth/test_auth_security.py tests/auth/test_access.py::test_admin_invites_and_activates_another_admin
+.venv/bin/pytest -q --tb=short tests/execution/test_documents.py tests/reports/test_annual_export.py tests/reports/test_fiche.py
+```
+
+The 11-case health/migration/report selection passed. Frontend commands
+`npm run test:unit -- --run src/pages/Auth/index.test.jsx` (16 passed),
+`npm run build`, and Prettier/ESLint on the three resolved Auth files passed.
+The build retains its large-bundle warning. `python3 -m unittest discover -s
+scripts/tests -p 'test_vm*.py'` ran 42 checks with one sandbox socket skip; the
+initial operator-file permission failure passed after removing group/other write
+permission from the local checkout's deployment script. No permission check was
+relaxed in code. Compose validation with disposable placeholder settings,
+`bash -n scripts/vm-backup.sh scripts/vm-restore.sh` and `git diff --check` passed.
+
+Earlier broad authentication selection was interrupted (21 passed, one invitation
+failure), and a 176-case selection stopped after 65 passes at the Admin-recovery
+fixture's OTP cooldown. An intermediate recovery rerun was interrupted during
+teardown and has no usable completion summary. These are not full-suite passes.
+The latest-message helper had sorted random UUID filenames; it now uses write
+order. The recovery fixture advances the fresh authentication service's injected
+clock past the existing cooldown. Document fixtures provision the second PTA year
+required by main's cross-year rules. Fiche error tests retain rollback assertions
+while checking the preserved sanitized HTTP error response. None changes product
+rules. Intermediate fail-fast reruns exposed these fixture issues; final affected
+results follow below.
+
+Independent review also caught a conflicted concurrency test that deactivated the
+Validator but downloaded as the Agent. The caller now matches the deactivated
+principal. The affected command
+`pytest -q --tb=short tests/execution/test_documents.py::test_deactivation_serializes_before_document_delivery`
+passed both download and preview cases. VM security/database-role package checks
+(`bash scripts/tests/test-vm-security-package.sh` and
+`bash scripts/tests/test-vm-database-roles-package.sh`) also passed.
+
+The final authentication selection completed with **95 passed, 2 skipped**.
+Both skips concern the disabled Admin role-change API in recovery race tests;
+they are not counted as passes. The shared limiter (including grouped history), OTP retry
+headers, Admin invitation/recovery and fixture corrections are covered by this
+completed run. Both independent reviewers cleared their concrete corrections;
+the standards reviewer independently inspected the final race-test pass.
+
+The document/report selection completed with **48 passed, 16 failed** before
+its final two corrections. Two failures were the delivery race above (focused
+rerun: 2 passed). Thirteen others reproduced on untouched `main`: two closed-
+Activity document cases, six annual-export cases and five Fiche cases. Their
+fixtures encounter required reversement approvals, assignment/cross-year checks
+or a retired route. They remain explicitly unresolved outside the merge scope.
+Baseline commands selected those same failed test IDs in
+`tests/execution/test_documents.py` and `tests/reports/test_fiche.py`, plus the
+whole `tests/reports/test_annual_export.py`; baseline results were 8 failed/4
+passed, then 2 failed, then 3 failed. No full backend pass is claimed.
+
+The remaining failure exposed the 0042 conflict's lost preprod downgrade guard.
+The main upgrade/function implementation is retained, with preprod's exact
+used-zero-spending downgrade refusal restored. The integration test invokes that
+specific migration through Alembic Operations on real persisted closed-Activity
+records: main's newer 0058 refuses all downgrades before a full-chain test could
+reach 0042. It still verifies both refusal and preservation of the closed record.
+The affected verification command is:
+
+```sh
+.venv/bin/pytest -q --tb=short tests/reports/test_annual_export.py::test_used_zero_spending_closure_refuses_destructive_downgrade tests/execution/test_closure.py::test_zero_spending_closure_migration_round_trips_clean_predecessor
+```
+
+Both final migration checks passed. The independent specification reviewer
+compared the restored guard against the original preprod code, inspected the
+final test logs and cleared the local merge with no remaining merge-specific
+blocker. Standards review cleared the limiter and race corrections. This does
+not clear the inherited failing checks or authorize pushing/deploying the branch.

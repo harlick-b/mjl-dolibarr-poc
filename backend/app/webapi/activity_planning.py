@@ -3,8 +3,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers import activity_planning
 from app.core.api_contracts import created
 from app.core.pagination import list_args
@@ -30,6 +28,8 @@ from app.serializers.activity_revision import (
     HistoryOutput,
     RevisionOutput,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(

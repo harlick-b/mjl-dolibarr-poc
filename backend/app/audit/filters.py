@@ -12,9 +12,10 @@ from fastapi import Query
 from sqlalchemy import and_, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.audit.grouping import LABELS, group_identity
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
-from app.planning.core.models import Activity, Partner, Project
+from app.controllers.authentication import AuthError
+from app.planning.core.models import Activity, AnnualPTA, Partner, Project
 from app.planning.core.service import CONTEXT
 
 
@@ -24,6 +25,7 @@ def history_filters(
     actor: UUID | None = None,
     activity: UUID | None = None,
     project: UUID | None = None,
+    record_type: Annotated[str, Query(max_length=40)] = "",
     date_from: date | None = None,
     date_to: date | None = None,
 ) -> dict[str, str]:
@@ -52,10 +54,26 @@ def activity_match() -> ColumnElement[bool]:
     )
 
 
+def significant_history_condition() -> ColumnElement[bool]:
+    """Keep amendment evidence but omit routine draft saves in general History."""
+    return or_(
+        Audit.action != "activity.replace",
+        Audit.business["amendment"]["id"].astext.is_not(None),
+        Audit.business["before"]["amendment_id"].astext.is_not(None),
+        Audit.business["after"]["amendment_id"].astext.is_not(None),
+        Audit.business["before"]["amendment"]["id"].astext.is_not(None),
+    )
+
+
 def history_conditions(
     filters: dict[str, str], labels: dict[str, str], actions: Sequence[str]
 ) -> list[ColumnElement[bool]]:
     conditions: list[ColumnElement[bool]] = [Audit.action.in_(actions)]
+    if filters.get("record_type"):
+        if filters["record_type"] not in LABELS:
+            raise AuthError(422, "input_invalid")
+        record_type, _ = group_identity()
+        conditions.append(record_type == filters["record_type"])
     if filters.get("action"):
         if filters["action"] not in actions:
             raise AuthError(422, "input_invalid")
@@ -78,6 +96,14 @@ def history_conditions(
                     Audit.target == filters["project"],
                 ),
                 linked_activity,
+                select(AnnualPTA.id)
+                .where(
+                    Audit.action.startswith("pta."),
+                    AnnualPTA.id == Audit.target,
+                    AnnualPTA.context_id == CONTEXT,
+                    AnnualPTA.project_id == filters["project"],
+                )
+                .exists(),
             )
             if filters.get("project") and not filters.get("activity")
             else linked_activity
@@ -116,7 +142,7 @@ def history_conditions(
             )
             .exists()
         )
-        for model in (Project, Partner):
+        for model in (Project, Partner, AnnualPTA):
             matches.append(
                 select(model.id)
                 .where(

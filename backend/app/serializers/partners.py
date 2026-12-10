@@ -6,14 +6,24 @@ from app.planning.core.models import Partner
 from app.planning.core.service import allowed
 
 
-def partner_item(item: Partner, role: str) -> dict[str, object]:
-    return {
+def partner_item(
+    item: Partner, role: str, *, include_logo_metadata: bool = False
+) -> dict[str, object]:
+    payload = {
         "description": item.description,
         "id": item.id,
         "name": item.name,
         "active": item.active,
         "allowed_actions": allowed(role, resource="partner"),
     }
+    if include_logo_metadata:
+        payload.update(
+            {
+                "has_logo": item.logo_byte_size is not None,
+                "logo_version": item.logo_version,
+            }
+        )
+    return payload
 
 
 class PartnerWrite(BaseModel):
@@ -46,6 +56,8 @@ class PartnerRead(BaseModel):
     active: bool
     allowed_actions: list[str]
     project_count: int | None = None
+    has_logo: bool = False
+    logo_version: int | None = None
 
 
 class PartnerList(BaseModel):

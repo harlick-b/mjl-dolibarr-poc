@@ -40,7 +40,6 @@ def test_activity_detail_preserves_projection_visibility_and_review_actions(
             "state",
             "version",
             "tasks",
-            "agent_ids",
             "allowed_actions",
         )
     } == {
@@ -58,12 +57,11 @@ def test_activity_detail_preserves_projection_visibility_and_review_actions(
             "state",
             "version",
             "tasks",
-            "agent_ids",
             "allowed_actions",
         )
     }
-    assert detail["creator"]["id"] == detail["agent_ids"][0]
-    assert [agent["id"] for agent in detail["agents"]] == detail["agent_ids"]
+    assert "agent_ids" not in detail
+    assert detail["creator"]["id"] == detail["agents"][0]["id"]
     assert detail["project_name"]
     assert detail["partner_name"]
     assert detail["pta_name"]

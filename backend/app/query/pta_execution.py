@@ -3,13 +3,13 @@ from typing import Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import Date, func, or_, select, tuple_
+from sqlalchemy import Date, and_, func, or_, select, tuple_
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.models import User
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -23,8 +23,16 @@ from app.planning.core.models import (
     VirementRequest,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import CONTEXT, Cursor, fingerprint, page_rows, principal
+from app.planning.core.service import (
+    CONTEXT,
+    Cursor,
+    activity_in_pta,
+    fingerprint,
+    page_rows,
+    principal,
+)
 from app.planning.operations.execution import (
+    closed_reversement_statuses,
     execution_detail,
     matches_verified_closure_state,
 )
@@ -65,7 +73,7 @@ def list_pta_execution(
         cursor = Cursor(auth, "pta-execution", scope, limit)
         marker, direction = cursor.decode(token)
         conditions = [
-            Activity.pta_id == pta.id,
+            activity_in_pta(pta),
             Activity.approved_revision_id.is_not(None),
             Activity.state != "withdrawn",
         ]
@@ -149,7 +157,7 @@ def list_pta_execution(
                     .exists(),
                 ]
             )
-        elif state in {"reversal", "ready"}:
+        elif state == "ready":
             conditions.append(Activity.state != "closed")
         if agent:
             conditions.append(
@@ -157,7 +165,14 @@ def list_pta_execution(
                 .where(
                     ActivityAssignment.activity_id == Activity.id,
                     ActivityAssignment.agent_id == str(agent),
-                    ActivityAssignment.ended_at.is_(None),
+                    or_(
+                        ActivityAssignment.ended_at.is_(None),
+                        and_(
+                            Activity.state == "closed",
+                            Activity.closed_at.is_not(None),
+                            ActivityAssignment.ended_at == Activity.closed_at,
+                        ),
+                    ),
                 )
                 .exists()
             )
@@ -178,12 +193,24 @@ def list_pta_execution(
             )
         if period_to:
             conditions.append(approved_start <= period_to)
+        precomputed_reversement_statuses: dict[
+            str, Literal["not_required", "required", "declared"]
+        ] = {}
         if state in {"reversal", "ready"}:
             verified_state = cast(Literal["reversal", "ready"], state)
+            candidates = list(db.scalars(select(Activity).where(*conditions)))
+            closed_candidates = [item for item in candidates if item.state == "closed"]
+            precomputed_reversement_statuses.update(
+                closed_reversement_statuses(db, closed_candidates)
+            )
             verified_ids = [
                 item.id
-                for item in db.scalars(select(Activity).where(*conditions))
-                if matches_verified_closure_state(db, item, verified_state)
+                for item in candidates
+                if (
+                    precomputed_reversement_statuses.get(item.id) == "required"
+                    if item.state == "closed"
+                    else matches_verified_closure_state(db, item, verified_state)
+                )
             ]
             conditions.append(Activity.id.in_(verified_ids))
         base_conditions = tuple(conditions)
@@ -218,6 +245,14 @@ def list_pta_execution(
         rows = rows[:limit]
         if direction == "previous":
             rows.reverse()
+        closed_rows = [
+            row
+            for row in rows
+            if row.state == "closed" and row.id not in precomputed_reversement_statuses
+        ]
+        precomputed_reversement_statuses.update(
+            closed_reversement_statuses(db, closed_rows)
+        )
 
         def link(row: Activity, move: str) -> str:
             query = urlencode(
@@ -236,9 +271,17 @@ def list_pta_execution(
         for activity_id, full_name, agent_id in db.execute(
             select(ActivityAssignment.activity_id, User.full_name, User.id)
             .join(User, User.id == ActivityAssignment.agent_id)
+            .join(Activity, Activity.id == ActivityAssignment.activity_id)
             .where(
                 ActivityAssignment.activity_id.in_([row.id for row in rows]),
-                ActivityAssignment.ended_at.is_(None),
+                or_(
+                    ActivityAssignment.ended_at.is_(None),
+                    and_(
+                        Activity.state == "closed",
+                        Activity.closed_at.is_not(None),
+                        ActivityAssignment.ended_at == Activity.closed_at,
+                    ),
+                ),
             )
             .order_by(User.full_name, User.id)
         ):
@@ -252,25 +295,17 @@ def list_pta_execution(
                 actor.role,
                 actor.id,
                 assigned=row.id in assigned_ids,
-                include_context=False,
+                precomputed_reversement_status=precomputed_reversement_statuses.get(
+                    row.id
+                ),
             )
             for row in rows
         ]
-        revision_numbers = dict(
-            db.execute(
-                select(ActivityRevision.id, ActivityRevision.revision_number).where(
-                    ActivityRevision.id.in_([row.approved_revision_id for row in rows])
-                )
-            ).all()
-        )
         project_name = db.scalar(
             select(Project.name).where(Project.id == pta.project_id)
         )
         for detail in details:
             detail["project_name"] = project_name
-            detail["approved_revision_number"] = revision_numbers[
-                detail["approved_revision_id"]
-            ]
             detail["agents"] = agents.get(detail["id"], [])
         fields = set(PTAExecutionRead.model_fields)
         return {
@@ -316,11 +351,18 @@ def list_pta_execution_agents(
             select(ActivityAssignment.id)
             .join(Activity, Activity.id == ActivityAssignment.activity_id)
             .where(
-                Activity.pta_id == pta.id,
+            activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
                 ActivityAssignment.agent_id == User.id,
-                ActivityAssignment.ended_at.is_(None),
+                or_(
+                    ActivityAssignment.ended_at.is_(None),
+                    and_(
+                        Activity.state == "closed",
+                        Activity.closed_at.is_not(None),
+                        ActivityAssignment.ended_at == Activity.closed_at,
+                    ),
+                ),
             )
             .exists()
         )

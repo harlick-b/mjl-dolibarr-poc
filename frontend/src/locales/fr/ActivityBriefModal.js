@@ -14,6 +14,12 @@ export const strings = new LocalizedStrings({
     assignmentHelp: 'Au moins un Agent. Plusieurs sélections possibles.',
     help: 'Les Agents compléteront les tâches et le budget.',
     save: 'Créer l’activité',
+    formCheck: 'Vérifiez les informations saisies.',
+    nameRequired: 'Renseignez l’intitulé de l’activité.',
+    dateOrder:
+      'La date de fin doit être égale ou postérieure à la date de début.',
+    agentsRequired: 'Sélectionnez au moins un Agent.',
+    agentsLimit: 'Sélectionnez au maximum 100 Agents.',
     created: 'Activité créée.',
     retry: 'Vérifier l’enregistrement',
     cancel: 'Annuler',

@@ -39,23 +39,21 @@ from tests.planning.test_withdrawals import persisted_withdrawal_state
 def approved_activity(clients):
     activity, operation_type = base_approved_activity(clients)
     activity = assign_agents(clients, activity, clients["agent"], clients["agent2"])
-    created = post(
-        clients["supervisor"],
-        f"/api/v1/projects/{activity['project_id']}/ptas/",
-        {"year": 2028, "name": "PTA 2028"},
-    )
-    assert created.status_code == 201, created.text
     return activity, operation_type
 
 
 def request_transfer(clients, approved, *, start="2028-02-01", end="2028-08-31"):
     path = f"/api/v1/projects/{approved['project_id']}/ptas/"
     year = int(start[:4])
-    if clients["supervisor"].get(f"{path}{year}/").json()["pta"] is None:
+    target_response = clients["supervisor"].get(f"{path}{year}/").json()
+    if target_response["pta"] is None:
         created = post(
             clients["supervisor"], path, {"year": year, "name": f"Programme {year}"}
         )
         assert created.status_code == 201, created.text
+        target_id = created.json()["id"]
+    else:
+        target_id = target_response["pta"]["id"]
     response = post(
         clients["agent2"],
         f"/api/v1/activities/{approved['id']}/transfers/",
@@ -65,6 +63,7 @@ def request_transfer(clients, approved, *, start="2028-02-01", end="2028-08-31")
             "reason": "Reporter l’activité au prochain programme annuel.",
             "planned_start": start,
             "planned_end": end,
+            "target_pta_id": target_id,
             "tasks": shifted_transfer_tasks(approved, start),
         },
     )
@@ -152,6 +151,8 @@ def test_pending_legacy_transfer_with_unshifted_task_dates_requires_resubmission
     for index, operation in enumerate(internal_snapshot["operations"]):
         operation["planned_start"] = approved["tasks"][index]["planned_start"]
         operation["planned_end"] = approved["tasks"][index]["planned_end"]
+    internal_snapshot["transfer"].pop("manual_dates", None)
+    internal_snapshot["transfer"].pop("target_pta_id", None)
     internal_snapshot.pop("content_fingerprint", None)
     digest = fingerprint(internal_snapshot)
     internal_snapshot["content_fingerprint"] = digest
@@ -169,6 +170,10 @@ def test_pending_legacy_transfer_with_unshifted_task_dates_requires_resubmission
             },
         )
         db.execute(text("ALTER TABLE pta_activity_revision ENABLE TRIGGER USER"))
+    detail = planning["supervisor"].get(f"/api/v1/activities/{approved['id']}/")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["transfer"]["manual_dates"] is False
+    assert detail.json()["transfer"]["target_pta_id"] is None
     prevalidated = post(
         planning["supervisor"],
         f"/api/v1/activities/{approved['id']}/revisions/{revision['id']}/decisions/",
@@ -218,12 +223,18 @@ def test_agent_cancels_pending_transfer_preserving_explicit_target_pta(planning)
 
 def test_transfer_authorization_versions_and_dates_fail_closed(planning):
     approved, _operation_type = approved_activity(planning)
+    target_pta_id = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
     body = {
         "expected_version": approved["version"],
         "expected_approved_revision_id": approved["approved_revision_id"],
         "reason": "Contrôle de transfert.",
         "planned_start": "2028-01-01",
         "planned_end": "2028-02-01",
+        "target_pta_id": target_pta_id,
         "tasks": shifted_transfer_tasks(approved, "2028-01-01"),
     }
     path = f"/api/v1/activities/{approved['id']}/transfers/"
@@ -269,6 +280,22 @@ def test_returned_transfer_requires_changed_correction_and_fresh_review(planning
             "reason": "Décaler la fin.",
         },
     ).json()
+    missing_target = post(
+        planning["agent"],
+        f"/api/v1/activities/{approved['id']}/transfers/",
+        {
+            "expected_version": returned["activity_version"],
+            "expected_approved_revision_id": approved["approved_revision_id"],
+            "expected_revision_id": revision["id"],
+            "transfer_id": revision["snapshot"]["transfer"]["id"],
+            "reason": "Décaler la fin sans PTA cible.",
+            "planned_start": "2028-02-01",
+            "planned_end": "2028-09-30",
+            "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
+        },
+    )
+    assert missing_target.status_code == 422
+    assert missing_target.json()["code"] == "pta_required"
     unchanged = post(
         planning["agent"],
         f"/api/v1/activities/{approved['id']}/transfers/",
@@ -280,6 +307,7 @@ def test_returned_transfer_requires_changed_correction_and_fresh_review(planning
             "reason": revision["snapshot"]["transfer"]["reason"],
             "planned_start": "2028-02-01",
             "planned_end": "2028-08-31",
+            "target_pta_id": revision["snapshot"]["transfer"]["target_pta_id"],
             "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
         },
     )
@@ -295,6 +323,7 @@ def test_returned_transfer_requires_changed_correction_and_fresh_review(planning
             "reason": "Reporter avec une fin corrigée.",
             "planned_start": "2028-02-01",
             "planned_end": "2028-09-30",
+            "target_pta_id": revision["snapshot"]["transfer"]["target_pta_id"],
             "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
         },
     )
@@ -311,6 +340,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
         {
             **plan(
                 operation_type,
+                planned_end="2027-12-31",
                 allocation="100",
                 tasks=[
                     {
@@ -358,6 +388,7 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
         f"/api/v1/activities/{approved['id']}",
         plan(
             operation_type,
+            planned_end="2027-12-31",
             allocation="120",
             tasks=[
                 {
@@ -498,10 +529,82 @@ def test_t05_amend_transfer_amend_withdraw_preserves_annual_history(planning):
     assert total(target_path) == "0"
 
 
+def test_approved_amendment_leaves_stored_pta_when_period_moves_forward(planning):
+    approved, operation_type = approved_activity(planning)
+    moved = approve_transfer(planning, approved, request_transfer(planning, approved))
+    old_pta_id = moved["pta_id"]
+    next_pta = post(
+        planning["supervisor"],
+        f"/api/v1/projects/{moved['project_id']}/ptas/",
+        {"year": 2029, "name": "PTA 2029"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
+    opened = post(
+        planning["agent"],
+        f"/api/v1/activities/{moved['id']}/amendments/",
+        {
+            "expected_version": moved["version"],
+            "expected_approved_revision_id": moved["approved_revision_id"],
+            "reason": "Reporter la période restante.",
+        },
+    )
+    assert opened.status_code == 201, opened.text
+    draft = opened.json()
+    changed = patch(
+        planning["agent2"],
+        f"/api/v1/activities/{moved['id']}",
+        plan(
+            operation_type,
+            planned_start="2029-02-01",
+            planned_end="2029-08-31",
+            allocation=draft["allocation"],
+            tasks=[
+                {
+                    **{key: value for key, value in row.items() if key != "position"},
+                    "planned_start": "2029-02-01",
+                    "planned_end": "2029-08-31",
+                }
+                for row in draft["tasks"]
+            ],
+            expected_version=draft["version"],
+        ),
+    )
+    assert changed.status_code == 200, changed.text
+    submitted = post(
+        planning["agent"],
+        f"/api/v1/activities/{moved['id']}/submissions/",
+        {"expected_version": changed.json()["version"]},
+    )
+    assert submitted.status_code == 201, submitted.text
+    approved_amendment = approve_transfer(planning, moved, submitted.json())
+    assert approved_amendment["pta_id"] == old_pta_id
+    old_rows = planning["agent"].get(f"/api/v1/ptas/{old_pta_id}/activities/")
+    new_rows = planning["agent"].get(
+        f"/api/v1/ptas/{next_pta.json()['id']}/activities/"
+    )
+    assert old_rows.status_code == 200, old_rows.text
+    assert new_rows.status_code == 200, new_rows.text
+    assert moved["id"] not in {row["id"] for row in old_rows.json()["data"]}
+    assert moved["id"] in {row["id"] for row in new_rows.json()["data"]}
+    old_context = planning["agent"].get(
+        f"/api/v1/projects/{moved['project_id']}/ptas/2028/"
+    )
+    new_context = planning["agent"].get(
+        f"/api/v1/projects/{moved['project_id']}/ptas/2029/"
+    )
+    assert old_context.status_code == 200, old_context.text
+    assert new_context.status_code == 200, new_context.text
+    assert old_context.json()["summary"]["activities"] == 0
+    assert new_context.json()["summary"]["activities"] == 1
+
+
 def test_original_create_replay_returns_same_activity_after_transfer(planning):
     _partner, operation_type, project = references(planning)
     request_key = str(uuid4())
-    body = {**plan(operation_type), "request_key": request_key}
+    body = {
+        **plan(operation_type, planned_end="2027-12-31"),
+        "request_key": request_key,
+    }
     created = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -665,6 +768,18 @@ def test_database_rejects_placement_change_without_transfer(planning):
 def test_concurrent_transfer_requests_serialize_to_one_current_request(planning):
     approved, _operation_type = approved_activity(planning)
     path = f"/api/v1/activities/{approved['id']}/transfers/"
+    target_pta_2028 = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
+    created = post(
+        planning["supervisor"],
+        f"/api/v1/projects/{approved['project_id']}/ptas/",
+        {"year": 2029, "name": "PTA 2029"},
+    )
+    assert created.status_code == 201, created.text
+    target_pta_ids = {2028: target_pta_2028, 2029: created.json()["id"]}
 
     def send(client, year):
         return post(
@@ -676,6 +791,7 @@ def test_concurrent_transfer_requests_serialize_to_one_current_request(planning)
                 "reason": f"Transfert concurrent {year}.",
                 "planned_start": f"{year}-01-01",
                 "planned_end": f"{year}-06-30",
+                "target_pta_id": target_pta_ids[year],
                 "tasks": shifted_transfer_tasks(approved, f"{year}-01-01"),
             },
         )
@@ -694,6 +810,11 @@ def test_concurrent_transfer_requests_serialize_to_one_current_request(planning)
 def test_transfer_request_and_assignment_change_serialize(planning, first):
     approved, _operation_type = approved_activity(planning)
     agent_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
+    target_pta = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]
+    )
 
     def transfer():
         return post(
@@ -705,6 +826,7 @@ def test_transfer_request_and_assignment_change_serialize(planning, first):
                 "reason": "Transfert concurrent à une affectation.",
                 "planned_start": "2028-02-01",
                 "planned_end": "2028-08-31",
+                "target_pta_id": target_pta["id"],
                 "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
             },
         )
@@ -728,6 +850,11 @@ def test_transfer_request_and_assignment_change_serialize(planning, first):
 @pytest.mark.parametrize("first", ["transfer", "project"])
 def test_transfer_request_and_project_close_serialize(planning, first):
     approved, _operation_type = approved_activity(planning)
+    target_pta_id = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
 
     def transfer():
         return post(
@@ -739,6 +866,7 @@ def test_transfer_request_and_project_close_serialize(planning, first):
                 "reason": "Transfert concurrent à la clôture.",
                 "planned_start": "2028-02-01",
                 "planned_end": "2028-08-31",
+                "target_pta_id": target_pta_id,
                 "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
             },
         )
@@ -762,9 +890,25 @@ def test_transfer_request_and_project_close_serialize(planning, first):
 
 
 @pytest.mark.parametrize("first", ["transfer", "lifecycle"])
-@pytest.mark.parametrize("action", ["role", "deactivate"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        pytest.param(
+            "role",
+            marks=pytest.mark.skip(
+                reason="Admin role-change API is disabled; retained for reactivation."
+            ),
+        ),
+        "deactivate",
+    ],
+)
 def test_transfer_request_preserves_assignment_lifecycle_guard(planning, first, action):
     approved, _operation_type = approved_activity(planning)
+    target_pta_id = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
     account = next(
         row
         for row in planning["admin"].get("/api/v1/access/users").json()["items"]
@@ -786,6 +930,7 @@ def test_transfer_request_preserves_assignment_lifecycle_guard(planning, first, 
                 "reason": "Transfert concurrent au cycle du compte.",
                 "planned_start": "2028-02-01",
                 "planned_end": "2028-08-31",
+                "target_pta_id": target_pta_id,
                 "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
             },
         )
@@ -812,6 +957,11 @@ def test_transfer_request_preserves_assignment_lifecycle_guard(planning, first, 
 @pytest.mark.parametrize("first", ["transfer", "recovery"])
 def test_transfer_request_and_password_recovery_serialize(planning, auth_env, first):
     approved, _operation_type = approved_activity(planning)
+    target_pta_id = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
     enable_password_recovery(planning["agent2"])
     assert (
         request_password_recovery(planning["agent2"], "agent@example.test").status_code
@@ -829,6 +979,7 @@ def test_transfer_request_and_password_recovery_serialize(planning, auth_env, fi
                 "reason": "Transfert concurrent à la récupération.",
                 "planned_start": "2028-02-01",
                 "planned_end": "2028-08-31",
+                "target_pta_id": target_pta_id,
                 "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
             },
         )
@@ -1151,6 +1302,11 @@ def test_transfer_and_ordinary_creation_share_explicit_target_pta(
 
 def test_transfer_request_rolls_back_when_audit_fails(planning, monkeypatch):
     approved, _operation_type = approved_activity(planning)
+    target_pta_id = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
     original = planning["auth"].business_audit
 
     def fail(db, action, *args, **kwargs):
@@ -1168,6 +1324,7 @@ def test_transfer_request_rolls_back_when_audit_fails(planning, monkeypatch):
             "reason": "Rollback synthétique.",
             "planned_start": "2028-01-01",
             "planned_end": "2028-06-30",
+            "target_pta_id": target_pta_id,
             "tasks": shifted_transfer_tasks(approved, "2028-01-01"),
         },
     )
@@ -1194,6 +1351,11 @@ def test_every_transfer_responsibility_rolls_back(
     planning, monkeypatch, responsibility, failure
 ):
     approved, _operation_type = approved_activity(planning)
+    target_pta_id = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{approved['project_id']}/ptas/2028/")
+        .json()["pta"]["id"]
+    )
     revision = None
     if responsibility != "request":
         revision = request_transfer(planning, approved)
@@ -1258,6 +1420,7 @@ def test_every_transfer_responsibility_rolls_back(
                 "reason": "Échec synthétique.",
                 "planned_start": "2028-02-01",
                 "planned_end": "2028-08-31",
+                "target_pta_id": target_pta_id,
                 "tasks": shifted_transfer_tasks(approved, "2028-02-01"),
             },
         )
@@ -1273,6 +1436,7 @@ def test_every_transfer_responsibility_rolls_back(
                 "reason": "Correction annulée par rollback.",
                 "planned_start": "2028-03-01",
                 "planned_end": "2028-09-30",
+                "target_pta_id": revision["snapshot"]["transfer"]["target_pta_id"],
                 "tasks": shifted_transfer_tasks(approved, "2028-03-01"),
             },
         )
@@ -1394,21 +1558,24 @@ def test_transfer_openapi_contract_is_two_strict_post_routes(planning):
     assert schemas["TransferCancellationInput"]["additionalProperties"] is False
 
 
-def test_used_transfer_database_refuses_destructive_downgrade(planning, auth_env):
+def test_used_transfer_database_refuses_destructive_downgrade(
+    planning, auth_env, alembic_head
+):
     approved, _operation_type = approved_activity(planning)
     request_transfer(planning, approved)
     planning["auth"].engine.dispose()
 
     with pytest.raises(
-        Exception, match="Refusing to discard reviewed transfer hierarchy dates"
+        RuntimeError, match="Refusing to discard reversement approval history"
     ):
         command.downgrade(Config("alembic.ini"), "0008_pta2b2a")
 
     engine = create_engine(auth_env.url)
     try:
         with engine.connect() as db:
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0037_transfer_task_dates"
+            assert (
+                db.scalar(text("SELECT version_num FROM alembic_version"))
+                == alembic_head
             )
             assert (
                 db.scalar(

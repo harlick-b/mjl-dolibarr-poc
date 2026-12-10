@@ -1,11 +1,11 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.partner_portal.access import partner_principal
 from app.partner_portal.visibility import visible_pta
 from app.planning.core.models import Activity, ActivityRevision, AnnualPTA, Project
-from app.planning.core.service import CONTEXT, cursor_page, locked_read
+from app.planning.core.service import CONTEXT, activity_in_pta, cursor_page, locked_read
 from app.serializers.partner_activities import partner_activity_item
 
 
@@ -32,7 +32,7 @@ def list_partner_activities(
 
         conditions = (
             Activity.context_id == CONTEXT,
-            Activity.pta_id == pta.id,
+            activity_in_pta(pta),
             Activity.approved_revision_id.is_not(None),
             Activity.state != "withdrawn",
         )
@@ -53,7 +53,6 @@ def list_partner_activities(
             for row in db.execute(
                 select(
                     ActivityRevision.id,
-                    ActivityRevision.revision_number,
                     ActivityRevision.snapshot["name"].as_string().label("name"),
                     ActivityRevision.snapshot["planned_start"]
                     .as_string()

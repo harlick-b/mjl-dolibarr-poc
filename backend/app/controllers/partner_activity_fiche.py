@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
+from app.core.branding import APP_SLUG
 from app.partner_portal.access import partner_principal
 from app.partner_portal.fiche import render_partner_fiche
 from app.partner_portal.presentation import activity_detail_data
@@ -89,6 +90,14 @@ def create_partner_activity_fiche(
             }
             for row in db.scalars(
                 select(ActivityDocument)
+                .options(
+                    load_only(
+                        ActivityDocument.display_name,
+                        ActivityDocument.media_type,
+                        ActivityDocument.uploaded_at,
+                        raiseload=True,
+                    )
+                )
                 .where(*shared_document_conditions(activity.id))
                 .order_by(ActivityDocument.uploaded_at)
             )
@@ -116,7 +125,7 @@ def create_partner_activity_fiche(
         detail["fiche_realization"] = (
             "Validée"
             if detail["finance"] is not None
-            else "Terminée — validation attendue"
+            else "Terminée - validation attendue"
             if realization_rows
             and all(row.execution_completed for row in realization_rows)
             else "En cours"
@@ -201,5 +210,5 @@ def create_partner_activity_fiche(
         reference = activity.reference
     return PartnerActivityFicheArtifact(
         content=document,
-        filename=f"fiche-partenaire-{reference}.pdf",
+        filename=f"{APP_SLUG}-fiche-partenaire-{reference}.pdf",
     )

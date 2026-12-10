@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyCookie
 
 from app.audit.filters import history_filters
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.audit_export import create_audit_export
 from app.serializers.audit_export import AuditExportInput
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/reports/audit/exports",

@@ -247,7 +247,7 @@ def test_returned_disbursement_can_be_corrected_to_zero_and_closed(planning):
         )
         assert corrected.status_code == 200, corrected.text
         version = corrected.json()["version"]
-    zero_path = f"/api/v1/activities/{activity['id']}/zero-spending-declarations"
+    zero_path = f"/api/v1/activities/{activity['id']}/zero-spending-declarations/"
     zero = post(
         planning["agent"],
         zero_path,

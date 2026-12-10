@@ -1,24 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { appTitle } from '@/data/Branding'
 import { toast } from 'sonner'
 import { ApiUrls } from '@/data/ApiUrls'
 import useAPI from '@/hooks/useAPI'
-import { useAccess } from '@/features/auth/session/access-verification'
+import { useAccess } from '@/context/AccessProvider'
 import { strings } from '@/locales/fr/PlanningView'
-import { Button } from '@/shared/ui/button'
-import { BusinessForm } from '@/shared/ui/BusinessForm'
-import { Modal } from '@/shared/ui/BusinessModal'
-import { EmptyTable } from '@/shared/ui/EmptyContent'
-import { PageLoading } from '@/shared/ui/PageLoading'
-import { Pagination } from '@/shared/ui/Pagination'
-import { RetryableError } from '@/shared/ui/RetryableError'
-import { StatusBadge } from '@/shared/ui/StatusBadge'
-import { cursorFrom } from '@/shared/lib/pagination'
+import { Button } from '@/components/ui/button'
+import { BusinessForm } from '@/components/shared/BusinessForm'
+import { Modal } from '@/components/shared/BusinessModal'
+import { EmptyTable } from '@/components/shared/EmptyContent'
+import { PageLoading } from '@/components/shared/PageLoading'
+import { Pagination } from '@/components/shared/Pagination'
+import { RetryableError } from '@/components/shared/RetryableError'
+import { StatusBadge } from '@/components/shared/StatusBadge'
+import { cursorFrom, findPaginatedItem } from '@/helpers/pagination'
 
-const PartnerEditAction = ({ partner, save, focusFallback }) => {
+const PartnerEditAction = ({
+  partner,
+  save,
+  saveLogo,
+  removeLogo,
+  focusFallback,
+}) => {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
+  const [fieldError, setFieldError] = useState('')
+  const [logoRetry, setLogoRetry] = useState(false)
+  const [logoVersion, setLogoVersion] = useState(partner.logo_version)
   const opener = useRef(null)
   const openRef = useRef(false)
   const expected = useRef(null)
@@ -50,6 +60,9 @@ const PartnerEditAction = ({ partner, save, focusFallback }) => {
             description: partner.description,
           }
           setError('')
+          setFieldError('')
+          setLogoRetry(false)
+          setLogoVersion(partner.logo_version)
           setOpen(true)
         }}
       >
@@ -63,17 +76,51 @@ const PartnerEditAction = ({ partner, save, focusFallback }) => {
           opener={opener}
         >
           <BusinessForm
+            noValidate
             onSubmit={async (event) => {
               const data = new FormData(event.currentTarget)
+              const logo =
+                event.currentTarget.elements.namedItem('logo')?.files?.[0]
               try {
+                setError('')
+                setFieldError('')
+                if (!logoRetry && !String(data.get('name') || '').trim()) {
+                  setFieldError('Renseignez le nom du partenaire.')
+                  return false
+                }
+                if (logoRetry) {
+                  if (!logo?.size) {
+                    setFieldError('Sélectionnez un logo à envoyer.')
+                    return false
+                  }
+                  const result = await saveLogo(partner.id, logo, logoVersion)
+                  if (result?.version) setLogoVersion(result.version)
+                  close()
+                  return
+                }
                 await save(partner.id, {
                   name: data.get('name'),
                   description: data.get('description') || null,
                   expected: expected.current,
                 })
+                if (logo?.size) {
+                  try {
+                    const result = await saveLogo(partner.id, logo, logoVersion)
+                    if (result?.version) setLogoVersion(result.version)
+                  } catch (problem) {
+                    setLogoRetry(true)
+                    throw problem
+                  }
+                }
                 close()
               } catch (problem) {
-                setError(problem.message)
+                if (problem.currentVersion)
+                  setLogoVersion(problem.currentVersion)
+                setError(
+                  problem.status >= 500
+                    ? 'Service indisponible. Réessayez plus tard.'
+                    : problem.message,
+                )
               }
             }}
           >
@@ -82,17 +129,47 @@ const PartnerEditAction = ({ partner, save, focusFallback }) => {
               {strings.name} *
               <input
                 name="name"
-                required
+                required={false}
+                disabled={logoRetry}
                 maxLength="200"
                 defaultValue={partner.name}
               />
+              {fieldError && !logoRetry && (
+                <span className="text-sm text-destructive">{fieldError}</span>
+              )}
             </label>
+            <label>
+              Logo (PNG ou JPEG)
+              <input name="logo" type="file" accept="image/png,image/jpeg" />
+              {fieldError && logoRetry && (
+                <span className="text-sm text-destructive">{fieldError}</span>
+              )}
+            </label>
+            {partner.has_logo && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await removeLogo(partner.id, logoVersion)
+                    close()
+                  } catch (problem) {
+                    if (problem.currentVersion)
+                      setLogoVersion(problem.currentVersion)
+                    setError(problem.message)
+                  }
+                }}
+              >
+                Supprimer le logo
+              </Button>
+            )}
             <label>
               {strings.description}
               <textarea
                 name="description"
                 maxLength={4000}
                 defaultValue={partner.description || ''}
+                disabled={logoRetry}
               />
             </label>
             <div data-ui="modal-actions">
@@ -114,6 +191,7 @@ export function PartnersPage() {
   const client = useQueryClient()
   const [cursor, setCursor] = useState('')
   const [creating, setCreating] = useState(false)
+  const [createdPartner, setCreatedPartner] = useState(null)
   const [createError, setCreateError] = useState('')
   const opener = useRef(null)
   const heading = useRef(null)
@@ -127,6 +205,14 @@ export function PartnersPage() {
   })
   const refresh = () =>
     client.invalidateQueries({ queryKey: [ApiUrls.partners, user.id] })
+  const readPartner = (id) =>
+    findPaginatedItem({
+      api,
+      id,
+      path: '/partners/',
+      readPage: ({ cursor, signal }) =>
+        api.list(ApiUrls.partners, cursor ? { cursor } : {})({ signal }),
+    })
   const create = useMutation({
     meta: { localError: true },
     mutationFn: (payload) =>
@@ -149,6 +235,45 @@ export function PartnersPage() {
       toast.success(strings.partnerUpdated)
     },
   })
+  const uploadLogo = async (id, file, expectedVersion) => {
+    const body = new FormData()
+    body.append('file', file)
+    const suffix = expectedVersion ? `?expected_version=${expectedVersion}` : ''
+    try {
+      const response = await api.request(
+        `${ApiUrls.partners}/${encodeURIComponent(id)}/logo/${suffix}`,
+        { method: 'PUT', body, csrf: session.csrf },
+      )
+      await refresh()
+      return response
+    } catch (problem) {
+      // A lost response may follow a committed upload. Refresh metadata before
+      // the user retries so the next optimistic version check is current.
+      if (!problem.status || problem.status >= 500 || problem.status === 409) {
+        const current = await readPartner(id)
+        if (current?.logo_version) problem.currentVersion = current.logo_version
+        await refresh()
+      }
+      throw problem
+    }
+  }
+  const removeLogo = async (id, expectedVersion) => {
+    try {
+      await api.request(
+        `${ApiUrls.partners}/${encodeURIComponent(id)}/logo/?expected_version=${expectedVersion}`,
+        { method: 'DELETE', csrf: session.csrf },
+      )
+      await refresh()
+    } catch (problem) {
+      if (!problem.status || problem.status >= 500 || problem.status === 409) {
+        const current = await readPartner(id)
+        await refresh()
+        if (current && !current.has_logo) return
+        if (current?.logo_version) problem.currentVersion = current.logo_version
+      }
+      throw problem
+    }
+  }
 
   if (partners.isPending) return <PageLoading title={strings.partners} />
   if (partners.isError)
@@ -161,7 +286,7 @@ export function PartnersPage() {
   return (
     <section className="grid gap-6" aria-busy={partners.isFetching}>
       <Helmet>
-        <title>{`${strings.partners} - MJL`}</title>
+        <title>{appTitle(strings.partners)}</title>
       </Helmet>
       <div className="flex flex-wrap items-center justify-between gap-5">
         <h1
@@ -177,6 +302,7 @@ export function PartnersPage() {
             type="button"
             onClick={() => {
               setCreateError('')
+              setCreatedPartner(null)
               setCreating(true)
             }}
           >
@@ -190,32 +316,92 @@ export function PartnersPage() {
           onClose={() => {
             setCreating(false)
             setCreateError('')
+            setCreatedPartner(null)
           }}
           label={strings.createPartner}
           opener={opener}
         >
           <BusinessForm
+            noValidate
             onSubmit={async (event) => {
               const data = new FormData(event.currentTarget)
+              const logo =
+                event.currentTarget.elements.namedItem('logo')?.files?.[0]
+              let createdId = createdPartner?.id
               try {
-                await create.mutateAsync({
+                setCreateError('')
+                if (!createdPartner && !String(data.get('name') || '').trim()) {
+                  setCreateError('Renseignez le nom du partenaire.')
+                  return false
+                }
+                if (createdPartner) {
+                  if (!logo?.size) {
+                    setCreateError('Sélectionnez un logo à envoyer.')
+                    return false
+                  }
+                  await uploadLogo(
+                    createdPartner.id,
+                    logo,
+                    createdPartner.logo_version,
+                  )
+                  setCreating(false)
+                  setCreatedPartner(null)
+                  return
+                }
+                const created = await create.mutateAsync({
                   name: data.get('name'),
                   description: data.get('description') || null,
                 })
+                createdId = created.data.id
+                setCreatedPartner({ id: createdId, logo_version: 1 })
+                if (logo?.size) await uploadLogo(createdId, logo, 1)
                 setCreating(false)
+                setCreatedPartner(null)
               } catch (problem) {
-                setCreateError(problem.message)
+                const partnerId = createdId || createdPartner?.id
+                if (partnerId) {
+                  setCreatedPartner({
+                    id: partnerId,
+                    logo_version:
+                      problem.currentVersion ||
+                      createdPartner?.logo_version ||
+                      1,
+                  })
+                }
+                setCreateError(
+                  problem.status >= 500
+                    ? 'Service indisponible. Réessayez plus tard.'
+                    : problem.message,
+                )
               }
             }}
           >
             {createError && <p role="alert">{createError}</p>}
+            {createdPartner && (
+              <p role="status">
+                Le partenaire est créé. Vous pouvez réessayer l’envoi du logo.
+              </p>
+            )}
             <label>
               {strings.name} *
-              <input name="name" required maxLength="200" />
+              <input
+                name="name"
+                required={false}
+                disabled={Boolean(createdPartner)}
+                maxLength="200"
+              />
+            </label>
+            <label>
+              Logo (PNG ou JPEG)
+              <input name="logo" type="file" accept="image/png,image/jpeg" />
             </label>
             <label>
               {strings.description}
-              <textarea name="description" maxLength={4000} />
+              <textarea
+                name="description"
+                maxLength={4000}
+                disabled={Boolean(createdPartner)}
+              />
             </label>
             <div data-ui="modal-actions">
               <Button
@@ -251,6 +437,13 @@ export function PartnersPage() {
                   className="border-b border-border last:border-0"
                 >
                   <td className="px-3 py-4">
+                    {partner.has_logo ? (
+                      <img
+                        src={`${ApiUrls.partners}/${encodeURIComponent(partner.id)}/logo/?version=${partner.logo_version}`}
+                        alt=""
+                        className="mr-3 inline-block h-10 w-10 rounded object-contain"
+                      />
+                    ) : null}
                     <span className="font-medium">{partner.name}</span>
                     {partner.description && (
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -258,7 +451,7 @@ export function PartnersPage() {
                       </p>
                     )}
                   </td>
-                  <td className="px-3 py-4">{partner.project_count ?? '—'}</td>
+                  <td className="px-3 py-4">{partner.project_count ?? '-'}</td>
                   <td className="px-3 py-4">
                     <StatusBadge className="bg-selected text-primary">
                       {partner.active
@@ -273,6 +466,8 @@ export function PartnersPage() {
                         save={(id, payload) =>
                           update.mutateAsync({ id, payload })
                         }
+                        saveLogo={uploadLogo}
+                        removeLogo={removeLogo}
                         focusFallback={heading}
                       />
                     )}

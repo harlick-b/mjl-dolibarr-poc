@@ -121,7 +121,7 @@ def test_reassignment_blocks_execution_finance_and_documents(planning):
     for suffix, extra in [
         ("/funding-requests/", {}),
         ("/disbursement-requests/", {}),
-        ("/zero-spending-declarations", {"reason": "No expense"}),
+        ("/zero-spending-declarations/", {"reason": "No expense"}),
     ]:
         response = post(agent, path + suffix, {**basis, **extra})
         assert response.status_code == 403, (suffix, response.text)

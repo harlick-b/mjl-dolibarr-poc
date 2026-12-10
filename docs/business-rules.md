@@ -24,18 +24,27 @@ description, planned amount, exact weight and planned dates. An optional single
 level of Subtasks inherits the parent Category. Task weights must total exactly
 100% per Activity when submitted for prevalidation. When Subtasks exist, their
 positive weights and planned amounts must respectively total 100% and the Task
-planned amount. Initial Drafts, amendment Drafts and returned corrections may
+planned amount. A planned amount may be exactly zero XOF at Activity, Task and
+Subtask level; blank remains missing. Initial Drafts, amendment Drafts and
+returned corrections may
 keep missing Categories, dates and weights, and may keep incomplete Task/Subtask
 allocations. Draft Task and Subtask amount totals must not exceed their parent
 amount, and Draft weight totals must not exceed 100%. Saving a started Task or
-Subtask still requires its name and a positive planned amount. Submission requires
+Subtask still requires its name and an explicit nonnegative planned amount. Submission requires
 every Category, date and positive weight, exact 100% weight totals and exact
 Activity/Task amount totals.
 
 An assigned Agent enters progress for a Task without Subtasks. Subtask progress
-is binary, and the Task derives its progress from its Subtask weights. Activity
-progress derives from Task weights. Percentages support two decimal places and
-are calculated exactly. Physical progress is independent of expenditure and
+may be entered from 0 to 100, and the Task derives its progress from its Subtask
+weights. Activity progress derives from Task weights. New and edited Task and
+Subtask weights and manually entered physical progress must be whole numbers.
+Semantically whole API values such as `50.00` remain compatible; a fractional
+historical weight remains unchanged until the user edits the plan, when every
+supplied fractional weight must be adjusted manually before saving. Stored
+historical revisions and execution evidence are never rewritten. Calculations
+retain their exact basis-point precision. Current progress summaries round half
+up to a whole percentage for display and remain below 100% while required work
+is incomplete. Physical progress is independent of expenditure and
 administrative validation; 100% progress does not validate or close anything.
 
 The Task remains the financial authority. Spending is recorded directly on a
@@ -65,8 +74,13 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Agent de saisie                    | Plan, correct, submit and execute Activities; initiate financial requests, declare external settlement and close eligible Activities. Only assigned Agents may edit, submit or execute an Activity; other Agents retain read access. |
 | Agent superviseur et prévalidateur | Create PTAs and Activity briefs; prevalidate or return eligible requests; manage Agent assignments.                                                                                                                                  |
 | Validateur définitif               | Create PTAs and Activity briefs; final approval/return, Project lifecycle, Agent assignments and authorized evidence administration.                                                                                                 |
-| Admin                              | Invite/manage accounts and consult/export global audit. No business mutation.                                                                                                                                                        |
+| Admin                              | Invite/manage accounts, including other Admin accounts, and consult/export global audit. No business mutation.                                                                                                                       |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
+
+Admin role changes are disabled (2026-12-04): the “Modifier le rôle” control
+is hidden and the account mutation API accepts deactivation only. Initial role
+selection when inviting a user remains available. The role-change implementation
+is retained for possible reactivation.
 
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
@@ -92,6 +106,12 @@ activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
 by recreating the same pending identity. Commit invitation/audit before sending;
 mark only the matching eligible generation delivered. Report failure truthfully.
+An authenticated Admin may invite another Admin. Additional Admin accounts use
+the ordinary invitation, acceptance, login and password-recovery flows. The
+first Admin remains a guarded, one-time operator bootstrap account: its recovery
+and application-level invitation reissue remain disabled. Pending invitations
+for subsequently invited Admins may be resent or revoked. Admin role changes
+and deactivation remain disabled.
 
 Passwords are 12–128 characters with matching confirmation, an uppercase letter,
 a lowercase letter, a decimal digit and a non-whitespace symbol; Unicode categories
@@ -104,7 +124,10 @@ credentials are limited to ten per account in 15 minutes and endpoint abuse to
 absolute limits are both 24 hours; background refresh does not extend idle time.
 Credential, role and lifecycle changes revoke all sessions and pending OTPs.
 Ordinary lifecycle changes preserve identity/history and assignment eligibility.
-Technical Admin recovery, reactivation and reinvitation are not enabled.
+The bootstrap Admin cannot use account recovery, application-level invitation
+reissue or reactivation. Additional invited Admins can use standard password
+recovery; their pending invitations can be resent or revoked by an Admin.
+Deactivation and role changes remain unavailable for all Admin accounts.
 
 Recovery replies remain neutral for unknown, ineligible, throttled and mail-error
 cases. A valid ten-minute proof is preserved without resend/replacement/extension,
@@ -116,18 +139,30 @@ Local development permits real email addresses and requires a trimmed, control-f
 Unicode full name (maximum 200 characters) for new invitations/first Admin.
 Existing unnamed accounts use a generic greeting. Resend is the sole runtime
 mail provider. Existing messages cover invitation, login OTP, password recovery,
-password-change notice, Activity reminder and new Activity assignment. Activity
-and financial-request review send HTML/plain-text notices for Supervisor
-examination, Validator approval and Agent correction. Activity review covers initial
+password-change notice, Activity reminder and new Activity assignment. Activity and financial-request
+review create in-app notices for eligible reviewers. Review email is one combined
+weekday summary after 08:00 Africa/Porto-Novo: each Project may have several assigned
+Supervisors, with one explicitly selected assigned Supervisor receiving its
+Supervisor-stage items, and one designated active Validator receiving Validator-stage
+items. Older requests that still need a decision appear in the next summary; old
+individual reviewer emails are never replayed. This is the standard behavior,
+not an opt-in delivery mode. Supervisor assignment is optional.
+There are no backup recipients; missing or ineligible designations remain visible
+in-app and do not become a broadcast.
+A return sends one immediate email to the request submitter when that Agent is
+active and assigned, otherwise to the active Agent with the longest continuous
+current assignment. Final approvals are in-app only. Activity review covers initial
 submission, amendment, withdrawal and annual transfer, naming the requested action.
 Financial messages show the request type, exact amount and Activity reference; a
 return explains that correction requires a fresh submission. Missing optional names
-use neutral wording and absent facts are not invented. Final approvals are in-app
-only. HTML/plain-text
+use neutral wording and absent facts are not invented. HTML/plain-text
 sources live in backend/app/auth/templates; rendering escapes values and rejects
 missing fields.
 Links retain secrets in fragments; OTP leading zeros are preserved. Password-change
-and reminder notices have no action button. A reminder names its approved end date.
+and reminder notices have no action button. A reminder names its approved end date
+and is emailed only to the Activity creator when that Agent is active and assigned,
+otherwise to the longest-standing active assigned Agent. It remains one attempt for
+the approved end-date cycle.
 There is one bounded synchronous attempt, no automatic retry/queue/webhook.
 Provider acceptance is not proof of inbox receipt. See README for local setup
 and [security](security.md) for external acceptance requirements.
@@ -179,21 +214,47 @@ revision cannot be removed through draft removal. User-facing states remain few
 and follow business actions; there is no manual Activity status selector.
 
 Approved changes use a separate candidate revision and two-stage review while
-preserving the approved baseline, reasons and decisions. Execution pauses from
-opening the amendment; unaffected Activities continue. Reasoned Agent cancellation
+preserving the approved baseline, reasons and decisions. Opening an amendment
+creates an editable Draft and does not pause execution against the still-approved
+baseline. Submission pauses the affected Activity while the proposed old/new
+values undergo Supervisor then Validator review. Reasoned Agent cancellation
 restores the approved baseline without erasing history. Changes after planned
 start/end are allowed through controlled revision, subject to financial freezes.
 
-Withdrawal and annual transfer require an approved, unstarted Activity with no
-financial processing; resolve any pending amendment first. Submission pauses the
-affected Activity and requires Supervisor then Validator approval. Pending requests
-may be cancelled with a reason. Withdrawal is terminal, ends assignments and
-excludes the Activity from current metrics. Transfer moves the same Activity only
-forward to a later PTA in the same Project, preserving identity, Tasks,
-allocations, assignment history and decisions. Source placement remains effective
-until final approval; no reverse transfer or restoration is enabled. The destination
-PTA must already exist; a Supervisor or Validator creates it first. This also
-applies when approving an older pending transfer with a missing destination.
+Withdrawal requires an approved Activity with no execution recorded on any Task or
+Subtask, including physical progress, completion or an explicit zero amount. It
+also requires no financial processing and no pending programming change.
+Submission pauses the affected Activity and requires Supervisor then Validator
+approval. Pending requests may be cancelled with a reason. Withdrawal is terminal,
+ends assignments and excludes the Activity from current metrics.
+
+Transfer moves the same Activity only forward to a later PTA in the same Project.
+The Agent selects an existing destination PTA, gives a reason and proposes the new
+Activity dates plus dates for unfinished Tasks and Subtasks before submission. When
+no Task or Subtask has started, both the Activity start and end dates are editable,
+so a complete postponement can leave the source year. Once any execution exists, the
+Activity start date remains unchanged. Completed Tasks and Subtasks retain their
+dates and execution facts. Started but unfinished items retain their start dates and
+receive a manually entered new end date. Task periods contain their Subtask periods,
+and the Activity period contains its Task periods. An activity spanning several
+years belongs to every PTA year it covers; each required PTA must already exist.
+Each concerned PTA displays the full Activity budget and recorded spending. These
+amounts are not split by year and may therefore be counted more than once when
+annual PTA totals are added together. The interface marks such Activities as
+pluriannual and explains this limitation. Project-wide totals count the Activity
+once.
+Source placement remains effective until final approval; after approval the new dates
+and PTA memberships become effective and the Agent may resume ordinary editing
+through the established modification workflow.
+
+Financial requests still awaiting validation are cancelled only when the transfer
+receives final approval; the Agent is warned before submitting the transfer and may
+submit those requests again after approval. Already approved financial requests,
+their decisions and their subsequent processing remain valid. Transfer preserves
+identity, budget, Tasks, assignment history and decisions. No reverse transfer or
+restoration is enabled. The destination PTA must already exist; a Supervisor or
+Validator creates it first. Older pending transfers remain reviewable using their
+historical target-year rules.
 
 ## Execution and additional funding
 
@@ -206,6 +267,11 @@ immutable; the Agent records physical completion and final actual spending.
 Spending corrections require a reason and preserve history. Explicit zero is valid;
 unknown spending is not completion. Verify exact approved Operation membership
 and ordered execution/approval audit evidence before financial submission.
+When a Task or Subtask amount exceeds its own planned amount, warn the Agent and
+require explicit confirmation. That local variance does not require a budget
+revision while total Activity spending remains within the approved Activity
+budget. When the Activity total exceeds that budget, explain before save that
+continuation requires the normal reviewed budget modification.
 
 Budget insufficiency requires an approved budget revision **and a separate
 funding approval** before work or financial processing resumes. Funding is the
@@ -223,10 +289,17 @@ normal financial review step.
 
 All outstanding increments remain due: 100 → 120 → 150 needs 20 and 30 approved.
 Later decreases, return or cancellation cannot erase an outstanding funding
-requirement or a genuine historical shortfall. Downward spending correction may
-fix a mistake but cannot silently remove that pause. An individual Operation
-variance alone is not Activity-level insufficiency. Frozen settlement cannot be
-changed through a late budget exception.
+requirement. A reasoned spending correction that brings the current Activity total
+back within its currently approved budget clears an accidental overrun pause while
+the original value and correction remain auditable. A current total still above
+the approved budget remains blocked until the budget revision and its separate
+funding approval are complete. An individual Operation variance alone is not
+Activity-level insufficiency. Frozen settlement cannot be changed through a late
+budget exception.
+
+Every unfinished Activity must expose either the Agent's supported next action or
+the pending reviewer/prerequisite responsible for progress; a blocker must not
+leave the Activity with an unexplained empty action state.
 
 ## Financial requests and closure
 
@@ -242,22 +315,44 @@ For positive final spending, after every approved Operation is physically comple
    an optional observation and one optional PDF, JPEG or PNG attachment. A
    fresh Supervisor/Validator approval chain applies.
 3. Agent confirms the external virement for the exact approved amount, effective
-   date and optional note. MJL records the declaration; it never executes banking.
+   date and optional note. SIGRE records the declaration; it never executes banking.
 4. Required reversement is max(0, approved allocation − final spending). If positive,
-   Agent records the exact full external return once, with date and optional note.
+   Agent first submits a reversement request for that server-calculated amount.
+   Supervisor prevalidates and a distinct Validator approves. Only after approval
+   may the Agent record the exact full external return once, with date and optional note.
    No split, alternative amount or reallocation to another Activity is supported.
-   An Activity supporting document may be added during this step. It remains
-   optional and never becomes a closure condition.
-5. Agent directly closes after all work and required settlement checks pass.
-   No additional closure approval, manual closure date or reopening is enabled.
+   This record may be made before or after Activity and Project closure. An optional
+   supporting document may be added with the Reversement; neither the declaration
+   nor its document is a closure condition.
+5. Agent directly closes after all work, approval, disbursement and confirmed
+   virement checks pass. A required Reversement does not block closure. No
+   additional closure approval, manual closure date or reopening is enabled.
 
 Décaissement and virement requests may be partial. Only one request of each type
 may be under review at a time; after approval, the Agent may submit another positive
 request up to the remaining available balance. Approved décaissements must cumulatively
 equal final recorded spending before settlement is complete. Approved and externally
 confirmed virements must cumulatively equal the approved décaissements. Reversement
-becomes available only after those totals reconcile, and closure rechecks every
-approved request and confirmation without dropping a remainder.
+becomes available only after those totals reconcile. Closure rechecks every approved
+request and confirmation without dropping a remainder, independently of whether the
+required Reversement has already been recorded.
+
+Before any actual virement, an assigned Agent may propose a reviewed correction
+of financially frozen expenses. The proposal records exact old/new Task or Subtask
+amounts and a reason, separately from planning. Individual allocations remain
+warnings rather than strict expense limits; this correction cannot increase the
+Activity's total spending. Drafting leaves the approved financial basis usable.
+Submission requires any pending décaissement to be cancelled or reviewed first,
+then pauses competing processing and explicitly cancels untransferred virements,
+including approved requests, preserving their decisions and a correction link.
+Supervisor and Validator reviews exclude the proposal's financial contributors
+and execution authors. Approval updates current expenses and effective payable
+authority, never prior approval evidence. Historical partial authorizations count
+once and are capped at corrected spending. A new virement requires fresh reviews.
+A returned/cancelled correction keeps previous expenses but never revives cancelled
+payments. A validated correction to zero permits closure without a positive
+payment. Corrections after actual transfer or closure are excluded. Ordinary
+unfrozen input errors retain the existing reasoned execution-correction flow.
 
 The submitted amount, observation and attachment are immutable review facts.
 Pending financial requests freeze their basis. Supervisor/Validator return ends
@@ -265,25 +360,30 @@ that request and permits correction and fresh submission without cancellation.
 Original facts/reasons remain; fresh requests need both approvals. Reasoned
 cancellation abandons a pending request. Approved décaissement remains frozen
 even after a virement return; approvals are not rewritten. Virement date/note
-corrections require a reason and stop at reversement/closure; reversement date/note
-corrections require a reason and stop at closure. Submitted request amounts never
-become editable.
+corrections require a reason and stop at Reversement or closure. Reversement
+date/note corrections require a reason and remain available after closure to the
+responsible Agents. Submitted request amounts never become editable.
 
 For zero spending, every Operation must be complete with explicit zero. Agent
 submits a reasoned declaration, Supervisor prevalidates and distinct Validator
 approves. Submitted/prevalidated/approved declarations freeze planning/execution.
 Return is terminal and releases correction for a fresh declaration; there is no
-cancellation action. Closure rechecks the exact approved revision and zero basis.
+cancellation after approval. Until final approval, the assigned Agent may cancel
+with a reason; the cancelled declaration and any completed prevalidation remain
+history, and a fresh declaration may be submitted. Closure rechecks the exact
+approved revision and zero basis.
 No artificial décaissement, virement or reversement is created.
 
 The execution projection distinguishes the signed unused balance from required
 reversement and recorded reversement. Final décaissement approval or approved zero
 spending establishes validated realization; physical completion alone remains
 awaiting validation. Partners receive the expanded financial chronology only after
-Activity closure.
+Activity closure; later Reversement declarations and corrections appear in that
+chronology without rewriting the closure or earlier facts.
 
 Validator may close an empty Project or one containing only closed/withdrawn
-Activities. Every unfinished Activity blocks closure. Closed Projects do not reopen.
+Activities. Every unfinished Activity blocks closure. A required Reversement on an
+already closed Activity does not block Project closure. Closed Projects do not reopen.
 
 ## Evidence and Partner access
 
@@ -297,7 +397,9 @@ server authorization; JPEG/PNG also support protected inline preview, PDF does n
 Delivery is audited; no public storage URL or confidential browser cache.
 
 Agent may withdraw only their own file with a reason; Validator may withdraw any
-file and is the only role permitted after Activity closure. Withdrawal preserves
+file and is normally the only role permitted after Activity closure. As the narrow
+exception, an Agent responsible at closure may upload the optional Reversement
+supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
 
@@ -333,7 +435,8 @@ together, while email is attempted after commit and cannot roll back assignment.
 
 Activity submission notifies every active Supervisor eligible to examine it.
 Successful prevalidation notifies every active Validator then eligible to approve
-it. A return notifies assigned active Agents in-app and by one email attempt;
+it. A return notifies assigned active Agents in-app, with one email attempt only to
+the eligible submitter or longest-standing responsible Agent as defined above;
 final approval notifies them in-app only. Each recipient/revision/stage has one
 durable notification. A review item remains as history after another eligible
 reviewer acts and is marked handled separately from read state. Notification
@@ -344,7 +447,9 @@ same delivery rule at the point each reviewer can act. Current active eligible
 Supervisors receive the first-stage notice; current active eligible Validators
 receive the second-stage notice. Contributor and no-self-review exclusions come
 from the request's frozen review facts. A financial return notifies current
-assigned active Agents in-app and by one email attempt; final approval notifies
+assigned active Agents in-app, with one email attempt only to the eligible
+submitter or longest-standing responsible Agent; after closure, Reversement
+uses the active Agents assigned at closure; final approval notifies
 them in-app only. The notification links to the Activity's current
 current **Réalisation** or **Finance** state and never grants review authority by
 itself.
@@ -358,10 +463,15 @@ denominator and `-` for missing/unconfirmed finance, per the user’s explicit
 display instruction; underlying facts and export semantics remain unchanged.
 Effective withdrawal is excluded; approved transfer uses its destination.
 
-Internal Fiche PDF regenerates approved planning, Tasks, execution,
-settlement, chronology, document references and generation date; it remains
-available after withdrawal/closure when an approved revision exists. Partner
-Fiche uses a separate sanitized projection. No stored PDF or signature system.
+Internal Fiche PDF and Excel regenerate approved planning, Tasks, execution,
+settlement, chronology, document references and generation date; they remain
+available after withdrawal/closure when an approved revision exists. The internal
+outputs include one printable three-column signature block for the Agent de
+saisie, Superviseur and Validateur selected from the approved revision's
+historical creator/submission and review evidence. This is a blank handwritten
+signature area, not an electronic signature or a new approval. Empty document
+lists omit the supporting-documents section. Partner Fiche uses a separate
+sanitized PDF projection and does not expose internal names or Excel output.
 
 Internal business roles may export current PTA CSV and annual Excel/PDF working
 reports; Partner export is selected-PTA CSV of its public facts only. Global audit
@@ -377,6 +487,24 @@ export evidence remains protected internally and outside visible business Histor
 Routine authentication, navigation and notification interactions are not business
 History. Security events use protected backend logs with bounded volume; production
 retention and hosting configuration remain a separate pending decision.
+
+Validator History groups meaningful business events; Admin retains chronological
+events. Both use readable details and the supplied drawer/filter presentation.
+Draft `activity.replace`
+saves are still visible in an Activity's own timeline, but not in global History
+or its CSV; an amendment change, submission, decision, execution, settlement or
+closure remains meaningful. A group is the actual persisted record: an Activity,
+PTA or one distinct financial request (including zero-spending declarations).
+Virement confirmations stay with their Virement request; recorded reversements
+stay with their linked Reversement request. Admin's wider authorized event scope
+remains unchanged. The
+technical request identifier used for tracing is not a business record. Current
+status is read from the current record and is separate from the old event's state;
+Activity situation reuses existing programming/execution/financial rules; PTA
+status is not applicable. Settlement events retain their own facts within the
+request's history. Use readable names, direct initial values and meaningful
+before/after changes; do not expose internal IDs as labels. Missing
+legacy links stay visibly unavailable rather than being guessed or merged.
 Exports capture bounded coherent complete snapshots, reauthorize under lifecycle
 serialization and atomically audit relevant IDs/time/rows/bytes/hash before delivery.
 Audit export excludes its own generation event. No stored artifact/report job.

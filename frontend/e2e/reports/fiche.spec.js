@@ -67,7 +67,8 @@ test('an approved Activity exposes its guarded Fiche download on mobile', async 
         status: 200,
         contentType: 'application/pdf',
         headers: {
-          'Content-Disposition': 'attachment; filename="fiche-ACT-000001.pdf"',
+          'Content-Disposition':
+            'attachment; filename="sigre-fiche-ACT-000001.pdf"',
         },
         body: '%PDF-1.4\n%%EOF',
       })
@@ -82,7 +83,9 @@ test('an approved Activity exposes its guarded Fiche download on mobile', async 
   await expect(action).toBeVisible()
   const download = page.waitForEvent('download')
   await action.click()
-  expect((await download).suggestedFilename()).toBe('fiche-ACT-000001.pdf')
+  expect((await download).suggestedFilename()).toBe(
+    'sigre-fiche-ACT-000001.pdf',
+  )
   const binary = await page.evaluate(async () => {
     const response = await fetch('/api/v1/activities/activity-1/fiche.pdf')
     return {

@@ -10,7 +10,7 @@ from tests.reports.test_annual_export import approve_named
 
 def pdf(client, pta_id):
     return client.post(
-        f"/api/v1/ptas/{pta_id}/exports",
+        f"/api/v1/ptas/{pta_id}/exports/",
         headers=headers(client),
         json={"format": "pdf"},
     )
@@ -21,10 +21,15 @@ def test_pdf_contains_current_summary_and_approved_activity(planning):
     response = pdf(planning["agent"], activity["pta_id"])
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="sigre-pta-'
+    )
     assert response.headers["content-disposition"].endswith('.pdf"')
     assert response.headers["cache-control"] == "no-store"
     document = PdfReader(BytesIO(response.content))
+    assert document.metadata.author == "SIGRE"
     content = "\n".join(page.extract_text() for page in document.pages)
+    assert "SIGRE · Rapport de travail - non officiel" in content
     assert "Rapport de travail" in content
     assert "non officiel" in content
     assert "École <b>publique</b> & santé" in content
@@ -84,7 +89,7 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
     )
 
     activity = approve_named(planning, "Rapport PDF")
-    path = f"/api/v1/ptas/{activity['pta_id']}/exports"
+    path = f"/api/v1/ptas/{activity['pta_id']}/exports/"
     for role in ("agent", "supervisor", "validator"):
         assert pdf(planning[role], activity["pta_id"]).status_code == 200
     assert pdf(planning["admin"], activity["pta_id"]).status_code == 403
@@ -93,7 +98,7 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
     schema = planning["agent"].get("/openapi.json").json()
     assert (
         "application/pdf"
-        in schema["paths"]["/api/v1/ptas/{identifier}/exports"]["post"]["responses"][
+        in schema["paths"]["/api/v1/ptas/{identifier}/exports/"]["post"]["responses"][
             "200"
         ]["content"]
     )

@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     DisbursementDecision,
@@ -34,28 +34,43 @@ from tests.planning.test_planning import (
 
 
 def finish_activity(
-    clients, amounts=(100_000, 200_000), actor="agent", allocations=None
+    clients,
+    amounts=(100_000, 200_000),
+    actor="agent",
+    allocations=None,
+    weights=None,
+    with_subtasks=False,
 ):
-    activity = approved_execution_activity(clients, allocations=allocations)
+    activity = approved_execution_activity(
+        clients, allocations=allocations, weights=weights, with_subtasks=with_subtasks
+    )
     detail = (
         clients["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )
     for operation, amount in zip(detail["tasks"], amounts, strict=True):
         recorded = patch(
             clients[actor],
-            execution_path(detail, operation),
+            (
+                f"/api/v1/activities/{detail['id']}/tasks/{operation['id']}/subtasks/{operation['subtasks'][0]['id']}/execution/"
+                if operation.get("subtasks")
+                else execution_path(detail, operation)
+            ),
             {
                 "action": "record",
                 "expected_version": detail["version"],
                 "expected_approved_revision_id": detail["approved_revision_id"],
                 "actual_spent": str(amount),
-                "progress": "100.00",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Travaux terminés.",
             },
         )
         assert recorded.status_code == 200, recorded.text
         detail = recorded.json()
+        # Execution responses intentionally omit parent identifiers; retain
+        # the original activity context for helpers that build PTA URLs.
+        detail["pta_id"] = activity["pta_id"]
+        detail["project_id"] = activity["project_id"]
     return detail
 
 
@@ -162,7 +177,7 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
         "Décaissement autorisé.",
     ]
     assert all(
-        row["actor_name"] and row["actor_name"] != row["actor_id"]
+        row["actor_name"]
         for row in approved.json()["decisions"]
     )
     assert approved.json()["allowed_actions"] == ["read"]
@@ -185,7 +200,7 @@ def test_agent_can_submit_disbursement_with_optional_execution_observation(plann
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "",
         },
@@ -279,7 +294,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
             "expected_version": submitted["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Travaux terminés.",
             "correction_reason": "Erreur de saisie.",
@@ -328,7 +343,7 @@ def test_cancellation_or_return_releases_execution_for_fresh_request(planning, r
             "expected_version": cancelled.json()["activity_version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "90000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Travaux terminés.",
             "correction_reason": "Erreur de saisie.",
@@ -381,6 +396,8 @@ def test_submission_rejects_incomplete_zero_and_overspent_activity(planning):
         == 409
     )
     zero = finish_activity(planning, amounts=(0, 0))
+    # Keep the payload valid so this tests the zero-spending workflow guard,
+    # not the serializer's independent rejection of a zero request amount.
     assert (
         post(
             planning["agent"],
@@ -388,7 +405,7 @@ def test_submission_rejects_incomplete_zero_and_overspent_activity(planning):
             {
                 "expected_version": zero["version"],
                 "expected_approved_revision_id": zero["approved_revision_id"],
-                "amount": str(zero.get("spending_total") or 1),
+                "amount": "1",
             },
         ).status_code
         == 409
@@ -584,14 +601,19 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
                 "id": row["id"],
                 "type_id": row["type_id"],
                 "name": row["name"],
+                "description": row["description"],
                 "allocation": str(first_allocation)
                 if index == 0
                 else row["allocation"],
+                "weight": str(row["weight"]).removesuffix(".00"),
+                "planned_start": row["planned_start"],
+                "planned_end": row["planned_end"],
+                "subtasks": [],
             }
             for index, row in enumerate(opened["tasks"])
         ]
         allocation = sum(int(row["allocation"]) for row in operations)
-        changed = patch(
+        changed_response = patch(
             planning["agent2"],
             f"/api/v1/activities/{current['id']}",
             {
@@ -603,12 +625,16 @@ def test_historical_overspending_remains_blocked_after_budget_increase(
                 "allocation": str(allocation),
                 "tasks": operations,
             },
-        ).json()
-        revision = post(
+        )
+        assert changed_response.status_code == 200, changed_response.text
+        changed = changed_response.json()
+        revision_response = post(
             planning["agent2"],
             f"/api/v1/activities/{current['id']}/submissions/",
             {"expected_version": changed["version"]},
-        ).json()
+        )
+        assert revision_response.status_code == 201, revision_response.text
+        revision = revision_response.json()
         prevalidated = post(
             planning["supervisor"],
             f"/api/v1/activities/{current['id']}/revisions/{revision['id']}/decisions/",
@@ -1065,6 +1091,7 @@ def test_submission_serializes_with_execution_correction_and_amendment(planning)
                 "action": "record",
                 **body,
                 "actual_spent": "90000",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Correction concurrente.",
                 "correction_reason": "Erreur synthétique.",

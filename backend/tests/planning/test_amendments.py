@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, event, func, inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
-from app.auth.models import Audit
+from app.auth.models import Audit, User
 from app.planning.core.models import (
     Activity,
     ActivityContributor,
@@ -34,6 +34,12 @@ from tests.planning.test_planning import (
 
 def approved_activity(clients):
     _partner, operation_type, project = references(clients)
+    next_pta = post(
+        clients["validator"],
+        f"/api/v1/projects/{project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     created = post(
         clients["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -182,7 +188,7 @@ def test_m02_opening_preserves_effective_approval_and_blocks_second_candidate(pl
     assert opened.status_code == 201, opened.text
     candidate = opened.json()
     assert candidate["state"] == "amendment_draft"
-    assert candidate["execution_paused"] is True
+    assert candidate["execution_paused"] is False
     assert candidate["approved"]["allocation"] == "300000"
     assert candidate["candidate"]["allocation"] == "300000"
     assert candidate["amendment"]["reason"] == "Adapter le calendrier et le budget."
@@ -347,6 +353,18 @@ def test_m04_editable_amendments_can_clear_dates_and_keep_audit_history(
     assert candidate["state"] == "amendment_draft"
     assert candidate["planned_start"] is None
     assert candidate["planned_end"] is None
+
+    listed = planning["agent"].get(f"/api/v1/ptas/{approved['pta_id']}/activities/")
+    assert listed.status_code == 200, listed.text
+    row = next(row for row in listed.json()["data"] if row["id"] == approved["id"])
+    assert row["approved_planned_start"] == approved["planned_start"]
+    assert row["approved_planned_end"] == approved["planned_end"]
+    assert row["approved_allocation"] == approved["allocation"]
+    filtered = planning["agent"].get(
+        f"/api/v1/ptas/{approved['pta_id']}/activities/?from=2027-11-01&to=2028-03-01"
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert approved["id"] in {item["id"] for item in filtered.json()["data"]}
 
     cancelled = cancel_amendment(
         planning, candidate, "Annuler le candidat au calendrier incomplet"
@@ -1542,15 +1560,9 @@ def test_m06_cancelled_candidate_contributor_cannot_later_review(planning, auth_
 
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     agent2 = next(row for row in users if row["email"] == "agent2@example.test")
-    role_change = planning["admin"].patch(
-        f"/api/v1/access/users/{agent2['id']}",
-        headers=headers(planning["admin"]),
-        json={
-            "expected_version": agent2["version"],
-            "role": "AGENT_VERIFICATEUR",
-        },
-    )
-    assert role_change.status_code == 200, role_change.text
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, agent2["id"]).role = "AGENT_VERIFICATEUR"
 
     with TestClient(planning["admin"].app, base_url="http://localhost") as reviewer:
         reviewer.app.state.auth.policy = reviewer.app.state.auth.policy.model_copy(

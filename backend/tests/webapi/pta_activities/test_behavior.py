@@ -114,6 +114,7 @@ def test_activity_list_filters_share_normalized_cursor_scope(planning):
     by_text = planning["agent"].get(path, params={"q": "JUSTICE"})
     assert by_text.status_code == 200, by_text.text
     assert [row["id"] for row in by_text.json()["data"]] == [first["id"]]
+    assert "revision_number" not in by_text.json()["data"][0]
     by_reference = planning["agent"].get(path, params={"q": first["reference"]})
     assert [row["id"] for row in by_reference.json()["data"]] == [first["id"]]
     by_first_agent = planning["agent"].get(path, params={"agent": agent_id})

@@ -74,7 +74,6 @@ def test_partner_activities_use_approved_snapshots_and_partner_scope(
             "planned_end": "2028-02-29",
             "allocation": "300000",
             "state": "approved",
-            "approved_revision": 1,
         }
         assert (
             partner.get(

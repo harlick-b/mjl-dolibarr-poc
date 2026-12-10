@@ -1,22 +1,33 @@
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
+    ActivityRevision,
+    ActivityRevisionDecision,
     DisbursementRequest,
     Project,
     ReversementDeclaration,
+    ReversementRequest,
     VirementConfirmation,
     VirementDecision,
     VirementRequest,
 )
-from app.planning.core.service import CONTEXT, get_activity, is_assigned_agent
+from app.planning.core.service import (
+    CONTEXT,
+    can_manage_reversement,
+    get_activity,
+    has_approved_transfer_history,
+    is_assigned_agent,
+)
 from app.planning.finance import actor_display_names
-from app.planning.finance.disbursement import verified_financial_basis
+from app.planning.finance.disbursement import (
+    verified_financial_basis,
+)
 from app.planning.finance.request_attachments import attachment_output
 from app.planning.operations.execution import pause_reason
 
@@ -68,9 +79,14 @@ def settlement_ready_for_reversement(
     spent, _operations, _authors = verified_financial_basis(db, item, lock=lock)
     source_statement = select(DisbursementRequest).where(
         DisbursementRequest.activity_id == item.id,
-        DisbursementRequest.approved_revision_id == item.approved_revision_id,
         DisbursementRequest.state == "approved",
     )
+    if item.effective_spending_amount is None and not has_approved_transfer_history(
+        db, item
+    ):
+        source_statement = source_statement.where(
+            DisbursementRequest.approved_revision_id == item.approved_revision_id
+        )
     virement_statement = select(VirementRequest).where(
         VirementRequest.activity_id == item.id,
         VirementRequest.state == "approved",
@@ -82,9 +98,10 @@ def settlement_ready_for_reversement(
     virements = list(db.scalars(virement_statement))
     source_ids = {row.id for row in sources}
     if (
-        sum(row.amount for row in sources) != spent
-        or sum(row.amount for row in virements) != spent
-    ):
+        sum(row.amount for row in sources)
+        if item.effective_spending_amount is None
+        else min(spent, sum(row.amount for row in sources))
+    ) != spent or sum(row.amount for row in virements) != spent:
         return False
     if any(row.disbursement_request_id not in source_ids for row in virements):
         return False
@@ -154,21 +171,59 @@ def snapshot_spending(source: DisbursementRequest) -> int:
 
 
 def verified_source(
-    db: Session, item: Activity, request_id: str, *, lock: bool = False
+    db: Session,
+    item: Activity,
+    request_id: str,
+    *,
+    lock: bool = False,
+    allow_closed: bool = False,
 ) -> DisbursementRequest:
     project = db.get(Project, item.request_project_id, with_for_update=lock)
-    reason = pause_reason(db, item, project)
-    if reason:
+    reason = pause_reason(
+        db, item, project, allow_amendment_draft=bool(item.amendment_expense_facts)
+    )
+    if reason and not (allow_closed and item.state == "closed"):
         raise AuthError(409, reason)
     source = source_request(db, item.id, request_id, lock=lock)
     if source.state != "approved":
         raise AuthError(409, "disbursement_not_approved")
     total, operations, _authors = verified_financial_basis(db, item)
+    source_operations = source.snapshot.get("operations")
+    if item.effective_spending_amount is not None:
+        source_revision = db.get(ActivityRevision, source.approved_revision_id)
+        if source_revision is None:
+            raise AuthError(409, "financial_basis_stale")
+        revisions = db.scalars(
+            select(ActivityRevision)
+            .join(
+                ActivityRevisionDecision,
+                ActivityRevisionDecision.revision_id == ActivityRevision.id,
+            )
+            .where(
+                ActivityRevision.activity_id == item.id,
+                ActivityRevision.revision_number > source_revision.revision_number,
+                ActivityRevisionDecision.stage == "validator",
+                ActivityRevisionDecision.outcome == "approved",
+            )
+            .order_by(ActivityRevision.revision_number)
+        )
+        for revision in revisions:
+            correction = cast(
+                dict[str, Any] | None, revision.snapshot.get("expense_correction")
+            )
+            if correction:
+                if source_operations != correction["operations_before"]:
+                    raise AuthError(409, "financial_basis_stale")
+                source_operations = correction["operations_after"]
     if (
-        source.approved_revision_id != item.approved_revision_id
-        or source.amount > total
+        (
+            source.approved_revision_id != item.approved_revision_id
+            and item.effective_spending_amount is None
+            and not has_approved_transfer_history(db, item)
+        )
+        or (source.amount > total and item.effective_spending_amount is None)
         or source.snapshot.get("allocation") != str(item.allocation)
-        or source.snapshot.get("operations") != operations
+        or source_operations != operations
     ):
         raise AuthError(409, "financial_basis_stale")
     return source
@@ -292,12 +347,27 @@ def outputs(
         )
         .limit(1)
     )
+    reversement_request = db.scalar(
+        select(ReversementRequest)
+        .where(
+            ReversementRequest.activity_id == activity_id,
+            ReversementRequest.state.not_in(("returned", "cancelled")),
+        )
+        .order_by(ReversementRequest.submitted_at.desc())
+        .limit(1)
+    )
     item = get_activity(db, activity_id)
     project = db.get(Project, item.request_project_id)
-    settlement_allowed = pause_reason(db, item, project) is None
+    settlement_allowed = (
+        pause_reason(
+            db, item, project, allow_amendment_draft=bool(item.amendment_expense_facts)
+        )
+        is None
+    )
     can_work = role == "AGENT_SAISIE" and (
         is_assigned_agent(db, activity_id, actor_id) if assigned is None else assigned
     )
+    can_reversement = can_manage_reversement(db, item, role, actor_id)
     settlement_ready: bool | None = None
     result: list[dict[str, Any]] = []
     for financial in financials:
@@ -329,17 +399,34 @@ def outputs(
                 or not allocation.isdecimal()
             ):
                 raise AuthError(409, "financial_basis_stale")
-            required = int(allocation) - snapshot_spending(source)
+            required = int(allocation) - (
+                item.effective_spending_amount
+                if item.effective_spending_amount is not None
+                else snapshot_spending(source)
+            )
             if required < 0:
                 raise AuthError(409, "financial_insufficiency_unresolved")
             reversement_actions = ["read"]
-            if can_work and required > 0 and settlement_allowed:
+            if (
+                can_reversement
+                and required > 0
+                and (settlement_allowed or item.state == "closed")
+            ):
                 if settlement_ready is None:
                     settlement_ready = settlement_ready_for_reversement(db, item)
                 if settlement_ready:
-                    reversement_actions.append("correct" if reversement else "declare")
+                    if reversement:
+                        reversement_actions.append("correct")
+                    elif (
+                        reversement_request
+                        and reversement_request.state == "approved"
+                    ):
+                        reversement_actions.append("declare")
             reversement_output = {
                 "required_amount": str(required),
+                "request_state": (
+                    reversement_request.state if reversement_request else None
+                ),
                 "declared_amount": str(reversement.amount) if reversement else "0",
                 "status": (
                     "not_required"
@@ -389,6 +476,7 @@ def outputs(
                             else None
                         ),
                         "reason": financial.cancellation_reason,
+                        "correction_revision_id": financial.cancelled_by_revision_id,
                     }
                     if financial.state == "cancelled"
                     else None

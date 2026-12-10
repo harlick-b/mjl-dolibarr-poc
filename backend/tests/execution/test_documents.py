@@ -18,13 +18,14 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
 from app.planning.operations import documents as document_service
 from tests.auth.test_access import admin as admin
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
 from tests.execution.test_execution import approved_execution_activity
+from tests.execution.test_reversement import confirmed_virement, reversement_path
 from tests.planning.test_planning import (
     assign_agents,
     ordered_advisory_race,
@@ -38,6 +39,12 @@ from tests.reports.test_fiche import fiche_path, pdf_text
 
 def activity(planning):
     _partner, operation_type, project = references(planning)
+    next_pta = post(
+        planning["validator"],
+        f"/api/v1/projects/{project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     response = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -110,15 +117,25 @@ def test_pdf_validation_rejects_encoded_active_actions():
         )
 
 
-def upload(client, identifier, content=None, name="preuve.png", media="image/png"):
+def upload(
+    client,
+    identifier,
+    content=None,
+    name="preuve.png",
+    media="image/png",
+    purpose=None,
+):
     content = png() if content is None else content
+    request_headers = {
+        **headers(client),
+        "Content-Type": media,
+        "X-File-Name": name,
+    }
+    if purpose:
+        request_headers["X-Document-Purpose"] = purpose
     return client.post(
-        f"/api/v1/activities/{identifier}/documents",
-        headers={
-            **headers(client),
-            "Content-Type": media,
-            "X-File-Name": name,
-        },
+        f"/api/v1/activities/{identifier}/documents/",
+        headers=request_headers,
         content=content,
     )
 
@@ -127,7 +144,7 @@ def withdraw(
     client, activity_id, document_id, reason="Pièce incorrecte.", replacement=None
 ):
     return client.post(
-        f"/api/v1/activities/{activity_id}/documents/{document_id}/withdrawal",
+        f"/api/v1/activities/{activity_id}/documents/{document_id}/withdrawal/",
         headers=headers(client),
         json={"reason": reason, "replacement_document_id": replacement},
     )
@@ -140,20 +157,20 @@ def test_optional_attachment_upload_list_and_guarded_download(planning):
     document = created.json()
     assert document["name"] == "preuve.png" and document["size"] == len(png())
     assert created.headers["location"].endswith(
-        f"/activities/{item['id']}/documents/{document['id']}/download"
+        f"/activities/{item['id']}/documents/{document['id']}/"
     )
 
     for actor in ("agent", "supervisor", "validator"):
         listing = planning[actor].get(
-            f"/api/v1/activities/{item['id']}/documents?limit=60"
+            f"/api/v1/activities/{item['id']}/documents/?limit=60"
         )
-        assert listing.status_code == 200
+        assert listing.status_code == 200, listing.text
         assert listing.json()["object"] == "list"
         assert listing.json()["count"] == 1
     assert (
         planning["admin"]
         .get(
-            f"/api/v1/activities/{item['id']}/documents",
+            f"/api/v1/activities/{item['id']}/documents/",
             headers=headers(planning["admin"]),
         )
         .status_code
@@ -168,7 +185,7 @@ def test_optional_attachment_upload_list_and_guarded_download(planning):
     assert supervisor_upload.json()["name"] == "note-supervision.png"
 
     downloaded = planning["supervisor"].get(
-        f"/api/v1/activities/{item['id']}/documents/{document['id']}/download"
+        f"/api/v1/activities/{item['id']}/documents/{document['id']}/download/"
     )
     assert downloaded.status_code == 200 and downloaded.content == png()
     assert downloaded.headers["cache-control"] == "no-store"
@@ -177,7 +194,7 @@ def test_optional_attachment_upload_list_and_guarded_download(planning):
     assert (
         planning["admin"]
         .get(
-            f"/api/v1/activities/{item['id']}/documents/{document['id']}/download",
+            f"/api/v1/activities/{item['id']}/documents/{document['id']}/download/",
             headers=headers(planning["admin"]),
         )
         .status_code
@@ -206,7 +223,7 @@ def test_agent_withdraws_own_document_and_links_active_correction(planning):
     ).json()
 
     withdrawn = planning["agent"].post(
-        f"/api/v1/activities/{item['id']}/documents/{original['id']}/withdrawal",
+        f"/api/v1/activities/{item['id']}/documents/{original['id']}/withdrawal/",
         headers=headers(planning["agent"]),
         json={
             "reason": "Le fichier initial était incorrect.",
@@ -218,7 +235,7 @@ def test_agent_withdraws_own_document_and_links_active_correction(planning):
     assert result["id"] == original["id"]
     assert result["allowed_actions"] == []
     assert result["withdrawal"]["reason"] == "Le fichier initial était incorrect."
-    assert result["withdrawal"]["replacement_document_id"] == correction["id"]
+    assert "replacement_document_id" not in result["withdrawal"]
     assert result["withdrawal"]["replacement_document_name"] == "preuve-corrigee.png"
 
     statements = []
@@ -230,7 +247,7 @@ def test_agent_withdraws_own_document_and_links_active_correction(planning):
     event.listen(planning["auth"].engine, "before_cursor_execute", capture)
     try:
         listing = (
-            planning["agent"].get(f"/api/v1/activities/{item['id']}/documents").json()
+            planning["agent"].get(f"/api/v1/activities/{item['id']}/documents/").json()
         )
     finally:
         event.remove(planning["auth"].engine, "before_cursor_execute", capture)
@@ -242,12 +259,12 @@ def test_agent_withdraws_own_document_and_links_active_correction(planning):
     assert historical["allowed_actions"] == []
     for action in ("download", "preview"):
         denied = planning["agent"].get(
-            f"/api/v1/activities/{item['id']}/documents/{original['id']}/{action}"
+            f"/api/v1/activities/{item['id']}/documents/{original['id']}/{action}/"
         )
         assert denied.status_code == 409
         assert denied.json()["code"] == "document_withdrawn"
     current = planning["agent"].get(
-        f"/api/v1/activities/{item['id']}/documents/{correction['id']}/download"
+        f"/api/v1/activities/{item['id']}/documents/{correction['id']}/download/"
     )
     assert current.status_code == 200 and current.content == png()
     with Session(planning["auth"].engine) as db:
@@ -266,20 +283,20 @@ def test_withdrawal_roles_ownership_and_plain_history(planning):
         assert denied.status_code == 403
     own_view = (
         planning["agent2"]
-        .get(f"/api/v1/activities/{item['id']}/documents")
+        .get(f"/api/v1/activities/{item['id']}/documents/")
         .json()["data"][0]
     )
     assert own_view["allowed_actions"] == ["withdraw"]
     validator_view = (
         planning["validator"]
-        .get(f"/api/v1/activities/{item['id']}/documents")
+        .get(f"/api/v1/activities/{item['id']}/documents/")
         .json()["data"][0]
     )
     assert validator_view["allowed_actions"] == ["withdraw"]
 
     result = withdraw(planning["validator"], item["id"], foreign["id"])
     assert result.status_code == 201, result.text
-    assert result.json()["withdrawal"]["replacement_document_id"] is None
+    assert "replacement_document_id" not in result.json()["withdrawal"]
     assert result.json()["allowed_actions"] == []
     replay = withdraw(planning["validator"], item["id"], foreign["id"])
     assert replay.status_code == 409
@@ -296,7 +313,7 @@ def test_only_validator_withdraws_after_activity_closure(planning):
     assert closed.status_code == 200, closed.text
     listing = (
         planning["agent"]
-        .get(f"/api/v1/activities/{item['id']}/documents")
+        .get(f"/api/v1/activities/{item['id']}/documents/")
         .json()["data"]
     )
     assert all(row["allowed_actions"] == [] for row in listing)
@@ -305,6 +322,36 @@ def test_only_validator_withdraws_after_activity_closure(planning):
     for document in (agent_document, validator_document):
         result = withdraw(planning["validator"], item["id"], document["id"])
         assert result.status_code == 201, result.text
+
+
+def test_closure_agent_uploads_reversement_evidence_after_declaration(planning):
+    item, _source, request, confirmation, _ = confirmed_virement(planning)
+    closed = post(
+        planning["agent"],
+        close_path(item),
+        {"expected_version": confirmation["activity_version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    ordinary = upload(planning["agent"], item["id"], name="hors-contexte.png")
+    assert ordinary.status_code == 403, ordinary.text
+    declared = post(
+        planning["agent"],
+        reversement_path(item, request),
+        {
+            "expected_version": closed.json()["version"],
+            "return_date": "2026-10-28",
+            "note": "Reversement avec preuve.",
+        },
+    )
+    assert declared.status_code == 201, declared.text
+    evidence = upload(
+        planning["agent"],
+        item["id"],
+        name="preuve-reversement.png",
+        purpose="reversement",
+    )
+    assert evidence.status_code == 201, evidence.text
+    assert evidence.json()["name"] == "preuve-reversement.png"
 
 
 def test_withdrawal_validates_reason_and_replacement_scope(planning):
@@ -411,7 +458,7 @@ def test_withdrawal_serializes_before_document_delivery(planning):
         planning["auth"],
         lambda: withdraw(planning["agent"], item["id"], document["id"]),
         lambda: planning["supervisor"].get(
-            f"/api/v1/activities/{item['id']}/documents/{document['id']}/download"
+            f"/api/v1/activities/{item['id']}/documents/{document['id']}/download/"
         ),
     )
     assert withdrawn.status_code == 201
@@ -488,7 +535,7 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
     ).json()
 
     preview = planning["supervisor"].get(
-        f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview"
+        f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview/"
     )
     assert preview.status_code == 200 and preview.content == content()
     assert preview.headers["content-type"].startswith(media_type)
@@ -499,14 +546,14 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
     assert preview.headers["cross-origin-resource-policy"] == "same-origin"
 
     validator_preview = planning["validator"].get(
-        f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview"
+        f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview/"
     )
     assert validator_preview.status_code == 200
     anonymous = TestClient(planning["agent"].app, base_url="http://localhost")
     try:
         assert (
             anonymous.get(
-                f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview"
+                f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview/"
             ).status_code
             == 401
         )
@@ -514,13 +561,13 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
         anonymous.close()
 
     unavailable = planning["supervisor"].get(
-        f"/api/v1/activities/{item['id']}/documents/{pdf_item['id']}/preview"
+        f"/api/v1/activities/{item['id']}/documents/{pdf_item['id']}/preview/"
     )
     assert unavailable.status_code == 422
     assert (
         planning["admin"]
         .get(
-            f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview",
+            f"/api/v1/activities/{item['id']}/documents/{image['id']}/preview/",
             headers=headers(planning["admin"]),
         )
         .status_code
@@ -596,7 +643,7 @@ def test_upload_permissions_and_content_validation(planning):
     )
 
     missing_csrf = planning["agent"].post(
-        f"/api/v1/activities/{item['id']}/documents",
+        f"/api/v1/activities/{item['id']}/documents/",
         headers={"Content-Type": "image/png", "X-File-Name": "preuve.png"},
         content=png(),
     )
@@ -639,7 +686,7 @@ def test_document_list_uses_the_shared_cursor_contract(planning):
     first = upload(planning["agent"], item["id"], png(), "a.png").json()
     second = upload(planning["agent"], item["id"], png(), "b.png").json()
 
-    page = planning["agent"].get(f"/api/v1/activities/{item['id']}/documents?limit=1")
+    page = planning["agent"].get(f"/api/v1/activities/{item['id']}/documents/?limit=1")
     assert page.status_code == 200
     assert page.json()["count"] == 2
     assert page.json()["data"][0]["id"] == second["id"]
@@ -653,21 +700,50 @@ def test_document_list_uses_the_shared_cursor_contract(planning):
     assert following.json()["previous"]
     assert (
         planning["agent"]
-        .get(f"/api/v1/activities/{item['id']}/documents?limit=101")
+        .get(f"/api/v1/activities/{item['id']}/documents/?limit=101")
         .status_code
         == 422
     )
+
+
+def test_document_detail_is_parent_scoped_and_does_not_load_content(planning):
+    first, second = activity(planning), activity(planning)
+    created = upload(planning["agent"], first["id"])
+    document = created.json()
+    path = urlsplit(created.headers["location"]).path
+    statements = []
+
+    def capture(_connection, _cursor, statement, _parameters, _context, _many):
+        if "FROM pta_activity_document " in statement:
+            statements.append(statement)
+
+    event.listen(planning["auth"].engine, "before_cursor_execute", capture)
+    try:
+        detail = planning["agent"].get(path)
+    finally:
+        event.remove(planning["auth"].engine, "before_cursor_execute", capture)
+    assert detail.status_code == 200
+    assert detail.json() == document
+    assert statements
+    assert all("pta_activity_document.content" not in item for item in statements)
+
+    other_parent = path.replace(first["id"], second["id"])
+    assert planning["agent"].get(other_parent).status_code == 404
+    assert withdraw(planning["agent"], first["id"], document["id"]).status_code == 201
+    withdrawn = planning["agent"].get(path)
+    assert withdrawn.status_code == 200
+    assert withdrawn.json()["withdrawal"]["reason"] == "Pièce incorrecte."
 
 
 def test_document_ids_are_parent_scoped_and_rows_are_append_only(planning):
     first, second = activity(planning), activity(planning)
     document = upload(planning["agent"], first["id"]).json()
     guessed = planning["agent"].get(
-        f"/api/v1/activities/{second['id']}/documents/{document['id']}/download"
+        f"/api/v1/activities/{second['id']}/documents/{document['id']}/download/"
     )
     assert guessed.status_code == 404
     guessed_preview = planning["agent"].get(
-        f"/api/v1/activities/{second['id']}/documents/{document['id']}/preview"
+        f"/api/v1/activities/{second['id']}/documents/{document['id']}/preview/"
     )
     assert guessed_preview.status_code == 404
     with pytest.raises(DBAPIError):
@@ -714,7 +790,7 @@ def test_document_download_audit_failure_returns_no_document(planning, monkeypat
 
     monkeypatch.setattr(planning["auth"], "audit", fail_delivery)
     failed = planning["agent"].get(
-        f"/api/v1/activities/{item['id']}/documents/{document['id']}/download"
+        f"/api/v1/activities/{item['id']}/documents/{document['id']}/download/"
     )
     assert failed.status_code == 500
     assert failed.json()["code"] == "service_unavailable"
@@ -739,7 +815,7 @@ def test_preview_audit_database_failure_returns_503_without_image(planning):
     event.listen(planning["auth"].engine, "before_cursor_execute", reject)
     try:
         response = planning["agent"].get(
-            f"/api/v1/activities/{item['id']}/documents/{document['id']}/preview"
+            f"/api/v1/activities/{item['id']}/documents/{document['id']}/preview/"
         )
     finally:
         event.remove(planning["auth"].engine, "before_cursor_execute", reject)
@@ -801,7 +877,7 @@ def test_deactivation_serializes_before_document_delivery(planning, suffix):
             json={"expected_version": version, "deactivate": True},
         ),
         lambda: planning["validator"].get(
-            f"/api/v1/activities/{item['id']}/documents/{document['id']}/{suffix}"
+            f"/api/v1/activities/{item['id']}/documents/{document['id']}/{suffix}/"
         ),
     )
     assert deactivated.status_code == 200
@@ -835,21 +911,21 @@ def test_unexpected_withdrawal_schema_fails_closed(planning):
 
 def test_document_openapi_exposes_image_preview_and_keeps_deletion_out(planning):
     paths = planning["agent"].get("/openapi.json").json()["paths"]
-    base = "/api/v1/activities/{activity_id}/documents"
+    base = "/api/v1/activities/{activity_id}/documents/"
     assert set(paths[base]) == {"get", "post"}
     assert set(paths[base]["post"]["requestBody"]["content"]) == {
         "application/pdf",
         "image/jpeg",
         "image/png",
     }
-    assert set(paths[base + "/{document_id}/download"]) == {"get"}
-    assert set(paths[base + "/{document_id}/withdrawal"]) == {"post"}
-    parameters = paths[base + "/{document_id}/withdrawal"]["post"]["parameters"]
+    assert set(paths[base + "{document_id}/download/"]) == {"get"}
+    assert set(paths[base + "{document_id}/withdrawal/"]) == {"post"}
+    parameters = paths[base + "{document_id}/withdrawal/"]["post"]["parameters"]
     assert {(item["name"], item["in"], item["required"]) for item in parameters} >= {
         ("X-CSRF-Token", "header", True),
         ("Origin", "header", True),
     }
-    preview = paths[base + "/{document_id}/preview"]
+    preview = paths[base + "{document_id}/preview/"]
     assert set(preview) == {"get"}
     assert set(preview["get"]["responses"]["200"]["content"]) == {
         "image/jpeg",
@@ -857,7 +933,7 @@ def test_document_openapi_exposes_image_preview_and_keeps_deletion_out(planning)
     }
     assert (
         "application/octet-stream"
-        in paths[base + "/{document_id}/download"]["get"]["responses"]["200"]["content"]
+        in paths[base + "{document_id}/download/"]["get"]["responses"]["200"]["content"]
     )
 
 

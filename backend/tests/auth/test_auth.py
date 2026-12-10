@@ -4,7 +4,8 @@ from sqlalchemy import text
 
 
 def messages(mailbox):
-    return [json.loads(p.read_text()) for p in sorted(mailbox.glob("*.json"))]
+    paths = sorted(mailbox.glob("*.json"), key=lambda path: path.stat().st_mtime_ns)
+    return [json.loads(path.read_text()) for path in paths]
 
 
 def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, caplog):
@@ -62,7 +63,7 @@ def test_bootstrap_is_one_time_and_delivers_only_a_pending_invitation(auth_env):
     import pytest
 
     from app.auth.policy import load_policy
-    from app.auth.service import AuthError, AuthService
+    from app.controllers.authentication import AuthError, AuthService
     from app.core.database import make_engine
     from AppMain.settings import database_url
 
@@ -90,7 +91,7 @@ def test_invitation_acceptance_is_bound_single_use_and_does_not_create_session(
     import pytest
 
     from app.auth.policy import load_policy
-    from app.auth.service import AuthError, AuthService
+    from app.controllers.authentication import AuthError, AuthService
     from app.core.database import make_engine
 
     url, mailbox, _ = auth_env

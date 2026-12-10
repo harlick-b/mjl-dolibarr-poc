@@ -1,5 +1,7 @@
 /.playwright-mcp/
 /.local/
+
+/example/
 /ressources/
 /docs/inspiration/
 /docs/mails templates/

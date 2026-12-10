@@ -47,7 +47,7 @@ test('navigates to health and displays loading then the verified result', async 
   ).toBeVisible()
   finish(new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))
   expect(await screen.findByText('Service disponible')).toBeVisible()
-  expect(document.title).toBe('État du service')
+  expect(document.title).toBe('État du service - SIGRE')
   expect(container.querySelector('[data-ui~="auth-layout"]')).toBeNull()
   expect(fetch).toHaveBeenCalledTimes(1)
 })

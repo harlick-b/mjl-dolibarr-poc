@@ -3,7 +3,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityRevision,
@@ -77,9 +77,12 @@ def activity_detail_data(
             if not isinstance(child, dict):
                 raise AuthError(409, "portal_projection_unavailable")
             current_child = current_subtasks.get(str(child.get("id")))
-            child_progress = (
-                10000 if current_child and current_child.execution_completed else 0
+            child_progress = manual_task_progress(
+                current_child.manual_progress_basis_points if current_child else None,
+                completed=bool(current_child and current_child.execution_completed),
+                weighted=True,
             )
+            assert child_progress is not None
             child_weight = percentage(child.get("weight"), required=True)
             assert child_weight is not None
             child_weighted.append((child_weight, child_progress))
@@ -244,7 +247,6 @@ def activity_detail_data(
         "planned_end": str(snapshot.get("planned_end") or ""),
         "allocation": str(snapshot.get("allocation") or "0"),
         "state": "closed" if activity.state == "closed" else "approved",
-        "approved_revision": revision.revision_number,
         "context": {
             "partner": partner.name,
             "project_reference": project.reference,

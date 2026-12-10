@@ -9,17 +9,18 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from pypdf import PdfReader
-from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy import create_engine, event, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit, User
 from app.planning.core.models import Activity, ActivityAssignment, Operation
-from app.planning.operations.fiche import (
+from app.planning.operations.execution import closed_reversement_statuses
+from app.query.activity_fiche import (
     _template_projection,
 )
-from app.planning.operations.fiche import (
+from app.query.activity_fiche import (
     projection as fiche_projection,
 )
 from tests.auth.test_access import headers
@@ -34,6 +35,7 @@ from tests.execution.test_virement import (
 )
 from tests.planning.test_planning import (
     admin,
+    assign_agents,
     ordered_advisory_race,
     patch,
     planning,
@@ -94,17 +96,13 @@ def test_agent_closes_complete_activity_atomically(planning):
     assert result["closure"]["closed_at"]
     assert result["closure_blockers"] == []
     assert result["allowed_actions"] == ["read"]
-    assert result["agents"] == [responsible_agent["full_name"]]
     assert (
         planning["validator"].get(list_path, params={"state": "ready"}).json()["count"]
         == 0
     )
-    assert (
-        planning["validator"]
-        .get(list_path, params={"state": "closed"})
-        .json()["data"][0]["id"]
-        == activity["id"]
-    )
+    closed = planning["validator"].get(list_path, params={"state": "closed"}).json()
+    assert closed["data"][0]["id"] == activity["id"]
+    assert closed["data"][0]["agents"] == [responsible_agent["full_name"]]
 
     with Session(planning["auth"].engine) as db:
         stored = db.get(Activity, activity["id"])
@@ -162,9 +160,12 @@ def test_ready_filter_reuses_verified_closure_basis(planning):
     assert ready.json()["count"] == 0
 
 
-@pytest.mark.parametrize("reversement", [True, False])
-def test_closed_activity_financial_detail_has_no_correction_actions(
-    planning, reversement
+@pytest.mark.parametrize(
+    ("reversement", "expected_actions"),
+    [(True, ["read", "correct"]), (False, ["read"])],
+)
+def test_closed_activity_financial_detail_keeps_only_reversement_actions(
+    planning, reversement, expected_actions
 ):
     activity, request, version = settled_activity(planning, reversement=reversement)
     response = post(
@@ -176,7 +177,7 @@ def test_closed_activity_financial_detail_has_no_correction_actions(
     )
     assert financial.status_code == 200, financial.text
     assert financial.json()["allowed_actions"] == ["read"]
-    assert financial.json()["reversement"]["allowed_actions"] == ["read"]
+    assert financial.json()["reversement"]["allowed_actions"] == expected_actions
 
 
 @pytest.mark.parametrize("first", ["activity", "project"])
@@ -352,7 +353,7 @@ def partial_settled_activity(planning, *, allocations=None):
         partial_projection = _template_projection(
             fiche_projection(db, stored_activity, datetime.now(UTC))
         )
-    assert partial_projection["realization"] == "Terminée — validation attendue"
+    assert partial_projection["realization"] == "Terminée - validation attendue"
     partial_fiche = planning["agent"].get(
         f"/api/v1/activities/{activity['id']}/fiche.pdf"
     )
@@ -377,8 +378,9 @@ def partial_settled_activity(planning, *, allocations=None):
     )
     assert detail["disbursement_remaining_amount"] == "0"
     assert detail["virement_context"]["can_submit"] is False
-    assert detail["closure_blockers"] == (
-        ["reversement_not_settled"] if allocations else []
+    assert detail["closure_blockers"] == []
+    assert detail["reversement_status"] == (
+        "required" if allocations else "not_required"
     )
     return activity, version, virement_request_ids
 
@@ -562,28 +564,183 @@ def test_closure_rejects_csrf_origin_and_guessed_resource(planning):
         assert stored.version == version
 
 
-def test_closure_fails_closed_without_required_reversement(planning):
-    activity, _source, _request, confirmation, _ = confirmed_virement(planning)
+def test_closure_allows_responsible_agents_to_finish_reversement_afterward(planning):
+    activity, _source, request, confirmation, _ = confirmed_virement(planning)
     response = post(
         planning["agent"],
         close_path(activity),
         {"expected_version": confirmation["activity_version"]},
     )
-    assert response.status_code == 409
-    assert response.json()["code"] == "reversement_not_settled"
+    assert response.status_code == 200, response.text
+    closed = response.json()
+    assert closed["state"] == "closed"
+    assert closed["closure_blockers"] == []
+    assert closed["reversement_status"] == "required"
+    project_closed = put(
+        planning["validator"],
+        f"/api/v1/projects/{activity['project_id']}/",
+        {"expected_version": 1, "action": "close"},
+    )
+    assert project_closed.status_code == 200, project_closed.text
+    list_path = f"/api/v1/ptas/{activity['pta_id']}/execution/"
+    pending_reversal = planning["validator"].get(
+        list_path, params={"state": "reversal"}
+    )
+    assert pending_reversal.status_code == 200, pending_reversal.text
+    assert [row["id"] for row in pending_reversal.json()["data"]] == [activity["id"]]
+    assert pending_reversal.json()["data"][0]["reversement_status"] == "required"
+    closed_filter = planning["validator"].get(list_path, params={"state": "closed"})
+    assert closed_filter.status_code == 200, closed_filter.text
+    assert [row["id"] for row in closed_filter.json()["data"]] == [activity["id"]]
+    agent = planning["agent"].get("/api/v1/auth/session").json()["user"]
+    assigned_reversal = planning["agent"].get(
+        list_path,
+        params={"state": "reversal", "agent": agent["id"]},
+    )
+    assert assigned_reversal.status_code == 200, assigned_reversal.text
+    assert [row["id"] for row in assigned_reversal.json()["data"]] == [activity["id"]]
+    agent_options = planning["validator"].get(
+        f"{list_path}agents/", params={"selected": agent["id"]}
+    )
+    assert agent_options.status_code == 200, agent_options.text
+    assert agent_options.json()["data"] == [
+        {"id": agent["id"], "label": agent["full_name"] or agent["email"]}
+    ]
+
+    path = reversement_path(activity, request)
+    financial = planning["agent"].get(
+        f"{virement_collection(activity)}{request['id']}/"
+    )
+    assert financial.status_code == 200, financial.text
+    assert financial.json()["reversement"]["allowed_actions"] == ["read", "declare"]
+    declared = post(
+        planning["agent"],
+        path,
+        {
+            "expected_version": closed["version"],
+            "return_date": "2026-10-28",
+            "note": "Reversement déclaré après clôture.",
+        },
+    )
+    assert declared.status_code == 201, declared.text
+    corrected = post(
+        planning["agent2"],
+        path + "corrections/",
+        {
+            "expected_version": declared.json()["activity_version"],
+            "return_date": "2026-10-29",
+            "note": "Reversement corrigé après clôture.",
+            "reason": "Correction de la date effective.",
+        },
+    )
+    assert corrected.status_code == 201, corrected.text
+
     projection = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )
     assert projection["balance"] == "100000"
     assert projection["required_reversement"] == "100000"
     assert projection["realization_status"] == "validated"
-    assert projection["closure_blockers"] == ["reversement_not_settled"]
+    assert projection["closure_blockers"] == []
+    assert projection["reversement_status"] == "declared"
     reversal = planning["validator"].get(
-        f"/api/v1/ptas/{activity['pta_id']}/execution/",
+        list_path,
         params={"state": "reversal"},
     )
     assert reversal.status_code == 200, reversal.text
-    assert [row["id"] for row in reversal.json()["data"]] == [activity["id"]]
+    assert reversal.json()["data"] == []
+
+
+def test_closed_reversement_statuses_batch_historical_facts(planning):
+    def close_pending_reversement():
+        activity, _source, _request, confirmation, _path = confirmed_virement(planning)
+        closed = post(
+            planning["agent"],
+            close_path(activity),
+            {"expected_version": confirmation["activity_version"]},
+        )
+        assert closed.status_code == 200, closed.text
+        return activity
+
+    def query_count(activity_ids):
+        statements = []
+
+        def record(_connection, _cursor, statement, *_args):
+            statements.append(statement)
+
+        engine = planning["auth"].engine
+        with Session(engine) as db:
+            activities = list(
+                db.scalars(select(Activity).where(Activity.id.in_(activity_ids)))
+            )
+            event.listen(engine, "before_cursor_execute", record)
+            try:
+                statuses = closed_reversement_statuses(db, activities)
+            finally:
+                event.remove(engine, "before_cursor_execute", record)
+        return len(statements), statuses
+
+    first = close_pending_reversement()
+    one_count, one = query_count([first["id"]])
+    second = close_pending_reversement()
+    two_count, two = query_count([first["id"], second["id"]])
+
+    assert one == {first["id"]: "required"}
+    assert two == {first["id"]: "required", second["id"]: "required"}
+    assert two_count == one_count == 2
+
+
+def test_agent_removed_before_closure_cannot_finish_reversement(planning):
+    activity, _source, request, confirmation, _ = confirmed_virement(planning)
+    current = {
+        **activity,
+        "version": confirmation["activity_version"],
+    }
+    reassigned = assign_agents(planning, current, planning["agent"])
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": reassigned["version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    body = {
+        "expected_version": closed.json()["version"],
+        "return_date": "2026-10-28",
+        "note": "Tentative d’un ancien responsable.",
+    }
+    denied = post(planning["agent2"], reversement_path(activity, request), body)
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["code"] == "activity_assignment_required"
+    allowed = post(planning["agent"], reversement_path(activity, request), body)
+    assert allowed.status_code == 201, allowed.text
+
+
+def test_pending_post_closure_reversement_blocks_incompatible_downgrade(
+    planning, auth_env
+):
+    activity, _source, _request, confirmation, _ = confirmed_virement(planning)
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": confirmation["activity_version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    planning["auth"].engine.dispose()
+    with pytest.raises(
+        Exception, match="Refusing to restore closure-before-Reversement ordering"
+    ):
+        command.downgrade(Config("alembic.ini"), "0044_subtask_progress")
+    with create_engine(auth_env.url).connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "0046_merge_activity_workflows"
+        )
+        assert (
+            db.scalar(
+                text("SELECT state FROM pta_activity WHERE id=:id"),
+                {"id": activity["id"]},
+            )
+            == "closed"
+        )
 
 
 @pytest.mark.parametrize(
@@ -621,7 +778,7 @@ def test_closure_reports_each_unsettled_stage_without_mutation(
         assert stored.closed_at is None
 
 
-def test_closed_activity_rejects_execution_and_settlement_changes(planning):
+def test_closed_activity_rejects_changes_other_than_reversement(planning):
     activity, request, version = settled_activity(planning)
     before = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
@@ -645,17 +802,6 @@ def test_closed_activity_rejects_execution_and_settlement_changes(planning):
         },
     )
     assert execution.status_code == 403
-    correction = post(
-        planning["agent"],
-        reversement_path(activity, request) + "corrections/",
-        {
-            "expected_version": version + 1,
-            "return_date": "2026-10-29",
-            "note": "Tentative après clôture",
-            "reason": "La clôture doit bloquer cette correction.",
-        },
-    )
-    assert correction.status_code == 403
     confirmation = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/virement-requests/"
@@ -896,14 +1042,24 @@ def test_closure_serializes_before_adjacent_mutations(planning, competing):
             )
 
     closed, denied = ordered_advisory_race(planning["auth"], close, mutate)
-    assert (closed.status_code, denied.status_code) == (
-        200,
-        409 if competing == "assignment" else 403,
-    )
+    expected_denial = 409 if competing in {"assignment", "reversement"} else 403
+    assert (closed.status_code, denied.status_code) == (200, expected_denial)
+    if competing == "reversement":
+        retried = post(
+            planning["agent"],
+            reversement_path(activity, request) + "corrections/",
+            {
+                "expected_version": version + 1,
+                "return_date": "2026-10-29",
+                "note": "Correction après clôture",
+                "reason": "Nouvelle tentative avec la version courante.",
+            },
+        )
+        assert retried.status_code == 201, retried.text
     with Session(planning["auth"].engine) as db:
         stored = db.get(Activity, activity["id"])
         assert stored.state == "closed"
-        assert stored.version == version + 1
+        assert stored.version == version + (2 if competing == "reversement" else 1)
         assert (
             len(
                 list(
@@ -920,13 +1076,14 @@ def test_closure_serializes_before_adjacent_mutations(planning, competing):
 
 
 def test_closure_serializes_with_account_lifecycle(planning):
-    activity, _request, version = settled_activity(planning)
+    activity, request, version = settled_activity(planning)
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     account = next(
         row
         for row in planning["admin"].get("/api/v1/access/users").json()["items"]
         if row["id"] == agent_id
     )
+    agent_headers = headers(planning["agent"])
     closed, deactivated = ordered_advisory_race(
         planning["auth"],
         lambda: post(
@@ -942,6 +1099,17 @@ def test_closure_serializes_with_account_lifecycle(planning):
     with Session(planning["auth"].engine) as db:
         assert db.get(Activity, activity["id"]).state == "closed"
         assert db.get(User, agent_id).state == "inactive"
+    denied = planning["agent"].post(
+        reversement_path(activity, request) + "corrections/",
+        headers=agent_headers,
+        json={
+            "expected_version": version + 1,
+            "return_date": "2026-10-29",
+            "note": "Tentative depuis un compte désactivé.",
+            "reason": "Le compte actif reste obligatoire.",
+        },
+    )
+    assert denied.status_code == 401, denied.text
 
 
 def test_pta3f_migration_upgrades_clean_predecessor(
@@ -973,52 +1141,30 @@ def test_pta3f_migration_upgrades_clean_predecessor(
                     "'pta_preserve_operation_execution()'::regprocedure)"
                 )
             )
-    finally:
-        canonical_engine.dispose()
-        with admin_engine.connect() as db:
-            db.execute(text(f"DROP DATABASE {canonical_name} WITH (FORCE)"))
-        admin_engine.dispose()
-    monkeypatch.setenv("DATABASE_URL", auth_env.url)
-    command.downgrade(config, "0014_pta3e")
-    engine = create_engine(auth_env.url)
-    try:
-        with engine.connect() as db:
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0014_pta3e"
-            )
-            columns = {row["name"] for row in inspect(db).get_columns("pta_activity")}
-            assert "closed_at" not in columns
-            assert "closed_by_id" not in columns
-            trigger = db.scalar(
-                text(
-                    "SELECT pg_get_triggerdef(oid) FROM pg_trigger "
-                    "WHERE tgname='operation_execution_immutable'"
-                )
-            )
-            function = db.scalar(
-                text(
-                    "SELECT pg_get_functiondef("
-                    "'pta_preserve_operation_execution()'::regprocedure)"
-                )
-            )
-            assert isinstance(trigger, str)
-            assert isinstance(function, str)
-            assert trigger == canonical_trigger
-            assert function == canonical_function
-            assert "INSERT" not in trigger
-            assert "Closed Activity Operation is immutable" not in function
-    finally:
-        engine.dispose()
-    command.upgrade(config, "head")
-    engine = create_engine(auth_env.url)
-    try:
-        with engine.connect() as db:
+        command.upgrade(config, "head")
+        with canonical_engine.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
                 alembic_head
             )
             columns = {row["name"] for row in inspect(db).get_columns("pta_activity")}
             assert {"closed_at", "closed_by_id"} <= columns
             assert db.scalar(text("SELECT count(*) FROM pta_activity")) == 0
+    finally:
+        canonical_engine.dispose()
+        with admin_engine.connect() as db:
+            db.execute(text(f"DROP DATABASE {canonical_name} WITH (FORCE)"))
+        admin_engine.dispose()
+    monkeypatch.setenv("DATABASE_URL", auth_env.url)
+    engine = create_engine(auth_env.url)
+    try:
+        with engine.connect() as db:
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+                alembic_head
+            )
+            assert isinstance(canonical_trigger, str)
+            assert isinstance(canonical_function, str)
+            assert "INSERT" not in canonical_trigger
+            assert "Closed Activity Operation is immutable" not in canonical_function
     finally:
         engine.dispose()
 

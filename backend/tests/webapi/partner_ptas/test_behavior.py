@@ -55,7 +55,6 @@ def test_partner_ptas_expose_only_visible_years_for_the_bound_project(
         assert [row["year"] for row in response.json()["data"]] == [2027]
         row = response.json()["data"][0]
         assert row["id"] == approved["pta_id"]
-        assert row["metrics"]["pta_id"] == approved["pta_id"]
         assert row["metrics"]["physical"] == {
             "closed_activities": 0,
             "approved_activities": 1,

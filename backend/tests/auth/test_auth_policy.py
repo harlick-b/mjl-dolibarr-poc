@@ -18,10 +18,14 @@ def test_local_policy_requires_resend_and_loopback_app_configuration(monkeypatch
     monkeypatch.setenv("APP_BASE_URL", "http://localhost:5173")
     monkeypatch.setenv("MJL_AUTH_KEY", "a" * 64)
     monkeypatch.setenv("RESEND_API_KEY", "resend-secret")
-    monkeypatch.setenv("EMAIL_FROM", "MJL <mail@example.com>")
+    monkeypatch.setenv("EMAIL_FROM", "SIGRE <mail@example.com>")
     policy = load_policy("postgresql+psycopg://mjl:secret@postgres/mjl_foundation")
 
     assert policy and policy.fixture == "local-v1"
+    from app.auth.policy import password_valid
+
+    assert not password_valid("Recovered!9", "Recovered!9", policy.password_min)
+    assert password_valid("Recovered!94", "Recovered!94", policy.password_min)
     assert policy.mailbox is None
     assert policy.resend_api_key == "resend-secret"
     assert policy.lifecycle_database == "mjl_foundation"
@@ -45,7 +49,7 @@ def test_staging_policy_requires_explicit_https_demo_configuration(monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://mjl-demo.onrender.com")
     monkeypatch.setenv("MJL_AUTH_KEY", "b" * 64)
     monkeypatch.setenv("RESEND_API_KEY", "resend-staging-secret")
-    monkeypatch.setenv("EMAIL_FROM", "MJL Demo <demo@example.com>")
+    monkeypatch.setenv("EMAIL_FROM", "SIGRE Demo <demo@example.com>")
 
     policy = load_policy(
         "postgresql+psycopg://postgres:secret@pooler.example.com/postgres"
@@ -53,6 +57,10 @@ def test_staging_policy_requires_explicit_https_demo_configuration(monkeypatch):
     )
 
     assert policy and policy.fixture == "supabase-staging-v1"
+    from app.auth.policy import password_valid
+
+    assert not password_valid("Recovered!9", "Recovered!9", policy.password_min)
+    assert password_valid("Recovered!94", "Recovered!94", policy.password_min)
     assert policy.origin == "https://mjl-demo.onrender.com"
     assert policy.secure
     assert policy.cookie_name == "__Host-mjl"

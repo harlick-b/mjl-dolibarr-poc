@@ -3,7 +3,7 @@ from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     ActivityContributor,
     ActivityRevision,
@@ -17,6 +17,7 @@ from app.planning.core.service import (
     activity_item,
     assert_types,
     get_activity,
+    has_approved_transfer_history,
     locked_mutation,
     principal,
     require_agent_assignment,
@@ -42,19 +43,62 @@ def edit_activity(
         pta = db.get(AnnualPTA, item.pta_id)
         assert pta
         if item.version != body.expected_version:
-            raise AuthError(409, "activity_stale")
+            raise AuthError(
+                409,
+                "activity_stale",
+                (
+                    "Cette activité a été modifiée depuis l’ouverture du "
+                    "formulaire. Conservez vos modifications puis rouvrez "
+                    "l’activité pour vérifier sa dernière version."
+                ),
+            )
         if item.withdrawal_id:
-            raise AuthError(409, "withdrawal_pending")
+            raise AuthError(
+                409,
+                "withdrawal_pending",
+                (
+                    "Une demande de retrait est en cours. La programmation "
+                    "ne peut pas être modifiée pendant son examen."
+                ),
+            )
         if item.transfer_id:
-            raise AuthError(409, "transfer_pending")
+            raise AuthError(
+                409,
+                "transfer_pending",
+                (
+                    "Une demande de transfert est en cours. La programmation "
+                    "ne peut pas être modifiée pendant son examen."
+                ),
+            )
+        if item.amendment_correction_amount is not None:
+            raise AuthError(
+                409,
+                "disbursement_frozen",
+                (
+                    "Cette modification porte sur les dépenses. La programmation "
+                    "ne peut pas être modifiée dans cette demande."
+                ),
+            )
         if item.state not in {
             "draft",
             "amendment_draft",
             "returned_supervisor",
             "returned_validator",
         }:
-            raise AuthError(409, "activity_not_editable")
-        plan, incoming = validate_draft(payload, pta.year)
+            raise AuthError(
+                409,
+                "activity_not_editable",
+                (
+                    "Cette activité ne peut plus être modifiée dans ce formulaire. "
+                    "Consultez son état actuel."
+                ),
+            )
+        transferred_activity = has_approved_transfer_history(db, item)
+        plan, incoming = validate_draft(
+            payload,
+            pta.year,
+            allow_cross_year_start=transferred_activity,
+        )
         assert_types(db, incoming)
         current = {
             row.id: row

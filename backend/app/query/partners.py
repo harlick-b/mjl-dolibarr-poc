@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
 from app.planning.core.models import Partner, Project
 from app.planning.core.service import CONTEXT, list_rows, principal
 from app.serializers.partners import partner_item
@@ -32,7 +32,9 @@ def list_partners(
             limit,
             cursor,
             where=(Partner.context_id == CONTEXT,),
-            serializer=partner_item,
+            serializer=lambda item, role: partner_item(
+                item, role, include_logo_metadata=True
+            ),
         )
         rows = result["data"]
         assert isinstance(rows, list)

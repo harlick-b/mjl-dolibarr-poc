@@ -1,13 +1,19 @@
 # ruff: noqa: F401, F811
+import os
+from datetime import datetime
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import ReversementDeclaration, VirementConfirmation
 from app.planning.finance.reversement import required_amount
 from tests.auth.test_access import headers
@@ -50,6 +56,147 @@ def reversement_path(activity, request):
     return f"{virement_collection(activity)}{request['id']}/reversement/"
 
 
+def test_approved_reversement_request_remains_usable_after_transfer(planning):
+    from tests.planning.test_transfers import approve_transfer
+
+    activity, _source, virement, confirmation, _ = confirmed_virement(planning)
+    request_path = f"/api/v1/activities/{activity['id']}/reversement-requests/"
+    submitted = post(
+        planning["agent"],
+        request_path,
+        {
+            "expected_version": confirmation["activity_version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+    review_path = f"{request_path}{submitted.json()['id']}/decisions/"
+    prevalidated = post(
+        planning["supervisor"],
+        review_path,
+        {
+            "expected_version": submitted.json()["activity_version"],
+            "decision": "prevalidate",
+        },
+    )
+    assert prevalidated.status_code == 201, prevalidated.text
+    approved_request = post(
+        planning["validator"],
+        review_path,
+        {
+            "expected_version": prevalidated.json()["activity_version"],
+            "decision": "approve",
+        },
+    )
+    assert approved_request.status_code == 201, approved_request.text
+    current = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
+    target_year = int(current["placement_year"]) + 1
+    pta_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
+    destination = planning["supervisor"].get(f"{pta_path}{target_year}/").json()["pta"]
+    if destination is None:
+        created = post(
+            planning["supervisor"],
+            pta_path,
+            {"year": target_year, "name": f"PTA {target_year}"},
+        )
+        assert created.status_code == 201, created.text
+        destination = created.json()
+    transfer = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/transfers/",
+        {
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "target_pta_id": destination["id"],
+            "reason": "Reporter la période sans changer les dépenses réalisées.",
+            "planned_start": current["planned_start"],
+            "planned_end": f"{target_year}-12-31",
+            "tasks": [
+                {
+                    "id": task["id"],
+                    "planned_start": task["planned_start"],
+                    "planned_end": task["planned_end"],
+                    "subtasks": [
+                        {
+                            "id": child["id"],
+                            "planned_start": child["planned_start"],
+                            "planned_end": child["planned_end"],
+                        }
+                        for child in task["subtasks"]
+                    ],
+                }
+                for task in current["tasks"]
+            ],
+        },
+    )
+    assert transfer.status_code == 201, transfer.text
+    moved = approve_transfer(planning, current, transfer.json())
+    closed = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/closure/",
+        {"expected_version": moved["version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    declared = post(
+        planning["agent"],
+        reversement_path(activity, virement),
+        {
+            "expected_version": closed.json()["version"],
+            "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+            .date()
+            .isoformat(),
+            "note": "Reversement après transfert",
+        },
+    )
+    assert declared.status_code == 201, declared.text
+    assert declared.json()["returned_amount"] == approved_request.json()["amount"]
+
+
+@pytest.mark.parametrize("prevalidate", [False, True])
+def test_request_cancellation_audits_actual_review_state(planning, prevalidate):
+    activity, _source, _request, confirmation, _path = confirmed_virement(planning)
+    path = f"/api/v1/activities/{activity['id']}/reversement-requests/"
+    submitted = post(
+        planning["agent"],
+        path,
+        {
+            "expected_version": confirmation["activity_version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+    request = submitted.json()
+    if prevalidate:
+        reviewed = post(
+            planning["supervisor"],
+            f"{path}{request['id']}/decisions/",
+            {
+                "expected_version": request["activity_version"],
+                "decision": "prevalidate",
+            },
+        )
+        assert reviewed.status_code == 201, reviewed.text
+        request = reviewed.json()
+    cancelled = post(
+        planning["agent"],
+        f"{path}{request['id']}/cancellation/",
+        {"expected_version": request["activity_version"], "reason": "Nouvelle demande"},
+    )
+    assert cancelled.status_code == 201, cancelled.text
+    assert cancelled.json()["state"] == "cancelled"
+    with Session(planning["auth"].engine) as db:
+        audit = db.scalar(
+            select(Audit).where(
+                Audit.action == "reversement.cancel", Audit.target == request["id"]
+            )
+        )
+        assert audit is not None
+        assert audit.business["before_state"] == (
+            "prevalidated" if prevalidate else "submitted"
+        )
+        assert audit.business["after_state"] == "cancelled"
+
+
 def test_agent_declares_exact_reversement_and_corrects_history(planning):
     activity, _source, request, confirmation, _confirmation_path = confirmed_virement(
         planning
@@ -80,6 +227,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
     assert declared.headers["location"] == f"http://localhost{path}"
     assert declared.json()["returned_amount"] == "100000"
     assert declared.json()["revision"] == 1
+    assert "actor_id" not in declared.json()
 
     corrected = post(
         planning["agent2"],
@@ -92,6 +240,7 @@ def test_agent_declares_exact_reversement_and_corrects_history(planning):
         },
     )
     assert corrected.status_code == 201, corrected.text
+    assert "actor_id" not in corrected.json()
     assert corrected.headers["location"] == f"http://localhost{path}"
     assert corrected.json()["revision"] == 2
     assert corrected.json()["confirmation_id"] == confirmation["id"]
@@ -511,13 +660,19 @@ def test_reversement_schema_guard_and_destructive_downgrade(planning, auth_env):
     )
     assert declared.status_code == 201, declared.text
     planning["auth"].engine.dispose()
-    with pytest.raises(Exception, match="Refusing destructive PTA-3E downgrade"):
+    with pytest.raises(
+        Exception,
+        match=(
+            "Reviewer eligibility repair is irreversible|"
+            "Refusing destructive PTA-3E downgrade"
+        ),
+    ):
         command.downgrade(Config("alembic.ini"), "0013_pta3d")
     engine = create_engine(auth_env.url)
     try:
         with engine.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0027_pta_metadata"
+                "0046_merge_activity_workflows"
             )
     finally:
         engine.dispose()
@@ -697,75 +852,38 @@ def test_confirmation_correction_and_reversement_have_one_serial_winner(
     assert len(declarations) == (1 if first == "reversement" else 0)
 
 
-def test_exact_pta3d_predecessor_upgrades_without_rewriting_facts(
-    planning, auth_env, monkeypatch
+def test_clean_pta3d_predecessor_upgrades_to_current_reversement_schema(
+    auth_env, monkeypatch, alembic_head
 ):
-    activity, _source, request, confirmation, _ = confirmed_virement(planning)
-    tables = (
-        "pta_activity",
-        "pta_operation",
-        "pta_activity_revision",
-        "pta_disbursement_request",
-        "pta_disbursement_decision",
-        "pta_virement_request",
-        "pta_virement_decision",
-        "pta_virement_confirmation",
-        "auth_audit",
-    )
-
-    def fingerprints(engine):
-        with engine.connect() as db:
-            return {
-                table: db.scalar(
-                    text(
-                        "SELECT md5(COALESCE(jsonb_agg("
-                        + (
-                            "to_jsonb(source)-'closed_at'-'closed_by_id' "
-                            if table == "pta_activity"
-                            else "to_jsonb(source) "
-                        )
-                        + f"ORDER BY id)::text,'[]')) FROM {table} source"
-                    )
-                )
-                for table in tables
-            }
-
-    before = fingerprints(planning["auth"].engine)
-    planning["auth"].engine.dispose()
-    monkeypatch.setenv("DATABASE_URL", auth_env.url)
     config = Config("alembic.ini")
-    command.downgrade(config, "0013_pta3d")
-    predecessor = create_engine(auth_env.url)
+    base = make_url(os.environ["TEST_DATABASE_URL"])
+    database_name = "mjl_test_" + uuid4().hex
+    admin_engine = create_engine(base, isolation_level="AUTOCOMMIT")
+    with admin_engine.connect() as db:
+        db.execute(text(f"CREATE DATABASE {database_name}"))
+    database_url = base.set(database=database_name).render_as_string(
+        hide_password=False
+    )
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    command.upgrade(config, "0013_pta3d")
+    candidate = create_engine(database_url)
     try:
-        assert fingerprints(predecessor) == before
-        with predecessor.connect() as db:
+        with candidate.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
                 "0013_pta3d"
             )
             assert "pta_reversement_declaration" not in inspect(db).get_table_names()
-    finally:
-        predecessor.dispose()
-    command.upgrade(config, "head")
-    candidate = create_engine(auth_env.url)
-    try:
-        assert fingerprints(candidate) == before
+        command.upgrade(config, "head")
         with candidate.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0027_pta_metadata"
+                alembic_head
             )
             assert (
                 db.scalar(text("SELECT count(*) FROM pta_reversement_declaration")) == 0
             )
     finally:
         candidate.dispose()
-    declared = post(
-        planning["agent"],
-        reversement_path(activity, request),
-        {
-            "expected_version": confirmation["activity_version"],
-            "return_date": "2026-10-28",
-            "note": "Premier reversement après migration.",
-        },
-    )
-    assert declared.status_code == 201, declared.text
-    assert declared.json()["returned_amount"] == "100000"
+        with admin_engine.connect() as db:
+            db.execute(text(f"DROP DATABASE {database_name} WITH (FORCE)"))
+        admin_engine.dispose()
+        monkeypatch.setenv("DATABASE_URL", auth_env.url)

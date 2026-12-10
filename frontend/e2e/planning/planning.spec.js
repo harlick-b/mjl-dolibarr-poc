@@ -135,7 +135,7 @@ test('V19 planning, correction and final approval browser journey', async ({
     container,
     'python',
     '-m',
-    'app.planning.core.provision',
+    'app.tasks.provision_context',
     '--reason',
     'PTA-1 Playwright journey',
   ])
@@ -144,7 +144,7 @@ test('V19 planning, correction and final approval browser journey', async ({
     container,
     'python',
     '-m',
-    'app.auth.bootstrap',
+    'app.tasks.bootstrap_admin',
     '--email',
     'pta-admin@example.test',
     '--name',
@@ -564,7 +564,7 @@ e.dispose()`,
     .locator('..')
   await expect(frozenRevision).toContainText('Partenaire navigateur')
   await expect(frozenRevision).toContainText('Projet navigateur')
-  await expect(frozenRevision).toContainText('Atelier — Préparer l’atelier')
+  await expect(frozenRevision).toContainText('Atelier - Préparer l’atelier')
   await expect(frozenRevision).toContainText('pta-agent@example.test')
   await expect(frozenRevision).toContainText('Préciser le résultat attendu.')
 

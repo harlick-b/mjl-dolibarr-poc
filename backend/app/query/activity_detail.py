@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
 from app.planning.core.service import activity_item, get_activity, principal
 
 

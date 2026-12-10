@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import AnnualPTA
 from app.planning.core.service import CONTEXT, locked_mutation, principal
 from app.query.projects import get_project
@@ -26,13 +26,17 @@ def create_pta(
         )
         project = get_project(db, project_id, lock=True)
         if project.state != "active":
-            raise AuthError(409, "project_closed")
+            raise AuthError(409, "project_closed", "Ce projet est clos.")
         if db.scalar(
             select(AnnualPTA.id).where(
                 AnnualPTA.project_id == project_id, AnnualPTA.year == body.year
             )
         ):
-            raise AuthError(409, "pta_exists")
+            raise AuthError(
+                409,
+                "pta_exists",
+                "Un PTA existe déjà pour ce projet et cette année.",
+            )
         item = AnnualPTA(
             context_id=CONTEXT,
             project_id=project_id,
@@ -76,7 +80,11 @@ def update_pta(
         if not item or item.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
         if item.version != body.expected_version:
-            raise AuthError(409, "pta_stale")
+            raise AuthError(
+                409,
+                "pta_stale",
+                "Ce PTA a été modifié. Fermez le formulaire puis ouvrez-le à nouveau.",
+            )
         before = pta_item(item, actor.role)
         if item.name == body.name and item.description == body.description:
             return before

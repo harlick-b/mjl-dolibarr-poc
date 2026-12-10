@@ -5,12 +5,12 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.partner_activity_documents import read_partner_activity_document
 from app.core.pagination import list_args
 from app.query.partner_activity_documents import list_partner_activity_documents
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_activity_documents import PartnerActivityDocumentList
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/partner-portal/activities/{activity_id}/documents",

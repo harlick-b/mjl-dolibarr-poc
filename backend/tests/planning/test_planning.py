@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -243,11 +243,11 @@ def plan(operation_type, **changes):
     for index, row in enumerate(rows):
         weight = row.get("weight")
         if weight is None:
-            basis_points = (
-                10000 - allocated_weight if index == count - 1 else 10000 // count
+            whole_percent = (
+                100 - allocated_weight if index == count - 1 else 100 // count
             )
-            weight = f"{basis_points // 100}.{basis_points % 100:02d}"
-            allocated_weight += basis_points
+            weight = str(whole_percent)
+            allocated_weight += whole_percent
         normalized.append(
             {
                 key: value
@@ -301,6 +301,90 @@ def test_draft_preserves_manual_activity_total_and_a_task_without_category(plann
     assert activity["allocation"] == "500000"
     assert activity["tasks"][0]["type_id"] is None
     assert "submit" not in activity["allowed_actions"]
+
+
+def test_zero_cost_activity_can_be_created_submitted_and_approved(planning, auth_env):
+    _partner, operation_type, project = references(planning)
+    created = post(
+        planning["agent"],
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
+        {
+            **plan(
+                operation_type,
+                allocation="0",
+                tasks=[
+                    {
+                        "type_id": operation_type["id"],
+                        "name": "Mobilisation bénévole",
+                        "allocation": "0",
+                        "weight": "100",
+                        "subtasks": [
+                            {
+                                "name": "Préparation",
+                                "description": "",
+                                "allocation": "0",
+                                "weight": "100",
+                                "planned_start": "2027-11-30",
+                                "planned_end": "2028-02-29",
+                            }
+                        ],
+                    }
+                ],
+            ),
+            "request_key": str(uuid4()),
+        },
+    )
+    assert created.status_code == 201, created.text
+    activity = created.json()
+    assert activity["allocation"] == "0"
+    assert activity["tasks"][0]["allocation"] == "0"
+    assert activity["tasks"][0]["subtasks"][0]["allocation"] == "0"
+
+    submitted = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/submissions/",
+        {"expected_version": activity["version"]},
+    )
+    assert submitted.status_code == 201, submitted.text
+    revision = submitted.json()
+    assert revision["snapshot"]["allocation"] == "0"
+
+    prevalidated = post(
+        planning["supervisor"],
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
+        {
+            "expected_version": revision["activity_version"],
+            "decision": "prevalidate",
+        },
+    )
+    assert prevalidated.status_code == 201, prevalidated.text
+    approved = post(
+        planning["validator"],
+        f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
+        {
+            "expected_version": prevalidated.json()["activity_version"],
+            "decision": "approve",
+        },
+    )
+    assert approved.status_code == 201, approved.text
+
+    detail = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
+    assert detail["state"] == "approved"
+    assert detail["approved_allocation"] == "0"
+
+    planning["auth"].engine.dispose()
+    with pytest.raises(
+        Exception, match="Refusing to discard valid zero planned amounts"
+    ):
+        command.downgrade(Config("alembic.ini"), "0042_zero_spending_closure")
+    with create_engine(auth_env.url).connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "0046_merge_activity_workflows"
+        )
+        assert (
+            db.scalar(text("SELECT count(*) FROM pta_activity WHERE allocation=0")) == 1
+        )
+    command.upgrade(Config("alembic.ini"), "head")
 
 
 def test_category_migration_refuses_to_discard_an_incomplete_draft(
@@ -505,15 +589,9 @@ def test_v04_v05_assigned_submission_and_exact_revision_approval(planning, auth_
     assert prevalidated.headers["location"] == revision_location
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     supervisor = next(row for row in users if row["email"] == "supervisor@example.test")
-    changed = planning["admin"].patch(
-        f"/api/v1/access/users/{supervisor['id']}",
-        headers=headers(planning["admin"]),
-        json={
-            "expected_version": supervisor["version"],
-            "role": "VALIDATEUR_DEFINITIF",
-        },
-    )
-    assert changed.status_code == 200, changed.text
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, supervisor["id"]).role = "VALIDATEUR_DEFINITIF"
     with TestClient(planning["admin"].app, base_url="http://localhost") as changed_role:
         refreshed_auth = changed_role.app.state.auth
         refreshed_auth.policy = refreshed_auth.policy.model_copy(
@@ -632,6 +710,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
             "expected_version": prevalidated.json()["activity_version"],
             "decision": "return",
             "reason": "Réviser le budget proposé.",
+            "requested_amount": "0",
         },
     )
     assert validator_return.status_code == 201, validator_return.text
@@ -702,7 +781,7 @@ def test_v06_v07_returns_allow_unchanged_resubmission_and_require_fresh_prevalid
         for row in second_evidence["decisions"]
     ] == [
         ("supervisor", "prevalidated", None, None),
-        ("validator", "returned", "Réviser le budget proposé.", None),
+        ("validator", "returned", "Réviser le budget proposé.", "0"),
     ]
     assert [(row["stage"], row["outcome"]) for row in third_evidence["decisions"]] == [
         ("supervisor", "prevalidated"),
@@ -770,15 +849,9 @@ def test_v03_v08_contributors_and_review_evidence_remain_immutable(planning, aut
     submitted["activity_version"] = reassigned["version"]
     users = planning["admin"].get("/api/v1/access/users").json()["items"]
     contributor = next(row for row in users if row["email"] == "agent2@example.test")
-    changed = planning["admin"].patch(
-        f"/api/v1/access/users/{contributor['id']}",
-        headers=headers(planning["admin"]),
-        json={
-            "expected_version": contributor["version"],
-            "role": "AGENT_VERIFICATEUR",
-        },
-    )
-    assert changed.status_code == 200, changed.text
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, contributor["id"]).role = "AGENT_VERIFICATEUR"
     with TestClient(planning["admin"].app, base_url="http://localhost") as changed_role:
         refreshed_auth = changed_role.app.state.auth
         refreshed_auth.policy = refreshed_auth.policy.model_copy(
@@ -926,15 +999,9 @@ def test_v03_reverted_removed_and_noop_editors_drive_runtime_review_eligibility(
         )
         for email in emails:
             target = next(row for row in users if row["email"] == email)
-            changed_role = planning["admin"].patch(
-                f"/api/v1/access/users/{target['id']}",
-                headers=headers(planning["admin"]),
-                json={
-                    "expected_version": target["version"],
-                    "role": "AGENT_VERIFICATEUR",
-                },
-            )
-            assert changed_role.status_code == 200, changed_role.text
+            # Historical role fixture; the public role-change API is disabled.
+            with Session(planning["auth"].engine) as db, db.begin():
+                db.get(User, target["id"]).role = "AGENT_VERIFICATEUR"
 
         reviewer_clients = {}
         for email in emails:
@@ -1029,19 +1096,9 @@ def test_v09_frozen_revision_survives_assignment_and_reference_changes(planning)
         .status_code
         == 409
     )
-    assert (
-        planning["admin"]
-        .patch(
-            f"/api/v1/access/users/{former_assignee['id']}",
-            headers=headers(planning["admin"]),
-            json={
-                "expected_version": former_assignee["version"],
-                "role": "AGENT_VERIFICATEUR",
-            },
-        )
-        .status_code
-        == 200
-    )
+    # Historical role fixture; the public role-change API is disabled.
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.get(User, former_assignee["id"]).role = "AGENT_VERIFICATEUR"
     history = planning["supervisor"].get(
         f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/"
     )
@@ -3534,7 +3591,7 @@ def test_p01_p16_provisioning_failure_rolls_back(
     auth_env, caplog, monkeypatch, failure
 ):
     from app.auth.policy import Policy
-    from app.auth.service import AuthService
+    from app.controllers.authentication import AuthService
     from app.core.database import make_engine
 
     engine = make_engine(auth_env.url)
@@ -4039,6 +4096,9 @@ def test_p18_assigned_account_recovery_uses_schema_guard_not_eligibility(plannin
     assert planning["agent"].get("/api/v1/projects/").status_code == 401
 
 
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_p19_role_change_and_planning_are_serial_in_both_orders(planning):
     _, operation_type, _, activity, _ = create_activity(planning)
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
@@ -4127,6 +4187,9 @@ def test_p19_password_reset_and_planning_are_serial_in_both_orders(planning):
     assert planning_denied.status_code == 401
 
 
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env):
     with ExitStack() as stack:
         second = invite(

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ApiUrls } from '@/data/ApiUrls'
-import { roleLabels } from '@/features/auth/session/authorization'
+import { roleLabels } from '@/helpers/userRoles'
 import useAPI from '@/hooks/useAPI'
 
 function validProfile(result) {

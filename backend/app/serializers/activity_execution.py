@@ -20,7 +20,9 @@ class ExecutionMutation(Input):
         default=None, max_length=19, pattern=r"^(0|[1-9][0-9]*)$"
     )
     execution_completed: bool | None = None
-    progress: str | None = Field(default=None, max_length=6)
+    progress: str | None = Field(
+        default=None, max_length=3, pattern=r"^(?:100|[1-9]?[0-9])$"
+    )
     execution_observation: str | None = Field(default=None, max_length=4000)
     correction_reason: str | None = Field(default=None, max_length=4000)
 
@@ -81,11 +83,12 @@ class ExecutionHistoryList(Output):
 class ExecutionSubtaskOutput(Output):
     id: str
     name: str
-    description: str
+    description: str = Field(exclude=True)
     approved_allocation: str
     weight: str
     planned_start: str
     planned_end: str
+    progress: str
     execution_started_at: str | None
     execution_completed: bool
     actual_spent: str | None
@@ -98,18 +101,18 @@ class ExecutionTaskOutput(Output):
     type_id: str
     type_label: str
     name: str
-    description: str
+    description: str = Field(exclude=True)
     approved_allocation: str
     weight: str | None
     planned_start: str | None
     planned_end: str | None
     progress: str | None
-    position: int
+    position: int = Field(exclude=True)
     execution_started_at: str | None
     execution_completed: bool
     actual_spent: str | None
     execution_observation: str
-    variance: str | None
+    variance: str | None = Field(exclude=True)
     allowed_actions: list[str]
     subtasks: list[ExecutionSubtaskOutput]
 
@@ -129,17 +132,10 @@ class VirementContextOutput(Output):
 
 class ExecutionDetailOutput(Output):
     id: str
-    pta_id: str
-    project_id: str
-    project_name: str
-    partner_name: str
-    pta_name: str
-    approved_revision_number: int
-    agents: list[str]
     reference: str
     name: str
-    description: str
-    planned_start: str
+    description: str = Field(exclude=True)
+    planned_start: str = Field(exclude=True)
     planned_end: str
     approved_allocation: str
     approved_revision_id: str
@@ -159,6 +155,7 @@ class ExecutionDetailOutput(Output):
     disbursement_can_submit: bool
     balance: str | None
     required_reversement: str | None
+    reversement_status: Literal["not_required", "required", "declared"] | None
     realization_status: Literal[
         "not_started", "in_progress", "completed_pending_validation", "validated"
     ]

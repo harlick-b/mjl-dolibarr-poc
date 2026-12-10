@@ -35,7 +35,7 @@ async function accept(page, email) {
   await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible()
 }
 
-test('C12–C14 Admin invitation journey, focus, denials, cache and online-only behavior', async ({
+test('C12-C14 Admin invitation journey, focus, denials, cache and online-only behavior', async ({
   page,
   context,
   browser,
@@ -51,7 +51,7 @@ test('C12–C14 Admin invitation journey, focus, denials, cache and online-only 
     container,
     'python',
     '-m',
-    'app.auth.bootstrap',
+    'app.tasks.bootstrap_admin',
     '--email',
     'admin-browser@example.test',
     '--name',

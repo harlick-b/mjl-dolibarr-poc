@@ -43,7 +43,7 @@ class FundingDecisionRead(FundingInput):
     id: str
     stage: str
     outcome: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_name: str
     actor_role: str
     decided_at: str
@@ -52,7 +52,7 @@ class FundingDecisionRead(FundingInput):
 
 
 class FundingCancellationRead(FundingInput):
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     occurred_at: str
     reason: str
 
@@ -63,7 +63,7 @@ class FundingRequestRead(FundingInput):
     approved_revision_id: str
     amount: str
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitted_at: str
     snapshot: dict[str, object]
     cancellation: FundingCancellationRead | None

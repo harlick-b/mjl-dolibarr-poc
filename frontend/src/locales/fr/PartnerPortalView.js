@@ -20,7 +20,7 @@ export const strings = new LocalizedStrings({
     partnerPtaCsvPending: 'Préparation du CSV…',
     partnerPtaCsvFailed:
       'Le téléchargement du CSV a échoué. Veuillez réessayer.',
-    pageTitle: 'Espace Partenaire - MJL',
+    pageTitle: 'Espace Partenaire',
     overview: 'Vue d’ensemble',
     greeting: 'Bonjour, {name}',
     defaultPartnerName: 'Partenaire',

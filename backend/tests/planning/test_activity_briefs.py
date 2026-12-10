@@ -2,8 +2,10 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.orm import Session
 
 import app.webapi.activity_creation as activity_creation_webapi
+from app.auth.models import User
 from app.planning.notifications.assignment_notifications import (
     deliver_assignment_notification,
 )
@@ -364,7 +366,7 @@ def test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator(
                 "expected_version": detail["version"],
                 "expected_approved_revision_id": detail["approved_revision_id"],
                 "actual_spent": operation["approved_allocation"],
-                "progress": "100.00",
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Terminé",
             },
@@ -761,7 +763,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     from sqlalchemy import func, select
     from sqlalchemy.orm import Session
 
-    from app.auth.service import AuthService
+    from app.controllers.authentication import AuthService
     from app.planning.core.models import (
         Activity,
         ActivityAssignment,
@@ -848,7 +850,7 @@ def test_brief_validation_visibility_and_atomic_audit(planning, monkeypatch):
     assert "Brief" not in audit_export.text
     export = post(
         planning["validator"],
-        f"/api/v1/ptas/{item['pta_id']}/exports",
+        f"/api/v1/ptas/{item['pta_id']}/exports/",
         {"format": "csv"},
     )
     assert export.status_code == 200 and "Brief" not in export.text
@@ -931,14 +933,9 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     url = f"/api/v1/activities/{created['id']}"
 
     def change_role(role):
-        accounts = planning["admin"].get("/api/v1/access/users").json()["items"]
-        account = next(row for row in accounts if row["id"] == reviewer_id)
-        changed = patch(
-            planning["admin"],
-            f"/api/v1/access/users/{reviewer_id}",
-            {"expected_version": account["version"], "role": role},
-        )
-        assert changed.status_code == 200, changed.text
+        # Historical role fixture; the public role-change API is disabled.
+        with Session(planning["auth"].engine) as db, db.begin():
+            db.get(User, reviewer_id).role = role
         planning["auth"].policy = planning["auth"].policy.model_copy(
             update={"resend_seconds": 0}
         )

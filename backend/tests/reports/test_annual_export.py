@@ -1,19 +1,20 @@
 # ruff: noqa: F401, F811
 import csv
 import hashlib
+from importlib import import_module
 from io import StringIO
 from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
 from app.planning.core.models import Activity
-from app.planning.reports import annual_export as annual_export_module
+from app.query import annual_pta_export as annual_export_query
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path, settled_activity
 from tests.execution.test_disbursement import finish_activity
@@ -34,7 +35,7 @@ from tests.planning.test_withdrawals import request_withdrawal
 
 def export(client, pta_id):
     return client.post(
-        f"/api/v1/ptas/{pta_id}/exports",
+        f"/api/v1/ptas/{pta_id}/exports/",
         headers=headers(client),
         json={"format": "csv"},
     )
@@ -58,7 +59,7 @@ def approve_zero_and_close(clients):
     activity = finish_activity(clients, amounts=(0, 0))
     submitted = post(
         clients["agent"],
-        f"/api/v1/activities/{activity['id']}/zero-spending-declarations",
+        f"/api/v1/activities/{activity['id']}/zero-spending-declarations/",
         {
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
@@ -68,7 +69,7 @@ def approve_zero_and_close(clients):
     prevalidated = post(
         clients["supervisor"],
         f"/api/v1/activities/{activity['id']}/zero-spending-declarations/"
-        f"{submitted['id']}/decisions",
+        f"{submitted['id']}/decisions/",
         {
             "expected_version": submitted["activity_version"],
             "decision": "prevalidate",
@@ -77,7 +78,7 @@ def approve_zero_and_close(clients):
     approved = post(
         clients["validator"],
         f"/api/v1/activities/{activity['id']}/zero-spending-declarations/"
-        f"{submitted['id']}/decisions",
+        f"{submitted['id']}/decisions/",
         {
             "expected_version": prevalidated["activity_version"],
             "decision": "approve",
@@ -97,7 +98,12 @@ def test_used_zero_spending_closure_refuses_destructive_downgrade(planning):
     with pytest.raises(
         Exception, match="Refusing destructive zero-spending closure downgrade"
     ):
-        command.downgrade(Config("alembic.ini"), "0041_reviewer_finance")
+        # Later irreversible migrations block a full-chain downgrade first.
+        # Exercise this specific migration against real persisted closure data.
+        migration = import_module("migrations.versions.0042_zero_spending_closure")
+        with planning["auth"].engine.begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                migration.downgrade()
     with Session(planning["auth"].engine) as db:
         assert db.scalar(select(Activity.state).where(Activity.id == closed["id"])) == (
             "closed"
@@ -163,30 +169,30 @@ def approve_in_project(clients, project_id, operation_type, name):
 
 def test_current_pta_csv_exports_metrics_and_definitive_financial_facts(planning):
     activity, request, version = settled_activity(planning)
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": version},
+    )
+    assert closed.status_code == 200, closed.text
     corrected = post(
         planning["agent"],
         reversement_path(activity, request) + "corrections/",
         {
-            "expected_version": version,
+            "expected_version": closed.json()["version"],
             "return_date": "2026-10-29",
             "note": "REVERSEMENT-CLOTURE-CORRIGE",
             "reason": "Correction synthétique de la date.",
         },
     )
     assert corrected.status_code == 201, corrected.text
-    closed = post(
-        planning["agent"],
-        close_path(activity),
-        {"expected_version": corrected.json()["activity_version"]},
-    )
-    assert closed.status_code == 200, closed.text
 
     response = export(planning["validator"], activity["pta_id"])
     assert response.status_code == 200, response.text
     assert response.content.startswith(b"\xef\xbb\xbf")
     assert response.headers["content-type"].startswith("text/csv")
     assert response.headers["content-disposition"].startswith(
-        'attachment; filename="pta-'
+        'attachment; filename="sigre-pta-'
     )
     assert response.headers["content-disposition"].endswith('.csv"')
     assert int(response.headers["content-length"]) == len(response.content)
@@ -324,7 +330,7 @@ def test_current_pta_csv_authorization_openapi_and_audit_rollback(planning):
     assert (
         planning["agent"]
         .post(
-            f"/api/v1/ptas/{activity['pta_id']}/exports",
+            f"/api/v1/ptas/{activity['pta_id']}/exports/",
             json={"format": "csv"},
         )
         .status_code
@@ -333,7 +339,7 @@ def test_current_pta_csv_authorization_openapi_and_audit_rollback(planning):
     assert (
         planning["agent"]
         .post(
-            f"/api/v1/ptas/{activity['pta_id']}/exports",
+            f"/api/v1/ptas/{activity['pta_id']}/exports/",
             headers=headers(planning["agent"]),
             json={"format": "ods"},
         )
@@ -343,14 +349,14 @@ def test_current_pta_csv_authorization_openapi_and_audit_rollback(planning):
     wrong_origin = headers(planning["agent"])
     wrong_origin["Origin"] = "https://attacker.invalid"
     rejected_origin = planning["agent"].post(
-        f"/api/v1/ptas/{activity['pta_id']}/exports",
+        f"/api/v1/ptas/{activity['pta_id']}/exports/",
         headers=wrong_origin,
         json={"format": "csv"},
     )
     assert rejected_origin.status_code == 403
     assert rejected_origin.headers["content-type"].startswith("application/json")
     schema = planning["validator"].get("/openapi.json").json()
-    operation = schema["paths"]["/api/v1/ptas/{identifier}/exports"]["post"]
+    operation = schema["paths"]["/api/v1/ptas/{identifier}/exports/"]["post"]
     assert {item["name"] for item in operation["parameters"]} >= {
         "X-CSRF-Token",
         "Origin",
@@ -397,7 +403,7 @@ def test_current_pta_csv_is_complete_beyond_ui_page_and_refuses_over_bound(
         audits_before = len(
             list(db.scalars(select(Audit.id).where(Audit.action == "pta.export")))
         )
-    monkeypatch.setattr(annual_export_module, "MAX_EXPORT_ROWS", 1)
+    monkeypatch.setattr(annual_export_query, "MAX_EXPORT_ROWS", 1)
     refused = export(planning["agent"], first["pta_id"])
     assert refused.status_code == 422
     assert refused.headers["content-type"].startswith("application/json")

@@ -1,16 +1,16 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.core.pagination import list_args
 from app.planning.core.service import principal
 from app.query.audit_filter_options import FilterKind, filter_options_page
 from app.serializers.audit_filter_options import FilterOptions
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/audit-events/filter-options",
@@ -37,6 +37,8 @@ def listing(
     auth: Auth,
     pagination: Annotated[tuple[int, str | None], Depends(list_args)],
     kind: FilterKind,
+    q: Annotated[str, Query(max_length=200)] = "",
+    selected: Annotated[str, Query(max_length=80)] = "",
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         actor = principal(
@@ -55,4 +57,6 @@ def listing(
             pagination,
             actions,
             ACTION_LABELS,
+            q=q,
+            selected=selected,
         )

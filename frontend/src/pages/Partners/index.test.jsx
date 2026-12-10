@@ -14,6 +14,7 @@ afterEach(() => {
 function renderPartnersForEdit({
   failCreateOnce = false,
   failEditOnce = false,
+  loseLogoResponseOnce = false,
 } = {}) {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true
@@ -28,10 +29,13 @@ function renderPartnersForEdit({
     active: true,
     project_count: 1,
     allowed_actions: ['edit'],
+    has_logo: false,
+    logo_version: 1,
   }
   const update = vi.fn()
   let createAttempts = 0
   let editAttempts = 0
+  let logoAttempts = 0
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, options = {}) => {
@@ -61,6 +65,24 @@ function renderPartnersForEdit({
         partner = { ...partner, ...body }
         delete partner.expected
         return new Response(JSON.stringify(partner))
+      }
+      if (path.endsWith('/logo/') && options.method === 'PUT') {
+        logoAttempts += 1
+        const expected = new URL(url, window.location.origin).searchParams.get(
+          'expected_version',
+        )
+        if (Number(expected) !== partner.logo_version)
+          return new Response('{}', { status: 409 })
+        partner = {
+          ...partner,
+          has_logo: true,
+          logo_version: partner.logo_version + 1,
+        }
+        if (loseLogoResponseOnce && logoAttempts === 1)
+          throw new TypeError('Lost response')
+        return new Response(
+          JSON.stringify({ has_logo: true, version: partner.logo_version }),
+        )
       }
       if (path.endsWith('/partners/') && options.method === 'POST') {
         createAttempts += 1
@@ -110,8 +132,47 @@ function renderPartnersForEdit({
       )
     })
   }
-  return { update, replacePartners, partner: () => partner }
+  return {
+    update,
+    replacePartners,
+    partner: () => partner,
+    createAttempts: () => createAttempts,
+  }
 }
+
+test('a committed logo with a lost response retries without creating another Partner', async () => {
+  const user = userEvent.setup()
+  const state = renderPartnersForEdit({ loseLogoResponseOnce: true })
+  await user.click(
+    await screen.findByRole('button', { name: 'Créer un partenaire' }),
+  )
+  const dialog = screen.getByRole('dialog')
+  await user.type(
+    within(dialog).getByRole('textbox', { name: 'Nom *' }),
+    'Nouveau partenaire',
+  )
+  await user.upload(
+    within(dialog).getByLabelText('Logo (PNG ou JPEG)'),
+    new File(['png'], 'logo.png', { type: 'image/png' }),
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+  await within(dialog).findByText(
+    'Le partenaire est créé. Vous pouvez réessayer l’envoi du logo.',
+    {},
+    { timeout: 5000 },
+  )
+  await within(dialog).findByRole('alert')
+  await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
+  expect(state.createAttempts()).toBe(1)
+  expect(state.partner().has_logo).toBe(true)
+  expect(document.querySelector('img[src*="/logo/"]')).toHaveAttribute(
+    'src',
+    expect.stringContaining('version=3'),
+  )
+})
 
 test('failed Partner creation keeps its draft visible for retry', async () => {
   const user = userEvent.setup()

@@ -3,8 +3,10 @@ Bonjour{% if recipient_name %} {{ recipient_name }}{% endif %},
 Une demande financière attend votre examen.
 {% if actor_name %}{{ actor_name }} a soumis cette demande pour prévalidation.{% else %}Cette demande a été soumise pour prévalidation.{% endif %}
 
-{{ request_label }} — {{ request_amount }} F CFA
+{{ request_label }} - {{ request_amount }} F CFA
 Activité : {{ activity_name }}
 Référence de l’activité : {{ activity_reference }}
 
 Examiner la demande : {{ action_url }}
+
+Message automatique envoyé par {{ app_name }}. Merci de ne pas y répondre.

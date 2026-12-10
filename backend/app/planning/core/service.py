@@ -8,11 +8,12 @@ from typing import Any, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select, text, true
+from sqlalchemy import Date, and_, func, or_, select, text, true
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -20,16 +21,106 @@ from app.planning.core.models import (
     ActivityRevision,
     ActivityRevisionDecision,
     AnnualPTA,
+    DisbursementRequest,
+    FundingRequest,
     Operation,
     OperationType,
     Partner,
     Project,
+    ReversementRequest,
     Subtask,
+    VirementRequest,
+    ZeroSpendingDeclaration,
 )
 from app.planning.core.task_hierarchy import format_percentage, normalize_tasks
 
 CONTEXT = "MJL"
 BUSINESS_ROLES = {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
+
+
+def approved_activity_dates():
+    return (
+        sql_cast(
+            select(ActivityRevision.snapshot["planned_start"].as_string())
+            .where(ActivityRevision.id == Activity.approved_revision_id)
+            .scalar_subquery(),
+            Date,
+        ),
+        sql_cast(
+            select(ActivityRevision.snapshot["planned_end"].as_string())
+            .where(ActivityRevision.id == Activity.approved_revision_id)
+            .scalar_subquery(),
+            Date,
+        ),
+    )
+
+
+def activity_in_pta(pta: AnnualPTA):
+    """Match an activity to every PTA covered by its approved period.
+
+    Approved activities can have an editable amendment draft. Read the dates
+    from the approved revision so that a draft cannot change annual membership
+    before its review is complete.
+    """
+    year_start = date(pta.year, 1, 1)
+    year_end = date(pta.year, 12, 31)
+    approved_start, approved_end = approved_activity_dates()
+    return or_(
+        and_(
+            Activity.pta_id == pta.id,
+            Activity.approved_revision_id.is_(None),
+            Activity.state != "withdrawn",
+        ),
+        and_(
+            Activity.request_project_id == pta.project_id,
+            Activity.approved_revision_id.is_not(None),
+            Activity.state != "withdrawn",
+            approved_start.is_not(None),
+            approved_end.is_not(None),
+            approved_start <= year_end,
+            approved_end >= year_start,
+        ),
+    )
+
+
+def has_approved_transfer_history(db: Session, item: Activity) -> bool:
+    """Return whether this Activity was ever approved through a transfer."""
+    return bool(
+        db.scalar(
+            select(ActivityRevision.id)
+            .join(
+                ActivityRevisionDecision,
+                ActivityRevisionDecision.revision_id == ActivityRevision.id,
+            )
+            .where(
+                ActivityRevision.activity_id == item.id,
+                ActivityRevisionDecision.stage == "validator",
+                ActivityRevisionDecision.outcome == "approved",
+                ActivityRevision.snapshot.has_key("transfer"),
+            )
+            .limit(1)
+        )
+    )
+
+
+def require_covered_ptas(
+    db: Session, project_id: str, planned_start: date, planned_end: date
+) -> None:
+    """Ensure every calendar year in an activity period has a project PTA."""
+    covered_years = set(range(planned_start.year, planned_end.year + 1))
+    existing_years = set(
+        db.scalars(
+            select(AnnualPTA.year).where(
+                AnnualPTA.project_id == project_id,
+                AnnualPTA.year.in_(covered_years),
+            )
+        )
+    )
+    if existing_years != covered_years:
+        missing_year = min(covered_years - existing_years)
+        raise AuthError(
+            409, "pta_required", f"Le PTA {missing_year} doit être créé pour ce projet."
+        )
 
 
 def principal(
@@ -122,6 +213,38 @@ def is_assigned_agent(db: Session, activity_id: str, actor_id: str | None) -> bo
     )
 
 
+def is_closure_agent(
+    db: Session, item: Activity, actor_id: str | None, *, lock: bool = False
+) -> bool:
+    """Return whether the Agent held responsibility when the Activity closed."""
+    if actor_id is None or item.state != "closed" or item.closed_at is None:
+        return False
+    statement = (
+        select(ActivityAssignment.id)
+        .where(
+            ActivityAssignment.context_id == CONTEXT,
+            ActivityAssignment.activity_id == item.id,
+            ActivityAssignment.agent_id == actor_id,
+            ActivityAssignment.assigned_at <= item.closed_at,
+            ActivityAssignment.ended_at == item.closed_at,
+        )
+        .limit(1)
+    )
+    if lock:
+        statement = statement.with_for_update()
+    return db.scalar(statement) is not None
+
+
+def can_manage_reversement(
+    db: Session, item: Activity, role: str, actor_id: str | None, *, lock: bool = False
+) -> bool:
+    if role != "AGENT_SAISIE":
+        return False
+    return is_assigned_agent(db, item.id, actor_id) or is_closure_agent(
+        db, item, actor_id, lock=lock
+    )
+
+
 def visible_activity_condition(actor_id: str) -> Any:
     """Hide initial drafts from everyone except their creator and assignees."""
     assigned = (
@@ -162,7 +285,12 @@ def clean(value: str, maximum: int) -> str:
 
 
 def xof(value: str) -> int:
-    if not value or not value.isascii() or not value.isdecimal() or value[0] == "0":
+    if (
+        not value
+        or not value.isascii()
+        or not value.isdecimal()
+        or (len(value) > 1 and value[0] == "0")
+    ):
         raise AuthError(422, "input_invalid")
     result = int(value)
     if result > 9_223_372_036_854_775_807:
@@ -252,6 +380,37 @@ def allowed(
     return actions
 
 
+def has_financial_processing(db: Session, activity_id: str) -> bool:
+    """Whether the activity has entered any financial workflow."""
+    return bool(
+        db.scalar(
+            select(DisbursementRequest.id)
+            .where(DisbursementRequest.activity_id == activity_id)
+            .limit(1)
+        )
+        or db.scalar(
+            select(VirementRequest.id)
+            .where(VirementRequest.activity_id == activity_id)
+            .limit(1)
+        )
+        or db.scalar(
+            select(ZeroSpendingDeclaration.id)
+            .where(ZeroSpendingDeclaration.activity_id == activity_id)
+            .limit(1)
+        )
+        or db.scalar(
+            select(FundingRequest.id)
+            .where(FundingRequest.activity_id == activity_id)
+            .limit(1)
+        )
+        or db.scalar(
+            select(ReversementRequest.id)
+            .where(ReversementRequest.activity_id == activity_id)
+            .limit(1)
+        )
+    )
+
+
 def activity_item(
     db: Session,
     item: Activity,
@@ -294,18 +453,29 @@ def activity_item(
     subtasks_by_task: dict[str, list[Subtask]] = {}
     for subtask in subtasks:
         subtasks_by_task.setdefault(subtask.task_id, []).append(subtask)
+    execution_filter = or_(
+        Operation.execution_started_at.is_not(None),
+        Operation.execution_completed.is_(True),
+        Operation.actual_spent.is_not(None),
+        Operation.execution_observation != "",
+        Operation.manual_progress_basis_points.is_not(None),
+    )
+    subtask_execution_filter = or_(
+        Subtask.execution_started_at.is_not(None),
+        Subtask.execution_completed.is_(True),
+        Subtask.actual_spent.is_not(None),
+        Subtask.execution_observation != "",
+        Subtask.manual_progress_basis_points.is_not(None),
+    )
     has_execution = bool(
         db.scalar(
             select(Operation.id)
-            .where(
-                Operation.activity_id == item.id,
-                or_(
-                    Operation.execution_started_at.is_not(None),
-                    Operation.execution_completed.is_(True),
-                    Operation.actual_spent.is_not(None),
-                    Operation.execution_observation != "",
-                ),
-            )
+            .where(Operation.activity_id == item.id, execution_filter)
+            .limit(1)
+        )
+        or db.scalar(
+            select(Subtask.id)
+            .where(Subtask.activity_id == item.id, subtask_execution_filter)
             .limit(1)
         )
     )
@@ -422,8 +592,11 @@ def activity_item(
     )
     if "submit" in actions:
         try:
+            transferred_activity = has_approved_transfer_history(db, item)
             _, normalized = validate_plan(
-                structural_content(db, item), item.placement_year
+                structural_content(db, item),
+                item.placement_year,
+                allow_cross_year_start=transferred_activity,
             )
             assert_types(db, normalized)
         except AuthError:
@@ -431,15 +604,29 @@ def activity_item(
     if role == "AGENT_SAISIE" and actor_id not in agent_ids:
         actions = ["read"]
     if has_execution:
-        actions = [
-            action
-            for action in actions
-            if action not in {"request_withdrawal", "request_transfer"}
-        ]
-    from app.planning.finance.disbursement import financial_freeze_reason
+        # A withdrawal abandons an activity that has not started. A transfer
+        # may still move the whole activity while preserving recorded work.
+        actions = [action for action in actions if action != "request_withdrawal"]
+    if has_financial_processing(db, item.id):
+        actions = [action for action in actions if action != "request_withdrawal"]
+    from app.planning.finance.disbursement import (
+        expense_correction_available,
+        financial_freeze_reason,
+    )
 
     if financial_freeze_reason(db, item.id):
-        actions = [action for action in actions if action != "open_amendment"]
+        if not expense_correction_available(db, item):
+            actions = [action for action in actions if action != "open_amendment"]
+    if item.amendment_expense_facts:
+        actions = [action for action in actions if action != "edit"]
+        if actor_id in cast(
+            list[str], item.amendment_expense_facts.get("excluded_reviewer_ids", [])
+        ):
+            actions = [
+                action
+                for action in actions
+                if action not in {"prevalidate", "approve", "return"}
+            ]
     result = {
         "id": item.id,
         "pta_id": item.pta_id,
@@ -462,14 +649,30 @@ def activity_item(
         "approved": approved_projection,
         "candidate": candidate_projection,
         "amendment": (
-            {"id": item.amendment_id, "reason": item.amendment_reason}
+            {
+                "id": item.amendment_id,
+                "reason": item.amendment_reason,
+                "expense_items": (item.amendment_expense_facts or {}).get("items", []),
+                "original_spending_amount": (
+                    str(item.amendment_original_spending_amount)
+                    if item.amendment_original_spending_amount is not None
+                    else None
+                ),
+                "correction_amount": (
+                    str(item.amendment_correction_amount)
+                    if item.amendment_correction_amount is not None
+                    else None
+                ),
+            }
             if item.amendment_id
             else None
         ),
         "withdrawal": withdrawal,
         "transfer": transfer,
         "placement_year": item.placement_year,
-        "execution_paused": item.amendment_id is not None
+        "execution_paused": (
+            item.amendment_id is not None and item.state != "amendment_draft"
+        )
         or (item.withdrawal_id is not None and item.state != "withdrawn")
         or item.transfer_id is not None,
         "correction": correction,
@@ -521,6 +724,9 @@ def activity_item(
         ),
     }
     if presentation:
+        from app.planning.finance.expense_correction import correction_context
+
+        result["expense_correction_context"] = correction_context(db, item)
         agents = list(
             db.execute(
                 select(User.id, User.email, User.full_name)
@@ -840,6 +1046,8 @@ def build_revision_snapshot(
                 "base_approved_revision_id": item.approved_revision_id,
             }
         )
+        if item.amendment_correction_amount is not None:
+            result["expense_correction"] = item.amendment_expense_facts
     return result
 
 
@@ -1036,25 +1244,57 @@ def fingerprint(payload: dict[str, Any]) -> str:
 
 
 def validate_plan(
-    payload: dict[str, Any], year: int
+    payload: dict[str, Any], year: int, *, allow_cross_year_start: bool = False
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     try:
         start = date.fromisoformat(payload["planned_start"])
         end = date.fromisoformat(payload["planned_end"])
     except (ValueError, KeyError, TypeError):
         raise AuthError(422, "input_invalid") from None
-    if start.year != year or end < start:
-        raise AuthError(422, "input_invalid")
+    if not allow_cross_year_start and start.year != year:
+        raise AuthError(
+            422,
+            "input_invalid",
+            f"La date de début doit se situer en {year}.",
+            fields=[
+                {
+                    "path": ["planned_start"],
+                    "code": "input_invalid",
+                    "message": f"La date de début doit se situer en {year}.",
+                }
+            ],
+        )
+    if end < start:
+        raise AuthError(
+            422,
+            "input_invalid",
+            "La date de fin doit être égale ou postérieure à la date de début.",
+            fields=[
+                {
+                    "path": ["planned_end"],
+                    "code": "input_invalid",
+                    "message": (
+                        "La date de fin doit être égale ou postérieure à la "
+                        "date de début."
+                    ),
+                }
+            ],
+        )
     normalized = normalize_tasks(
         payload.get("tasks", payload.get("operations")),
         activity_start=start,
         activity_end=end,
         submitting=True,
+        integer_weights=False,
     )
     total = sum(row["allocation"] for row in normalized)
     allocation = xof(payload.get("allocation", ""))
     if allocation != total:
-        raise AuthError(422, "allocation_mismatch")
+        raise AuthError(
+            422,
+            "allocation_mismatch",
+            "Le total des montants des tâches doit être égal au budget de l’activité.",
+        )
     description = str(payload.get("description") or "").strip()
     if len(description) > 4000:
         raise AuthError(422, "input_invalid")
@@ -1071,7 +1311,7 @@ def validate_plan(
 
 
 def validate_draft(
-    payload: dict[str, Any], year: int
+    payload: dict[str, Any], year: int, *, allow_cross_year_start: bool = False
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Normalize a resumable initial draft; started Operations stay complete."""
     raw_start = payload.get("planned_start")
@@ -1081,8 +1321,35 @@ def validate_draft(
         end = date.fromisoformat(raw_end) if raw_end else None
     except (ValueError, TypeError):
         raise AuthError(422, "input_invalid") from None
-    if (start and start.year != year) or (start and end and end < start):
-        raise AuthError(422, "input_invalid")
+    if start and not allow_cross_year_start and start.year != year:
+        raise AuthError(
+            422,
+            "input_invalid",
+            f"La date de début doit se situer en {year}.",
+            fields=[
+                {
+                    "path": ["planned_start"],
+                    "code": "input_invalid",
+                    "message": f"La date de début doit se situer en {year}.",
+                }
+            ],
+        )
+    if start and end and end < start:
+        raise AuthError(
+            422,
+            "input_invalid",
+            "La date de fin doit être égale ou postérieure à la date de début.",
+            fields=[
+                {
+                    "path": ["planned_end"],
+                    "code": "input_invalid",
+                    "message": (
+                        "La date de fin doit être égale ou postérieure à la "
+                        "date de début."
+                    ),
+                }
+            ],
+        )
     normalized = normalize_tasks(
         payload.get("tasks", payload.get("operations", [])),
         activity_start=start,
@@ -1093,7 +1360,11 @@ def validate_draft(
     allocation = xof(raw_allocation) if raw_allocation else None
     task_allocation = sum(row["allocation"] for row in normalized)
     if allocation is not None and task_allocation > allocation:
-        raise AuthError(422, "allocation_exceeded")
+        raise AuthError(
+            422,
+            "allocation_exceeded",
+            "Le total des montants des tâches dépasse le budget de l’activité.",
+        )
     try:
         return {
             "name": clean(payload["name"], 200),

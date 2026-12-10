@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.partner_activity_fiche import create_partner_activity_fiche
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 
 class PDFResponse(Response):

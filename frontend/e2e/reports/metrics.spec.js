@@ -39,7 +39,7 @@ test('current annual metrics remain visible on desktop and mobile', async ({
           approved_plan: { activity_count: 5, allocation: '9200000' },
         },
       })
-    if (path === '/api/v1/ptas/pta-1/exports') {
+    if (path === '/api/v1/ptas/pta-1/exports/') {
       const format = route.request().postDataJSON().format
       expect(route.request().method()).toBe('POST')
       expect(route.request().headers()['x-csrf-token']).toBe('csrf')
@@ -55,7 +55,7 @@ test('current annual metrics remain visible on desktop and mobile', async ({
               : format === 'pdf'
                 ? 'application/pdf'
                 : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          'Content-Disposition': `attachment; filename="pta-2027-test.${format}"`,
+          'Content-Disposition': `attachment; filename="sigre-pta-2027-test.${format}"`,
         },
       })
     }

@@ -4,8 +4,6 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_settlements import (
     record_reversement,
     record_virement_confirmation,
@@ -26,6 +24,8 @@ from app.serializers.activity_settlements import (
     VirementConfirmationList,
     VirementConfirmationMutationRead,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}/virement-requests/{request_id}",
@@ -53,13 +53,16 @@ CREATED_RESPONSE: dict[int | str, dict[str, Any]] = {
 
 
 def settlement_response(
-    request: Request, result: dict[str, Any], resource: str
+    request: Request, result: dict[str, Any], resource: str, serializer
 ) -> Response:
+    activity_id = result["activity_id"]
+    request_id = result["request_id"]
+    payload = serializer.model_validate(result).model_dump()
     return created(
         request,
-        f"/api/v1/activities/{result['activity_id']}/virement-requests/"
-        f"{result['request_id']}/{resource}/",
-        result,
+        f"/api/v1/activities/{activity_id}/virement-requests/"
+        f"{request_id}/{resource}/",
+        payload,
     )
 
 
@@ -85,7 +88,9 @@ def declare_confirmation(
         body,
         correction=False,
     )
-    return settlement_response(request, result, "confirmation")
+    return settlement_response(
+        request, result, "confirmation", VirementConfirmationMutationRead
+    )
 
 
 @router.post(
@@ -110,7 +115,9 @@ def correct_confirmation(
         body,
         correction=True,
     )
-    return settlement_response(request, result, "confirmation")
+    return settlement_response(
+        request, result, "confirmation", VirementConfirmationMutationRead
+    )
 
 
 @router.get(
@@ -151,7 +158,7 @@ def declare_reversement(
         body,
         correction=False,
     )
-    return settlement_response(request, result, "reversement")
+    return settlement_response(request, result, "reversement", ReversementMutationRead)
 
 
 @router.post(
@@ -176,7 +183,7 @@ def correct_reversement(
         body,
         correction=True,
     )
-    return settlement_response(request, result, "reversement")
+    return settlement_response(request, result, "reversement", ReversementMutationRead)
 
 
 @router.get("/reversement/history/", response_model=ReversementList)

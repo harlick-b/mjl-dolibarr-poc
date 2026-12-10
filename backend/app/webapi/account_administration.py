@@ -1,0 +1,148 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.security import APIKeyCookie
+from sqlalchemy.orm import Session
+
+from app.controllers.account_administration import (
+    change_invitation,
+    change_lifecycle,
+    create_invitation,
+    require_admin,
+)
+from app.query import account_administration as account_query
+from app.serializers.account_administration import (
+    Deactivation,
+    InvitationFilters,
+    InvitationItem,
+    Invitations,
+    Invite,
+    # RoleChange,  # Role-change API disabled; retain its implementation.
+    UserFilters,
+    UserItem,
+    Users,
+    Version,
+)
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
+
+router = APIRouter(
+    prefix="/api/v1/access",
+    tags=["account administration"],
+    dependencies=[
+        Depends(
+            APIKeyCookie(
+                name="mjl_local",
+                scheme_name="LocalSession",
+                auto_error=False,
+                description="OTP-verified Admin; loopback HTTP is local-only.",
+            )
+        ),
+        Depends(
+            APIKeyCookie(
+                name="__Host-mjl",
+                scheme_name="SecureSession",
+                auto_error=False,
+                description="Active OTP-verified Admin session over HTTPS.",
+            )
+        ),
+    ],
+    responses={
+        status: {"model": ErrorResponse}
+        for status in (401, 403, 404, 409, 422, 429, 503)
+    },
+)
+
+MUTATION_HEADERS = {
+    "parameters": [
+        {
+            "in": "header",
+            "name": name,
+            "required": True,
+            "schema": {"type": "string"},
+            "description": description,
+        }
+        for name, description in (
+            ("X-CSRF-Token", "Token bound to the current A1 session."),
+            ("Origin", "Must exactly match the configured browser origin."),
+        )
+    ]
+}
+
+
+@router.get("/users", response_model=Users)
+def users(
+    request: Request, auth: Auth, filters: Annotated[UserFilters, Query()]
+) -> Users:
+    secret, csrf = evidence(request, auth)
+    with Session(auth.engine) as db, db.begin():
+        require_admin(db, auth, secret, csrf, mutation=False)
+        return account_query.users(db, filters)
+
+
+@router.get("/invitations", response_model=Invitations)
+def invitations(
+    request: Request, auth: Auth, filters: Annotated[InvitationFilters, Query()]
+) -> Invitations:
+    secret, csrf = evidence(request, auth)
+    with Session(auth.engine) as db, db.begin():
+        require_admin(db, auth, secret, csrf, mutation=False)
+        return account_query.invitations(db, filters)
+
+
+@router.post(
+    "/invitations",
+    status_code=201,
+    response_model=InvitationItem,
+    openapi_extra=MUTATION_HEADERS,
+)
+def invite(body: Invite, request: Request, auth: Auth) -> InvitationItem:
+    return create_invitation(body, auth, *evidence(request, auth))
+
+
+@router.post(
+    "/invitations/{identifier}/resend",
+    response_model=InvitationItem,
+    openapi_extra=MUTATION_HEADERS,
+)
+def resend(
+    identifier: str, body: Version, request: Request, auth: Auth
+) -> InvitationItem:
+    return change_invitation(
+        identifier, body, auth, *evidence(request, auth), revoke=False
+    )
+
+
+@router.post(
+    "/invitations/{identifier}/revoke",
+    response_model=InvitationItem,
+    openapi_extra=MUTATION_HEADERS,
+)
+def revoke(
+    identifier: str, body: Version, request: Request, auth: Auth
+) -> InvitationItem:
+    return change_invitation(
+        identifier, body, auth, *evidence(request, auth), revoke=True
+    )
+
+
+@router.patch(
+    "/users/{identifier}",
+    response_model=UserItem,
+    openapi_extra=MUTATION_HEADERS,
+    description=(
+        "Restricted active accounts only. Account deactivation only; "
+        "role changes are disabled. 409 for stale/ineligible state or "
+        "eligibility_unverified. "
+        "Requires the exact operator-verified PTA schema and rejects current "
+        "assignments."
+    ),
+)
+def lifecycle(
+    # Role changes disabled: body: RoleChange | Deactivation
+    identifier: str,
+    body: Deactivation,
+    request: Request,
+    auth: Auth,
+) -> UserItem:
+    return change_lifecycle(identifier, body, auth, *evidence(request, auth))

@@ -124,6 +124,7 @@ def test_admin_invites_and_lists_ordinary_user(admin, auth_env):
         "delivery_status",
         "expires_at",
         "version",
+        "allowed_actions",
     }
     assert (
         next(u for u in users["items"] if u["email"] == "admin@example.test")[
@@ -135,6 +136,65 @@ def test_admin_invites_and_lists_ordinary_user(admin, auth_env):
         identity = activate(recipient, auth_env.mailbox, "agent@example.test")
         assert identity["user"]["role"] == "AGENT_SAISIE"
         assert recipient.get("/api/v1/access/users").status_code == 403
+
+
+def test_admin_invites_and_activates_another_admin(admin, auth_env):
+    response = admin.post(
+        "/api/v1/access/invitations",
+        headers=headers(admin),
+        json={
+            "email": "second-admin@example.test",
+            "full_name": "Second Admin",
+            "role": "ADMIN_PLATEFORME",
+        },
+    )
+    assert response.status_code == 201, response.text
+    item = response.json()
+    assert item["role"] == "ADMIN_PLATEFORME"
+    assert item["allowed_actions"] == ["resend", "revoke"]
+    users = admin.get("/api/v1/access/users?email=second-admin").json()
+    assert users["items"][0]["invitation"]["allowed_actions"] == [
+        "resend",
+        "revoke",
+    ]
+    resent = admin.post(
+        f"/api/v1/access/invitations/{item['id']}/resend",
+        headers=headers(admin),
+        json={"expected_version": item["version"]},
+    )
+    assert resent.status_code == 200, resent.text
+    with TestClient(admin.app, base_url="http://localhost") as recipient:
+        identity = activate(recipient, auth_env.mailbox, "second-admin@example.test")
+        assert identity["user"]["role"] == "ADMIN_PLATEFORME"
+        assert recipient.get("/api/v1/access/users").status_code == 200
+    active_admin = admin.get(
+        "/api/v1/access/users?email=second-admin@example.test"
+    ).json()["items"][0]
+    assert (
+        admin.patch(
+            f"/api/v1/access/users/{active_admin['id']}",
+            headers=headers(admin),
+            json={"deactivate": True, "expected_version": active_admin["version"]},
+        ).status_code
+        == 403
+    )
+
+    revoke_item = admin.post(
+        "/api/v1/access/invitations",
+        headers=headers(admin),
+        json={
+            "email": "revoked-admin@example.test",
+            "full_name": "Revoked Admin",
+            "role": "ADMIN_PLATEFORME",
+        },
+    ).json()
+    revoked = admin.post(
+        f"/api/v1/access/invitations/{revoke_item['id']}/revoke",
+        headers=headers(admin),
+        json={"expected_version": revoke_item["version"]},
+    )
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["state"] == "revoked"
 
 
 def test_resend_revoke_versions_and_late_delivery(admin, auth_env, monkeypatch):
@@ -309,7 +369,6 @@ def test_guards_filters_privacy_duplicates_and_terminal_targets(admin, auth_env)
             == 403
         )
     for invalid in [
-        {**payload, "role": "ADMIN_PLATEFORME"},
         {**payload, "email": "not-an-email"},
         {**payload, "entity": 2},
     ]:
@@ -356,9 +415,11 @@ def test_guards_filters_privacy_duplicates_and_terminal_targets(admin, auth_env)
         "delivery_status",
         "expires_at",
         "version",
+        "allowed_actions",
     }
     assert admin.get("/api/v1/access/users?email=%25").json()["total"] == 0
     original = admin.get(path + "?email=admin").json()["items"][0]
+    assert original["allowed_actions"] == []
     for action in ["resend", "revoke"]:
         assert (
             admin.post(
@@ -769,7 +830,7 @@ def test_upgrade_existing_a1_pending_proof_requires_deliberate_reissue(auth_env)
     from alembic.config import Config
     from sqlalchemy import text
 
-    from app.auth.service import digest
+    from app.controllers.authentication import digest
     from app.core.database import make_engine
 
     config = Config("alembic.ini")

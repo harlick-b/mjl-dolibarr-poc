@@ -10,19 +10,23 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
-from app.planning.core.models import ActivityReminder
+from app.controllers.authentication import AuthError
+from app.planning.core.models import (
+    ActivityAssignmentNotification,
+    ActivityReminder,
+    ActivityWorkflowNotification,
+)
 from app.planning.notifications.financial_notifications import (
     _actor_id as financial_actor_id,
-)
-from app.planning.notifications.reminders import (
-    deliver_reminder,
-    dispatch_due_reminders,
 )
 from app.planning.notifications.workflow_notifications import (
     _actor_id as activity_actor_id,
 )
 from app.query.notifications import _reminder_outputs
+from app.tasks.activity_reminders import (
+    deliver_reminder,
+    dispatch_due_reminders,
+)
 from tests.auth.test_access import admin, headers
 from tests.auth.test_auth import messages
 from tests.execution.test_closure import close_path, settled_activity
@@ -67,6 +71,13 @@ def reminder_mail(planning):
     ]
 
 
+def persisted_email_status(planning, item, model):
+    with Session(planning["auth"].engine) as db:
+        notification = db.get(model, item["id"])
+        assert notification is not None
+        return notification.email_status
+
+
 def assignment_mail(planning):
     return [
         row
@@ -106,7 +117,13 @@ def test_missing_decision_actor_uses_neutral_mail_context():
     )
 
 
-def test_reminder_projection_rejects_a_missing_activity_name():
+@pytest.mark.parametrize(
+    ("activity_name", "activity_name_type"),
+    [(None, "null"), ("123", "number")],
+)
+def test_reminder_projection_rejects_an_invalid_activity_name(
+    activity_name, activity_name_type
+):
     class InvalidSnapshotSession:
         def execute(self, _statement):
             return [
@@ -114,8 +131,8 @@ def test_reminder_projection_rejects_a_missing_activity_name():
                     notification_id="notice-id",
                     activity_reference="ACT-1",
                     approved_revision_id="approved-revision-1",
-                    pta_year=2027,
-                    revision_snapshot={"name": None},
+                    activity_name=activity_name,
+                    activity_name_type=activity_name_type,
                 )
             ]
 
@@ -157,7 +174,7 @@ def test_exact_due_cycle_is_deduplicated_and_recipient_only(planning):
     assert reminder["planned_end"] == "2028-02-29"
     assert assignment["activity_id"] == assigned["id"]
     assert assignment["assigned_by"]
-    assert reminder["pta_year"] == assigned["placement_year"]
+    assert "pta_year" not in reminder
     with Session(planning["auth"].engine) as db:
         assert set(db.scalars(select(ActivityReminder.agent_id))) == set(new_ids)
 
@@ -195,12 +212,11 @@ def test_approved_end_date_change_creates_a_new_cycle_and_keeps_history(planning
         f"/api/v1/activities/{activity['id']}/submissions/",
         {"expected_version": edited.json()["version"]},
     ).json()
-    amendment_review_mail = [
+    assert not [
         row
         for row in messages(planning["auth"].mail.directory)
-        if row["kind"] == "activity_review_supervisor"
-    ][-1]
-    assert f"/execution/activities/{activity['id']}" in amendment_review_mail["html"]
+        if row["kind"].startswith("activity_review_")
+    ]
     prevalidated = post(
         planning["supervisor"],
         f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/",
@@ -238,7 +254,7 @@ def test_same_end_date_amendment_keeps_the_existing_delivery_cycle(
     activity, operation_type = approved_activity(planning)
     assigned, _ids = assign(planning, activity, "agent")
     monkeypatch.setattr(
-        "app.planning.notifications.reminders.deliver_reminder",
+        "app.tasks.activity_reminders.deliver_reminder",
         lambda _auth, _identifier: None,
     )
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 8)) == 1
@@ -337,7 +353,10 @@ def test_withdrawn_activity_stops_reminders(planning):
             if row["kind"] == "activity_approved"
             and row["activity_id"] == activity["id"]
         )
-        assert approval["email_status"] == "skipped"
+        assert (
+            persisted_email_status(planning, approval, ActivityWorkflowNotification)
+            == "skipped"
+        )
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 8)) == 0
 
 
@@ -462,11 +481,11 @@ def test_failed_mail_is_recorded_once_without_retry(planning, monkeypatch):
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 9)) == 0
     assert calls == 1
     item = planning["agent"].get("/api/v1/notifications/").json()["data"][0]
-    assert item["email_status"] == "failed"
+    assert persisted_email_status(planning, item, ActivityReminder) == "failed"
 
 
 def test_uncertain_mail_is_recorded_once_without_retry(planning, monkeypatch):
-    from app.auth.mail import MailDeliveryUncertain
+    from app.xlib.mail import MailDeliveryUncertain
 
     activity, _ = approved_activity(planning)
     assign(planning, activity, "agent")
@@ -482,7 +501,7 @@ def test_uncertain_mail_is_recorded_once_without_retry(planning, monkeypatch):
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 9)) == 0
     assert calls == 1
     item = planning["agent"].get("/api/v1/notifications/").json()["data"][0]
-    assert item["email_status"] == "uncertain"
+    assert persisted_email_status(planning, item, ActivityReminder) == "uncertain"
 
 
 def test_assignment_survives_its_email_failure(planning, monkeypatch):
@@ -501,7 +520,12 @@ def test_assignment_survives_its_email_failure(planning, monkeypatch):
     notification = planning["agent2"].get("/api/v1/notifications/").json()
     assert notification["count"] == 1
     assert notification["data"][0]["kind"] == "assignment"
-    assert notification["data"][0]["email_status"] == "failed"
+    assert (
+        persisted_email_status(
+            planning, notification["data"][0], ActivityAssignmentNotification
+        )
+        == "failed"
+    )
 
 
 def test_unconfirmed_delivery_result_is_never_retried(planning, monkeypatch):
@@ -529,7 +553,7 @@ def test_unconfirmed_delivery_result_is_never_retried(planning, monkeypatch):
     assert deliver_reminder(planning["auth"], item["id"]) is None
     assert dispatch_due_reminders(planning["auth"], date(2028, 2, 9)) == 0
     assert calls == 1
-    assert item["email_status"] == "unconfirmed"
+    assert persisted_email_status(planning, item, ActivityReminder) == "unconfirmed"
 
 
 def test_provider_call_does_not_hold_the_global_mutation_lock(planning, monkeypatch):
@@ -616,6 +640,12 @@ def test_concurrent_dispatch_creates_and_sends_one_cycle(planning):
 
 def test_activity_review_notifications_follow_the_available_decision(planning):
     _partner, _operation_type, _project, activity, _body = create_activity(planning)
+    created = post(
+        planning["validator"],
+        f"/api/v1/projects/{_project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert created.status_code == 201, created.text
     submitted = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/submissions/",
@@ -634,12 +664,13 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
         for row in messages(planning["auth"].mail.directory)
         if row["kind"] == "activity_review_supervisor"
     ]
-    assert len(review_mail) == 1
-    assert review_mail[0]["html"] is not None
-    for content in (review_mail[0]["html"], review_mail[0]["text"]):
-        assert "Une activité attend votre examen" in content
-        assert activity["reference"] in content
-        assert f"/planning/activities/{activity['id']}" in content
+    assert review_mail == []
+    assert (
+        persisted_email_status(
+            planning, supervisor_notice, ActivityWorkflowNotification
+        )
+        == "skipped"
+    )
 
     prevalidated = post(
         planning["supervisor"],
@@ -678,7 +709,10 @@ def test_activity_review_notifications_follow_the_available_decision(planning):
     )
     assert correction["reason"] == "Préciser les résultats attendus."
     assert correction["approved_revision_id"] is None
-    assert correction["email_status"] == "delivered"
+    assert (
+        persisted_email_status(planning, correction, ActivityWorkflowNotification)
+        == "delivered"
+    )
     assert (
         planning["validator"]
         .get("/api/v1/notifications/")
@@ -695,17 +729,26 @@ def test_activity_final_approval_notifies_agent_in_app_without_email(planning):
     )
     assert approval["activity_id"] == activity["id"]
     assert approval["stage"] == "agent"
-    assert approval["email_status"] == "skipped"
+    assert (
+        persisted_email_status(planning, approval, ActivityWorkflowNotification)
+        == "skipped"
+    )
     assert all(
         row["kind"] != "activity_approved"
         for row in messages(planning["auth"].mail.directory)
     )
 
 
-def test_activity_submission_survives_review_email_failure_without_retry(
+def test_activity_submission_does_not_attempt_individual_review_email(
     planning, monkeypatch
 ):
     _partner, _operation_type, _project, activity, _body = create_activity(planning)
+    created = post(
+        planning["validator"],
+        f"/api/v1/projects/{_project['id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert created.status_code == 201, created.text
     calls = 0
 
     def fail(*_args):
@@ -725,7 +768,10 @@ def test_activity_submission_survives_review_email_failure_without_retry(
     assert detail.json()["state"] == "submitted"
     notice = planning["supervisor"].get("/api/v1/notifications/").json()["data"][0]
     assert notice["kind"] == "activity_review"
-    assert notice["email_status"] == "failed"
+    assert (
+        persisted_email_status(planning, notice, ActivityWorkflowNotification)
+        == "skipped"
+    )
 
     replay = post(
         planning["agent"],
@@ -733,4 +779,4 @@ def test_activity_submission_survives_review_email_failure_without_retry(
         {"expected_version": submitted.json()["activity_version"]},
     )
     assert replay.status_code == 409
-    assert calls == 1
+    assert calls == 0

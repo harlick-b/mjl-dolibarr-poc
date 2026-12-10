@@ -10,7 +10,7 @@ from sqlalchemy import event, select, text
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from tests.auth.test_access import PASSWORD, activate, headers
 from tests.auth.test_access import admin as admin_fixture
 
@@ -148,7 +148,7 @@ def test_login_waits_before_rows_against_lifecycle_order(admin, ordinary):
             connection.commit()
             original = auth.engine
             # Bind only this call to the independently checked-out connection.
-            from app.auth.service import AuthService
+            from app.controllers.authentication import AuthService
 
             service = AuthService(original, auth.policy)
             service.engine = connection
@@ -225,6 +225,9 @@ def enable(admin):
     auth.provision_context("test-operator", "PTA-1 lifecycle tests")
 
 
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_role_change_and_deactivation_revoke_contexts(admin, ordinary):
     enable(admin)
     item = target(admin)
@@ -254,6 +257,9 @@ def test_role_change_and_deactivation_revoke_contexts(admin, ordinary):
     list(
         permutations(["AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"], 2)
     ),
+)
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
 )
 def test_each_role_exclusive_and_nonadmin_denied(admin, ordinary, other, role):
     enable(admin)
@@ -411,7 +417,9 @@ def test_patch_eligibility_denial_is_atomic(admin, ordinary, drift):
                 headers=h,
                 json={"expected_version": item["version"], **action},
             )
-            assert r.status_code == (503 if drift == "read_failure" else 409), r.text
+            assert r.status_code == (
+                422 if "role" in action else 503 if drift == "read_failure" else 409
+            ), r.text
     finally:
         if drift == "read_failure":
             event.remove(auth.engine, "before_cursor_execute", fail)
@@ -555,7 +563,9 @@ def test_lifecycle_openapi(admin):
     spec = admin.get("/openapi.json").json()
     validate_spec(spec)
     op = spec["paths"]["/api/v1/access/users/{identifier}"]["patch"]
-    assert len(op["requestBody"]["content"]["application/json"]["schema"]["anyOf"]) == 2
+    assert op["requestBody"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/Deactivation"
+    }
     assert op["security"]
     assert {"Origin", "X-CSRF-Token"} <= {p["name"] for p in op["parameters"]}
     assert {"200", "401", "403", "404", "409", "422", "503"} <= set(op["responses"])
@@ -563,7 +573,16 @@ def test_lifecycle_openapi(admin):
 
 
 @pytest.mark.parametrize(
-    "action", [{"deactivate": True}, {"role": "VALIDATEUR_DEFINITIF"}]
+    "action",
+    [
+        {"deactivate": True},
+        pytest.param(
+            {"role": "VALIDATEUR_DEFINITIF"},
+            marks=pytest.mark.skip(
+                reason="Admin role-change API is disabled; retained for reactivation."
+            ),
+        ),
+    ],
 )
 @pytest.mark.parametrize(
     "auth_path", ["login", "cross_login", "verify", "resend", "session"]
@@ -727,6 +746,9 @@ def test_authentication_lifecycle_serializes(
         ({"deactivate": True}, {"role": "VALIDATEUR_DEFINITIF"}),
     ],
 )
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_concurrent_admin_writes_one_winner(admin, ordinary, pair, monkeypatch):
     enable(admin)
     item = target(admin)
@@ -792,7 +814,16 @@ def test_concurrent_admin_writes_one_winner(admin, ordinary, pair, monkeypatch):
 
 @pytest.mark.parametrize("fails", [False, True])
 @pytest.mark.parametrize(
-    "action", [{"deactivate": True}, {"role": "VALIDATEUR_DEFINITIF"}]
+    "action",
+    [
+        {"deactivate": True},
+        pytest.param(
+            {"role": "VALIDATEUR_DEFINITIF"},
+            marks=pytest.mark.skip(
+                reason="Admin role-change API is disabled; retained for reactivation."
+            ),
+        ),
+    ],
 )
 def test_late_otp_delivery_never_restores_authority(
     admin, ordinary, action, fails, monkeypatch
@@ -846,7 +877,7 @@ def test_late_otp_delivery_never_restores_authority(
 )
 def test_page_reads_can_overlap_same_session(admin, path):
     from app.auth.models import Context
-    from app.auth.service import digest
+    from app.controllers.authentication import digest
 
     enable(admin)
     auth = admin.app.state.auth

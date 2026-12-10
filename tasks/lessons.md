@@ -39,11 +39,21 @@ implementation boundaries; [README](../README.md) owns setup.
   schema that are actually running. Validate and preserve recovery material before
   maintenance so a bookkeeping or configuration error leaves the working service
   available.
+
+- For cross-year Activity fixtures, create every PTA year covered by the approved
+  period before submitting. Where an amendment has different draft dates, check
+  the strict API response and the list, detail, calendar and date filter against
+  the approved period; label proposed dates separately until approval.
 - Keep settled rules in their owning guides. Remove spent plans, duplicate reports
   and obsolete claims rather than accumulating a second source of requirements.
   Documentation-only cleanup does not justify runtime suites.
 
 ## Design and interaction
+
+- When adopting submit-only errors, check shared input/change handlers as well as
+  React state: imperative native-validation cleanup can silently remove
+  `aria-invalid` while the visible message remains. Test both after editing and
+  after resubmission. Keep native validation ownership separate from custom errors.
 
 - Verify the browser tab title in a real browser. With React 19, concatenate
   dynamic title text and its suffix into one string; JSX fragments can leave an
@@ -57,7 +67,8 @@ implementation boundaries; [README](../README.md) owns setup.
   section or the page. Keep the verified navigation shell during ordinary reads;
   preserve entered values and button progress until the next auth screen is ready.
   Do not add a loading sentence below a CTA or briefly clear fields before redirect.
-  Follow the [loading contract](../docs/loading-and-fallbacks.md).
+  Follow the loading and feedback rules in [design](../docs/design.md) and
+  [engineering](../docs/engineering.md).
 - Errors belong to the component/action that produced them. Login errors must not
   follow navigation into recovery. Optional catalog failures must not replace the
   parent page or remove cancellation. Distinguish pending, empty and failed reads.
@@ -171,6 +182,10 @@ implementation boundaries; [README](../README.md) owns setup.
   predecessor evidence. Hash-based schema guards need canonical predecessor
   definitions restored on downgrade; identify columns by stable names, not
   physical positions left behind by drop/re-add.
+- When a migration replaces a shared trigger function, preserve every established
+  business branch in that function. Recheck the adjacent workflows at the database
+  boundary; an API projection can say an action is allowed while the replacement
+  trigger silently rejects it.
 - Cursor APIs need page-owned pagination state and independent cursors for each
   list or detail history. Browser URLs keep applied filters and deliberate
   shareable views, never opaque cursors. Bounded reference lists must expose
@@ -264,3 +279,45 @@ implementation boundaries; [README](../README.md) owns setup.
   bucket. Creating a reviewer-owned shell may grant visibility without making
   that person a content or execution author; freeze review exclusions from the
   exact authorship kinds named by the rule.
+- Separate immutable evidence from current workflow eligibility. A corrected
+  current value may clear a blocker while the original input remains append-only
+  history; making every historical exception permanently blocking can strand a
+  valid workflow.
+- When a reviewed correction changes effective spending, trace every consumer
+  through settlement, closure, reports and deferred database guards—not only the
+  request command. Keeping drafts operational also requires checking pending
+  financial requests again under the submission lock.
+- A workflow change must be verified across its handoffs: financial approval →
+  transfer → closure → repayment, including a pending request during transfer.
+  Check the strict response and audit contracts as well as the command handler;
+  a successful mutation can still leave the next detail page unusable.
+- Freeze migration source before measuring its schema fingerprint and running
+  final integration checks. Even SQL formatting changes function definitions.
+  Verify both fresh upgrade and predecessor upgrade against that same candidate;
+  never bypass the eligibility guard to turn setup failures into apparent passes.
+
+- A download started from a transient menu must have an owner that survives menu
+  closure but leaves with its resource page. Test delayed success and denial after
+  navigation; menu visibility and a successful immediate response miss this race.
+- Pagination tests must assert that a heading accompanies its first content near
+  a page boundary. Checking only that a heading appears on an earlier page can
+  reward an orphaned heading instead of proving a better layout.
+- For scheduled notification work, test the actual command in a separate process
+  with the default deployment configuration. Test both old and current recipient
+  records; an opt-in fixture can conceal a default that restores legacy broadcasts. Build summaries from current requests,
+  not delivery history; track only the identities actually shown in accepted
+  messages, including overflow and failed-delivery regressions.
+- A summary promising an available decision must share special-case exclusions
+  with that decision, including frozen expense-correction authorship. For work
+  performed under the global lock, test query growth with nonpending history and
+  repeated invocations; a small populated happy-path fixture misses this cost.
+- When a query handles its own denial, preserve its active observer while clearing
+  protected data; cancelling that same query can suppress the error its recovery
+  UI needs. Verify the denied route through recovery, not only a missing-row result.
+- A backend milestone does not complete an approved UI feature. Keep remaining
+  screens explicit, connect the actual frontend to the new API, and compare the
+  rendered role journeys with supplied designs before reporting feature completion.
+
+- Synthetic mail files use random identifiers. Tests that need the newest message
+  must use delivery order, never filename order; UUID sorting can select an old
+  invitation or login code and create intermittent authentication failures.

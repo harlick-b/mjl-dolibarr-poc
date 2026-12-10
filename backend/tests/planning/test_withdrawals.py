@@ -1221,7 +1221,18 @@ def test_c03_withdrawal_correction_and_content_edit_serialize(planning, first):
 
 
 @pytest.mark.parametrize("first", ["withdrawal", "lifecycle"])
-@pytest.mark.parametrize("action", ["role", "deactivate"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        pytest.param(
+            "role",
+            marks=pytest.mark.skip(
+                reason="Admin role-change API is disabled; retained for reactivation."
+            ),
+        ),
+        "deactivate",
+    ],
+)
 def test_c03_withdrawal_request_and_agent_lifecycle_serialize(planning, first, action):
     approved, _operation_type = approved_activity(planning)
     enable_withdrawals(planning)
@@ -1311,6 +1322,9 @@ def test_c03_withdrawal_request_and_password_recovery_serialize(
 
 
 @pytest.mark.parametrize("approval_first", [True, False])
+@pytest.mark.skip(
+    reason="Admin role-change API is disabled; retained for reactivation."
+)
 def test_c03_final_assignment_ending_and_role_change_serialize(
     planning, approval_first
 ):

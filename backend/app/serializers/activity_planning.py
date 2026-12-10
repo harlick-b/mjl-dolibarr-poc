@@ -14,7 +14,7 @@ class SubtaskInput(Input):
     id: str | None = Field(default=None, max_length=36)
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
-    allocation: str = Field(min_length=1, max_length=19, pattern=r"^[1-9][0-9]*$")
+    allocation: str = Field(min_length=1, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$")
     weight: str | None = Field(default=None, max_length=6)
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -25,7 +25,7 @@ class TaskInput(Input):
     type_id: str | None = Field(default=None, max_length=36)
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
-    allocation: str = Field(min_length=1, max_length=19, pattern=r"^[1-9][0-9]*$")
+    allocation: str = Field(min_length=1, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$")
     weight: str | None = Field(default=None, max_length=6)
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -43,7 +43,7 @@ class PlanningInput(Input):
     planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     allocation: str | None = Field(
-        default=None, max_length=19, pattern=r"^[1-9][0-9]*$"
+        default=None, max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$"
     )
     tasks: list[TaskInput] = Field(default_factory=list, max_length=100)
 
@@ -70,7 +70,7 @@ class AssignmentReplace(Input):
         return normalized
 
 
-class AmendmentInput(SubmissionInput):
+class AmendmentReasonInput(SubmissionInput):
     expected_approved_revision_id: str = Field(max_length=36)
     reason: str = Field(min_length=1, max_length=4000)
 
@@ -85,7 +85,19 @@ class AmendmentInput(SubmissionInput):
         return value.strip() if isinstance(value, str) else value
 
 
-class WithdrawalInput(AmendmentInput):
+class ExpenseChangeInput(Input):
+    task_id: str = Field(max_length=36)
+    subtask_id: str | None = Field(default=None, max_length=36)
+    amount: str = Field(max_length=19, pattern=r"^(?:0|[1-9][0-9]*)$")
+
+
+class AmendmentInput(AmendmentReasonInput):
+    expense_changes: list[ExpenseChangeInput] | None = Field(
+        default=None, min_length=1, max_length=1000
+    )
+
+
+class WithdrawalInput(AmendmentReasonInput):
     withdrawal_id: str | None = Field(default=None, max_length=36)
     expected_revision_id: str | None = Field(default=None, max_length=36)
 
@@ -95,7 +107,7 @@ class WithdrawalInput(AmendmentInput):
         return str(UUID(value)) if value is not None else None
 
 
-class WithdrawalCancellationInput(AmendmentInput):
+class WithdrawalCancellationInput(AmendmentReasonInput):
     expected_revision_id: str = Field(max_length=36)
 
     @field_validator("expected_revision_id")
@@ -125,14 +137,17 @@ class TransferTaskDates(TransferSubtaskDates):
     subtasks: list[TransferSubtaskDates] = Field(max_length=100)
 
 
-class TransferInput(AmendmentInput):
-    planned_start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+class TransferInput(AmendmentReasonInput):
+    # The destination PTA is independent of the start year. The transfer rules
+    # preserve the approved start once execution exists; otherwise it may move.
+    planned_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     planned_end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     tasks: list[TransferTaskDates] = Field(max_length=100)
+    target_pta_id: str | None = Field(default=None, max_length=36)
     transfer_id: str | None = Field(default=None, max_length=36)
     expected_revision_id: str | None = Field(default=None, max_length=36)
 
-    @field_validator("transfer_id", "expected_revision_id")
+    @field_validator("transfer_id", "expected_revision_id", "target_pta_id")
     @classmethod
     def optional_uuid(cls, value: str | None) -> str | None:
         return str(UUID(value)) if value is not None else None

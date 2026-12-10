@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import AuthService
+from app.controllers.authentication import AuthService
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -16,6 +16,8 @@ from app.planning.core.models import (
     FinancialWorkflowNotification,
     FundingDecision,
     FundingRequest,
+    ReversementDecision,
+    ReversementRequest,
     VirementDecision,
     VirementRequest,
     ZeroSpendingDecision,
@@ -25,10 +27,15 @@ from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     activity_action_url,
     attempt_notification_email,
+    correction_email_recipient,
 )
 
 FinancialRequest = (
-    FundingRequest | DisbursementRequest | VirementRequest | ZeroSpendingDeclaration
+    FundingRequest
+    | DisbursementRequest
+    | VirementRequest
+    | ZeroSpendingDeclaration
+    | ReversementRequest
 )
 
 REQUEST_LABELS = {
@@ -36,6 +43,7 @@ REQUEST_LABELS = {
     "disbursement": "Demande d’autorisation de décaissement",
     "virement": "Demande de virement",
     "zero_spending": "Déclaration sans dépense",
+    "reversement": "Demande de reversement",
 }
 
 REQUEST_MODELS: dict[str, type[FinancialRequest]] = {
@@ -43,6 +51,7 @@ REQUEST_MODELS: dict[str, type[FinancialRequest]] = {
     "disbursement": DisbursementRequest,
     "virement": VirementRequest,
     "zero_spending": ZeroSpendingDeclaration,
+    "reversement": ReversementRequest,
 }
 
 DECISION_MODELS: dict[str, Any] = {
@@ -50,6 +59,7 @@ DECISION_MODELS: dict[str, Any] = {
     "disbursement": DisbursementDecision,
     "virement": VirementDecision,
     "zero_spending": ZeroSpendingDecision,
+    "reversement": ReversementDecision,
 }
 
 
@@ -73,7 +83,18 @@ def _record(
 ) -> list[str]:
     now = auth.now(db)
     identifiers: list[str] = []
+    email_recipient = (
+        correction_email_recipient(
+            db,
+            activity,
+            request.submitter_id,
+            after_closure=request_kind == "reversement",
+        )
+        if kind == "financial_correction"
+        else None
+    )
     for recipient_id in recipient_ids:
+        send_email = recipient_id == email_recipient
         item = FinancialWorkflowNotification(
             context_id=CONTEXT,
             activity_id=activity.id,
@@ -86,8 +107,8 @@ def _record(
             created_at=now,
             read_at=None,
             handled_at=None,
-            email_status="skipped" if kind == "financial_approved" else "unconfirmed",
-            email_completed_at=now if kind == "financial_approved" else None,
+            email_status="unconfirmed" if send_email else "skipped",
+            email_completed_at=None if send_email else now,
             version=1,
         )
         db.add(item)
@@ -145,19 +166,42 @@ def record_agent_notifications(
     kind: str,
     reason: str | None = None,
 ) -> list[str]:
-    recipient_ids = list(
-        db.scalars(
-            select(ActivityAssignment.agent_id)
-            .join(User, User.id == ActivityAssignment.agent_id)
-            .where(
-                ActivityAssignment.activity_id == activity.id,
-                ActivityAssignment.ended_at.is_(None),
-                User.role == "AGENT_SAISIE",
-                User.state == "active",
-            )
-            .order_by(ActivityAssignment.agent_id)
+    if request_kind == "reversement" and isinstance(request, ReversementRequest):
+        # Closure ends assignments; use the responsibility set that existed at
+        # closure, otherwise use the current assignment set. This keeps every
+        # still-active responsible Agent informed, including after reassignment.
+        assignment_end = (
+            ActivityAssignment.ended_at == activity.closed_at
+            if activity.state == "closed" and activity.closed_at is not None
+            else ActivityAssignment.ended_at.is_(None)
         )
-    )
+        recipient_ids = list(
+            db.scalars(
+                select(ActivityAssignment.agent_id)
+                .join(User, User.id == ActivityAssignment.agent_id)
+                .where(
+                    ActivityAssignment.activity_id == activity.id,
+                    assignment_end,
+                    User.role == "AGENT_SAISIE",
+                    User.state == "active",
+                )
+                .order_by(ActivityAssignment.agent_id)
+            )
+        )
+    else:
+        recipient_ids = list(
+            db.scalars(
+                select(ActivityAssignment.agent_id)
+                .join(User, User.id == ActivityAssignment.agent_id)
+                .where(
+                    ActivityAssignment.activity_id == activity.id,
+                    ActivityAssignment.ended_at.is_(None),
+                    User.role == "AGENT_SAISIE",
+                    User.state == "active",
+                )
+                .order_by(ActivityAssignment.agent_id)
+            )
+        )
     return _record(
         db,
         auth,
@@ -197,7 +241,7 @@ def _request_amount(db: Session, source: FinancialRequest) -> int | None:
         return source.amount
     if isinstance(source, ZeroSpendingDeclaration):
         return 0
-    if isinstance(source, VirementRequest):
+    if isinstance(source, (VirementRequest, ReversementRequest)):
         return source.amount
     return None
 
@@ -240,6 +284,25 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             or item.email_completed_at is not None
         ):
             return None
+        if item.kind == "financial_review" and item.stage in {
+            "supervisor",
+            "validator",
+        }:
+            item.email_completed_at = auth.now(db)
+            item.email_status = "skipped"
+            auth.audit(
+                db,
+                "financial_notification.email_delivery",
+                "system:financial-notification",
+                item.id,
+                outcome="skipped",
+                details={"email_status": "skipped", "reason": "review_summary"},
+            )
+            return "skipped"
+        if item.kind == "financial_review" and item.handled_at is not None:
+            item.email_completed_at = auth.now(db)
+            item.email_status = "skipped"
+            return "skipped"
         recipient = db.get(User, item.recipient_id)
         activity = db.get(Activity, item.activity_id)
         model = REQUEST_MODELS.get(item.request_kind)
@@ -247,6 +310,29 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             FinancialRequest | None,
             db.get(model, item.request_id) if model else None,
         )
+        if activity and source and item.kind == "financial_correction":
+            selected = correction_email_recipient(
+                db,
+                activity,
+                source.submitter_id,
+                after_closure=item.request_kind == "reversement",
+            )
+            attempted = db.scalar(
+                select(FinancialWorkflowNotification.id)
+                .where(
+                    FinancialWorkflowNotification.request_kind == item.request_kind,
+                    FinancialWorkflowNotification.request_id == item.request_id,
+                    FinancialWorkflowNotification.kind == "financial_correction",
+                    FinancialWorkflowNotification.id != item.id,
+                    FinancialWorkflowNotification.email_completed_at.is_not(None),
+                    FinancialWorkflowNotification.email_status != "skipped",
+                )
+                .limit(1)
+            )
+            if item.recipient_id != selected or attempted:
+                item.email_status = "skipped"
+                item.email_completed_at = auth.now(db)
+                return "skipped"
         if recipient and recipient.state == "active" and activity and source:
             mail_kind = (
                 "financial_correction"

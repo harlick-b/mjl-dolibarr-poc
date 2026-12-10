@@ -5,8 +5,6 @@ from fastapi.security import APIKeyCookie
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_disbursements import (
     ActivityDisbursementResult,
     cancel_activity_disbursement,
@@ -35,6 +33,8 @@ from app.serializers.activity_disbursements import (
     DisbursementMutationRead,
     DisbursementSubmit,
 )
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/activities/{identifier}/disbursement-requests",
@@ -58,10 +58,11 @@ def mutation_response(
 ) -> Response:
     for notification_id in result.notification_ids:
         background_tasks.add_task(deliver_financial_notification, auth, notification_id)
-    payload = result.payload
+    activity_id = result.payload["activity_id"]
+    payload = DisbursementMutationRead.model_validate(result.payload).model_dump()
     return created(
         request,
-        f"/api/v1/activities/{payload['activity_id']}/disbursement-requests/{payload['id']}/",
+        f"/api/v1/activities/{activity_id}/disbursement-requests/{payload['id']}/",
         payload,
     )
 

@@ -6,13 +6,14 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityRevision,
     ActivityRevisionDecision,
     FundingRequest,
 )
+from app.planning.operations.execution_read_facts import ExecutionReadFacts
 
 
 def approved_revisions(db: Session, item: Activity) -> list[ActivityRevision]:
@@ -52,15 +53,29 @@ def increments(revisions: list[ActivityRevision]) -> list[dict[str, str]]:
     return result
 
 
-def funding_basis(db: Session, item: Activity) -> tuple[list[dict[str, str]], bool]:
-    revisions = approved_revisions(db, item)
+def funding_basis(
+    db: Session, item: Activity, *, read_facts: ExecutionReadFacts | None = None
+) -> tuple[list[dict[str, str]], bool]:
+    revisions = (
+        read_facts.funding_revisions
+        if read_facts is not None
+        else approved_revisions(db, item)
+    )
     if not revisions:
         return [], False
-    funded = set(
-        db.scalars(
-            select(FundingRequest.approved_revision_id).where(
-                FundingRequest.activity_id == item.id,
-                FundingRequest.state == "approved",
+    funded = (
+        {
+            row.approved_revision_id
+            for row in read_facts.funding
+            if row.state == "approved"
+        }
+        if read_facts is not None
+        else set(
+            db.scalars(
+                select(FundingRequest.approved_revision_id).where(
+                    FundingRequest.activity_id == item.id,
+                    FundingRequest.state == "approved",
+                )
             )
         )
     )
@@ -72,34 +87,41 @@ def funding_basis(db: Session, item: Activity) -> tuple[list[dict[str, str]], bo
     allocations = {
         row.id: int(cast(str, row.snapshot["allocation"])) for row in revisions
     }
-    covers = [
-        (positions[c["approved_revision_id"]], int(c["new_allocation"]))
-        for c in changes
-        if c["approved_revision_id"] in funded
-    ]
-    # Read original events: a later correction must not erase a genuine shortfall.
-    events = db.scalars(
-        select(Audit)
-        .where(
-            or_(
-                and_(
-                    Audit.target == item.id,
-                    Audit.action.in_(["activity.approve", "activity.transfer_approve"]),
-                ),
-                and_(
-                    Audit.business["activity_id"].as_string() == item.id,
-                    Audit.action.in_(
-                        [
-                            "operation.execution_recorded",
-                            "operation.execution_corrected",
-                            "subtask.execution_recorded",
-                            "subtask.execution_corrected",
-                        ]
+    # Replay the immutable history to verify the current spending basis. Earlier
+    # mistakes remain in audit, while the current corrected amounts decide whether
+    # the Activity still has a genuine shortfall.
+    events = (
+        [
+            event
+            for event in read_facts.events
+            if event.action != "operation.execution_started"
+        ]
+        if read_facts is not None
+        else db.scalars(
+            select(Audit)
+            .where(
+                or_(
+                    and_(
+                        Audit.target == item.id,
+                        Audit.action.in_(
+                            ["activity.approve", "activity.transfer_approve"]
+                        ),
                     ),
-                ),
+                    and_(
+                        Audit.business["activity_id"].as_string() == item.id,
+                        Audit.action.in_(
+                            [
+                                "operation.execution_recorded",
+                                "operation.execution_corrected",
+                                "subtask.execution_recorded",
+                                "subtask.execution_corrected",
+                            ]
+                        ),
+                    ),
+                )
             )
+            .order_by(Audit.id)
         )
-        .order_by(Audit.id)
     )
     amounts: dict[str, int] = {}
     child_amounts: dict[str, int] = {}
@@ -193,21 +215,16 @@ def funding_basis(db: Session, item: Activity) -> tuple[list[dict[str, str]], bo
             ):
                 raise AuthError(409, "execution_history_unverified")
             amounts[operation] = int(raw) if isinstance(raw, str) else 0
-        spent = sum(amounts.get(task_id, 0) for task_id in current_task_ids)
-        if (
-            current is not None
-            and spent > allocations[current]
-            and not any(
-                position > positions[current] and allocation >= spent
-                for position, allocation in covers
-            )
-        ):
-            unresolved = True
     if audited != [row.id for row in revisions]:
         raise AuthError(409, "execution_history_unverified")
+    if current is not None:
+        spent = sum(amounts.get(task_id, 0) for task_id in current_task_ids)
+        unresolved = spent > allocations[current]
     return pending, unresolved
 
 
-def funding_reason(db: Session, item: Activity) -> str | None:
-    pending, unresolved = funding_basis(db, item)
+def funding_reason(
+    db: Session, item: Activity, *, read_facts: ExecutionReadFacts | None = None
+) -> str | None:
+    pending, unresolved = funding_basis(db, item, read_facts=read_facts)
     return "funding_required" if pending or unresolved else None

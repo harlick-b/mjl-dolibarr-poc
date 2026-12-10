@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.models import User
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -24,6 +24,7 @@ from app.planning.core.presentation import (
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
+    activity_in_pta,
     cutoff_value,
     fingerprint,
     locked_read,
@@ -33,8 +34,7 @@ from app.planning.core.service import (
 )
 from app.planning.dashboard import dashboard_attention_data, dashboard_finance_data
 from app.query.projects import get_project
-from app.serializers.projects import project_item
-from app.serializers.ptas import pta_item
+from app.serializers.ptas import pta_item, pta_list_item
 
 
 def list_ptas(
@@ -119,7 +119,7 @@ def list_ptas(
             "count": total,
             "data": [
                 {
-                    **pta_item(row, actor.role),
+                    **pta_list_item(row, actor.role),
                     "project_name": project_rows[row.project_id].name,
                     "project_state": project_rows[row.project_id].state,
                     "partner_name": partner_names.get(
@@ -165,7 +165,8 @@ def retrieve_pta_context(
         counts = planning_state_counts(db, [pta.id] if pta else [], actor.id)
         return {
             "project": {
-                **project_item(project, actor.role),
+                "id": project.id,
+                "name": project.name,
                 "partner_name": db.scalar(
                     select(Partner.name).where(
                         Partner.id == project.partner_id, Partner.context_id == CONTEXT
@@ -251,7 +252,7 @@ def list_pta_activity_agents(
             select(listed_assignment.id)
             .join(Activity, Activity.id == listed_assignment.activity_id)
             .where(
-                Activity.pta_id == pta.id,
+                activity_in_pta(pta),
                 visible_activity_condition(actor.id),
                 listed_assignment.agent_id == User.id,
                 listed_assignment.ended_at.is_(None),

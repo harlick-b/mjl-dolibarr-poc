@@ -1,0 +1,211 @@
+from typing import Literal, cast
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app.auth.models import Invitation, User
+from app.controllers.authentication import AuthError, AuthService
+from app.query.account_administration import invitation_item
+from app.serializers.account_administration import (
+    Deactivation,
+    InvitationItem,
+    Invite,
+    RoleChange,
+    UserItem,
+    Version,
+)
+from app.serializers.authentication import Role
+
+
+def require_admin(
+    db: Session,
+    auth: AuthService,
+    secret: str | None,
+    csrf: str | None,
+    *,
+    mutation: bool,
+) -> User:
+    return auth.principal(
+        db,
+        secret,
+        csrf=csrf,
+        mutation=mutation,
+        read_only=not mutation,
+        roles={"ADMIN_PLATEFORME"},
+        forbidden="admin_required",
+    )
+
+
+def current_invitation(
+    auth: AuthService, identifier: str, secret: str | None, csrf: str | None
+) -> InvitationItem:
+    with Session(auth.engine) as db, db.begin():
+        require_admin(db, auth, secret, csrf, mutation=True)
+        invitation = db.get(Invitation, identifier)
+        assert invitation
+        user = db.get(User, invitation.user_id)
+        assert user
+        return invitation_item(
+            db, user, invitation, auth.is_bootstrap_admin(db, user.id)
+        )
+
+
+def create_invitation(
+    body: Invite, auth: AuthService, secret: str | None, csrf: str | None
+) -> InvitationItem:
+    with Session(auth.engine) as db, db.begin():
+        db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+        actor = require_admin(db, auth, secret, csrf, mutation=True)
+        if body.partner_id:
+            from app.planning.core.models import Partner
+
+            partner = db.get(Partner, body.partner_id, with_for_update=True)
+            if not partner or partner.context_id != "MJL":
+                raise AuthError(404, "partner_not_found")
+            if not partner.active:
+                raise AuthError(409, "partner_inactive")
+        if db.scalar(select(User.id).where(User.email == body.email)):
+            raise AuthError(409, "account_exists")
+        user = User(
+            email=body.email,
+            full_name=body.full_name,
+            first_name=body.first_name,
+            last_name=body.last_name,
+            role=body.role,
+            partner_id=body.partner_id,
+        )
+        db.add(user)
+        db.flush()
+        invitation = Invitation(user_id=user.id)
+        db.add(invitation)
+        delivery = auth.prepare_invitation(
+            db, user, invitation, actor.id, "invitation_create"
+        )
+    auth.deliver_invitation(*delivery)
+    return current_invitation(auth, delivery[1], secret, csrf)
+
+
+def change_invitation(
+    identifier: str,
+    body: Version,
+    auth: AuthService,
+    secret: str | None,
+    csrf: str | None,
+    *,
+    revoke: bool,
+) -> InvitationItem:
+    delivery = None
+    with Session(auth.engine) as db, db.begin():
+        db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+        actor = require_admin(db, auth, secret, csrf, mutation=True)
+        target = db.scalar(
+            select(Invitation.user_id).where(Invitation.id == identifier)
+        )
+        user = db.get(User, target, with_for_update=True) if target else None
+        invitation = db.get(Invitation, identifier, with_for_update=True)
+        if not user or not invitation:
+            raise AuthError(404, "invitation_not_found")
+        if user.role == "ADMIN_PLATEFORME" and (
+            user.state != "pending" or auth.is_bootstrap_admin(db, user.id)
+        ):
+            raise AuthError(403, "admin_target_forbidden")
+        if revoke and invitation.state == "revoked":
+            return invitation_item(db, user, invitation)
+        if user.state != "pending" or invitation.state in {"consumed", "revoked"}:
+            raise AuthError(409, "invitation_terminal")
+        if invitation.version != body.expected_version:
+            raise AuthError(409, "invitation_stale")
+        if revoke:
+            previous = invitation.state
+            invitation.state = "revoked"
+            invitation.version += 1
+            auth.audit(
+                db,
+                "invitation_revoke",
+                actor.id,
+                user.id,
+                details=auth.invitation_facts(user, invitation, previous),
+            )
+            result = invitation_item(
+                db, user, invitation, auth.is_bootstrap_admin(db, user.id)
+            )
+        else:
+            delivery = auth.prepare_invitation(
+                db, user, invitation, actor.id, "invitation_reissue"
+            )
+    if delivery:
+        auth.deliver_invitation(*delivery)
+        return current_invitation(auth, identifier, secret, csrf)
+    return result
+
+
+def change_lifecycle(
+    identifier: str,
+    body: RoleChange | Deactivation,
+    auth: AuthService,
+    secret: str | None,
+    csrf: str | None,
+) -> UserItem:
+    with Session(auth.engine) as db, db.begin():
+        db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+        actor = require_admin(db, auth, secret, csrf, mutation=True)
+        user = db.get(User, identifier, with_for_update=True)
+        if not user:
+            raise AuthError(404, "account_not_found")
+        if user.id == actor.id or user.role == "ADMIN_PLATEFORME":
+            raise AuthError(403, "admin_target_forbidden")
+        if isinstance(body, RoleChange) and user.role == "PARTENAIRE":
+            raise AuthError(409, "account_ineligible")
+        auth.lifecycle_eligible(db, user.id)
+        if user.state != "active":
+            raise AuthError(409, "account_ineligible")
+        if user.version != body.expected_version:
+            raise AuthError(409, "account_stale")
+        invitation = db.scalar(
+            select(Invitation).where(Invitation.user_id == user.id).with_for_update()
+        )
+        changed = not isinstance(body, RoleChange) or body.role != user.role
+        if changed:
+            facts: dict[str, str | int] = {
+                "before_role": user.role,
+                "before_user_state": user.state,
+                "before_user_version": user.version,
+            }
+            if isinstance(body, RoleChange):
+                user.role = body.role
+                action = "account_role_change"
+            else:
+                user.state = "inactive"
+                action = "account_deactivate"
+                if invitation and invitation.state in {"prepared", "delivered"}:
+                    facts.update(
+                        {
+                            "invitation_id": invitation.id,
+                            "generation": invitation.generation,
+                            "before_state": invitation.state,
+                            "before_version": invitation.version,
+                        }
+                    )
+                    invitation.state = "revoked"
+                    invitation.version += 1
+                    facts.update(
+                        {"after_state": invitation.state, "version": invitation.version}
+                    )
+            user.version += 1
+            facts.update(
+                {
+                    "role": user.role,
+                    "user_state": user.state,
+                    "user_version": user.version,
+                }
+            )
+            auth.audit(db, action, actor.id, user.id, details=facts)
+        return UserItem(
+            partner_id=user.partner_id,
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=cast(Role, user.role),
+            state=cast(Literal["pending", "active", "inactive"], user.state),
+            version=user.version,
+        )

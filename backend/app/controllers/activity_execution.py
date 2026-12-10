@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ActivityAssignment, Operation, Project, Subtask
 from app.planning.core.service import (
     CONTEXT,
@@ -16,6 +16,7 @@ from app.planning.core.service import (
 from app.planning.core.task_hierarchy import manual_task_progress, percentage
 from app.planning.operations.execution import (
     approved_operations,
+    approved_planned_start,
     closure_blockers,
     execution_detail,
     execution_facts,
@@ -106,7 +107,7 @@ def record_task_execution(
 
         assert_disbursement_unfrozen(db, item.id)
         project = db.get(Project, item.request_project_id, with_for_update=True)
-        reason = pause_reason(db, item, project)
+        reason = pause_reason(db, item, project, allow_amendment_draft=True)
         if reason and reason != "funding_required":
             raise AuthError(409, reason)
         revision, operations = approved_operations(db, item, lock=True)
@@ -116,6 +117,7 @@ def record_task_execution(
                 select(Operation.id)
                 .where(
                     Operation.activity_id == item.id,
+                    Operation.id.in_(approved_ids),
                     Operation.removed_at.is_(None),
                 )
                 .order_by(Operation.id)
@@ -136,11 +138,16 @@ def record_task_execution(
         assert body.execution_observation is not None
         weighted_task = approved_fact.get("weight") is not None
         manual_progress = percentage(
-            body.progress, required=weighted_task, allow_zero=True
+            body.progress,
+            required=weighted_task,
+            allow_zero=True,
+            integer_only=True,
         )
         completed = (
             manual_progress == 10000 if weighted_task else body.execution_completed
         )
+        if weighted_task and body.execution_completed != completed:
+            raise AuthError(422, "execution_progress_inconsistent")
         current_progress = manual_task_progress(
             operation.manual_progress_basis_points,
             completed=operation.execution_completed,
@@ -171,9 +178,7 @@ def record_task_execution(
                 and not body.execution_observation.strip()
             ):
                 raise AuthError(422, "execution_progress_required")
-            if item.planned_start is None:
-                raise AuthError(409, "activity_incomplete")
-            if now.astimezone(PORTO_NOVO).date() < item.planned_start:
+            if now.astimezone(PORTO_NOVO).date() < approved_planned_start(revision):
                 raise AuthError(409, "execution_too_early")
             operation.execution_started_at = now
         actual = int(body.actual_spent) if body.actual_spent is not None else None
@@ -196,12 +201,7 @@ def record_task_execution(
         after_values = execution_facts(operation)
         if before == after_values:
             raise AuthError(409, "execution_unchanged")
-        aggregate = sum(
-            row.actual_spent or 0
-            for row in db.scalars(
-                select(Operation).where(Operation.activity_id == item.id)
-            )
-        )
+        aggregate = sum(row.actual_spent or 0 for row, _fact in operations)
         if aggregate > MAX_XOF:
             raise AuthError(422, "amount_overflow")
         action = (
@@ -257,7 +257,7 @@ def record_subtask_execution(
 
         assert_disbursement_unfrozen(db, item.id)
         project = db.get(Project, item.request_project_id, with_for_update=True)
-        reason = pause_reason(db, item, project)
+        reason = pause_reason(db, item, project, allow_amendment_draft=True)
         if reason and reason != "funding_required":
             raise AuthError(409, reason)
         revision, tasks = approved_operations(db, item, lock=True)
@@ -284,32 +284,45 @@ def record_subtask_execution(
                 .with_for_update()
             )
         )
-        if {row.id for row in children} != set(approved_children):
+        if {row.id for row in children if row.id in approved_children} != set(
+            approved_children
+        ):
             raise AuthError(409, "execution_ineligible")
         child = next(row for row in children if row.id == subtask_id)
+        assert body.execution_completed is not None
+        assert body.execution_observation is not None
+        manual_progress = percentage(
+            body.progress, required=True, allow_zero=True, integer_only=True
+        )
+        assert manual_progress is not None
+        completed = manual_progress == 10000
+        if body.execution_completed != completed:
+            raise AuthError(422, "execution_progress_inconsistent")
+        current_progress = manual_task_progress(
+            child.manual_progress_basis_points,
+            completed=child.execution_completed,
+            weighted=True,
+        )
+        assert current_progress is not None
         if reason == "funding_required" and not (
             body.correction_reason
             and child.actual_spent is not None
             and body.actual_spent is not None
             and int(body.actual_spent) <= child.actual_spent
-            and (not body.execution_completed or child.execution_completed)
+            and manual_progress <= current_progress
         ):
             raise AuthError(409, reason)
-        assert body.execution_completed is not None
-        assert body.execution_observation is not None
         before = execution_facts(child)
         now = auth.now(db)
         had_existing_execution = child.execution_started_at is not None
         if child.execution_started_at is None:
             if (
                 body.actual_spent is None
-                and not body.execution_completed
+                and manual_progress == 0
                 and not body.execution_observation.strip()
             ):
                 raise AuthError(422, "execution_progress_required")
-            if item.planned_start is None:
-                raise AuthError(409, "activity_incomplete")
-            if now.astimezone(PORTO_NOVO).date() < item.planned_start:
+            if now.astimezone(PORTO_NOVO).date() < approved_planned_start(revision):
                 raise AuthError(409, "execution_too_early")
             child.execution_started_at = now
         actual = int(body.actual_spent) if body.actual_spent is not None else None
@@ -318,18 +331,23 @@ def record_subtask_execution(
         changed_existing = had_existing_execution and (
             actual != child.actual_spent
             or body.execution_observation != child.execution_observation
-            or body.execution_completed != child.execution_completed
+            or completed != child.execution_completed
+            or manual_progress != child.manual_progress_basis_points
         )
         if changed_existing and not body.correction_reason:
             raise AuthError(422, "correction_reason_required")
         if body.correction_reason and not changed_existing:
             raise AuthError(422, "correction_reason_unexpected")
         child.actual_spent = actual
-        child.execution_completed = body.execution_completed
+        child.execution_completed = completed
+        child.manual_progress_basis_points = manual_progress
         child.execution_observation = body.execution_observation
         if before == execution_facts(child):
             raise AuthError(409, "execution_unchanged")
-        known = [row.actual_spent for row in children]
+        approved_children_rows = [
+            row for row in children if row.id in approved_children
+        ]
+        known = [row.actual_spent for row in approved_children_rows]
         task_spending = (
             sum(cast(int, value) for value in known)
             if all(value is not None for value in known)
@@ -338,17 +356,16 @@ def record_subtask_execution(
         if task_spending is not None and task_spending > MAX_XOF:
             raise AuthError(422, "amount_overflow")
         task.actual_spent = task_spending
-        task.execution_completed = all(row.execution_completed for row in children)
+        task.execution_completed = all(
+            row.execution_completed for row in approved_children_rows
+        )
         starts = [
-            row.execution_started_at for row in children if row.execution_started_at
+            row.execution_started_at
+            for row in approved_children_rows
+            if row.execution_started_at
         ]
         task.execution_started_at = min(starts) if starts else None
-        aggregate = sum(
-            row.actual_spent or 0
-            for row in db.scalars(
-                select(Operation).where(Operation.activity_id == item.id)
-            )
-        )
+        aggregate = sum(row.actual_spent or 0 for row, _fact in tasks)
         if aggregate > MAX_XOF:
             raise AuthError(422, "amount_overflow")
         item.version += 1

@@ -56,7 +56,7 @@ class DecisionRead(Input):
     id: str
     stage: str
     outcome: str
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_name: str
     actor_role: str
     decided_at: str
@@ -65,7 +65,8 @@ class DecisionRead(Input):
 
 
 class CancellationRead(Input):
-    actor_id: str
+    correction_revision_id: str | None = None
+    actor_id: str = Field(exclude=True)
     occurred_at: str
     reason: str
 
@@ -76,7 +77,7 @@ class ConfirmationRead(Input):
     amount: str
     transfer_date: str
     note: str | None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     recorded_at: str
     correction_reason: str | None
 
@@ -88,13 +89,14 @@ class ReversementDeclarationRead(Input):
     returned_amount: str
     return_date: str
     note: str | None
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     recorded_at: str
     correction_reason: str | None
 
 
 class ReversementRead(Input):
     required_amount: str
+    request_state: Literal["submitted", "prevalidated", "approved"] | None
     declared_amount: str
     status: Literal["not_required", "required", "declared"]
     current_declaration: ReversementDeclarationRead | None
@@ -105,12 +107,12 @@ class VirementRead(Input):
     id: str
     activity_id: str
     disbursement_request_id: str
-    approved_revision_id: str
+    approved_revision_id: str = Field(exclude=True)
     amount: str
     observation: str | None
     attachment: AttachmentRead | None
     state: str
-    submitter_id: str
+    submitter_id: str = Field(exclude=True)
     submitter_name: str
     submitted_at: str
     cancellation: CancellationRead | None

@@ -27,9 +27,7 @@ class NotificationRead(BaseModel):
     activity_reference: str
     activity_name: str
     approved_revision_id: str | None
-    pta_year: int
     planned_end: str | None
-    due_on: str | None
     pta_name: str | None = None
     project_name: str | None = None
     assigned_by: str | None = None
@@ -37,10 +35,8 @@ class NotificationRead(BaseModel):
     reason: str | None = None
     handled_at: str | None = None
     request_kind: str | None = None
-    request_id: str | None = None
     created_at: str
     read_at: str | None
-    email_status: str
     version: int
 
 

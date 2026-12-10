@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, SessionTransaction
 
 from app.auth.models import Audit, User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
     ActivityContributor,
@@ -38,8 +38,16 @@ def approved_disbursement(
     amounts=(100_000, 200_000),
     allocations=None,
     requested_amount=None,
+    with_subtasks=False,
+    actor="agent",
 ):
-    activity = finish_activity(clients, amounts=amounts, allocations=allocations)
+    activity = finish_activity(
+        clients,
+        amounts=amounts,
+        allocations=allocations,
+        with_subtasks=with_subtasks,
+        actor=actor,
+    )
     submitted = post(
         clients["agent"],
         disbursement_collection(activity),
@@ -141,10 +149,8 @@ def approved_virement(clients, *, amounts=(100_000, 200_000), allocations=None):
     assert approved.headers["location"].endswith(
         f"{virement_collection(activity)}{request['id']}/"
     )
-    assert all(
-        row["actor_name"] and row["actor_name"] != row["actor_id"]
-        for row in approved.json()["decisions"]
-    )
+    assert all(row["actor_name"] for row in approved.json()["decisions"])
+    assert all("actor_id" not in row for row in approved.json()["decisions"])
     assert [row["reason"] for row in approved.json()["decisions"]] == [
         "Virement vérifié.",
         "Virement autorisé.",
@@ -180,6 +186,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
     assert declared.json()["revision"] == 1
     assert declared.json()["transfer_date"] == "2026-10-28"
     assert declared.json()["correction_reason"] is None
+    assert "actor_id" not in declared.json()
 
     corrected = post(
         planning["agent2"],
@@ -195,6 +202,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
     assert corrected.headers["location"] == f"http://localhost{path}"
     assert corrected.json()["revision"] == 2
     assert corrected.json()["amount"] == "300000"
+    assert "actor_id" not in corrected.json()
 
     history = planning["supervisor"].get(path + "history/")
     assert history.status_code == 200, history.text
@@ -205,6 +213,7 @@ def test_agent_declares_exact_external_transfer_and_corrects_with_history(planni
         "Test User",
     ]
     assert history.json()["data"][1]["note"] == "Référence banque TEST-001"
+    assert all("actor_id" not in row for row in history.json()["data"])
 
 
 def test_execution_advances_external_confirmation_across_partial_virements(planning):
@@ -709,7 +718,9 @@ def test_agent_submits_locked_amount_and_fresh_reviewers_authorize_virement(plan
     assert submitted.status_code == 201, submitted.text
     request = submitted.json()
     assert request["amount"] == "300000"
-    assert request["approved_revision_id"] == source["approved_revision_id"]
+    assert "approved_revision_id" not in request
+    assert "submitter_id" not in request
+    assert all("actor_id" not in decision for decision in request["decisions"])
     assert request["disbursement_request_id"] == source["id"]
     assert request["state"] == "submitted"
 
@@ -1227,6 +1238,7 @@ def test_database_rejects_equal_chronology_and_preserves_final_rows(planning):
         },
     )
     assert cancelled.status_code == 201, cancelled.text
+    assert "actor_id" not in cancelled.json()["cancellation"]
     with pytest.raises(DBAPIError, match="immutable"):
         with Session(auth.engine) as db, db.begin():
             db.execute(

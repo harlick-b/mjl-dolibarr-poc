@@ -5,7 +5,7 @@ for behavior. [Security](security.md) owns protection and external acceptance;
 [design](design.md) owns presentation. Setup commands are in [README](../README.md).
 The accepted [API standard](engineering-standards-api.md) and
 [UI standard](engineering-standards-ui.md) govern new and substantially modified
-code. Their observed examples do not override MJL decisions. The staged
+code. Their observed examples do not override SIGRE decisions. The staged
 [adoption plan](engineering-standards-adoption-plan.md) records current deviations,
 approved adaptations and the migration sequence.
 
@@ -46,10 +46,9 @@ Group files by the feature they implement. Put code in shared folders only when
 several features actually use it. Keep tool configuration at the package root
 where the tool discovers it; directory depth is not an architectural goal.
 
-The layout below describes the current implementation before standards adoption.
-The target ownership and exact directory names are defined by BE-002 and FE-002;
-update this section as each coherent slice moves rather than claiming the target
-layout before the code reaches it.
+The layout below describes the current implementation after standards adoption.
+BE-002 and FE-002 define the ownership rules; update this section when a coherent
+slice changes those owners.
 
 ```text
 backend/
@@ -62,13 +61,15 @@ backend/
     controllers/            # Resource mutations, transactions and audit
     query/                  # Actor-scoped resource reads
     serializers/            # Resource input/output contracts and projections
-    auth/                   # Authentication, access administration and mail
+    auth/                   # Authentication policy, persistence and security log
       templates/            # HTML/plain-text mail resources
+    tasks/                  # Operational commands and background work
+    xlib/                   # Mail rendering and external-provider adapters
     planning/               # PTA routes plus responsibility packages
       core/                 # Models, planning rules and projections
       finance/              # Funding and settlement workflows
       operations/           # Execution, evidence and Fiche delivery
-      notifications/        # Review, assignment and reminder delivery
+      notifications/        # Review, assignment and financial notification delivery
       reports/              # Annual CSV, Excel and PDF output
     partner_portal/         # Partner routes, CSV and sanitized Fiche
     audit/                  # Global history and audit export
@@ -77,6 +78,7 @@ backend/
     versions/               # Ordered revisions with descriptive filenames
   tests/
     conftest.py             # Shared disposable database/mail fixtures
+    webapi/                 # Adopted endpoint/resource tests
     core/ auth/ planning/ execution/ reports/ audit/ partner_portal/
   pyproject.toml, alembic.ini, Dockerfile
 
@@ -85,19 +87,17 @@ frontend/
     index.jsx               # Browser entry point
     App/                    # Router, application setup and PWA updates
     assets/tailwind.css     # Global styles and approved design tokens
-    context/                # RestClient provider and context
+    context/                # RestClient provider and access/session contexts
     data/                   # Browser destinations plus adopted API resource paths
-    helpers/RestClient/     # Axios transport and focused tests
-    hooks/useAPI.js         # Shared RestClient consumer hook
-    features/
-      auth/                 # components/, pages/, session/ and lib/
-      planning/             # components/, pages/ and lib/
-      access/ execution/
-      notifications/ audit/ partner-portal/ health/
-    pages/                  # Adopted resource pages, currently Partners
-    shared/
-      ui/                   # Reused controls, forms and modal
-      lib/                  # Display, pagination and class-name helpers
+    helpers/                # Non-visual shared utilities and RestClient/
+    hooks/                  # Reusable Query and UI hooks, including useAPI
+    lib/                    # Primitive support such as class-name merging
+    components/
+      ui/                   # Low-level shadcn/Radix primitives
+      shared/               # Reused controls, forms, shell and modal UI
+    pages/                  # Route-level features and their local components/lib/tests
+      Access/ Auth/ AuditHistory/ Dashboard/ Execution/ Health/
+      PartnerPortal/ Partners/ Planning/ Profile/
     locales/fr/             # Page/control dictionaries and common labels
     test/setup.js           # Common test environment
   e2e/                      # Browser journeys grouped by feature
@@ -121,8 +121,12 @@ live with application composition. Import another folder through the existing
 `@/` alias, and use relative imports within a folder. Shared code does not import
 feature screens. Backend imports use explicit package paths. No forwarding
 modules or barrel re-exports are needed just to preserve former file locations.
-Application/CLI entry points remain `AppMain.asgi:create_app`, `app.auth.bootstrap`,
-`app.planning.core.provision` and `app.planning.notifications.reminders`.
+Large route pages keep Query and mutation orchestration in their route view and
+place coherent workflow sections in a local `sections/` directory. Their tests
+use the same workflow boundaries and one local support module for shared fixtures
+and rendering helpers.
+Application/CLI entry points remain `AppMain.asgi:create_app`, `app.tasks.bootstrap_admin`,
+`app.tasks.provision_context` and `app.tasks.activity_reminders`.
 
 Backend tests import shared helpers through explicit `tests.<group>` paths;
 the root `conftest.py` supplies disposable fixtures to every group. Run a group
@@ -144,13 +148,13 @@ Local Supabase development uses the existing PostgreSQL driver and migrations.
 The database Data API must be disabled: FastAPI owns authorization. In local
 mode, schema verification permits metadata in `auth`, `extensions`, `graphql`,
 `graphql_public`, `realtime`, `storage` and `vault`; it still requires the exact
-MJL public relations, migration head and integrity manifest. `public` must be
+application-owned public relations, migration head and integrity manifest. `public` must be
 first in the effective explicit search path to prevent provider schemas from
 shadowing application relations. Synthetic test databases retain the strict
 whole-database check. This does not enable production authentication or hosting.
 
 Verify this compatibility with disposable PostgreSQL tests for allowed provider
-metadata, unknown relations, altered MJL definitions and search-path shadowing;
+metadata, unknown relations, altered application definitions and search-path shadowing;
 then check encrypted connectivity and migration/guard results on the configured
 empty development database. A separate reviewer inspects the diff and evidence;
 fix any blocking findings and return them for re-review before completion.
@@ -161,7 +165,7 @@ origin, real Resend configuration, a generated authentication key and the explic
 `non-sensitive-demo-only` operator acknowledgment. It does not authorize production
 or sensitive data. The Render staging image serves the immutable Vite build and
 FastAPI from one origin; local development keeps separate Vite/FastAPI processes.
-Migrations, MJL ownership provisioning and first-Admin bootstrap remain explicit
+Migrations, ownership-context provisioning and first-Admin bootstrap remain explicit
 operator actions and never run during application startup.
 
 Self-hosted VM deployments use the distinct fail-closed `vm` policy with private
@@ -234,10 +238,9 @@ use a caller-controlled `X-Forwarded-For` value.
 
 FastAPI generates OpenAPI from actual routes; do not maintain a second static
 contract. Use /api/v1, plural resource paths, snake_case fields, allowlisted
-filters/sorts and unknown-field rejection. Existing resources use no trailing
-slash until their accepted adoption contract changes every caller together; the
-[Partner pilot](engineering-standards-adoption-plan.md#partner-pilot-contract)
-uses canonical trailing slashes. Domain transitions are explicit actions. No
+filters/sorts and unknown-field rejection. Existing resources keep their current
+route shape; change a path only when backend and frontend callers change together.
+Domain transitions are explicit actions. No
 external public integration API is authorized.
 
 All collection APIs use cursor pagination, default limit 60, maximum 100; invalid
@@ -338,8 +341,8 @@ business/account action allowlist; historical authentication/security records re
 authentication events use the separate security logger. Public before/after changes come from named safe audit fields, including
 changed Operation fields and assignment identifiers, never raw audit details. Older events without those facts cannot reconstruct them.
 
-`SessionProvider` shares the actual session `useQuery` result through React context;
-consumers use `useSessionQuery`. Do not copy query data into Context state. Keep
+`UserProvider` shares the actual session `useQuery` result through React context;
+consumers use `useGetUser`. Do not copy query data into Context state. Keep
 reference/options queries at the screen or open form that consumes them instead
 of loading catalogs in a global provider. Enable queries by both active screen
 and required identifiers: a disabled observer can still expose cached data.
@@ -383,6 +386,9 @@ code translation and named interpolation. HelmetProvider owns localized route
 titles without sensitive metadata. Pass title content as one string (including
 interpolated suffixes); React 19 does not accept multiple title children. Storage helpers may retain only namespaced
 non-sensitive preferences, tolerate bad/unavailable storage and clear owned keys.
+Planning and Réalisation may retain the last successfully loaded Project/PTA pair
+in namespaced browser storage, separately per account and section; the URL remains
+the authoritative shareable selection and explicit links take priority.
 
 ## Shared display and pagination helpers
 
@@ -500,8 +506,8 @@ follow from this guide.
 ### Authorization ownership
 
 The access coordinator owns identity freshness and exposes the derived
-`authorization(session)` view from `features/auth/session/authorization.js`. Page guards,
-navigation and workspace destinations use this catalog; unverified/unknown roles
+`authorization(session)` view from `helpers/userRoles.js` through the query-backed
+`context/UserProvider.jsx` and `hooks/useGetUser.js`. Page guards, navigation and workspace destinations use this catalog; unverified/unknown roles
 have no page capabilities. Query remains the session cache, with no second mutable
 permission store. These UI capabilities are presentation checks, not authority.
 
@@ -570,6 +576,22 @@ share role-specific action selection; filter options use that same selection.
 Ordering is timestamp then event ID, newest first. Details include recorded
 reasons, exact financial values and safe field changes. Revision navigation still
 uses the immutable revision endpoints; old rows are not rewritten.
+
+The planned grouped Validator view has a separate identity contract: resolve the
+typed business record from validated audit business facts and persisted foreign
+keys before aggregation. Do not use `Audit.request_id`, labels, timestamps or
+current values as identity. Distinct financial requests remain distinct groups;
+Virement confirmations belong to their Virement request group. Reversement
+declarations belong to their Reversement request group only when the persisted
+link exists. Current status comes from authorized record/workflow projections;
+reuse existing Activity situation calculations and keep PTA status not applicable.
+Routine draft `activity.replace` is excluded from general History and CSV only;
+the Activity timeline keeps its existing evidence. Legacy rows with no trusted
+link remain individually identified, ungrouped and status-unknown. These rules
+are governed by the business-history rules in
+[business-rules](business-rules.md) and the protected logging requirements in
+[security](security.md). They are prerequisites for any group query or
+presentation implementation.
 
 Planning command validation precedes compact audit projection. New planning
 records omit repeated API capabilities and approved/candidate snapshots; they

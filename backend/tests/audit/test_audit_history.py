@@ -190,7 +190,11 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
     result = client.get("/api/v1/audit-events/", params=filters)
     assert result.status_code == 200, result.text
     rows = result.json()["data"]
-    assert {row["action"] for row in rows} == {"project.create", "activity.create"}
+    assert {row["action"] for row in rows} == {
+        "project.create",
+        "pta.create",
+        "activity.create",
+    }
     specific = client.get(
         "/api/v1/audit-events/", params={**filters, "activity": activity["id"]}
     ).json()
@@ -205,12 +209,9 @@ def test_history_project_filters_include_project_and_activity_and_export(plannin
         "data"
     ]
     actor = next(row for row in actors if row["id"] == rows[0]["actor"]["id"])
-    assert (
-        client.get(
-            "/api/v1/audit-events/", params={**filters, "actor": actor["id"]}
-        ).json()["count"]
-        == 1
-    )
+    assert client.get(
+        "/api/v1/audit-events/", params={**filters, "actor": actor["id"]}
+    ).json()["count"] == len([row for row in rows if row["actor"]["id"] == actor["id"]])
     exported = client.post(
         "/api/v1/reports/audit/exports/",
         params=filters,
@@ -333,7 +334,7 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
 
     def reject_after_audit(*args, **kwargs):
         original(*args, **kwargs)
-        from app.auth.service import AuthError
+        from app.controllers.authentication import AuthError
 
         raise AuthError(409, "test_rollback")
 
@@ -430,8 +431,11 @@ def test_representative_history_journey_finance_reasons_exports_and_partner_deni
         )
 
 
-def test_settlement_date_only_corrections_are_visible(planning):
+def test_settlement_date_only_corrections_are_visible(planning, monkeypatch):
+    from datetime import UTC, datetime
+
     from tests.execution.test_reversement import confirmed_virement, reversement_path
+    from tests.execution.test_reversement_requests import review, submit_request
 
     activity, _, request, confirmation, confirmation_path = confirmed_virement(planning)
     fixed = post(
@@ -453,12 +457,24 @@ def test_settlement_date_only_corrections_are_visible(planning):
     assert event["changes"] == [
         {"field": "Date du virement", "before": "2026-10-27", "after": "2026-10-28"}
     ]
+    # Review precedes both recorded dates; production approval records stay immutable.
+    with monkeypatch.context() as clock:
+        clock.setattr(
+            planning["auth"], "now", lambda db: datetime(2026, 10, 28, tzinfo=UTC)
+        )
+        approval_path, approval = submit_request(
+            planning, activity, fixed.json()["activity_version"]
+        )
+        approval = review(
+            planning, approval_path, approval, "supervisor", "prevalidate"
+        )
+        approval = review(planning, approval_path, approval, "validator", "approve")
     path = reversement_path(activity, request)
     declared = post(
         planning["agent"],
         path,
         {
-            "expected_version": fixed.json()["activity_version"],
+            "expected_version": approval["activity_version"],
             "return_date": "2026-10-28",
             "note": "Rendu",
         },

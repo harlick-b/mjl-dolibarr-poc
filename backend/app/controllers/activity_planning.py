@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
-from app.auth.service import AuthError, AuthService
 from app.controllers import activity_review
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -18,6 +18,8 @@ from app.planning.core.models import (
     Operation,
     Project,
     Subtask,
+    VirementConfirmation,
+    VirementRequest,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -26,9 +28,11 @@ from app.planning.core.service import (
     fingerprint,
     get_activity,
     get_activity_for_command,
+    has_financial_processing,
     locked_mutation,
     principal,
     require_agent_assignment,
+    require_covered_ptas,
     revision_item,
 )
 from app.planning.core.task_hierarchy import percentage
@@ -66,7 +70,16 @@ def _reviewed_transfer_dates(
     source_start: date,
     target_start: date,
     target_end: date,
+    manual_dates: bool = False,
+    executed_tasks: set[str] | None = None,
+    executed_subtasks: set[str] | None = None,
+    completed_tasks: set[str] | None = None,
+    completed_subtasks: set[str] | None = None,
 ) -> dict[str, TransferTaskDates]:
+    executed_tasks = executed_tasks or set()
+    executed_subtasks = executed_subtasks or set()
+    completed_tasks = completed_tasks or set()
+    completed_subtasks = completed_subtasks or set()
     submitted_by_id = {row.id: row for row in submitted}
     if len(submitted_by_id) != len(submitted) or set(submitted_by_id) != {
         cast(str, row.get("id")) for row in base_operations
@@ -76,12 +89,32 @@ def _reviewed_transfer_dates(
     for fact in base_operations:
         task_id = cast(str, fact["id"])
         task = submitted_by_id[task_id]
-        expected_start = activity_review.shifted_date(fact.get("planned_start"), delta)
-        expected_end = activity_review.shifted_date(fact.get("planned_end"), delta)
+        if manual_dates and task_id in completed_tasks:
+            expected_start = fact.get("planned_start")
+            expected_end = fact.get("planned_end")
+        elif manual_dates and task_id in executed_tasks:
+            expected_start = fact.get("planned_start")
+            expected_end = task.planned_end
+        elif manual_dates:
+            expected_start = task.planned_start
+            expected_end = task.planned_end
+        else:
+            expected_start = activity_review.shifted_date(
+                fact.get("planned_start"), delta
+            )
+            expected_end = activity_review.shifted_date(fact.get("planned_end"), delta)
         if (task.planned_start, task.planned_end) != (expected_start, expected_end):
             raise AuthError(422, "transfer_dates_invalid")
+        if (
+            manual_dates
+            and task_id not in executed_tasks
+            and (not task.planned_start or not task.planned_end)
+        ):
+            raise AuthError(422, "transfer_dates_invalid")
         if expected_start and (
-            expected_start < target_start.isoformat()
+            not expected_end
+            or expected_start > expected_end
+            or expected_start < target_start.isoformat()
             or cast(str, expected_end) > target_end.isoformat()
         ):
             raise AuthError(422, "transfer_dates_outside_activity")
@@ -97,20 +130,38 @@ def _reviewed_transfer_dates(
             raise AuthError(409, "transfer_hierarchy_stale")
         for child_fact in child_facts:
             child = children_by_id[cast(str, child_fact["id"])]
-            child_start = activity_review.shifted_date(
-                child_fact.get("planned_start"), delta
-            )
-            child_end = activity_review.shifted_date(
-                child_fact.get("planned_end"), delta
-            )
+            if manual_dates and child.id in completed_subtasks:
+                child_start = child_fact.get("planned_start")
+                child_end = child_fact.get("planned_end")
+            elif manual_dates and child.id in executed_subtasks:
+                child_start = child_fact.get("planned_start")
+                child_end = child.planned_end
+            elif manual_dates:
+                child_start = child.planned_start
+                child_end = child.planned_end
+            else:
+                child_start = activity_review.shifted_date(
+                    child_fact.get("planned_start"), delta
+                )
+                child_end = activity_review.shifted_date(
+                    child_fact.get("planned_end"), delta
+                )
             if (child.planned_start, child.planned_end) != (
                 child_start,
                 child_end,
             ):
                 raise AuthError(422, "transfer_dates_invalid")
+            if (
+                manual_dates
+                and child.id not in executed_subtasks
+                and (not child.planned_start or not child.planned_end)
+            ):
+                raise AuthError(422, "transfer_dates_invalid")
             if child_start and (
                 expected_start is None
                 or expected_end is None
+                or child_end is None
+                or child_start > child_end
                 or child_start < expected_start
                 or cast(str, child_end) > expected_end
             ):
@@ -145,23 +196,43 @@ def request_transfer(
         locked_mutation(db)
         actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
         item = get_activity_for_command(db, identifier, actor)
-        activity_review.lifecycle_eligible(db, auth, item)
+        # Transfers preserve existing execution and financial facts; only
+        # withdrawal requires an activity with no recorded execution.
+        activity_review.lifecycle_eligible(db, auth, item, allow_execution=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if item.approved_revision_id != body.expected_approved_revision_id:
             raise AuthError(409, "transfer_ineligible")
         try:
-            planned_start = date.fromisoformat(body.planned_start)
             planned_end = date.fromisoformat(body.planned_end)
         except ValueError:
             raise AuthError(422, "input_invalid") from None
-        target_year = planned_start.year
-        if (
-            planned_end < planned_start
-            or target_year <= item.placement_year
-            or target_year > 2200
-        ):
-            raise AuthError(422, "input_invalid")
+        manual_dates = body.target_pta_id is not None
+        if not manual_dates:
+            if item.transfer_id is None:
+                raise AuthError(422, "pta_required")
+            pending_revision = db.get(ActivityRevision, item.current_revision_id)
+            pending_transfer = (
+                pending_revision.snapshot.get("transfer") if pending_revision else None
+            )
+            if isinstance(pending_transfer, dict) and pending_transfer.get(
+                "manual_dates"
+            ):
+                raise AuthError(422, "pta_required")
+        operation_rows = list(
+            db.scalars(select(Operation).where(Operation.activity_id == item.id))
+        )
+        subtask_rows = list(
+            db.scalars(select(Subtask).where(Subtask.activity_id == item.id))
+        )
+        has_execution_record = any(
+            row.execution_started_at is not None
+            or row.execution_completed
+            or row.actual_spent is not None
+            or bool(row.execution_observation)
+            or row.manual_progress_basis_points is not None
+            for row in (*operation_rows, *subtask_rows)
+        )
         project = db.get(Project, item.request_project_id, with_for_update=True)
         if (
             not project
@@ -170,12 +241,51 @@ def request_transfer(
             or item.withdrawal_id
         ):
             raise AuthError(409, "transfer_ineligible")
-        if not db.scalar(
-            select(AnnualPTA.id).where(
-                AnnualPTA.project_id == project.id, AnnualPTA.year == target_year
+        target = None
+        if manual_dates:
+            target = db.get(AnnualPTA, body.target_pta_id, with_for_update=True)
+            if not target or target.project_id != project.id:
+                raise AuthError(409, "pta_required")
+            target_year = target.year
+            if target_year <= item.placement_year:
+                raise AuthError(422, "input_invalid")
+            if has_execution_record:
+                planned_start = item.planned_start
+            else:
+                if body.planned_start is None:
+                    raise AuthError(422, "input_invalid")
+                try:
+                    planned_start = date.fromisoformat(body.planned_start)
+                except ValueError:
+                    raise AuthError(422, "input_invalid") from None
+                if planned_start.year != target_year:
+                    raise AuthError(422, "input_invalid")
+            if planned_start is None or planned_end < planned_start:
+                raise AuthError(422, "input_invalid")
+            if not planned_start.year <= target_year <= planned_end.year:
+                raise AuthError(422, "input_invalid")
+        else:
+            if body.planned_start is None:
+                raise AuthError(422, "input_invalid")
+            try:
+                planned_start = date.fromisoformat(body.planned_start)
+            except ValueError:
+                raise AuthError(422, "input_invalid") from None
+            target_year = planned_start.year
+            if (
+                planned_end < planned_start
+                or target_year <= item.placement_year
+                or target_year > 2200
+            ):
+                raise AuthError(422, "input_invalid")
+            target = db.scalar(
+                select(AnnualPTA).where(
+                    AnnualPTA.project_id == project.id, AnnualPTA.year == target_year
+                )
             )
-        ):
+        if not target:
             raise AuthError(409, "pta_required")
+        require_covered_ptas(db, project.id, planned_start, planned_end)
         correcting = item.transfer_id is not None
         prior: ActivityRevision | None = None
         prior_transfer: dict[str, Any] = {}
@@ -212,12 +322,37 @@ def request_transfer(
             )
         except (KeyError, TypeError, ValueError):
             raise AuthError(409, "transfer_base_invalid") from None
+        executed_tasks = {
+            row.id
+            for row in operation_rows
+            if row.execution_started_at is not None
+            or row.execution_completed
+            or row.actual_spent is not None
+            or bool(row.execution_observation)
+            or row.manual_progress_basis_points is not None
+        }
+        executed_subtasks = {
+            row.id
+            for row in subtask_rows
+            if row.execution_started_at is not None
+            or row.execution_completed
+            or row.actual_spent is not None
+            or bool(row.execution_observation)
+            or row.manual_progress_basis_points is not None
+        }
+        completed_tasks = {row.id for row in operation_rows if row.execution_completed}
+        completed_subtasks = {row.id for row in subtask_rows if row.execution_completed}
         reviewed_dates = _reviewed_transfer_dates(
             base_operations,
             body.tasks,
             source_start=source_start,
             target_start=planned_start,
             target_end=planned_end,
+            manual_dates=manual_dates,
+            executed_tasks=executed_tasks,
+            executed_subtasks=executed_subtasks,
+            completed_tasks=completed_tasks,
+            completed_subtasks=completed_subtasks,
         )
         now = auth.now(db)
         if not db.scalar(
@@ -246,6 +381,8 @@ def request_transfer(
         ):
             snapshot.pop(key, None)
         snapshot["planned_start"] = body.planned_start
+        if manual_dates:
+            snapshot["planned_start"] = planned_start.isoformat()
         snapshot["planned_end"] = body.planned_end
         _apply_reviewed_transfer_dates(
             cast(list[dict[str, Any]], snapshot["operations"]), reviewed_dates
@@ -257,9 +394,12 @@ def request_transfer(
             "base_approved_revision_id": item.approved_revision_id,
             "source_pta": {"id": item.pta_id, "year": item.placement_year},
             "target_year": target_year,
+            "target_pta_id": str(target.id),
+            "manual_dates": manual_dates,
         }
         if correcting and (
             prior_transfer.get("reason") == body.reason
+            and prior_transfer.get("target_pta_id") == str(target.id)
             and prior is not None
             and prior.snapshot.get("planned_start") == body.planned_start
             and prior.snapshot.get("planned_end") == body.planned_end
@@ -329,7 +469,6 @@ def cancel_transfer(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        activity_review.lifecycle_environment(auth)
         item = get_activity_for_command(db, identifier, actor)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
@@ -395,6 +534,8 @@ def request_withdrawal(
         actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
         item = get_activity_for_command(db, identifier, actor)
         activity_review.lifecycle_eligible(db, auth, item)
+        if has_financial_processing(db, item.id):
+            raise AuthError(409, "withdrawal_ineligible")
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if item.approved_revision_id != body.expected_approved_revision_id:
@@ -526,7 +667,6 @@ def cancel_withdrawal(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        activity_review.lifecycle_environment(auth)
         item = get_activity_for_command(db, identifier, actor)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
@@ -591,9 +731,33 @@ def open_amendment(
         item = get_activity_for_command(db, identifier, actor)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
-        from app.planning.finance.disbursement import assert_disbursement_unfrozen
+        from app.planning.finance.disbursement import (
+            active_request,
+            assert_disbursement_unfrozen,
+        )
 
-        assert_disbursement_unfrozen(db, item.id)
+        correction_amount = None
+        expense_facts = None
+        if body.expense_changes is None:
+            assert_disbursement_unfrozen(db, item.id)
+        else:
+            if item.state == "closed" or db.scalar(
+                select(VirementConfirmation.id)
+                .join(
+                    VirementRequest,
+                    VirementRequest.id == VirementConfirmation.request_id,
+                )
+                .where(VirementRequest.activity_id == item.id)
+            ):
+                raise AuthError(409, "correction_after_transfer")
+            source = active_request(db, item.id, lock=True)
+            if not source or source.state != "approved":
+                raise AuthError(409, "correction_requires_approved_disbursement")
+            from app.planning.finance.expense_correction import proposal
+
+            expense_facts = proposal(db, item, body.expense_changes, actor.id)
+            total = int(expense_facts["old_amount"])
+            correction_amount = int(expense_facts["new_amount"])
         if (
             item.state != "approved"
             or item.amendment_id
@@ -607,6 +771,11 @@ def open_amendment(
         amendment_id = str(uuid4())
         item.amendment_id = amendment_id
         item.amendment_reason = body.reason
+        item.amendment_correction_amount = correction_amount
+        item.amendment_expense_facts = expense_facts
+        item.amendment_original_spending_amount = (
+            total if correction_amount is not None else None
+        )
         item.state = "amendment_draft"
         item.version += 1
         item.updated_at = now
@@ -627,6 +796,14 @@ def open_amendment(
                     "base_approved_revision_id": item.approved_revision_id,
                     "opened_by_id": actor.id,
                     "opened_at": now.isoformat(),
+                    **(
+                        {
+                            "correction_amount": str(correction_amount),
+                            "old_amount": str(item.amendment_original_spending_amount),
+                        }
+                        if correction_amount is not None
+                        else {}
+                    ),
                 },
             },
         )
@@ -806,6 +983,9 @@ def cancel_amendment(
         item.state = "approved"
         item.amendment_id = None
         item.amendment_reason = None
+        item.amendment_correction_amount = None
+        item.amendment_original_spending_amount = None
+        item.amendment_expense_facts = None
         item.version += 1
         item.updated_at = now
         db.flush()

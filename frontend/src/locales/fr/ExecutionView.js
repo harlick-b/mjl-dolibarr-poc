@@ -39,6 +39,7 @@ export const strings = new LocalizedStrings({
       disbursement: 'Décaissement à finaliser',
       virement: 'Virement à finaliser',
       reversement: 'Reversement requis',
+      closedReversement: 'Clôturée - reversement requis',
       ready: 'Clôture possible',
       closed: 'Clôturée',
       funding: 'Financement à régulariser',
@@ -61,6 +62,8 @@ export const strings = new LocalizedStrings({
     historyTab: 'Historique',
     filesTab: 'Pièces justificatives',
     physicalProgress: 'Avancement physique (%)',
+    wholeProgressRequired:
+      'Saisissez un avancement physique entier compris entre 0 et 100 %.',
     progressUnavailable:
       'Progression à définir lors de la prochaine modification',
     progressIndependent:
@@ -103,6 +106,12 @@ export const strings = new LocalizedStrings({
     record: 'Renseigner',
     progressRequired:
       'Renseignez l’avancement ou la dépense avant d’enregistrer.',
+    executionValidationSummary:
+      'Corrigez les champs signalés avant d’enregistrer.',
+    amountInvalid: 'Saisissez une dépense positive ou laissez ce champ vide.',
+    correctionReasonRequired: 'Précisez le motif de la correction.',
+    completedConfirmation:
+      'Confirmez que la réalisation est terminée avant d’enregistrer.',
     noRequest: 'Aucune demande',
     previousStepsIncomplete: 'Étapes précédentes non terminées.',
     externalTransfer: 'Virement externe',
@@ -111,13 +120,21 @@ export const strings = new LocalizedStrings({
       'Terminez la réalisation et renseignez chaque dépense finale.',
     closeActivity: 'Clôturer l’activité',
     unusedFundsReturn: 'Reversement des fonds non utilisés',
+    confirmReversement: 'Confirmer le reversement effectué',
+    editReversement: 'Modifier le reversement effectué',
+    consultReversement: 'Consulter le reversement',
+    reversementDeclaration:
+      'Déclaration d’un reversement effectué hors de SIGRE.',
     noReturnRequired: 'aucun reversement requis',
     returnRequired: 'reversement requis',
     completedMasculine: 'Terminé',
     recordReversement: 'Renseigner le reversement',
     exactReversement: 'Montant exact à reverser',
     fundingCorrection:
-      'Pendant la suspension, seule une correction motivée du montant déjà saisi, sans l’augmenter, est possible. Elle ne lève pas la suspension.',
+      'Corrigez une erreur de saisie ou faites valider une modification du budget avant de poursuivre.',
+    budgetRevisionRequired:
+      'Le total des dépenses dépasse le budget approuvé. Corrigez une erreur de saisie ou révisez le budget de l’activité.',
+    reviseBudget: 'Réviser le budget',
     fundingTitle: 'Financement complémentaire',
     fundingExplanation:
       'La modification du budget et cette autorisation distincte sont nécessaires avant de poursuivre les travaux. Le décaissement reste fondé sur les dépenses finales.',
@@ -187,6 +204,7 @@ export const strings = new LocalizedStrings({
       approved: 'Approuvée',
       cancelled: 'Annulée',
     },
+    statusUnavailable: 'Statut indisponible',
     closureBlockers: {
       planning_not_approved:
         'L’Activité doit être approuvée sans demande en cours.',
@@ -227,7 +245,17 @@ export const strings = new LocalizedStrings({
     activityClosure: 'Clôture de l’activité',
     zeroSpendingTitle: 'Déclaration de dépense nulle',
     noPendingZeroSpending: 'Aucune déclaration sans dépense n’est en attente.',
-    returnedDeclarations: 'Déclarations retournées',
+    returnedDeclarations: 'Déclarations retournées ou annulées',
+    cancellationReasonLabel: 'Motif d’annulation *',
+    cancelDeclaration: 'Annuler la déclaration',
+    expenseAmountWarningTitle: 'Vérifiez le montant saisi.',
+    activityExpenseOverrunWarning:
+      'Le total des dépenses dépasserait le budget approuvé de l’activité. Si ce dépassement est réel, une modification du budget devra être validée avant de poursuivre.',
+    operationExpenseOverrunWarning:
+      'Cette dépense dépasse le montant prévu pour {operation}, mais le total de l’activité reste dans son budget approuvé.',
+    taskReference: 'cette tâche',
+    subtaskReference: 'cette sous-tâche',
+    confirmExpenseAmount: 'Je confirme que ce montant est correct.',
     closedOn: 'Clôturée le',
     closedBy: 'Clôturée par',
     authorizationHelp: 'Consultez l’état et l’historique de l’autorisation.',
@@ -241,6 +269,8 @@ export const strings = new LocalizedStrings({
     reversementEffectiveDate: 'Date effective du reversement',
     recordedOn: 'Enregistré le',
     reversementDateRequired: 'Date effective du reversement *',
+    reversementDateRequiredError:
+      'Renseignez la date effective du reversement.',
     reversementAttachment: 'Pièce justificative du reversement',
     reversementPagination: 'Pagination des déclarations de reversement',
     unusedFinancialBalance: 'Solde non utilisé',
@@ -249,11 +279,20 @@ export const strings = new LocalizedStrings({
     totalAmount: 'Montant total',
     closureConfirmation:
       'Confirmer que l’activité et son règlement sont terminés.',
+    closureConfirmationRequired:
+      'Confirmez que l’activité est entièrement réalisée et que les virements externes sont confirmés.',
+    closureWithReversementPending:
+      'Les travaux sont terminés et les virements externes sont confirmés. Le reversement reste à enregistrer.',
+    finalSpending: 'Dépenses finales',
+    closureHistoryPreserved: 'Le bilan et la chronologie seront conservés.',
+    reversementAfterClosure:
+      'Le reversement de {amount} pourra être enregistré après la clôture.',
     zeroSpendingStates: {
       submitted: 'Soumise au Superviseur',
       prevalidated: 'Prévalidée, en attente du Validateur',
       returned: 'Retournée pour correction',
       approved: 'Validée',
+      cancelled: 'Annulée par l’Agent',
     },
     closureWithoutSpending: 'Clôture sans dépense',
     zeroSpendingExplanation:
@@ -266,12 +305,15 @@ export const strings = new LocalizedStrings({
     consultVirement: 'Consulter le virement',
     recordVirement: 'Enregistrer le virement',
     externalVirementDeclaration:
-      'Déclaration d’un virement effectué hors de MJL.',
+      'Déclaration d’un virement effectué hors de SIGRE.',
     declaredExternalVirement: 'Virement externe déclaré',
     recorded: 'Enregistré',
     noReference: 'Aucune référence',
     actuallyTransferredAmount: 'Montant réellement viré (F CFA)',
     virementEffectiveDateRequired: 'Date effective du virement *',
+    virementDateRequiredError: 'Renseignez la date effective du virement.',
+    virementCorrectionRequired: 'Précisez le motif de la correction.',
+    virementConfirmationRequired: 'Confirmez que le montant a bien été viré.',
     virementEffectiveDate: 'Date effective du virement',
     reversementUploadUncertain:
       'Le reversement est enregistré. La réponse de l’ajout est incertaine : vérifiez les pièces justificatives avant tout nouvel essai.',
@@ -288,6 +330,8 @@ export const strings = new LocalizedStrings({
       'Reversement et pièce justificative enregistrés.',
     reversementNote: 'Référence ou commentaire du reversement',
     reversementCorrectionReason: 'Motif de la correction du reversement *',
+    reversementCorrectionRequired:
+      'Précisez le motif de la correction du reversement.',
     exactReversementConfirmation:
       'Je confirme que ce montant exact a été reversé au Partenaire. *',
     correctReversement: 'Corriger le reversement',
@@ -300,17 +344,32 @@ export const strings = new LocalizedStrings({
     decisions: 'Décisions',
     supervisor: 'Superviseur',
     validator: 'Validateur',
+    supervisorTitle: 'Le Superviseur',
+    validatorTitle: 'Le Validateur',
+    requestDecision: '{role} {name} {action}.',
+    requestCancellation: 'La demande a été annulée par {name}.',
+    requestDecisionActions: {
+      prevalidated: 'a prévalidé la demande',
+      approved: 'a validé la demande',
+      returned: 'a retourné la demande pour correction',
+      unknown: 'a enregistré une décision sur la demande',
+    },
     noDecision: 'Aucune décision.',
     applicantObservation: 'Observation du demandeur',
     unavailableUser: 'Utilisateur indisponible',
     positiveAmountRequired: 'Saisissez un montant positif en francs CFA.',
     amountMaximum: 'Le montant ne peut pas dépasser {amount}.',
+    formCheck: 'Vérifiez les informations saisies.',
+    requestSaveRefused:
+      'La demande n’a pas été enregistrée. Vérifiez les informations puis réessayez.',
     totalRequestedAmount: 'Montant total demandé (F CFA)',
     observation: 'Observation',
     supportingDocument: 'Pièce justificative',
     cancel: 'Annuler',
     submitRequest: 'Faire la demande',
     reasonRequired: 'Motif *',
+    cancellationReasonRequired: 'Précisez le motif de l’annulation.',
+    zeroSpendingReasonRequired: 'Précisez le motif de l’absence de dépense.',
     cancelRequest: 'Annuler la demande',
   },
 })

@@ -1,20 +1,31 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse, Response
 from fastapi.security import APIKeyCookie
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
+from app.controllers.authentication import AuthError
+from app.controllers.partner_logo import (
+    MAX_LOGO_BYTES,
+    authorize_partner_logo_upload,
+    delete_partner_logo,
+    read_partner_logo,
+    save_partner_logo,
+)
 from app.controllers.partners import create_partner, update_partner
 from app.core.pagination import list_args
 from app.query.partners import list_partners
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partners import (
     PartnerList,
     PartnerRead,
     PartnerUpdate,
     PartnerWrite,
 )
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(
@@ -65,3 +76,91 @@ def update(
     identifier: str, body: PartnerUpdate, request: Request, auth: Auth
 ) -> dict[str, object]:
     return update_partner(auth, evidence(request, auth), identifier, body)
+
+
+@router.put(
+    "/{identifier}/logo/",
+    openapi_extra={
+        **MUTATION_HEADERS,
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {"type": "string", "format": "binary"},
+                        },
+                    },
+                }
+            },
+        },
+    },
+)
+async def upload_logo(
+    identifier: str,
+    request: Request,
+    auth: Auth,
+    expected_version: int = Query(..., ge=1),
+):
+    credentials = evidence(request, auth)
+    await run_in_threadpool(
+        authorize_partner_logo_upload, auth, credentials, identifier
+    )
+    # Bound the entire multipart envelope before the parser can spool a file.
+    chunks = bytearray()
+    async for chunk in request.stream():
+        if len(chunks) + len(chunk) > MAX_LOGO_BYTES + 64 * 1024:
+            raise AuthError(422, "partner_logo_size_invalid")
+        chunks.extend(chunk)
+
+    async def content():
+        yield bytes(chunks)
+
+    try:
+        form = await MultiPartParser(
+            request.headers, content(), max_files=1, max_fields=0
+        ).parse()
+    except MultiPartException:
+        raise AuthError(422, "partner_logo_content_invalid") from None
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise AuthError(422, "partner_logo_content_invalid")
+        body = await file.read(MAX_LOGO_BYTES + 1)
+        media_type = file.content_type or ""
+    finally:
+        await form.close()
+    return await run_in_threadpool(
+        save_partner_logo,
+        auth,
+        credentials,
+        identifier,
+        media_type,
+        body,
+        expected_version,
+    )
+
+
+@router.delete("/{identifier}/logo/", status_code=204, openapi_extra=MUTATION_HEADERS)
+def remove_logo(
+    identifier: str,
+    request: Request,
+    auth: Auth,
+    expected_version: int = Query(..., ge=1),
+):
+    delete_partner_logo(auth, evidence(request, auth), identifier, expected_version)
+
+
+@router.get("/{identifier}/logo/", response_class=Response)
+def logo(identifier: str, request: Request, auth: Auth):
+    body, media_type = read_partner_logo(auth, evidence(request, auth)[0], identifier)
+    return Response(
+        body,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

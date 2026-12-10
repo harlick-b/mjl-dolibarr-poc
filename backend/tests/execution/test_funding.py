@@ -1,6 +1,8 @@
 # ruff: noqa: F401, F811
 import pytest
+from sqlalchemy.orm import Session
 
+from app.planning.core.models import FinancialWorkflowNotification
 from tests.auth.test_access import admin
 from tests.auth.test_auth import messages
 from tests.execution.test_execution import approved_execution_activity
@@ -92,6 +94,8 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
     )
     assert set(request["snapshot"]) == {"old_allocation", "new_allocation"}
     assert request["amount"] == "20000"
+    assert "submitter_id" not in request
+    assert all("actor_id" not in decision for decision in request["decisions"])
     for role, decision in [("supervisor", "prevalidate"), ("validator", "approve")]:
         approved = post(
             planning[role],
@@ -100,6 +104,8 @@ def test_forecast_increase_requires_separate_exact_funding(planning):
         )
         assert approved.status_code == 201, approved.text
         request = approved.json()
+        assert "submitter_id" not in request
+        assert all("actor_id" not in decision for decision in request["decisions"])
         assert approved.headers["location"].endswith(
             f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
         )
@@ -156,7 +162,7 @@ def authorize(clients, activity):
         assert response.status_code == 201, response.text
         request = response.json()
     assert all(
-        row["actor_name"] and row["actor_name"] != row["actor_id"]
+        row["actor_name"]
         for row in request["decisions"]
     )
     return request
@@ -168,29 +174,49 @@ def execution(clients, activity):
     return response.json()
 
 
+def notification_for_request(planning, actor, kind, request_id):
+    rows = planning[actor].get("/api/v1/notifications/").json()["data"]
+    with Session(planning["auth"].engine) as db:
+        for row in rows:
+            if row["kind"] != kind:
+                continue
+            notification = db.get(FinancialWorkflowNotification, row["id"])
+            if notification is not None and notification.request_id == request_id:
+                return row
+    raise AssertionError(f"missing {kind} notification for request {request_id}")
+
+
+def has_notification_for_request(planning, actor, kind, request_id):
+    rows = planning[actor].get("/api/v1/notifications/").json()["data"]
+    with Session(planning["auth"].engine) as db:
+        return any(
+            row["kind"] == kind
+            and (
+                notification := db.get(FinancialWorkflowNotification, row["id"])
+            ) is not None
+            and notification.request_id == request_id
+            for row in rows
+        )
+
+
 def test_funding_notifications_follow_the_available_reviewer(planning):
     activity = increase(planning, approved_execution_activity(planning))
     request = submit(planning, activity)
 
-    supervisor_notice = next(
-        row
-        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_review" and row["request_id"] == request["id"]
+    supervisor_notice = notification_for_request(
+        planning, "supervisor", "financial_review", request["id"]
     )
     assert supervisor_notice["request_kind"] == "funding"
     assert supervisor_notice["stage"] == "supervisor"
-    assert not any(
-        row.get("request_id") == request["id"]
-        for row in planning["validator"].get("/api/v1/notifications/").json()["data"]
+    assert not has_notification_for_request(
+        planning, "validator", "financial_review", request["id"]
     )
 
     prevalidated = decide(planning, activity, request, "supervisor", "prevalidate")
     assert prevalidated.status_code == 201, prevalidated.text
     request = prevalidated.json()
-    validator_notice = next(
-        row
-        for row in planning["validator"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_review" and row["request_id"] == request["id"]
+    validator_notice = notification_for_request(
+        planning, "validator", "financial_review", request["id"]
     )
     assert validator_notice["stage"] == "validator"
 
@@ -203,18 +229,15 @@ def test_funding_notifications_follow_the_available_reviewer(planning):
         reason="Justification du financement à préciser.",
     )
     assert returned.status_code == 201, returned.text
-    correction = next(
-        row
-        for row in planning["agent"].get("/api/v1/notifications/").json()["data"]
-        if row["kind"] == "financial_correction" and row["request_id"] == request["id"]
+    correction = notification_for_request(
+        planning, "agent", "financial_correction", request["id"]
     )
     assert correction["reason"] == "Justification du financement à préciser."
     mail_kinds = {row["kind"] for row in messages(planning["auth"].mail.directory)}
-    assert {
-        "financial_review_supervisor",
-        "financial_review_validator",
-        "financial_correction",
-    } <= mail_kinds
+    assert "financial_correction" in mail_kinds
+    assert (
+        not {"financial_review_supervisor", "financial_review_validator"} & mail_kinds
+    )
     correction_mail = next(
         row
         for row in messages(planning["auth"].mail.directory)
@@ -254,11 +277,10 @@ def test_return_cancel_retains_pause_and_requires_fresh_decisions(planning, rele
         assert response.headers["location"].endswith(
             f"/api/v1/activities/{activity['id']}/funding-requests/{request['id']}/"
         )
+        assert "actor_id" not in response.json()["cancellation"]
     assert execution(planning, activity)["pause_reason"] == "funding_required"
-    notice = next(
-        row
-        for row in planning["supervisor"].get("/api/v1/notifications/").json()["data"]
-        if row.get("request_id") == request["id"]
+    notice = notification_for_request(
+        planning, "supervisor", "financial_review", request["id"]
     )
     assert notice["handled_at"] is not None
     assert notice["read_at"] is None
@@ -286,8 +308,7 @@ def test_repeated_increases_and_later_decrease_do_not_erase_obligations(planning
     assert not execution(planning, activity)["execution_paused"]
 
 
-@pytest.mark.parametrize("corrected", [195000, 205000])
-def test_actual_shortfall_correction_history_and_finance_gate(planning, corrected):
+def test_mistaken_shortfall_correction_within_budget_releases_finance(planning):
     from tests.execution.test_disbursement import collection, finish_activity
     from tests.execution.test_execution import execution_path
 
@@ -298,7 +319,8 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
         "action": "record",
         "expected_version": current["version"],
         "expected_approved_revision_id": current["approved_revision_id"],
-        "actual_spent": str(corrected),
+        "actual_spent": "195000",
+        "progress": "100",
         "execution_completed": True,
         "execution_observation": "Montant réel rectifié.",
         "correction_reason": "Erreur de saisie.",
@@ -306,7 +328,42 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
     response = patch(planning["agent"], execution_path(current, operation), body)
     assert response.status_code == 200, response.text
     current = response.json()
-    assert current["tasks"][1]["actual_spent"] == str(corrected)
+    assert current["tasks"][1]["actual_spent"] == "195000"
+    assert current["pause_reason"] is None
+    submitted = post(
+        planning["agent"],
+        collection(current),
+        {
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "amount": "295000",
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
+
+
+def test_genuine_shortfall_correction_stays_blocked_until_funded(planning):
+    from tests.execution.test_disbursement import collection, finish_activity
+    from tests.execution.test_execution import execution_path
+
+    current = finish_activity(planning, amounts=(100000, 210000))
+    operation = current["tasks"][1]
+    response = patch(
+        planning["agent"],
+        execution_path(current, operation),
+        {
+            "action": "record",
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "actual_spent": "205000",
+            "progress": "100",
+            "execution_completed": True,
+            "execution_observation": "Montant réel rectifié.",
+            "correction_reason": "Erreur de saisie.",
+        },
+    )
+    assert response.status_code == 200, response.text
+    current = response.json()
     assert current["pause_reason"] == "funding_required"
     denied = post(
         planning["agent"],
@@ -314,7 +371,7 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
         {
             "expected_version": current["version"],
             "expected_approved_revision_id": current["approved_revision_id"],
-            "amount": str(current.get("spending_total") or 1),
+            "amount": "305000",
         },
     )
     assert denied.status_code == 409
@@ -332,7 +389,7 @@ def test_actual_shortfall_correction_history_and_finance_gate(planning, correcte
         },
     )
     assert submitted.status_code == 201, submitted.text
-    assert submitted.json()["amount"] == str(100000 + corrected)
+    assert submitted.json()["amount"] == "305000"
     assert (
         post(
             planning["agent"],
@@ -472,6 +529,7 @@ def test_funding_approval_serializes_against_other_work(planning, other):
                     **body,
                     "action": "record",
                     "actual_spent": None,
+                    "progress": "0",
                     "execution_completed": False,
                     "execution_observation": "Progression initiale enregistrée.",
                 },
@@ -479,7 +537,7 @@ def test_funding_approval_serializes_against_other_work(planning, other):
         return post(
             planning["agent"],
             f"/api/v1/activities/{activity['id']}/disbursement-requests/",
-            body,
+            {**body, "amount": "100000"},
         )
 
     won, lost = ordered_advisory_race(
@@ -678,7 +736,7 @@ def test_funding_schema_drift_and_destructive_downgrade_fail_closed(planning):
     from sqlalchemy import text
     from sqlalchemy.exc import DBAPIError
 
-    from app.auth.service import AuthError
+    from app.controllers.authentication import AuthError
 
     activity = increase(planning, approved_execution_activity(planning))
     authorize(planning, activity)

@@ -4,6 +4,9 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
@@ -25,6 +28,7 @@ from tests.planning.test_planning import (  # noqa: F401
     put,
     references,
 )
+from tests.reports.test_fiche import fiche_path, pdf_text
 
 
 def _editable_subtask(row):
@@ -86,7 +90,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
                     "name": "Tâche existante",
                     "description": "",
                     "allocation": "1000",
-                    "weight": "50.00",
+                    "weight": "50",
                     "planned_start": today.isoformat(),
                     "planned_end": end.isoformat(),
                     "subtasks": [
@@ -94,7 +98,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
                             "name": "Première",
                             "description": "",
                             "allocation": "400",
-                            "weight": "40.00",
+                            "weight": "40",
                             "planned_start": today.isoformat(),
                             "planned_end": end.isoformat(),
                         },
@@ -102,7 +106,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
                             "name": "Deuxième",
                             "description": "",
                             "allocation": "600",
-                            "weight": "60.00",
+                            "weight": "60",
                             "planned_start": today.isoformat(),
                             "planned_end": end.isoformat(),
                         },
@@ -133,7 +137,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
                     "name": "Nouvelle tâche",
                     "description": "",
                     "allocation": "500",
-                    "weight": "50.00",
+                    "weight": "50",
                     "planned_start": today.isoformat(),
                     "planned_end": end.isoformat(),
                     "subtasks": [
@@ -141,7 +145,7 @@ def test_draft_can_add_a_task_with_subtasks_then_reorder_and_remove_children(
                             "name": "Enfant créé avec le parent",
                             "description": "",
                             "allocation": "500",
-                            "weight": "100.00",
+                            "weight": "100",
                             "planned_start": today.isoformat(),
                             "planned_end": end.isoformat(),
                         }
@@ -209,7 +213,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                     "name": "Organisation",
                     "description": "",
                     "allocation": "2000000",
-                    "weight": "50.00",
+                    "weight": "50",
                     "planned_start": today.isoformat(),
                     "planned_end": (today + timedelta(days=30)).isoformat(),
                     "subtasks": [
@@ -217,7 +221,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                             "name": "Salle",
                             "description": "",
                             "allocation": "500000",
-                            "weight": "25.00",
+                            "weight": "25",
                             "planned_start": today.isoformat(),
                             "planned_end": (today + timedelta(days=10)).isoformat(),
                         },
@@ -225,7 +229,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                             "name": "Restauration",
                             "description": "",
                             "allocation": "1500000",
-                            "weight": "75.00",
+                            "weight": "75",
                             "planned_start": today.isoformat(),
                             "planned_end": (today + timedelta(days=30)).isoformat(),
                         },
@@ -236,7 +240,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                     "name": "Rapport",
                     "description": "",
                     "allocation": "100000",
-                    "weight": "50.00",
+                    "weight": "50",
                     "planned_start": today.isoformat(),
                     "planned_end": (today + timedelta(days=30)).isoformat(),
                     "subtasks": [],
@@ -291,6 +295,21 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     )
     task, direct_task = detail["tasks"]
     first, second = task["subtasks"]
+    inconsistent = patch(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{first['id']}/execution/",
+        {
+            "action": "record",
+            "expected_version": detail["version"],
+            "expected_approved_revision_id": detail["approved_revision_id"],
+            "actual_spent": None,
+            "progress": "25",
+            "execution_completed": True,
+            "execution_observation": "",
+        },
+    )
+    assert inconsistent.status_code == 422, inconsistent.text
+    assert inconsistent.json()["code"] == "execution_progress_inconsistent"
     recorded = patch(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{first['id']}/execution/",
@@ -299,6 +318,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": detail["version"],
             "expected_approved_revision_id": detail["approved_revision_id"],
             "actual_spent": "400000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "",
         },
@@ -316,7 +336,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": partial["version"],
             "expected_approved_revision_id": partial["approved_revision_id"],
             "actual_spent": None,
-            "progress": "0.00",
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Rapport commencé.",
         },
@@ -333,7 +353,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                 "approved_revision_id"
             ],
             "actual_spent": None,
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Rapport terminé, dépense à saisir.",
             "correction_reason": "Le rapport est maintenant terminé.",
@@ -350,12 +370,27 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "action": "record",
             "expected_version": physical["version"],
             "expected_approved_revision_id": physical["approved_revision_id"],
-            "actual_spent": "1400000",
+            "actual_spent": None,
+            "progress": "25",
             "execution_completed": False,
-            "execution_observation": "Sous-tâche achevée avec économie.",
+            "execution_observation": "",
         },
     )
     assert second_started.status_code == 200, second_started.text
+    assert second_started.json()["tasks"][0]["subtasks"][1]["progress"] == "25.00"
+    assert second_started.json()["tasks"][0]["progress"] == "43.75"
+    assert second_started.json()["progress"] == "71.88"
+    fiche_content = pdf_text(planning["validator"].get(fiche_path(activity)))
+    assert "Avancement physique : - → 25 %" in fiche_content
+    planning["auth"].engine.dispose()
+    with pytest.raises(
+        Exception, match="Refusing to discard recorded Subtask progress"
+    ):
+        command.downgrade(Config("alembic.ini"), "0043_zero_planned_amounts")
+    with create_engine(auth_env.url).connect() as db:
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
+            "0046_merge_activity_workflows"
+        )
     finished = patch(
         planning["agent2"],
         f"/api/v1/activities/{activity['id']}/tasks/{task['id']}/subtasks/{second['id']}/execution/",
@@ -366,6 +401,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                 "approved_revision_id"
             ],
             "actual_spent": "1400000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Sous-tâche achevée avec économie.",
             "correction_reason": "Confirmer la fin de la sous-tâche.",
@@ -401,7 +437,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": result["version"],
             "expected_approved_revision_id": result["approved_revision_id"],
             "actual_spent": "100000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Rapport terminé, dépense à saisir.",
             "correction_reason": "Ajouter la dépense finale.",
@@ -450,7 +486,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     opened = opened_response.json()
 
     def child_payload(row):
-        return {
+        payload = {
             key: row[key]
             for key in (
                 "id",
@@ -462,9 +498,11 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                 "planned_end",
             )
         }
+        payload["weight"] = str(payload["weight"]).removesuffix(".00")
+        return payload
 
     def task_payload(row):
-        return {
+        payload = {
             key: row[key]
             for key in (
                 "id",
@@ -476,7 +514,11 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
                 "planned_start",
                 "planned_end",
             )
-        } | {"subtasks": [child_payload(child) for child in row["subtasks"]]}
+        }
+        payload["weight"] = str(payload["weight"]).removesuffix(".00")
+        return payload | {
+            "subtasks": [child_payload(child) for child in row["subtasks"]]
+        }
 
     amended_tasks = [task_payload(row) for row in opened["tasks"]]
     forbidden_tasks = [task_payload(row) for row in opened["tasks"]]
@@ -485,7 +527,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "name": "Conversion interdite",
             "description": "",
             "allocation": "100000",
-            "weight": "100.00",
+            "weight": "100",
             "planned_start": today.isoformat(),
             "planned_end": (today + timedelta(days=30)).isoformat(),
         }
@@ -506,13 +548,13 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     assert forbidden.status_code == 409, forbidden.text
     assert forbidden.json()["code"] == "started_task_subtasks_forbidden"
     amended_tasks[0]["subtasks"][1]["allocation"] = "1400000"
-    amended_tasks[0]["subtasks"][1]["weight"] = "70.00"
+    amended_tasks[0]["subtasks"][1]["weight"] = "70"
     amended_tasks[0]["subtasks"].append(
         {
             "name": "Supports complémentaires",
             "description": "",
             "allocation": "100000",
-            "weight": "5.00",
+            "weight": "5",
             "planned_start": today.isoformat(),
             "planned_end": (today + timedelta(days=30)).isoformat(),
         }
@@ -608,13 +650,13 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
     changed_again_tasks = [task_payload(row) for row in second_open["tasks"]]
     changed_again_tasks[0]["description"] = "Description candidate à annuler."
     changed_again_tasks[0]["subtasks"][1]["allocation"] = "1350000"
-    changed_again_tasks[0]["subtasks"][1]["weight"] = "67.50"
+    changed_again_tasks[0]["subtasks"][1]["weight"] = "67"
     changed_again_tasks[0]["subtasks"].append(
         {
             "name": "Sous-tâche candidate à annuler",
             "description": "",
             "allocation": "50000",
-            "weight": "2.50",
+            "weight": "3",
             "planned_start": today.isoformat(),
             "planned_end": (today + timedelta(days=30)).isoformat(),
         }
@@ -676,6 +718,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": current_execution["version"],
             "expected_approved_revision_id": current_execution["approved_revision_id"],
             "actual_spent": "400000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Dépassement à corriger.",
         },
@@ -692,7 +735,7 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": overspent["version"],
             "expected_approved_revision_id": overspent["approved_revision_id"],
             "actual_spent": "100000",
-            "progress": "50.00",
+            "progress": "50",
             "execution_completed": False,
             "execution_observation": "Progression physique corrigée.",
             "correction_reason": "Corriger la progression surestimée.",
@@ -708,8 +751,8 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": lowered["version"],
             "expected_approved_revision_id": lowered["approved_revision_id"],
             "actual_spent": "100000",
-            "progress": "100.00",
-            "execution_completed": False,
+            "progress": "100",
+            "execution_completed": True,
             "execution_observation": "Tentative de reprise pendant la pause.",
             "correction_reason": "Tester le contrôle serveur.",
         },
@@ -725,14 +768,32 @@ def test_weighted_subtasks_roll_up_progress_and_spending_once(
             "expected_version": lowered["version"],
             "expected_approved_revision_id": lowered["approved_revision_id"],
             "actual_spent": "100000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Montant corrigé.",
             "correction_reason": "Erreur de saisie du montant.",
         },
     )
     assert corrected_response.status_code == 200, corrected_response.text
-    assert corrected_response.json()["spending_total"] == "2000000"
-    assert corrected_response.json()["pause_reason"] == "funding_required"
+    corrected = corrected_response.json()
+    assert corrected["spending_total"] == "2000000"
+    assert corrected["pause_reason"] is None
+    resumed = patch(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/tasks/{direct_task['id']}/execution",
+        {
+            "action": "record",
+            "expected_version": corrected["version"],
+            "expected_approved_revision_id": corrected["approved_revision_id"],
+            "actual_spent": "100000",
+            "progress": "100",
+            "execution_completed": True,
+            "execution_observation": "Travail repris après correction du montant.",
+            "correction_reason": "Avancement terminé après reprise.",
+        },
+    )
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["pause_reason"] is None
 
 
 def test_subtask_spending_overflow_is_rejected_without_changing_execution(planning):
@@ -761,7 +822,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
                     "name": "Tâche maximale",
                     "description": "",
                     "allocation": str(maximum),
-                    "weight": "100.00",
+                    "weight": "100",
                     "planned_start": today.isoformat(),
                     "planned_end": (today + timedelta(days=30)).isoformat(),
                     "subtasks": [
@@ -769,7 +830,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
                             "name": "Première dépense",
                             "description": "",
                             "allocation": str(maximum - 1),
-                            "weight": "50.00",
+                            "weight": "50",
                             "planned_start": today.isoformat(),
                             "planned_end": (today + timedelta(days=30)).isoformat(),
                         },
@@ -777,7 +838,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
                             "name": "Deuxième dépense",
                             "description": "",
                             "allocation": "1",
-                            "weight": "50.00",
+                            "weight": "50",
                             "planned_start": today.isoformat(),
                             "planned_end": (today + timedelta(days=30)).isoformat(),
                         },
@@ -828,6 +889,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
             "expected_version": detail["version"],
             "expected_approved_revision_id": detail["approved_revision_id"],
             "actual_spent": str(maximum),
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Dépense finale avec écart documenté.",
         },
@@ -848,6 +910,7 @@ def test_subtask_spending_overflow_is_rejected_without_changing_execution(planni
             "expected_version": before["version"],
             "expected_approved_revision_id": before["approved_revision_id"],
             "actual_spent": "1",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Deuxième dépense finale.",
         },
@@ -911,7 +974,7 @@ def test_legacy_completion_survives_weighted_amendment_spending_correction(plann
     opened = open_amendment(planning, recorded.json())
     tasks = [_editable_task(row) for row in opened["tasks"]]
     for index, row in enumerate(tasks):
-        row["weight"] = "50.00"
+        row["weight"] = "50"
         if index == 0:
             row["allocation"] = "320000"
     changed = patch(
@@ -960,7 +1023,7 @@ def test_legacy_completion_survives_weighted_amendment_spending_correction(plann
             "expected_version": weighted["version"],
             "expected_approved_revision_id": weighted["approved_revision_id"],
             "actual_spent": "100000",
-            "progress": "100.00",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Montant historique corrigé.",
             "correction_reason": "Corriger la dépense sans modifier l’avancement.",

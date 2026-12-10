@@ -228,7 +228,6 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
             "planned_end": activity["planned_end"],
             "allocation": activity["allocation"],
             "state": "approved",
-            "approved_revision": 1,
         }
         assert activities.json()["count"] == 2
         assert candidate["name"] != row["name"]
@@ -278,7 +277,7 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         assert fiche.status_code == 200, fiche.text
         assert fiche.headers["content-type"] == "application/pdf"
         assert fiche.headers["content-disposition"] == (
-            f'attachment; filename="fiche-partenaire-{activity["reference"]}.pdf"'
+            f'attachment; filename="sigre-fiche-partenaire-{activity["reference"]}.pdf"'
         )
         assert fiche.headers["content-length"] == str(len(fiche.content))
         assert fiche.headers["cache-control"] == "no-store"
@@ -333,20 +332,23 @@ def test_partner_identity_reads_only_its_approved_portfolio(planning, auth_env):
         )
         assert denied.get("/api/v1/projects/").status_code == 403
         assert denied.get("/api/v1/access/users").status_code == 403
-        assert (
-            denied.get(f"/api/v1/activities/{activity['id']}/fiche.pdf").status_code
-            == 403
-        )
+        for extension in ("pdf", "xlsx"):
+            assert (
+                denied.get(
+                    f"/api/v1/activities/{activity['id']}/fiche.{extension}"
+                ).status_code
+                == 403
+            )
         for denied_path in (
             "/api/v1/notifications/",
             "/api/v1/audit-events/",
-            f"/api/v1/activities/{activity['id']}/documents",
+            f"/api/v1/activities/{activity['id']}/documents/",
             f"/api/v1/activities/{activity['id']}/execution",
         ):
             assert denied.get(denied_path).status_code == 403, denied_path
         assert (
             denied.post(
-                f"/api/v1/ptas/{pta['id']}/exports",
+                f"/api/v1/ptas/{pta['id']}/exports/",
                 headers=headers(denied),
                 json={"format": "csv"},
             ).status_code
@@ -467,7 +469,7 @@ def test_partner_invitation_binding_constraints_and_deactivation(planning, auth_
             headers=headers(planning["admin"]),
             json={"expected_version": account["version"], "role": "AGENT_SAISIE"},
         )
-        assert role_change.status_code == 409, role_change.text
+        assert role_change.status_code == 422, role_change.text
         login_headers = headers(partner)
         deactivated, denied_detail = ordered_advisory_race(
             planning["auth"],
@@ -565,7 +567,6 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
 
         detail = portal.get(f"/api/v1/partner-portal/activities/{moved['id']}/")
         assert detail.status_code == 200, detail.text
-        assert detail.json()["context"]["year"] == 2028
         assert detail.json()["planned_start"] == "2028-02-01"
         assert detail.json()["planned_end"] == "2028-08-31"
         assert [decision["kind"] for decision in detail.json()["decisions"]] == [
@@ -584,23 +585,23 @@ def test_partner_projection_follows_effective_withdrawal_and_transfer(
 
 def test_partner_closed_finance_uses_latest_definitive_facts(planning, auth_env):
     activity, request_row, version = settled_activity(planning)
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": version},
+    )
+    assert closed.status_code == 200, closed.text
     corrected = post(
         planning["agent"],
         reversement_path(activity, request_row) + "corrections/",
         {
-            "expected_version": version,
+            "expected_version": closed.json()["version"],
             "return_date": "2026-10-29",
             "note": "NOTE INTERNE PARTENAIRE MASQUÉE",
             "reason": "MOTIF INTERNE PARTENAIRE MASQUÉ",
         },
     )
     assert corrected.status_code == 201, corrected.text
-    closed = post(
-        planning["agent"],
-        close_path(activity),
-        {"expected_version": corrected.json()["activity_version"]},
-    )
-    assert closed.status_code == 200, closed.text
     partner_id = activity_partner(planning["auth"], activity["id"])
 
     with ExitStack() as stack:
@@ -652,7 +653,7 @@ def test_partner_closed_finance_uses_latest_definitive_facts(planning, auth_env)
             )
             assert audit and audit.details == {
                 "role": "PARTENAIRE",
-                "version": closed.json()["version"],
+                "version": corrected.json()["activity_version"],
             }
 
 

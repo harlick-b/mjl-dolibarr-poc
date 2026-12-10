@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Output(BaseModel):
@@ -64,8 +64,7 @@ class PartnerActivityDetail(Output):
     planned_end: str
     allocation: str
     state: Literal["approved", "closed"]
-    approved_revision: int
-    context: ActivityContext
+    context: ActivityContext = Field(exclude=True)
     tasks: list[TaskItem]
     progress: str | None
     decisions: list[FinalDecision]

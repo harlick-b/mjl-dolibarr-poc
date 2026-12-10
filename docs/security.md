@@ -7,7 +7,7 @@ Legal/source currency and external acceptance remain subject to the gates below.
 ## Authority and source register
 
 Precedence is the latest user instruction, confirmed client requirements,
-applicable Beninese law, PSSIE, ASIN RSPSL, MJL business invariants, then
+applicable Beninese law, PSSIE, ASIN RSPSL, SIGRE business invariants, then
 implementation guidance. This ordering does not authorize overriding law.
 Genuine normative conflicts require client/security/legal resolution. Compatible
 stronger requirements remain; overlapping objectives share one control.
@@ -15,10 +15,10 @@ stronger requirements remain; overlapping objectives share one control.
 | Source | Authority and verified scope | Verification |
 | --- | --- | --- |
 | CLIENT | [Original client contractual input](#original-client-contractual-input): seven confirmed CLIENT clauses | Confirmed by user; signed original contract was not inspected. Deliverables remain mandatory. |
-| PSSIE | [SGG Décret n° 2021-550 du 27 octobre 2021 and annex](https://sgg.gouv.bj/doc/decret-2021-550/download), 55 PDF pages; annex revision 01.07.2021 | Official text retrieved. Articles 1-2 approve the policy and cover State systems and responsible third parties. Mandatory MJL baseline. |
+| PSSIE | [SGG Décret n° 2021-550 du 27 octobre 2021 and annex](https://sgg.gouv.bj/doc/decret-2021-550/download), 55 PDF pages; annex revision 01.07.2021 | Official text retrieved. Articles 1-2 approve the policy and cover State systems and responsible third parties. Mandatory SIGRE baseline. |
 | RSPSL | [ASIN Référentiel de sécurité pour la protection des services en ligne](https://asin.bj/doc/46/download), 226 PDF pages, currently linked by [ASIN](https://asin.bj/documents/) | Official requirement text retrieved. Section 2.2 covers governmental e-services and suppliers; CONF-PSSIE-01 complements PSSIE. Exact adoption date/version currency beyond current publication: SOURCE_VERIFICATION_REQUIRED. |
-| LEGAL | [SGG Code du numérique publication register](https://sgg.gouv.bj/recherche/?begin=&end=&keywords=Code+du+num%C3%A9rique&type=loi): loi 2017-20 du 20 avril 2018, amended by loi 2020-35 du 6 janvier 2021 | Publication identities verified. Current consolidated personal-data/transfer/retention provisions and MJL applicability: SOURCE_VERIFICATION_REQUIRED. No unverified article numbers asserted. |
-| MJL | [Business rules](business-rules.md) and latest explicit user instructions | Product/security authority; code is implementation evidence only. |
+| LEGAL | [SGG Code du numérique publication register](https://sgg.gouv.bj/recherche/?begin=&end=&keywords=Code+du+num%C3%A9rique&type=loi): loi 2017-20 du 20 avril 2018, amended by loi 2020-35 du 6 janvier 2021 | Publication identities verified. Current consolidated personal-data/transfer/retention provisions and SIGRE applicability: SOURCE_VERIFICATION_REQUIRED. No unverified article numbers asserted. |
+| SIGRE | [Business rules](business-rules.md) and latest explicit user instructions | Product/security authority; code is implementation evidence only. |
 | GUIDANCE | [Engineering guide](engineering.md) | Implementation guidance, not additional legislation. OWASP/ISO references in RSPSL do not make every recommendation a legal obligation; no automatic GDPR/PCI applicability. |
 
 Official PDFs were read through extracted text; screenshot retrieval failed.
@@ -30,7 +30,7 @@ certification, ASIN approval, or production readiness is made.
 Protected assets are account identities, authentication secrets, PTA revisions,
 financial declarations/decisions, audit records, exports, and optional documents.
 Trust boundaries are browser to API, API to PostgreSQL/private storage, and
-application to email/hosting operators. MJL owns the application; organizational
+application to email/hosting operators. The Ministry of Justice and Legislation owns the application; organizational
 and Partner scopes are authorization inputs, not a generic SaaS tenancy model.
 
 Authentication remains Admin invitation, password definition, email/password,
@@ -48,7 +48,9 @@ special character. Existing passwords remain usable until an ordinary password
 reset. Passwords use a maintained adaptive password hash,
 not an obsolete fast-hash example from an annex. No browser storage of bearer
 credentials. First Admin creation must be a guarded, one-time operator action
-without default credentials or sample users.
+without default credentials or sample users. Authenticated Admins may invite
+additional Admins; those accounts use normal password recovery. The bootstrap
+Admin remains excluded from application recovery and invitation reissue.
 
 Role separation applies on the server to every resource/action and again inside
 sensitive transactional mutations. Initial drafts are readable only by their
@@ -60,14 +62,24 @@ same lock as reassignment, so a waiting request cannot use removed responsibilit
 coordinate work and notifications. Supervisor and Validator approval
 stages and reviewer exclusions follow [business rules](business-rules.md), including
 the planning creator exception and unchanged financial protections. Exclusive identities, technical-only
-Admin, and one-Partner read-only portal scope remain. Scope is never taken solely
+Admin privileges remain isolated from business mutations, and Partner scope is
+read-only. Only the bootstrap Admin is excluded from account recovery; additional
+Admin accounts are invitation-provisioned. Scope is never taken solely
 from a browser-supplied identifier.
 
 Validated accounting records remain immutable under CLIENT-INT-01. Preserve
 definitive financial facts, linked reasoned corrections and original audit history.
+Current workflow eligibility is calculated from the latest reasoned correction,
+not from a superseded mistaken amount; clearing the current blocker never deletes
+or rewrites the earlier audit fact. Pending zero-spending cancellation is likewise
+a terminal, actor/time/reason audit event rather than deletion.
 Drafts are not universally immutable. The business rules define current
-finalization, financial returns, zero spending and additional funding; late
-settlement exceptions and accounting entries require separate scope.
+finalization, financial returns, zero spending and additional funding. The only
+approved post-closure settlement exception is the Reversement request, its distinct
+Supervisor/Validator review, append-only declaration, reasoned correction and
+optional evidence. Agent actions require an active Agent who was assigned at
+closure; accounting entries and other late settlement changes require separate
+scope.
 Unspent allocations require administrative reversement of
 `max(0, approved allocation - final spending)`, never redistribution to another
 Activity. Approved amendments pause only affected execution; distinct financial
@@ -80,23 +92,23 @@ All are mandatory within their stated scope; conditional branches are explicit.
 All initial implementation assessments are **NOT_ASSESSED**. External dependencies
 are tracked separately so unknown evidence never becomes a compliance claim.
 Source columns combine contractual/business objectives with official mappings
-below. Requirements and verification are proposed MJL implementations unless
+below. Requirements and verification are proposed SIGRE implementations unless
 expressly identified as official wording in the source mapping.
 
-| ID | Sources | MJL requirement and implementation boundary | Owner; required evidence and acceptance verification |
+| ID | Sources | SIGRE requirement and implementation boundary | Owner; required evidence and acceptance verification |
 | --- | --- | --- | --- |
 | MJL-SEC-01 | CLIENT-SEC-01; PSSIE; RSPSL | Maintain this security chapter, named risk/acceptance owners and data-specific risk assessment. Do not equate a passing test with acceptance. | Ministry sponsor/RSSI; DOCUMENTATION, GOVERNANCE, CONTRACT: approved scope, risk decisions and release acceptance record. |
 | MJL-SEC-02 | CLIENT-ARCH-01; CLIENT-API-01; application | Browser/PWA client and FastAPI REST only; OpenAPI documents schemas, auth, errors, pagination/filtering and operation inventory. No external integration API is authorized. | Engineering; CODE, TEST, DOCUMENTATION: generated contract checks and direct denied-request cases. |
-| MJL-SEC-03 | CLIENT-SEC-01; MJL; RSPSL identity | Admin-only invitation, unique identity, activation/deactivation, single-use expiring invitation/reset tokens, guarded first Admin. Adaptive password hashing and abuse limits; no default credentials. | Backend/security; CODE, TEST, DATABASE: duplicate/replay/expiry/inactive/reset negative tests; controlled bootstrap evidence before auth use. |
-| MJL-SEC-04 | CLIENT-SEC-01; MJL; RSPSL identity | Password plus email OTP before session creation; cryptographically random, short-lived, single-use challenges, bounded attempts/resends and no secret logging. Transport failure must not imply delivered OTP. | Backend/email operator; TEST, CONFIG, MANUAL_EVIDENCE: bypass/replay/rate-limit cases and actual mailbox receipt, not merely an SMTP acknowledgment. |
-| MJL-SEC-05 | MJL session policy; CLIENT-SEC-01 | Server-owned session rotation/revocation; 24-hour idle and absolute limits; logout, disablement and credential/security-context changes invalidate access. Cookie/CSRF/CORS guards cover auth and mutations; no wildcard credentialed origins. | Backend/frontend; TEST, CONFIG: expiry, fixation, logout, cross-origin forgery, revoked-role and account-switch cases. |
-| MJL-SEC-06 | CLIENT-SEC-01; MJL/PTA; RSPSL identity | Deny by default; role, object, organization, Partner, state and contributor checks on reads, exports and mutations. Admin has no business mutation; enforce the current business-rule reviewer exclusions and explicit planning creator exception, including role-change cases. | Backend/domain owner; TEST, DATABASE: guessed IDs, cross-Partner access, direct API bypass, role-change and stale-state negative cases. |
+| MJL-SEC-03 | CLIENT-SEC-01; SIGRE; RSPSL identity | Admin-only invitation, including additional Admins; unique identity, activation/deactivation, single-use expiring invitation/reset tokens, guarded first Admin. Standard recovery for invited Admins; bootstrap account excluded. Adaptive password hashing and abuse limits; no default credentials. | Backend/security; CODE, TEST, DATABASE: duplicate/replay/expiry/inactive/reset negative tests; controlled bootstrap evidence before auth use. |
+| MJL-SEC-04 | CLIENT-SEC-01; SIGRE; RSPSL identity | Password plus email OTP before session creation; cryptographically random, short-lived, single-use challenges, bounded attempts/resends and no secret logging. Transport failure must not imply delivered OTP. | Backend/email operator; TEST, CONFIG, MANUAL_EVIDENCE: bypass/replay/rate-limit cases and actual mailbox receipt, not merely an SMTP acknowledgment. |
+| MJL-SEC-05 | SIGRE session policy; CLIENT-SEC-01 | Server-owned session rotation/revocation; 24-hour idle and absolute limits; logout, disablement and credential/security-context changes invalidate access. Cookie/CSRF/CORS guards cover auth and mutations; no wildcard credentialed origins. | Backend/frontend; TEST, CONFIG: expiry, fixation, logout, cross-origin forgery, revoked-role and account-switch cases. |
+| MJL-SEC-06 | CLIENT-SEC-01; SIGRE/PTA; RSPSL identity | Deny by default; role, object, organization, Partner, state and contributor checks on reads, exports and mutations. Admin has no business mutation; enforce the current business-rule reviewer exclusions and explicit planning creator exception, including role-change cases. | Backend/domain owner; TEST, DATABASE: guessed IDs, cross-Partner access, direct API bypass, role-change and stale-state negative cases. |
 | MJL-SEC-07 | CLIENT-API-01; CLIENT-SEC-01; application | Validate input and output contracts, parameterize queries, encode output, bound uploads/requests and avoid internal error leakage. Use explicit concurrency/version checks and replay protection where duplicate mutation harms integrity. | Backend/frontend; CODE, TEST: invalid input, injection, duplicate submission and concurrent stale mutation tests. No generic workflow/security framework. |
-| MJL-SEC-08 | CLIENT-INT-01; MJL/PTA | Exact integer XOF, missing distinct from zero; immutable approved revisions and definitive financial facts; linked audited corrections preserve originals. Transaction-owned writes and audit, database constraints, no normal direct-DB edits/deletes. | Backend/business owner; DATABASE, TEST: rollback, concurrent approvals, post-validation edit/delete denial, no-self-validation and settlement invariants. Later exceptions need approved rules. |
-| MJL-SEC-09 | CLIENT-SEC-01; MJL audit; official logging | Transactional append-only business audit; protected security-event logs, actor/time/reason/revision context, restricted audit exports, synchronized time. Never log passwords, OTPs, tokens or raw confidential payloads. | Backend/operations; TEST, CONFIG, OPERATIONS: mutation/audit rollback, log-access tests and redacted samples; retention decision required. |
+| MJL-SEC-08 | CLIENT-INT-01; SIGRE/PTA | Exact integer XOF, missing distinct from zero; immutable approved revisions and definitive financial facts; linked audited corrections preserve originals. Transaction-owned writes and audit, database constraints, no normal direct-DB edits/deletes. | Backend/business owner; DATABASE, TEST: rollback, concurrent approvals, post-validation edit/delete denial, no-self-validation and settlement invariants. Later exceptions need approved rules. |
+| MJL-SEC-09 | CLIENT-SEC-01; SIGRE audit; official logging | Transactional append-only business audit; protected security-event logs, actor/time/reason/revision context, restricted audit exports, synchronized time. Never log passwords, OTPs, tokens or raw confidential payloads. | Backend/operations; TEST, CONFIG, OPERATIONS: mutation/audit rollback, log-access tests and redacted samples; retention decision required. |
 | MJL-SEC-10 | CLIENT-SEC-01; PSSIE cryptography; RSPSL trust | TLS, sensitive-data and backup encryption, controlled certificate/key lifecycle and secret access/rotation. No committed real credentials or production keys. Determine national PKI obligations before deployment. | Operations/security; CONFIG, INFRA, EXTERNAL_EVIDENCE: TLS/key custody review, encrypted backup and rotation/restore evidence. No new cryptographic protocol. |
 | MJL-SEC-11 | CLIENT-SEC-01; LEGAL; RSPSL data | Inventory/classify personal, finance, authentication, audit and uploaded data for confidentiality/integrity/availability. Minimize collection; agree lawful processing, rights, retention/deletion, notices and cross-border conditions. | Ministry data owner/legal/RSSI; GOVERNANCE, DOCUMENTATION: processing inventory, applicable-law assessment and approved retention/transfer decisions before real data. |
-| MJL-SEC-12 | MJL evidence policy; CLIENT-SEC-01 | Optional documents stay private; fresh parent/Partner authorization on upload/download, file-type/size checks and safe delivery. No raw storage URL or confidential cache. | Backend/storage owner; TEST, INFRA: guessed path/ID and expired/revoked access denials; upload/content validation and revoked-sharing checks. |
+| MJL-SEC-12 | SIGRE evidence policy; CLIENT-SEC-01 | Optional documents stay private; fresh parent/Partner authorization on upload/download, file-type/size checks and safe delivery. No raw storage URL or confidential cache. | Backend/storage owner; TEST, INFRA: guessed path/ID and expired/revoked access denials; upload/content validation and revoked-sharing checks. |
 | MJL-SEC-13 | PWA requirements; CLIENT-SEC-01 | Cache only public static assets. No confidential documents, authenticated API persistence, offline business database, queue or replay. Clear/isolate Query state on logout/account switch; handle expired sessions, stale worker versions and updates truthfully. | Frontend; TEST, CONFIG: inspect Cache Storage/browser cache policy, logout and switch tests, offline mutation rejection with no success claim. |
 | MJL-SEC-14 | CLIENT-DOC-01; CLIENT-SEC-01; official SDLC | Focused review, lint/type/contract/authorization tests and dependency/secret checks. Use disposable isolated test data. Independent security review/tests and load-test reports before relevant delivery; no full suites required on each commit. | Engineering/security reviewer; CODE, TEST, CI_CD, DOCUMENTATION: release-bound reports, negative tests, remediation outcomes; security training evidence. |
 | MJL-SEC-15 | CLIENT-MIG-01; clean-database decision | Deliver the migration assessment and non-regression record even though no production records exist. Do not import sample users/business data. Any future genuine source requires audit, mapping, cleanup, backup, reconciliation, rollback, secure temporary files and acceptance. | Client/product/data owner; DATA, CONTRACT, DOCUMENTATION: written empty-source/no-reprise interpretation and evidence, client confirmation; no migration job now. |
@@ -139,7 +151,7 @@ nonexistent data. A real future import requires the safeguards listed below.
 ## Verified official traceability
 
 References below are official identifiers as extracted, with PDF page numbers
-(counting from 1). Descriptions are concise normative objectives; detailed MJL
+(counting from 1). Descriptions are concise normative objectives; detailed SIGRE
 mechanisms above derive from project requirements and engineering judgment.
 
 | Official source / locator | Verified objective or condition | Controls |
@@ -169,7 +181,7 @@ application baseline does not claim those domains assessed or exempt.
 For RSPSL, determine the precise applicability of mobile annex requirements to a
 browser-installed PWA before sensitive mobile use; do not infer mandatory native
 apps, app-store distribution or remembered devices. No payments or bank transfers
-are performed by MJL, so payment-channel requirements are outside current scope;
+are performed by SIGRE, so payment-channel requirements are outside current scope;
 administrative requests still need truthful timestamped acknowledgment. Electronic
 signatures/high-assurance timestamps require their own approved use case. National
 PKI, public-service network applicability and any interpretation conflict with
@@ -271,7 +283,7 @@ Client wording:
 
 > Ajouter un chapitre complet sur la sécurité conformément à la PSSIE (chiffrement, séparation des profils, MFA).
 
-MJL interpretation must cover at least:
+SIGRE interpretation must cover at least:
 
 - PSSIE compliance;
 - encryption;
@@ -290,11 +302,11 @@ Client wording:
 
 > Spécifier clairement et de manière contraignante dans le cahier des charges que l'application devra être exclusivement une application web (architecture client-serveur accessible via navigateur).
 
-MJL interpretation:
+SIGRE interpretation:
 
-- MJL is a web application;
+- SIGRE is a web application;
 - the supported application architecture is browser-based client-server;
-- do not introduce a mandatory native desktop or mobile client as part of normal MJL usage unless the project scope is formally changed.
+- do not introduce a mandatory native desktop or mobile client as part of normal SIGRE usage unless the project scope is formally changed.
 
 ### CLIENT-API-01 - Interopérabilité et extensibilité
 
@@ -304,7 +316,7 @@ Client wording:
 
 Confirmed project clarification:
 
-- the current project contains REST APIs used by the MJL application itself;
+- the current project contains REST APIs used by the SIGRE application itself;
 - there are currently NO external/public/partner APIs in project scope;
 - API documentation is required for the application's own REST API;
 - do not create or expose new external APIs for this task;
@@ -319,7 +331,7 @@ Client wording:
 
 > Exiger un mécanisme technique empêchant toute modification ou suppression d'une écriture comptable validée (journalisation en écriture d'annulation, pas de modification directe en base).
 
-This is a critical MJL integrity invariant.
+This is a critical SIGRE integrity invariant.
 
 The baseline must require, at minimum:
 
@@ -338,7 +350,7 @@ Do not incorrectly make all draft financial records immutable.
 
 The immutability boundary applies after the relevant definitive validation state.
 
-Where exact MJL state names differ, use repository terminology and document the mapping.
+Where exact SIGRE state names differ, use repository terminology and document the mapping.
 
 ### CLIENT-MIG-01 - Migration des données
 
@@ -375,9 +387,9 @@ Client wording:
 Confirmed project clarification:
 
 - the Ministry may have LDAP or directory services;
-- current MJL account creation DOES NOT depend on Ministry LDAP;
-- account creation remains through the MJL in-application invitation process;
-- current MJL authentication remains application-managed;
+- current SIGRE account creation DOES NOT depend on Ministry LDAP;
+- account creation remains through the SIGRE in-application invitation process;
+- current SIGRE authentication remains application-managed;
 - do not redesign authentication around LDAP or SSO;
 - do not leave LDAP/SSO as an implicit dependency of current authentication;
 - if the client later formally requires federation, that is a future architecture change and must trigger baseline revision.

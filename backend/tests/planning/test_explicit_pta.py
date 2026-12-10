@@ -123,7 +123,7 @@ def test_pta_access_validation_and_audit(planning):
     assert "pta.export" not in {row["id"] for row in options}
     assert {"pta.create", "pta.update"} <= {row["id"] for row in options}
     exported = post(
-        planning["validator"], f"/api/v1/ptas/{item['id']}/exports", {"format": "csv"}
+        planning["validator"], f"/api/v1/ptas/{item['id']}/exports/", {"format": "csv"}
     )
     assert exported.status_code == 200, exported.text
     events = planning["validator"].get("/api/v1/audit-events/").json()["data"]
@@ -206,7 +206,9 @@ def test_transfer_requires_reviewer_created_destination(planning):
         "expected_approved_revision_id": activity["approved_revision_id"],
         "reason": "Reprogrammer l’activité.",
         "planned_start": "2031-01-01",
-        "planned_end": "2031-03-31",
+        "planned_end": "2031-12-31",
+        "target_pta_id": "00000000-0000-0000-0000-000000000000",
+        "tasks": [],
     }
     refused = post(planning["agent"], path, body)
     assert refused.status_code == 409, refused.text
@@ -217,6 +219,14 @@ def test_transfer_requires_reviewer_created_destination(planning):
         {"year": 2031, "name": "Programme suivant"},
     )
     assert destination.status_code == 201
+    body["target_pta_id"] = destination.json()["id"]
+    from tests.planning.test_transfers import shifted_transfer_tasks
+
+    body["tasks"] = shifted_transfer_tasks(activity, "2031-01-01")
+    missing_year = post(planning["agent"], path, {**body, "planned_end": "2032-03-31"})
+    assert missing_year.status_code == 409, missing_year.text
+    assert missing_year.json()["code"] == "pta_required"
+    assert "2032" in missing_year.json()["message"]
     revision = post(planning["agent"], path, body)
     assert revision.status_code == 201, revision.text
     moved = approve_transfer(planning, activity, revision.json())
@@ -224,9 +234,13 @@ def test_transfer_requires_reviewer_created_destination(planning):
 
 
 def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
+    import json
+
     from sqlalchemy import text
 
+    from app.planning.core.service import fingerprint
     from tests.planning.test_amendments import approved_activity
+    from tests.planning.test_transfers import shifted_transfer_tasks
 
     activity, _ = approved_activity(planning)
     destination_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
@@ -241,9 +255,34 @@ def test_pre_cutover_pending_transfer_waits_for_explicit_destination(planning):
             "expected_approved_revision_id": activity["approved_revision_id"],
             "reason": "Reprogrammer l’activité.",
             "planned_start": "2031-01-01",
-            "planned_end": "2031-03-31",
+            "planned_end": "2031-12-31",
+            "target_pta_id": target["id"],
+            "tasks": shifted_transfer_tasks(activity, "2031-01-01"),
         },
     ).json()
+    with planning["auth"].engine.begin() as db:
+        snapshot = db.execute(
+            text("SELECT snapshot FROM pta_activity_revision WHERE id=:id"),
+            {"id": revision["id"]},
+        ).scalar_one()
+        snapshot["transfer"].pop("target_pta_id")
+        snapshot["transfer"].pop("manual_dates")
+        snapshot.pop("content_fingerprint", None)
+        digest = fingerprint(snapshot)
+        snapshot["content_fingerprint"] = digest
+        db.execute(text("ALTER TABLE pta_activity_revision DISABLE TRIGGER USER"))
+        db.execute(
+            text(
+                "UPDATE pta_activity_revision SET snapshot=CAST(:snapshot AS jsonb), "
+                "fingerprint=:fingerprint WHERE id=:id"
+            ),
+            {
+                "snapshot": json.dumps(snapshot),
+                "fingerprint": digest,
+                "id": revision["id"],
+            },
+        )
+        db.execute(text("ALTER TABLE pta_activity_revision ENABLE TRIGGER USER"))
     decision_path = (
         f"/api/v1/activities/{activity['id']}/revisions/{revision['id']}/decisions/"
     )

@@ -2,13 +2,13 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_review import submit_activity
 from app.planning.notifications.workflow_notifications import (
     deliver_workflow_notification,
 )
 from app.serializers.activity_revision import RevisionOutput, SubmissionInput
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(

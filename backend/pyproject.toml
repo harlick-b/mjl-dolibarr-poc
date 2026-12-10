@@ -15,6 +15,7 @@ dependencies = [
   "pillow>=13,<14",
   "reportlab>=4.4,<5",
   "pypdf>=6,<7",
+  "python-multipart>=0.0.20,<1",
   "xlsxwriter>=3.2,<4",
 ]
 

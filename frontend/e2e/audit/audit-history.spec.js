@@ -24,7 +24,7 @@ test('validator reads the global history on desktop and mobile', async ({
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition':
-            'attachment; filename="historique-audit-test.csv"',
+            'attachment; filename="sigre-historique-audit-test.csv"',
         },
       })
     if (path === '/api/v1/audit-events/')
@@ -65,7 +65,7 @@ test('validator reads the global history on desktop and mobile', async ({
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Exporter le CSV' }).click(),
   ])
-  expect(download.suggestedFilename()).toBe('historique-audit-test.csv')
+  expect(download.suggestedFilename()).toBe('sigre-historique-audit-test.csv')
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByText('validator@example.test')).toBeVisible()

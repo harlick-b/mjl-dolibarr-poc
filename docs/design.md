@@ -13,7 +13,7 @@ the person or decision expected when that helps the reader act.
 
 ## Identity and tokens
 
-The approved MJL logo assets live in `frontend/public` as `logo.svg`,
+The approved SIGRE logo assets live in `frontend/public` as `logo.svg`,
 `logo-192.png` and `logo-512.png`. The SVG supplies the browser favicon and the
 PNGs supply the existing application, Apple-touch and PWA icon surfaces. Use
 them only where the application already shows its identity; do not introduce
@@ -28,7 +28,7 @@ or separate design manifest is required.
 Use Tailwind utilities for application styling. `tailwind.css` is the build entry:
 it contains only local font imports, the Tailwind import and approved `@theme`
 tokens. Page/component selectors and `@apply` blocks do not belong there. Shared
-panels, workspace frames and buttons live in `frontend/src/shared/ui`; auth form
+panels, workspace frames and buttons live in `frontend/src/components/shared`; auth form
 defaults live in `AuthCard`. Keep component-specific states on the affected
 control, and use low-specificity defaults where a specialized control (such as
 OTP) needs to override a form default. `data-ui` attributes are structural/test
@@ -184,6 +184,8 @@ screenshot governs composition; omit prototype-only demo/scenario controls.
 The Admin Dashboard is hidden for now; Admin opens on Users and its sidebar shows
 Users and History. Users and pending invitations share one table:
 name with email underneath, role, attachment, state and permitted row actions.
+The invitation role selector offers the three internal business roles and Admin;
+Partner is omitted from this selector. Existing Partner accounts retain their role.
 The table shows newest accounts first. Search matches name or email. The only
 account filter is Role; its collapsible
 panel and removable criteria follow the supplied PTA filter composition. Successful
@@ -212,7 +214,7 @@ Invitation HTML and plain text follow the supplied
 
 ### Shared business dialogs
 
-Reuse `frontend/src/shared/ui/BusinessModal.jsx` for business dialogs, including
+Reuse `frontend/src/components/shared/BusinessModal.jsx` for business dialogs, including
 read-only inspection where applicable. Keep outside-click, Escape and focus-return
 behavior in that shared component instead of recreating it in individual screens.
 
@@ -298,12 +300,18 @@ retain their existing layouts.
 
 The Activity fiche reproduces the internal and Partner references in
 `docs/inspiration/fiche de suivi`: A4, 48-point side margins, 65-point navy header,
-embedded DejaVu Sans, measured type and rules, and a chronology beginning on a new
-page. Its six sections are Situation, Synthèse financière, Tâches et dépenses,
+embedded DejaVu Sans and measured type. Its sections may share a page when space
+allows, while chronology remains clearly separated from the preceding content.
+Its six sections are Situation, Synthèse financière, Tâches et dépenses,
 Demandes de financement, Événements significatifs and Pièces justificatives.
 Continuation pages repeat the header/footer and use page N/total without shrinking
 or truncating facts.
 It retains authoritative approved values and unknown values without inventing data.
+Internal fiche output ends with one three-column printable signature block;
+Partner output remains sanitized and has no internal signature names. Empty
+supporting-document lists omit that section entirely. PDF content keeps a clear
+protected gap above the footer, and internal users can download the same facts as
+an Excel workbook with print settings and a signature area.
 The Réalisation Activity explorer reuses the same floating filter, overlapping
 period controls, Agent search and compact Activity identity hierarchy as
 Prévisions. Execution-specific states and financial facts keep their own wording.

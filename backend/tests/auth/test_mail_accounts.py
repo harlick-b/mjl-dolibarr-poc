@@ -33,7 +33,7 @@ def test_account_names_reject_empty_control_or_oversized_values(raw):
 
 
 def test_templates_render_escaped_personalized_html_and_plain_text():
-    from app.auth.mail import MailRenderer
+    from app.xlib.mail import MailRenderer
 
     message = MailRenderer().render(
         "invitation",
@@ -43,7 +43,7 @@ def test_templates_render_escaped_personalized_html_and_plain_text():
         expiration_text="7 jours",
     )
 
-    assert message.subject == "Invitation à activer votre compte"
+    assert message.subject == "SIGRE - Invitation à activer votre compte"
     assert "Bonjour John &lt;Doe&gt;," in message.html
     assert (
         'href="http://localhost:5173/invitation#selector=a&amp;verifier=b"'
@@ -51,13 +51,15 @@ def test_templates_render_escaped_personalized_html_and_plain_text():
     )
     assert "Bonjour John <Doe>," in message.text
     for content in (message.html, message.text):
+        assert "SIGRE" in content
+        assert "MJL" not in content
         assert "Superviseur" in content
         assert "la plateforme de planification et de suivi administratif" in content
         assert "Si cette invitation ne vous est pas destinée" in content
 
 
 def test_login_code_keeps_leading_zero_and_notice_templates_have_no_button():
-    from app.auth.mail import MailRenderer
+    from app.xlib.mail import MailRenderer
 
     code = MailRenderer().render("otp", otp_code="012345", expiration_text="10 minutes")
     notice = MailRenderer().render(
@@ -70,7 +72,7 @@ def test_login_code_keeps_leading_zero_and_notice_templates_have_no_button():
 
 
 def test_all_personalized_templates_and_strict_variables():
-    from app.auth.mail import MailRenderer
+    from app.xlib.mail import MailRenderer
 
     renderer = MailRenderer()
     recovery = renderer.render(
@@ -111,7 +113,7 @@ def test_all_personalized_templates_and_strict_variables():
 
 
 def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
-    from app.auth.mail import MailRenderer, ResendMailer
+    from app.xlib.mail import MailRenderer, ResendMailer
 
     requests: list[Request] = []
 
@@ -124,7 +126,7 @@ def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
     )
     mailer = ResendMailer(
         "secret",
-        "MJL <mail@example.com>",
+        "SIGRE <mail@example.com>",
         "reply@example.com",
         Client(transport=MockTransport(accepted)),
     )
@@ -212,7 +214,7 @@ def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
                 "activity_name": "Formation des relais",
                 "action_url": "http://localhost/execution/activities/activity-1",
             },
-            "Déclaration sans dépense — 0 F CFA",
+            "Déclaration sans dépense - 0 F CFA",
         ),
         (
             "financial_correction",
@@ -233,7 +235,7 @@ def test_resend_transport_returns_provider_id_and_rejects_bad_responses():
 def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
     import json
 
-    from app.auth.mail import MailRenderer, ResendMailer
+    from app.xlib.mail import MailRenderer, ResendMailer
 
     requests: list[Request] = []
 
@@ -242,8 +244,11 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
         return Response(200, json={"id": "plain-text-message"})
 
     message = MailRenderer().render(kind, **context)
+    assert message.subject.startswith("SIGRE - ")
     assert message.html is not None
     for content in (message.html, message.text):
+        assert "SIGRE" in content
+        assert "MJL" not in content
         assert "ACT-000021" in content
         assert expected in content
     assert "request_reference" not in message.html
@@ -253,7 +258,7 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
         assert "Formation &lt;terrain&gt;" in message.html
     mailer = ResendMailer(
         "secret",
-        "MJL <mail@example.com>",
+        "SIGRE <mail@example.com>",
         None,
         Client(transport=MockTransport(accepted)),
     )
@@ -264,7 +269,7 @@ def test_workflow_email_has_equivalent_html_and_text(kind, context, expected):
 
 
 def test_resend_transport_distinguishes_rejection_from_uncertain_delivery():
-    from app.auth.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
+    from app.xlib.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
 
     message = MailRenderer().render(
         "otp", otp_code="012345", expiration_text="10 minutes"
@@ -298,7 +303,7 @@ def test_resend_transport_distinguishes_rejection_from_uncertain_delivery():
 
 @pytest.mark.parametrize("body", [None, [], "accepted", 42, {"id": "x" * 65}])
 def test_resend_transport_marks_malformed_acceptance_as_uncertain(body):
-    from app.auth.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
+    from app.xlib.mail import MailDeliveryUncertain, MailRenderer, ResendMailer
 
     message = MailRenderer().render(
         "otp", otp_code="012345", expiration_text="10 minutes"

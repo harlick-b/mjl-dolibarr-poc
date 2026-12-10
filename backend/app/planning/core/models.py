@@ -17,7 +17,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.auth.models import Base
 
@@ -32,6 +32,12 @@ class OwnershipContext(Base):
         CheckConstraint("id = 'MJL'", name="ownership_context_singleton"),
     )
     id: Mapped[str] = mapped_column(String(3), primary_key=True)
+    reviewer_version: Mapped[int] = mapped_column(
+        Integer, default=1, server_default=text("1")
+    )
+    validator_recipient_id: Mapped[str | None] = mapped_column(
+        ForeignKey("auth_user.id"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -42,6 +48,15 @@ class Partner(Base):
     context_id: Mapped[str] = mapped_column(ForeignKey("mjl_ownership_context.id"))
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(String(4000), nullable=True)
+    logo_content: Mapped[bytes | None] = deferred(
+        mapped_column(LargeBinary, nullable=True)
+    )
+    logo_media_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    logo_byte_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    logo_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    logo_version: Mapped[int] = mapped_column(
+        Integer, default=1, server_default=text("1")
+    )
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     creator_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -86,8 +101,28 @@ class Project(Base):
     state: Mapped[str] = mapped_column(String(16), default="active")
     version: Mapped[int] = mapped_column(default=1)
     creator_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
+    supervisor_id: Mapped[str | None] = mapped_column(
+        ForeignKey("auth_user.id"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ProjectSupervisor(Base):
+    __tablename__ = "pta_project_supervisor"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["context_id", "project_id"],
+            ["pta_project.context_id", "pta_project.id"],
+        ),
+        UniqueConstraint("context_id", "project_id", "supervisor_id"),
+    )
+    context_id: Mapped[str] = mapped_column(String(3), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    supervisor_id: Mapped[str] = mapped_column(
+        ForeignKey("auth_user.id"), primary_key=True
+    )
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class AnnualPTA(Base):
@@ -217,8 +252,7 @@ class Activity(Base):
         ),
         CheckConstraint(
             "placement_year BETWEEN 2000 AND 2200 AND "
-            "(planned_start IS NULL OR "
-            "extract(year from planned_start)::integer = placement_year)",
+            "(planned_start IS NULL OR planned_start <= planned_end)",
             name="activity_placement_year_valid",
         ),
         CheckConstraint("version > 0", name="activity_version_positive"),
@@ -228,7 +262,7 @@ class Activity(Base):
             "(state<>'closed' AND closed_at IS NULL AND closed_by_id IS NULL)",
             name="activity_closure_facts",
         ),
-        CheckConstraint("allocation > 0", name="activity_allocation_positive"),
+        CheckConstraint("allocation >= 0", name="activity_allocation_nonnegative"),
         CheckConstraint(
             "(state = 'draft' AND current_revision_id IS NULL "
             "AND approved_revision_id IS NULL) OR "
@@ -255,6 +289,10 @@ class Activity(Base):
     approved_revision_id: Mapped[str | None] = mapped_column(String(36))
     amendment_id: Mapped[str | None] = mapped_column(String(36))
     amendment_reason: Mapped[str | None] = mapped_column(String(4000))
+    amendment_correction_amount: Mapped[int | None] = mapped_column(BigInteger)
+    amendment_original_spending_amount: Mapped[int | None] = mapped_column(BigInteger)
+    amendment_expense_facts: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    effective_spending_amount: Mapped[int | None] = mapped_column(BigInteger)
     withdrawal_id: Mapped[str | None] = mapped_column(String(36))
     transfer_id: Mapped[str | None] = mapped_column(String(36))
     placement_year: Mapped[int] = mapped_column(Integer)
@@ -296,7 +334,7 @@ class Operation(Base):
             unique=True,
             postgresql_where=text("removed_at IS NULL"),
         ),
-        CheckConstraint("allocation > 0", name="operation_allocation_positive"),
+        CheckConstraint("allocation >= 0", name="operation_allocation_nonnegative"),
         CheckConstraint("position > 0", name="operation_position_positive"),
         CheckConstraint(
             "actual_spent IS NULL OR actual_spent >= 0",
@@ -372,11 +410,21 @@ class Subtask(Base):
             unique=True,
             postgresql_where=text("removed_at IS NULL"),
         ),
-        CheckConstraint("allocation > 0", name="subtask_allocation_positive"),
+        CheckConstraint("allocation >= 0", name="subtask_allocation_nonnegative"),
         CheckConstraint("position > 0", name="subtask_position_positive"),
         CheckConstraint(
             "weight_basis_points IS NULL OR weight_basis_points BETWEEN 0 AND 10000",
             name="subtask_weight_allowed",
+        ),
+        CheckConstraint(
+            "manual_progress_basis_points IS NULL OR "
+            "manual_progress_basis_points BETWEEN 0 AND 10000",
+            name="subtask_progress_allowed",
+        ),
+        CheckConstraint(
+            "manual_progress_basis_points IS NULL OR "
+            "execution_completed = (manual_progress_basis_points = 10000)",
+            name="subtask_progress_completion_consistent",
         ),
         CheckConstraint(
             "planned_end IS NULL OR planned_start IS NULL OR "
@@ -402,6 +450,7 @@ class Subtask(Base):
     description: Mapped[str] = mapped_column(String(4000), default="")
     allocation: Mapped[int] = mapped_column(BigInteger)
     weight_basis_points: Mapped[int | None] = mapped_column(Integer)
+    manual_progress_basis_points: Mapped[int | None] = mapped_column(Integer)
     planned_start: Mapped[date | None] = mapped_column(Date)
     planned_end: Mapped[date | None] = mapped_column(Date)
     position: Mapped[int] = mapped_column(Integer)
@@ -595,7 +644,9 @@ class FinancialWorkflowNotification(Base):
             name="financial_workflow_notification_once",
         ),
         CheckConstraint(
-            "request_kind IN ('funding','disbursement','virement','zero_spending')",
+            "request_kind IN ("
+            "'funding','disbursement','virement','zero_spending','reversement'"
+            ")",
             name="financial_workflow_notification_request_kind_allowed",
         ),
         CheckConstraint(
@@ -635,6 +686,30 @@ class FinancialWorkflowNotification(Base):
     handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_status: Mapped[str] = mapped_column(String(16), default="unconfirmed")
     email_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(default=1)
+
+
+class ReviewerSummaryDelivery(Base):
+    __tablename__ = "pta_reviewer_summary_delivery"
+    __table_args__ = (
+        UniqueConstraint(
+            "recipient_id", "local_date", name="reviewer_summary_recipient_day_once"
+        ),
+        CheckConstraint(
+            "status IN ('unconfirmed','delivered','failed','uncertain','skipped')",
+            name="reviewer_summary_status_allowed",
+        ),
+        Index("reviewer_summary_recipient_created", "recipient_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    context_id: Mapped[str] = mapped_column(String(3))
+    recipient_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
+    local_date: Mapped[date] = mapped_column(Date)
+    item_ids: Mapped[list[str]] = mapped_column(JSONB)
+    item_count: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="unconfirmed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(default=1)
 
 
@@ -792,8 +867,8 @@ class ActivityRevisionDecision(Base):
             name="decision_reason_required",
         ),
         CheckConstraint(
-            "requested_amount IS NULL OR requested_amount > 0",
-            name="decision_requested_amount_positive",
+            "requested_amount IS NULL OR requested_amount >= 0",
+            name="decision_requested_amount_nonnegative",
         ),
         CheckConstraint(
             "(stage = 'validator' AND outcome = 'returned') "
@@ -899,7 +974,7 @@ class ZeroSpendingDeclaration(Base):
         ),
         UniqueConstraint("activity_id", "id", name="zero_spending_declaration_scope"),
         CheckConstraint(
-            "state IN ('submitted','prevalidated','returned','approved')",
+            "state IN ('submitted','prevalidated','returned','approved','cancelled')",
             name="zero_spending_state_allowed",
         ),
         CheckConstraint(
@@ -914,7 +989,15 @@ class ZeroSpendingDeclaration(Base):
             "zero_spending_one_current_per_activity",
             "activity_id",
             unique=True,
-            postgresql_where=text("state <> 'returned'"),
+            postgresql_where=text("state NOT IN ('returned','cancelled')"),
+        ),
+        CheckConstraint(
+            "(state='cancelled' AND cancelled_by_id IS NOT NULL AND "
+            "cancelled_at IS NOT NULL AND cancellation_reason IS NOT NULL AND "
+            "length(btrim(cancellation_reason)) BETWEEN 1 AND 4000) OR "
+            "(state<>'cancelled' AND cancelled_by_id IS NULL AND "
+            "cancelled_at IS NULL AND cancellation_reason IS NULL)",
+            name="zero_spending_cancellation_facts",
         ),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
@@ -926,6 +1009,9 @@ class ZeroSpendingDeclaration(Base):
     submitter_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     state: Mapped[str] = mapped_column(String(16), default="submitted")
+    cancelled_by_id: Mapped[str | None] = mapped_column(ForeignKey("auth_user.id"))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancellation_reason: Mapped[str | None] = mapped_column(String(4000))
 
 
 class ZeroSpendingDecision(Base):
@@ -1051,6 +1137,11 @@ class VirementRequest(Base):
     __tablename__ = "pta_virement_request"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["activity_id", "cancelled_by_revision_id"],
+            ["pta_activity_revision.activity_id", "pta_activity_revision.id"],
+            name="virement_correction_revision",
+        ),
+        ForeignKeyConstraint(
             ["context_id", "activity_id"],
             ["pta_activity.context_id", "pta_activity.id"],
         ),
@@ -1097,6 +1188,7 @@ class VirementRequest(Base):
     context_id: Mapped[str] = mapped_column(String(3))
     activity_id: Mapped[str] = mapped_column(String(36))
     disbursement_request_id: Mapped[str] = mapped_column(String(36))
+    cancelled_by_revision_id: Mapped[str | None] = mapped_column(String(36))
     amount: Mapped[int] = mapped_column(BigInteger)
     observation: Mapped[str | None] = mapped_column(String(4000))
     attachment_name: Mapped[str | None] = mapped_column(String(200))
@@ -1207,6 +1299,10 @@ class ReversementDeclaration(Base):
             ["activity_id", "request_id"],
             ["pta_virement_request.activity_id", "pta_virement_request.id"],
         ),
+        ForeignKeyConstraint(
+            ["activity_id", "reversement_request_id"],
+            ["pta_reversement_request.activity_id", "pta_reversement_request.id"],
+        ),
         UniqueConstraint(
             "request_id", "revision", name="reversement_declaration_revision"
         ),
@@ -1224,6 +1320,9 @@ class ReversementDeclaration(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
     activity_id: Mapped[str] = mapped_column(String(36))
     request_id: Mapped[str] = mapped_column(String(36))
+    reversement_request_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True
+    )
     confirmation_id: Mapped[str] = mapped_column(
         ForeignKey("pta_virement_confirmation.id")
     )
@@ -1234,6 +1333,126 @@ class ReversementDeclaration(Base):
     actor_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     correction_reason: Mapped[str | None] = mapped_column(String(4000))
+
+
+class ReversementRequest(Base):
+    __tablename__ = "pta_reversement_request"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["context_id", "activity_id"],
+            ["pta_activity.context_id", "pta_activity.id"],
+        ),
+        ForeignKeyConstraint(
+            ["activity_id", "approved_revision_id"],
+            ["pta_activity_revision.activity_id", "pta_activity_revision.id"],
+        ),
+        UniqueConstraint("activity_id", "id", name="reversement_request_scope"),
+        CheckConstraint(
+            "state IN ('submitted','prevalidated','returned','approved','cancelled')",
+            name="reversement_request_state_allowed",
+        ),
+        CheckConstraint("amount > 0", name="reversement_request_amount_positive"),
+        CheckConstraint(
+            "octet_length(snapshot::text) <= 1048576",
+            name="reversement_request_snapshot_bounded",
+        ),
+        CheckConstraint(
+            "(state='cancelled' AND cancelled_by_id IS NOT NULL AND "
+            "cancelled_at IS NOT NULL AND cancellation_reason IS NOT NULL AND "
+            "length(btrim(cancellation_reason)) BETWEEN 1 AND 4000) OR "
+            "(state<>'cancelled' AND cancelled_by_id IS NULL AND cancelled_at IS NULL "
+            "AND cancellation_reason IS NULL)",
+            name="reversement_request_cancellation_facts",
+        ),
+        CheckConstraint(
+            "(attachment_name IS NULL AND attachment_media_type IS NULL AND "
+            "attachment_size IS NULL AND attachment_sha256 IS NULL AND "
+            "attachment_content IS NULL) OR "
+            "(attachment_name IS NOT NULL AND attachment_media_type IS NOT NULL "
+            "AND attachment_size > 0 AND attachment_size <= 20971520 AND "
+            "attachment_sha256 IS NOT NULL AND attachment_content IS NOT NULL)",
+            name="reversement_request_attachment_complete",
+        ),
+        Index(
+            "reversement_request_one_open_per_activity",
+            "activity_id",
+            unique=True,
+            postgresql_where=text("state IN ('submitted','prevalidated')"),
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    context_id: Mapped[str] = mapped_column(String(3))
+    activity_id: Mapped[str] = mapped_column(String(36))
+    approved_revision_id: Mapped[str] = mapped_column(String(36))
+    snapshot: Mapped[dict[str, object]] = mapped_column(JSONB)
+    amount: Mapped[int] = mapped_column(BigInteger)
+    observation: Mapped[str | None] = mapped_column(String(4000))
+    submitter_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    state: Mapped[str] = mapped_column(String(16), default="submitted")
+    cancelled_by_id: Mapped[str | None] = mapped_column(ForeignKey("auth_user.id"))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancellation_reason: Mapped[str | None] = mapped_column(String(4000))
+    attachment_name: Mapped[str | None] = mapped_column(String(200))
+    attachment_media_type: Mapped[str | None] = mapped_column(String(32))
+    attachment_size: Mapped[int | None] = mapped_column(Integer)
+    attachment_sha256: Mapped[str | None] = mapped_column(String(64))
+    attachment_content: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+
+
+class ReversementDecision(Base):
+    __tablename__ = "pta_reversement_decision"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["activity_id", "request_id"],
+            ["pta_reversement_request.activity_id", "pta_reversement_request.id"],
+        ),
+        ForeignKeyConstraint(
+            ["request_id", "prevalidation_decision_id"],
+            ["pta_reversement_decision.request_id", "pta_reversement_decision.id"],
+            use_alter=True,
+        ),
+        UniqueConstraint("request_id", "id", name="reversement_decision_scope"),
+        UniqueConstraint("request_id", "stage", name="reversement_decision_stage"),
+        CheckConstraint(
+            "stage IN ('supervisor','validator')",
+            name="reversement_decision_stage_allowed",
+        ),
+        CheckConstraint(
+            "outcome IN ('prevalidated','approved','returned')",
+            name="reversement_decision_outcome_allowed",
+        ),
+        CheckConstraint(
+            "(stage='supervisor' AND outcome IN ('prevalidated','returned') AND "
+            "actor_role='AGENT_VERIFICATEUR') OR (stage='validator' AND "
+            "outcome IN ('approved','returned') AND "
+            "actor_role='VALIDATEUR_DEFINITIF')",
+            name="reversement_decision_role_allowed",
+        ),
+        CheckConstraint(
+            "(outcome='returned' AND reason IS NOT NULL AND "
+            "length(btrim(reason)) BETWEEN 1 AND 4000) OR "
+            "(outcome<>'returned' AND reason IS NULL)",
+            name="reversement_decision_reason",
+        ),
+        CheckConstraint(
+            "(stage='validator' AND outcome='approved' AND "
+            "prevalidation_decision_id IS NOT NULL) OR "
+            "(NOT (stage='validator' AND outcome='approved') AND "
+            "prevalidation_decision_id IS NULL)",
+            name="reversement_prevalidation_reference",
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    activity_id: Mapped[str] = mapped_column(String(36))
+    request_id: Mapped[str] = mapped_column(String(36))
+    stage: Mapped[str] = mapped_column(String(16))
+    outcome: Mapped[str] = mapped_column(String(16))
+    actor_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
+    actor_role: Mapped[str] = mapped_column(String(32))
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str | None] = mapped_column(String(4000))
+    prevalidation_decision_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class FundingRequest(Base):

@@ -18,6 +18,7 @@ export const strings = new LocalizedStrings({
     allStates: 'Tous',
     viewAllActivities: 'Voir toutes les activités',
     allPtas: 'Tous les PTA',
+    cancelProjectChange: 'Conserver le projet actuel',
     projectPartner: 'Projet / Partenaire',
     consultPta: 'Consulter le PTA',
     ptaPages: 'Pages des PTA',
@@ -105,6 +106,17 @@ export const strings = new LocalizedStrings({
 
     modifyPartner: 'Modifier le partenaire',
     modifyProject: 'Modifier le projet',
+    reviewerUnavailable: 'Compte inactif ou indisponible (conservé)',
+    projectSupervisors: 'Superviseurs du projet',
+    searchSupervisor: 'Rechercher un superviseur',
+    supervisorEmailRecipient: 'Superviseur destinataire des courriels',
+    validatorRecipientMissing:
+      'Aucun validateur destinataire éligible n’est configuré.',
+    sharedValidatorRecipient:
+      'Validateur destinataire des emails - tous les projets',
+    noReviewer: 'Aucun',
+    removedRecipient:
+      'Destinataire retiré - choisissez Aucun ou un superviseur assigné',
     viewPtas: 'Voir les PTA',
     createPartner: 'Créer un partenaire',
     zeroActivities: '0 activité',
@@ -155,6 +167,35 @@ export const strings = new LocalizedStrings({
     taskWeightTotal: 'Pondération des tâches',
     optionalFile: 'Fichier facultatif',
     submissionCorrections: 'À corriger avant soumission',
+    formCheck: 'Vérifiez les informations saisies.',
+    fieldRequired: 'Ce champ est obligatoire.',
+    fieldTitle: 'Renseignez l’intitulé.',
+    fieldAmount: 'Saisissez un montant entier, supérieur ou égal à 0 F CFA.',
+    fieldPositiveWeight: 'Saisissez une pondération entière entre 1 et 100 %.',
+    fieldDraftWeight: 'Saisissez une pondération entière entre 0 et 100 %.',
+    fieldStart: 'Renseignez la date de début.',
+    taskStartBounds:
+      'La date de début de la tâche ne peut pas précéder celle de l’activité.',
+    taskEndBounds:
+      'La date de fin de la tâche ne peut pas dépasser celle de l’activité.',
+    subtaskStartBounds:
+      'La date de début de la sous-tâche ne peut pas précéder celle de la tâche.',
+    subtaskEndBounds:
+      'La date de fin de la sous-tâche ne peut pas dépasser celle de la tâche.',
+    fieldEnd: 'Renseignez la date de fin.',
+    fieldDateOrder:
+      'La date de fin doit être égale ou postérieure à la date de début.',
+    fieldChildTotal:
+      'Le total des sous-tâches dépasse le montant prévu de la tâche.',
+    fieldChildWeightTotal:
+      'Le total des pondérations des sous-tâches dépasse 100 %.',
+    fieldActivityTitle: 'Renseignez l’intitulé de l’activité.',
+    fieldCategory: 'Sélectionnez une catégorie.',
+    saveUnconfirmed:
+      'L’enregistrement n’a pas pu être confirmé. Vérifiez l’activité avant de réessayer.',
+    saveRefused:
+      'L’enregistrement a été refusé. Vérifiez que vous pouvez encore modifier cette activité.',
+
     taskKept: 'Tâche conservée dans la programmation en cours.',
     draftSavedUploadFailed:
       'Le brouillon est enregistré, mais la pièce n’a pas été téléversée. Réessayez depuis l’activité.',
@@ -170,9 +211,10 @@ export const strings = new LocalizedStrings({
     submissionUntitled: 'Sans intitulé',
     submissionTaskName: 'renseignez l’intitulé de la tâche.',
     submissionSubtaskName: 'renseignez l’intitulé de la sous-tâche.',
-    submissionPositiveAmount: 'renseignez un montant prévu positif.',
+    submissionNonnegativeAmount: 'renseignez un montant prévu nul ou positif.',
     submissionCategory: 'sélectionnez une catégorie.',
-    submissionPositiveWeight: 'renseignez une pondération positive.',
+    submissionWholePositiveWeight:
+      'renseignez une pondération entière positive.',
     submissionPlannedDates: 'renseignez les dates prévues.',
     submissionTaskDates:
       'les dates doivent rester dans la période de l’activité.',
@@ -188,12 +230,12 @@ export const strings = new LocalizedStrings({
       'Le total des tâches dépasse le budget de l’activité.',
     draftTaskWeightExceeded: 'La pondération totale des tâches dépasse 100 %.',
     draftTaskWeightInvalid:
-      'la pondération saisie doit être comprise entre 0 et 100 %, avec deux décimales au maximum.',
+      'la pondération saisie doit être un nombre entier compris entre 0 et 100 %.',
     draftSubtaskAmountExceeded:
       'le total des sous-tâches dépasse le montant de la tâche.',
     draftSubtaskWeightExceeded: 'la pondération des sous-tâches dépasse 100 %.',
     draftSubtaskWeightInvalid:
-      'la pondération saisie doit être comprise entre 0 et 100 %, avec deux décimales au maximum.',
+      'la pondération saisie doit être un nombre entier compris entre 0 et 100 %.',
     nextStep: 'Prochaine étape',
     nextStepDraft:
       'Un Agent responsable doit finaliser la programmation puis soumettre l’activité pour examen.',
@@ -217,11 +259,18 @@ export const strings = new LocalizedStrings({
     nextStepExecution:
       'Les Agents responsables assurent le suivi dans Réalisation & finances.',
     downloadActivityFiche: 'Fiche récapitulative',
+    chooseActivityFicheFormat: 'Choisir le format de la fiche récapitulative',
+    downloadActivityFichePdf: 'PDF',
+    downloadActivityFicheXlsx: 'Excel',
     attachments: 'Pièces justificatives',
     addAttachment: 'Ajouter une pièce',
     chooseAttachment: 'Choisir un fichier PDF, JPEG ou PNG',
     chooseFile: 'Choisir un fichier',
     noFileSelected: 'Aucun fichier sélectionné',
+    attachmentRequiredError: 'Choisissez une pièce justificative.',
+    attachmentTypeError: 'Choisissez un fichier PDF, JPEG ou PNG.',
+    attachmentSizeError: 'Le fichier ne doit pas dépasser 20 Mo.',
+    attachmentUploadError: 'La pièce justificative n’a pas pu être ajoutée.',
     noAttachment: 'Aucune pièce justificative.',
     withdrawAttachment: 'Retirer la pièce',
     attachmentWithdrawalReason: 'Motif du retrait',
@@ -267,6 +316,14 @@ export const strings = new LocalizedStrings({
     endDate: 'Date de fin',
     plannedStart: 'Début prévu',
     plannedEnd: 'Fin prévue',
+    approvedStart: 'Début approuvé',
+    approvedEnd: 'Fin approuvée',
+    proposedPeriod: 'Période proposée',
+    proposedAmount: 'Montant proposé',
+    multiYearActivity: 'Activité pluriannuelle',
+    multiYearApprovedActivity: 'Activité pluriannuelle (période approuvée)',
+    multiYearAmountsWarning:
+      'Les montants sont repris intégralement dans chaque PTA concerné. Leur addition entre années peut compter plusieurs fois les mêmes montants.',
     subtaskStartDate: 'Date de début prévue',
     subtaskEndDate: 'Date de fin prévue',
     operations: 'Tâches',
@@ -299,6 +356,8 @@ export const strings = new LocalizedStrings({
       'Pour un brouillon initial, seuls son créateur et les Agents encore affectés conservent l’accès. Après soumission, les Agents retirés conservent un accès en lecture seule.',
     assignmentUnchanged: 'Aucune modification.',
     assignmentNonempty: 'Affectez au moins un Agent à cette activité.',
+    assignmentSaveFailed:
+      'Les affectations n’ont pas pu être enregistrées. Vérifiez les informations puis réessayez.',
     saveAgents: 'Enregistrer les affectations',
     cancelAssignmentChanges: 'Annuler les modifications d’affectation',
     modify: 'Modifier',
@@ -330,6 +389,24 @@ export const strings = new LocalizedStrings({
     openAmendment: 'Demander une modification',
     cancelAmendment: 'Annuler la modification',
     amendmentReason: 'Motif de la modification',
+    correctionAmount: 'Dépense proposée - {0}',
+    expenseCorrectionTitle: 'Correction des dépenses',
+    expenseCurrent: 'Dépense actuelle',
+    expenseProposed: 'Dépense proposée',
+    expenseTotals: 'Total proposé : {0}',
+    expenseDraft: 'Enregistrer le brouillon',
+    expenseDraftHelp:
+      'Ce brouillon ne change pas les dépenses validées. Soumettez-le ensuite au Superviseur puis au Validateur.',
+    expensePendingDisbursement:
+      'Une demande de décaissement est encore en cours. Dans l’onglet Finances, annulez cette demande avec un motif ou attendez sa décision avant de soumettre la correction.',
+    expensePayments: 'Virements annulés à la soumission',
+    expensePayment: 'Demande de {0}',
+    expensePaymentImpact:
+      'Après validation, une nouvelle demande de virement sera nécessaire, avec les deux validations. Les anciennes décisions restent dans l’historique.',
+    correctionAmountHelp:
+      'Renseignez-le uniquement pour corriger une dépense déjà approuvée, avant le virement.',
+    correctionAmountImpact:
+      'À la soumission, les demandes de virement non transférées seront annulées. Après les deux validations, vous pourrez créer une nouvelle demande avec ce montant.',
     cancellationReason: 'Motif de l’annulation',
     approvedVersion: 'Informations approuvées',
     candidateVersion: 'Modification en préparation',
@@ -337,14 +414,15 @@ export const strings = new LocalizedStrings({
       'L’exécution de cette activité est suspendue pendant l’examen de la modification.',
     cancellationWarning:
       'Les informations approuvées seront restaurées. La modification et son historique resteront consultables.',
-    requestWithdrawal: 'Retirer l’activité',
+    requestWithdrawal: 'Demander un retrait',
     correctWithdrawal: 'Corriger la demande de retrait',
     cancelWithdrawal: 'Annuler la demande de retrait',
     withdrawalReason: 'Motif du retrait',
     withdrawalPending: 'Demande de retrait en cours',
     withdrawalPaused:
       'L’exécution de cette activité est suspendue pendant l’examen du retrait. Le budget n’est pas réaffecté.',
-    requestTransfer: 'Transférer vers un autre PTA',
+    requestTransfer: 'Demander un transfert',
+    chooseTargetAnnualPlan: 'Sélectionner le PTA de destination',
     correctTransfer: 'Corriger la demande de transfert',
     cancelTransfer: 'Annuler la demande de transfert',
     transferReason: 'Motif du transfert',
@@ -356,6 +434,16 @@ export const strings = new LocalizedStrings({
     targetEnd: 'Nouvelle date de fin',
     sourceAnnualPlan: 'PTA source :',
     targetAnnualPlan: 'PTA cible :',
+    transferFinancialWarning:
+      'Si le transfert est approuvé, les demandes financières en attente de validation seront annulées. Vous devrez les soumettre à nouveau après le transfert. Les demandes déjà approuvées resteront valables.',
+    transferPtaLoading: 'Chargement des PTA disponibles…',
+    transferPtaError: 'Impossible de charger les PTA disponibles.',
+    transferTargetOutsidePeriod:
+      'Le PTA de destination doit correspondre à la nouvelle période. Si aucune réalisation n’a commencé, la nouvelle date de début doit appartenir à son année.',
+    transferMissingPtaYear:
+      'Le PTA {0} doit être créé pour ce projet avant le transfert.',
+    noLaterPta: 'Aucun PTA ultérieur disponible pour ce projet.',
+    retry: 'Réessayer',
     chooseStartDate: 'choisissez la nouvelle date de début',
     unchangedBudget: 'Budget approuvé inchangé :',
     unchangedOperations: 'Les tâches et leurs montants restent inchangés.',
@@ -366,6 +454,17 @@ export const strings = new LocalizedStrings({
     approve: 'Valider définitivement',
     returnCorrection: 'Demander une correction',
     workflowConfirmation: 'Confirmer la décision',
+    reasonRequired: 'Indiquez un motif.',
+    targetPtaRequired: 'Sélectionnez le PTA de destination.',
+    transferEndRequired: 'Indiquez la nouvelle date de fin.',
+    transferDateOrder:
+      'La date de fin doit être postérieure à la date de début.',
+    transferDatesInvalid:
+      'Vérifiez les dates des tâches et des sous-tâches : elles doivent rester dans la période de l’activité.',
+    expenseAmountInvalid: 'Saisissez un montant entier positif ou nul.',
+    expenseAmountUnchanged: 'Modifiez au moins un montant avant de poursuivre.',
+    workflowSaveRefused:
+      'La demande n’a pas été enregistrée. Vérifiez les informations puis réessayez.',
     workflowExactRevision:
       'Cette décision concerne les informations soumises affichées.',
     observation: 'Observation',
@@ -411,7 +510,7 @@ export const strings = new LocalizedStrings({
     categoryCreated: 'Catégorie créée.',
     closeProjectTitle: 'Clore le projet',
     closeProjectPrompt: 'Clore le projet {0} ?',
-    addTo: 'Ajouter — {0}',
+    addTo: 'Ajouter - {0}',
     createProject: 'Créer un projet',
     operationTypeNumber: 'Catégorie de la tâche {0}',
     operationNameNumber: 'Nom de la tâche {0}',

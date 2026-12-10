@@ -35,7 +35,7 @@ class TaskOutput(Output):
 
 
 class CorrectionOutput(Output):
-    actor_id: str
+    actor_id: str = Field(exclude=True)
     actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
     reason: str
     requested_amount: str | None
@@ -63,9 +63,32 @@ class AmendmentPlanningProjection(Output):
     tasks: list[AmendmentTaskOutput]
 
 
+class ExpenseCorrectionItem(Output):
+    task_id: str
+    subtask_id: str | None
+    name: str
+    old_amount: str
+    new_amount: str
+
+
 class AmendmentOutput(Output):
     id: str
     reason: str
+    correction_amount: str | None = None
+    expense_items: list[ExpenseCorrectionItem] = Field(default_factory=list)
+    original_spending_amount: str | None = None
+
+
+class ExpenseCorrectionPayment(Output):
+    id: str
+    amount: str
+    state: str
+
+
+class ExpenseCorrectionContext(Output):
+    items: list[ExpenseCorrectionItem]
+    payments: list[ExpenseCorrectionPayment]
+    disbursement_pending: bool
 
 
 class WithdrawalOutput(Output):
@@ -88,6 +111,8 @@ class TransferOutput(Output):
     base_approved_revision_id: str
     source_pta: TransferSourceOutput
     target_year: int
+    target_pta_id: str | None = None
+    manual_dates: bool = False
     current_revision_id: str
 
 
@@ -131,6 +156,8 @@ class ActivityOutput(Output):
 
 
 class ActivityDetailOutput(ActivityOutput):
+    agent_ids: list[str] = Field(default_factory=list, exclude=True)
+    expense_correction_context: ExpenseCorrectionContext | None = None
     agents: list[AgentOutput]
     creator: AgentOutput
     current_revision_number: int | None

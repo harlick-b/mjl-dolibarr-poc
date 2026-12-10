@@ -8,6 +8,7 @@ from app.auth.models import Audit, User
 from app.planning.core.models import (
     Activity,
     ActivityRevision,
+    AnnualPTA,
     OperationType,
     Partner,
     Project,
@@ -36,6 +37,7 @@ CHANGE_FIELDS = {
     "execution_completed": "Réalisation terminée",
     "execution_started_at": "Début de réalisation",
     "execution_observation": "Observation",
+    "progress": "Avancement (%)",
     "effective_date": "Date effective",
     "transfer_date": "Date du virement",
     "return_date": "Date du reversement",
@@ -281,6 +283,57 @@ def event_facts(row: Audit) -> list[dict[str, str | None]]:
     ]
 
 
+def recorded_execution_subject(
+    row: Audit, revision_snapshots: dict[str, dict[str, Any]]
+) -> str | None:
+    """Name the recorded Task/Subtask without borrowing current names."""
+    facts = row.business if isinstance(row.business, dict) else {}
+    revision_id = facts.get("approved_revision_id")
+    snapshot = revision_snapshots.get(str(revision_id))
+    operations = snapshot.get("operations") if isinstance(snapshot, dict) else None
+    if not isinstance(operations, list):
+        return (
+            "Tâche indisponible"
+            if row.action.startswith("operation.")
+            else (
+                "Tâche indisponible · Sous-tâche indisponible"
+                if row.action.startswith("subtask.")
+                else None
+            )
+        )
+    operation_id = facts.get("operation_id") or facts.get("task_id")
+    operation = next(
+        (
+            item
+            for item in operations
+            if isinstance(item, dict) and item.get("id") == operation_id
+        ),
+        None,
+    )
+    task_name = operation.get("name") if isinstance(operation, dict) else None
+    task_label = str(task_name) if task_name else "indisponible"
+    if row.action.startswith("operation."):
+        return f"Tâche {task_label}"
+    if row.action.startswith("subtask."):
+        subtask_id = facts.get("subtask_id")
+        subtasks = operation.get("subtasks", []) if isinstance(operation, dict) else []
+        subtask = next(
+            (
+                item
+                for item in subtasks
+                if isinstance(item, dict) and item.get("id") == subtask_id
+            ),
+            None,
+        )
+        subtask_label = (
+            str(subtask.get("name"))
+            if isinstance(subtask, dict) and subtask.get("name")
+            else "indisponible"
+        )
+        return f"Tâche {task_label} · Sous-tâche {subtask_label}"
+    return None
+
+
 def recorded_actor_role(row: Audit) -> str | None:
     facts = row.business if isinstance(row.business, dict) else {}
     for candidate in (facts.get("decision"), facts.get("revision"), facts):
@@ -294,7 +347,11 @@ def recorded_actor_role(row: Audit) -> str | None:
 
 
 def projected_rows(
-    db: Session, rows: list[Audit], *, include_actor_role: bool = False
+    db: Session,
+    rows: list[Audit],
+    *,
+    include_actor_role: bool = False,
+    human_details: bool = False,
 ) -> list[dict[str, Any]]:
     actor_ids = {row.actor for row in rows if len(row.actor) == 36}
     users = {
@@ -317,7 +374,7 @@ def projected_rows(
         for user in db.scalars(select(User).where(User.id.in_(assignment_identity_ids)))
     }
     operation_type_ids: set[str] = set()
-    if include_actor_role:
+    if include_actor_role or human_details:
         for row in rows:
             row_facts = row.business if isinstance(row.business, dict) else {}
             for side_name in ("before", "after"):
@@ -353,7 +410,7 @@ def projected_rows(
         user.id: user.full_name or user.email
         for user in db.scalars(select(User).where(User.id.in_(target_ids)))
     }
-    for model in (Project, Partner):
+    for model in (Project, Partner, AnnualPTA):
         subjects.update(
             {
                 item.id: item.name
@@ -396,6 +453,27 @@ def projected_rows(
         else {}
     )
     data = []
+    revision_ids = {
+        facts.get("revision", {}).get("id") or facts.get("approved_revision_id")
+        for row in rows
+        if isinstance(facts := row.business, dict)
+        and (
+            isinstance(facts.get("approved_revision_id"), str)
+            or (
+                isinstance(facts.get("revision"), dict)
+                and isinstance(facts["revision"].get("id"), str)
+            )
+        )
+    }
+    revision_snapshots = {
+        revision.id: revision.snapshot
+        for revision in db.scalars(
+            select(ActivityRevision).where(
+                ActivityRevision.id.in_(revision_ids),
+                ActivityRevision.activity_id.in_(activity_ids),
+            )
+        )
+    }
     for row in rows:
         user = users.get(row.actor)
         activity = activities.get(activity_identifier(row) or "")
@@ -404,6 +482,18 @@ def projected_rows(
         revision = revision if isinstance(revision, dict) else {}
         amendment = facts.get("amendment")
         amendment = amendment if isinstance(amendment, dict) else {}
+        expense_snapshot = revision_snapshots.get(str(revision.get("id", "")), {})
+        expense_facts = expense_snapshot.get("expense_correction")
+        expense_changes = []
+        if isinstance(expense_facts, dict):
+            expense_changes = [
+                {
+                    "field": f"Dépense - {change['name']}",
+                    "before": display_value(change["old_amount"], "actual_spent"),
+                    "after": display_value(change["new_amount"], "actual_spent"),
+                }
+                for change in expense_facts["items"]
+            ]
         data.append(
             {
                 "id": row.id,
@@ -429,13 +519,15 @@ def projected_rows(
                     row,
                     identity_labels,
                     operation_type_labels,
-                    human_activity=include_actor_role,
+                    human_activity=include_actor_role or human_details,
                 )
+                + expense_changes
                 if not (include_actor_role and row.action == "activity.create")
                 else [],
                 "amendment_id": amendment.get("id"),
                 "reason": event_reason(row)
-                or withdrawal_reasons.get(str(revision.get("id", ""))),
+                or withdrawal_reasons.get(str(revision.get("id", "")))
+                or expense_snapshot.get("amendment_reason"),
                 "facts": event_facts(row),
                 "milestone": row.action
                 not in {
@@ -447,8 +539,10 @@ def projected_rows(
                     "reversement.corrected",
                 }
                 and not row.action.startswith("document."),
-                "revision_id": revision.get("id"),
-                "subject": activity.name
+                "revision_id": revision.get("id") or facts.get("approved_revision_id"),
+                "subject": recorded_execution_subject(row, revision_snapshots)
+                if row.action.startswith(("operation.", "subtask."))
+                else activity.name
                 if activity
                 else subjects.get(row.target or ""),
                 "activity": (

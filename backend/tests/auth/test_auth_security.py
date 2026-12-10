@@ -1,4 +1,4 @@
-"""T01–T17: real PostgreSQL transactions with isolated synthetic identities."""
+"""T01-T17: real PostgreSQL transactions with isolated synthetic identities."""
 
 import json
 import os
@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app.auth.service import AuthError, AuthService
+from app.controllers.authentication import AuthError, AuthService
 from AppMain.asgi import create_app
 
 PASSWORD = "Synthetic!93"
@@ -80,7 +80,7 @@ def test_t01_concurrent_cli_bootstrap(auth_env):
             [
                 sys.executable,
                 "-m",
-                "app.auth.bootstrap",
+                "app.tasks.bootstrap_admin",
                 "--email",
                 EMAIL,
                 "--name",
@@ -557,12 +557,19 @@ def test_t09_resend_boundary_and_exhaustion_recovers_after_context_window(journe
 def test_t09_endpoint_limit_covers_malformed_requests_and_restart(journey):
     client, auth, _, headers, _ = journey
     auth.policy = auth.policy.model_copy(update={"ip_limit": 8})
-    # Boundary uses immutable app policy: consume its actual configured fixture budget.
+    initial = client.get("/api/v1/audit-groups/")
+    assert initial.status_code == 401
+    assert initial.headers["cache-control"] == "no-store"
+    # Exhaust the shared budget, then verify the new history route uses it.
     for _ in range(120):
         response = client.post(
             "/api/v1/auth/otp/verify", json={"unexpected": True}, headers=headers
         )
     assert response.status_code == 429
+    limited = client.get("/api/v1/audit-groups/")
+    assert limited.status_code == 429
+    assert limited.headers["cache-control"] == "no-store"
+    assert int(limited.headers["retry-after"]) > 0
     with TestClient(create_app(journey[4].url), base_url="http://localhost") as other:
         assert other.get("/api/v1/auth/session").status_code == 429
 

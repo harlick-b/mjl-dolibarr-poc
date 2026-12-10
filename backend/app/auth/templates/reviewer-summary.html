@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><body style="margin:0;background:#f5f7f8;font-family:Arial,Helvetica,sans-serif;color:#202529">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" style="max-width:600px;background:#fff;border:1px solid #c8d0d5;border-radius:6px" cellspacing="0" cellpadding="0">
+<tr><td style="padding:24px 32px;background:#16324f;color:#fff;font-size:22px;font-weight:700">{{ app_name }}</td></tr>
+<tr><td style="padding:32px"><h1 style="font-size:22px">Résumé des demandes à traiter</h1>
+<p>Bonjour{% if recipient_name %} {{ recipient_name }}{% endif %},</p>
+<p>Voici les demandes qui attendent encore votre décision au {{ summary_date }}.</p>
+<p><strong>{{ total_count }}</strong> demande(s) sont en attente.</p>
+{% for project, project_items in items|groupby('project_name') %}
+<h2 style="font-size:18px">{{ project }}</h2>
+<ul>{% for item in project_items %}<li style="margin-bottom:12px">{% if item.is_new %}<strong>Nouveau</strong> - {% endif %}{{ item.activity_name }} ({{ item.activity_reference }})<br>{{ item.request_label }} - PTA : {{ item.pta_name }} - <a href="{{ item.action_url }}">Consulter</a></li>{% endfor %}</ul>
+{% endfor %}
+{% if omitted_count %}<p>{{ omitted_count }} demande(s) supplémentaire(s) : <a href="{{ queue_url }}">consulter le tableau de bord</a>.</p>{% endif %}
+<p>Ouvrez SIGRE pour consulter les demandes et prendre une décision.</p>
+</td></tr><tr><td style="padding:16px 32px;border-top:1px solid #c8d0d5;color:#5c6870;font-size:12px">Message automatique envoyé par {{ app_name }}. Merci de ne pas y répondre.</td></tr>
+</table></td></tr></table></body></html>

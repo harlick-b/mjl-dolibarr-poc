@@ -50,11 +50,21 @@ def test_dashboard_finance_uses_current_pta_execution_and_settlement_facts(plann
         ],
     }
 
+    closed = post(
+        planning["agent"],
+        close_path(activity),
+        {"expected_version": confirmation["activity_version"]},
+    )
+    assert closed.status_code == 200, closed.text
+    after_closure = planning["agent"].get(path)
+    assert after_closure.status_code == 200, after_closure.text
+    assert after_closure.json()["attention"] == before_return.json()["attention"]
+
     declared = post(
         planning["agent"],
         reversement_path(activity, request),
         {
-            "expected_version": confirmation["activity_version"],
+            "expected_version": closed.json()["version"],
             "return_date": "2026-10-28",
             "note": "REVERSEMENT-TABLEAU-BORD",
         },
@@ -67,12 +77,6 @@ def test_dashboard_finance_uses_current_pta_execution_and_settlement_facts(plann
     assert after_return.json()["finance"]["reversement_confirmed"] == "100000"
     assert after_return.json()["attention"] == {"count": 0, "items": []}
 
-    closed = post(
-        planning["agent"],
-        close_path(activity),
-        {"expected_version": declared.json()["activity_version"]},
-    )
-    assert closed.status_code == 200, closed.text
     final = planning["validator"].get(path)
     assert final.status_code == 200, final.text
     assert final.json()["financial"] == {

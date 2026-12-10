@@ -3,15 +3,15 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.notifications import mark_notification_read
 from app.query.notifications import list_notifications
+from app.serializers.authentication import ErrorResponse
 from app.serializers.notifications import (
     NotificationList,
     NotificationRead,
     NotificationReadInput,
 )
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(

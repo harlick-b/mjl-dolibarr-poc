@@ -39,7 +39,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
         contentType: 'text/csv',
         headers: {
           'Content-Disposition':
-            'attachment; filename="pta-partenaire-2027.csv"',
+            'attachment; filename="sigre-pta-partenaire-2027.csv"',
         },
       })
     }
@@ -195,7 +195,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
         contentType: 'application/pdf',
         headers: {
           'Content-Disposition':
-            'attachment; filename="fiche-partenaire-ACT-001.pdf"',
+            'attachment; filename="sigre-fiche-partenaire-ACT-001.pdf"',
         },
       })
     throw new Error(`Unexpected API request: ${method} ${path}`)
@@ -218,7 +218,7 @@ test('Partner reads public portfolio facts and protected downloads without inter
     .getByRole('button', { name: 'Télécharger le récapitulatif CSV' })
     .click()
   expect((await csvDownload).suggestedFilename()).toBe(
-    'pta-partenaire-2027.csv',
+    'sigre-pta-partenaire-2027.csv',
   )
   await page.getByRole('button', { name: 'Voir le détail' }).click()
   await expect(
@@ -233,15 +233,15 @@ test('Partner reads public portfolio facts and protected downloads without inter
   })
   await expect(ficheDialog).toBeVisible()
   await expect(
-    ficheDialog.getByTitle('Fiche de suivi de l’activité — Aperçu'),
+    ficheDialog.getByTitle('Fiche de suivi de l’activité - Aperçu'),
   ).toBeVisible()
   const download = page.waitForEvent(
     'download',
-    (item) => item.suggestedFilename() === 'fiche-partenaire-ACT-001.pdf',
+    (item) => item.suggestedFilename() === 'sigre-fiche-partenaire-ACT-001.pdf',
   )
   await ficheDialog.getByRole('button', { name: 'Télécharger' }).click()
   expect((await download).suggestedFilename()).toBe(
-    'fiche-partenaire-ACT-001.pdf',
+    'sigre-fiche-partenaire-ACT-001.pdf',
   )
   await ficheDialog.getByText('Fermer', { exact: true }).click()
 

@@ -25,6 +25,7 @@ from tests.planning.test_planning import (  # noqa: F401
     put,
     references,
 )
+from tests.planning.test_transfers import shifted_transfer_tasks
 
 
 def execution_path(activity, operation):
@@ -39,6 +40,7 @@ def approved_execution_activity(
     allocations=None,
     weights=None,
     assigned_agents=("agent", "agent2"),
+    with_subtasks=False,
 ):
     _partner, operation_type, project = references(clients)
     today = datetime.now(ZoneInfo("Africa/Porto-Novo")).date()
@@ -76,11 +78,24 @@ def approved_execution_activity(
         clients[name].get("/api/v1/auth/session").json()["user"]["id"]
         for name in assigned_agents
     ]
+    body = plan(operation_type, **plan_changes)
+    if with_subtasks:
+        task = body["tasks"][0]
+        task["subtasks"] = [
+            {
+                "name": "Dépense détaillée",
+                "description": "",
+                "allocation": task["allocation"],
+                "weight": "100",
+                "planned_start": task["planned_start"],
+                "planned_end": task["planned_end"],
+            }
+        ]
     created_response = post(
         clients["agent"],
         f"/api/v1/projects/{project['id']}/ptas/{today.year}/activities/",
         {
-            **plan(operation_type, **plan_changes),
+            **body,
             "request_key": str(uuid4()),
         },
     )
@@ -256,6 +271,7 @@ def test_empty_first_operation_submission_does_not_record_a_start(planning):
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "",
         },
@@ -274,6 +290,7 @@ def test_execution_is_role_date_revision_and_workflow_guarded(planning):
     body = {
         "action": "record",
         "actual_spent": None,
+        "progress": "0",
         "execution_completed": False,
         "execution_observation": "Progression initiale enregistrée.",
         "expected_version": activity["version"],
@@ -332,6 +349,7 @@ def test_execution_is_role_date_revision_and_workflow_guarded(planning):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": after_end["version"],
@@ -350,14 +368,12 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert detail.json()["task_count"] == 2
     assert detail.json()["tasks"][0]["allowed_actions"] == []
     assert detail.json()["mutation_unavailable_reason"] == "reviewer_read_only"
-    assert detail.json()["project_name"] == activity["project_name"]
-    assert detail.json()["partner_name"] == activity["partner_name"]
-    assert detail.json()["pta_name"] == activity["pta_name"]
-    assert detail.json()["description"] == activity["description"]
-    assert detail.json()["approved_revision_number"] == 1
-    assert detail.json()["agents"] == [
-        row["full_name"] or row["email"] for row in activity["agents"]
-    ]
+    assert "project_name" not in detail.json()
+    assert "partner_name" not in detail.json()
+    assert "pta_name" not in detail.json()
+    assert "description" not in detail.json()
+    assert "approved_revision_number" not in detail.json()
+    assert "agents" not in detail.json()
     listing = planning["validator"].get(
         f"/api/v1/ptas/{activity['pta_id']}/execution/?limit=1"
     )
@@ -365,7 +381,7 @@ def test_execution_reads_are_scoped_paginated_and_read_only_for_reviewers(planni
     assert listing.json()["object"] == "list"
     assert listing.json()["count"] == 1
     assert listing.json()["data"][0]["id"] == activity["id"]
-    assert listing.json()["data"][0]["approved_revision_number"] == 1
+    assert "approved_revision_number" not in listing.json()["data"][0]
     assert listing.json()["data"][0]["project_name"] == "Projet test"
     agent = planning["agent"].get("/api/v1/auth/session").json()["user"]
     assigned = planning["supervisor"].put(
@@ -496,6 +512,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
     body = {
         "action": "record",
         "actual_spent": None,
+        "progress": "0",
         "execution_completed": False,
         "execution_observation": "Progression initiale enregistrée.",
         "expected_version": activity["version"],
@@ -517,7 +534,7 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
         == 403
     )
     _partner, operation_type, project = references(planning)
-    year = datetime.now(ZoneInfo("Africa/Porto-Novo")).year
+    year = 2027  # references() creates this PTA explicitly.
     unapproved = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/{year}/activities/",
@@ -563,6 +580,12 @@ def test_execution_mutation_rejects_parent_state_and_request_forgery(planning):
         == 401
     )
 
+    # Separate the synthetic authentication burst from the next workflow case.
+    previous_clock = planning["auth"].clock
+    planning["auth"].clock = lambda: (
+        (previous_clock() if previous_clock else datetime.now(UTC))
+        + timedelta(seconds=61)
+    )
     withdrawn = approved_execution_activity(planning, assigned_agents=("agent",))
     request = post(
         planning["agent"],
@@ -635,13 +658,14 @@ def test_zero_overspend_and_optional_observation_rules(planning):
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "0",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "",
         },
     )
     assert zero.status_code == 200, zero.text
     assert zero.json()["tasks"][0]["actual_spent"] == "0"
-    assert zero.json()["tasks"][0]["variance"] == "-100000"
+    assert "variance" not in zero.json()["tasks"][0]
     overflow = patch(
         planning["agent"],
         execution_path(activity, activity["tasks"][1]),
@@ -650,6 +674,7 @@ def test_zero_overspend_and_optional_observation_rules(planning):
             "expected_version": zero.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "9223372036854775808",
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "",
         },
@@ -663,6 +688,7 @@ def test_zero_overspend_and_optional_observation_rules(planning):
             "expected_version": zero.json()["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "350000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Dépassement justifié.",
         },
@@ -682,6 +708,7 @@ def test_blank_initial_reason_and_bounded_unicode_observation_are_accepted(plann
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "100000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "🙂" * 4000,
             "correction_reason": "   ",
@@ -690,7 +717,7 @@ def test_blank_initial_reason_and_bounded_unicode_observation_are_accepted(plann
     assert response.status_code == 200, response.text
 
 
-def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(planning):
+def test_started_activity_blocks_withdrawal_and_operation_removal(planning):
     activity = approved_execution_activity(planning)
     operation = activity["tasks"][0]
     started = patch(
@@ -699,6 +726,7 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -715,18 +743,6 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
         },
     )
     assert withdrawal.status_code == 409
-    transfer = post(
-        planning["agent2"],
-        f"/api/v1/activities/{activity['id']}/transfers/",
-        {
-            "expected_version": started["version"],
-            "expected_approved_revision_id": activity["approved_revision_id"],
-            "reason": "Transfert impossible après démarrage.",
-            "planned_start": f"{int(activity['placement_year']) + 1}-01-01",
-            "planned_end": f"{int(activity['placement_year']) + 1}-06-30",
-        },
-    )
-    assert transfer.status_code == 409
     amendment = open_amendment(planning, started)
     remaining = amendment["tasks"][1]
     removal = patch(
@@ -752,7 +768,62 @@ def test_started_activity_blocks_withdrawal_transfer_and_operation_removal(plann
     assert removal.status_code == 409
 
 
-def test_amendment_pause_preserves_execution_and_cancellation_resumes(planning):
+def test_started_activity_can_request_transfer_without_changing_started_dates(planning):
+    activity = approved_execution_activity(planning)
+    started = patch(
+        planning["agent"],
+        execution_path(activity, activity["tasks"][0]),
+        {
+            "action": "record",
+            "actual_spent": None,
+            "progress": "0",
+            "execution_completed": False,
+            "execution_observation": "Progression initiale enregistrée.",
+            "expected_version": activity["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+        },
+    ).json()
+    target_year = int(activity["placement_year"]) + 1
+    target_end = f"{target_year}-06-30"
+    pta_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
+    destination = planning["supervisor"].get(f"{pta_path}{target_year}/").json()["pta"]
+    if destination is None:
+        created = post(
+            planning["supervisor"],
+            pta_path,
+            {"year": target_year, "name": f"PTA {target_year}"},
+        )
+        assert created.status_code == 201, created.text
+        destination = created.json()
+    tasks = [
+        {
+            "id": task["id"],
+            "planned_start": (
+                task["planned_start"] if index == 0 else f"{target_year}-01-01"
+            ),
+            "planned_end": target_end,
+            "subtasks": [],
+        }
+        for index, task in enumerate(activity["tasks"])
+    ]
+    transfer = post(
+        planning["agent2"],
+        f"/api/v1/activities/{activity['id']}/transfers/",
+        {
+            "expected_version": started["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "reason": "Reporter le travail restant.",
+            "target_pta_id": destination["id"],
+            "planned_start": activity["planned_start"],
+            "planned_end": target_end,
+            "tasks": tasks,
+        },
+    )
+    assert transfer.status_code == 201, transfer.text
+    assert transfer.json()["snapshot"]["planned_start"] == activity["planned_start"]
+
+
+def test_amendment_draft_allows_execution_and_submission_pauses(planning):
     activity = approved_execution_activity(planning)
     operation = activity["tasks"][0]
     started = patch(
@@ -761,6 +832,7 @@ def test_amendment_pause_preserves_execution_and_cancellation_resumes(planning):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "25",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -768,39 +840,115 @@ def test_amendment_pause_preserves_execution_and_cancellation_resumes(planning):
         },
     ).json()
     amended = open_amendment(planning, started)
+    edited = patch(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}",
+        plan(
+            {"id": amended["tasks"][0]["type_id"]},
+            name=amended["name"],
+            description="Modification précise préparée par l’Agent.",
+            planned_start=amended["planned_start"],
+            planned_end=amended["planned_end"],
+            allocation=amended["allocation"],
+            tasks=amended["tasks"],
+            expected_version=amended["version"],
+        ),
+    )
+    assert edited.status_code == 200, edited.text
+    amended = edited.json()
+    drafting = (
+        planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
+    )
+    assert drafting["execution_paused"] is False
+    assert drafting["pause_reason"] is None
+    assert drafting["tasks"][0]["execution_started_at"] is not None
+    recorded = patch(
+        planning["agent"],
+        execution_path(activity, operation),
+        {
+            "action": "record",
+            "expected_version": amended["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "actual_spent": "100000",
+            "progress": "100",
+            "execution_completed": True,
+            "execution_observation": "Terminé.",
+            "correction_reason": "Progression finalisée pendant la préparation.",
+        },
+    )
+    assert recorded.status_code == 200, recorded.text
+    drafting = planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution")
+    assert drafting.json()["disbursement_can_submit"] is False
+    submitted = post(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}/submissions/",
+        {
+            "expected_version": recorded.json()["version"],
+        },
+    )
+    assert submitted.status_code == 201, submitted.text
     paused = (
         planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution").json()
     )
     assert paused["execution_paused"] is True
     assert paused["pause_reason"] == "amendment_pending"
-    assert paused["tasks"][0]["execution_started_at"] is not None
-    assert (
-        patch(
-            planning["agent"],
-            execution_path(activity, operation),
-            {
-                "action": "record",
-                "expected_version": amended["version"],
-                "expected_approved_revision_id": activity["approved_revision_id"],
-                "actual_spent": "100000",
-                "execution_completed": True,
-                "execution_observation": "Terminé.",
-            },
-        ).status_code
-        == 409
+
+
+@pytest.mark.parametrize("candidate_dates", ["future", "blank"])
+def test_amendment_draft_uses_approved_dates_and_hierarchy_for_execution(
+    planning, candidate_dates
+):
+    activity = approved_execution_activity(planning)
+    operation = activity["tasks"][0]
+    amended = open_amendment(planning, activity)
+    tomorrow = datetime.now(ZoneInfo("Africa/Porto-Novo")).date() + timedelta(days=1)
+    candidate_start = tomorrow.isoformat() if candidate_dates == "future" else None
+    candidate_end = (
+        (tomorrow + timedelta(days=30)).isoformat()
+        if candidate_dates == "future"
+        else None
     )
-    resumed = cancel_amendment(planning, amended)
+    edited = patch(
+        planning["agent"],
+        f"/api/v1/activities/{activity['id']}",
+        plan(
+            {"id": amended["tasks"][0]["type_id"]},
+            name=amended["name"],
+            description=amended["description"],
+            planned_start=candidate_start,
+            planned_end=candidate_end,
+            allocation=amended["allocation"],
+            tasks=[
+                {**task, "planned_start": candidate_start, "planned_end": candidate_end}
+                for task in amended["tasks"]
+            ]
+            + [
+                {
+                    "type_id": amended["tasks"][0]["type_id"],
+                    "name": "Tâche proposée",
+                    "allocation": "0",
+                    "weight": "0",
+                }
+            ],
+            expected_version=amended["version"],
+        ),
+    )
+    assert edited.status_code == 200, edited.text
+    draft = edited.json()
+    execution = planning["agent"].get(f"/api/v1/activities/{activity['id']}/execution")
+    assert execution.status_code == 200, execution.text
+    assert execution.json()["execution_paused"] is False
     recorded = patch(
-        planning["agent2"],
+        planning["agent"],
         execution_path(activity, operation),
         {
             "action": "record",
-            "expected_version": resumed["version"],
+            "expected_version": draft["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
-            "actual_spent": "100000",
-            "execution_completed": True,
-            "execution_observation": "Terminé.",
-            "correction_reason": "Progression finalisée après reprise.",
+            "actual_spent": None,
+            "progress": "25",
+            "execution_completed": False,
+            "execution_observation": "Poursuite pendant la préparation.",
         },
     )
     assert recorded.status_code == 200, recorded.text
@@ -824,6 +972,7 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
             "expected_version": activity["version"],
             "expected_approved_revision_id": activity["approved_revision_id"],
             "actual_spent": "110000",
+            "progress": "100",
             "execution_completed": True,
             "execution_observation": "Dépassement initial justifié.",
         },
@@ -837,6 +986,11 @@ def test_approved_budget_amendment_preserves_execution_and_recording_basis(
             "allocation": "120000"
             if row["id"] == operation["id"]
             else row["allocation"],
+            "weight": row["weight"],
+            "planned_start": tomorrow.isoformat()
+            if future_start
+            else row["planned_start"],
+            "planned_end": row["planned_end"],
         }
         for row in opened["tasks"]
     ]
@@ -925,6 +1079,7 @@ def test_execution_audit_failure_rolls_back_operation_and_activity(
             {
                 "action": "record",
                 "actual_spent": None,
+                "progress": "0",
                 "execution_completed": False,
                 "execution_observation": "Progression initiale enregistrée.",
                 "expected_version": activity["version"],
@@ -984,6 +1139,7 @@ def test_execution_constraint_or_commit_failure_rolls_back(
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1010,6 +1166,7 @@ def test_first_submission_and_amendment_race_serializes_without_lost_state(plann
     record_body = {
         "action": "record",
         "actual_spent": None,
+        "progress": "0",
         "execution_completed": False,
         "execution_observation": "Progression initiale enregistrée.",
         "expected_version": activity["version"],
@@ -1064,10 +1221,11 @@ def test_first_submission_and_amendment_race_serializes_without_lost_state(plann
     )
     assert opened.status_code == 201
     assert blocked_start.status_code == 409
+    assert blocked_start.json()["code"] == "activity_stale"
     paused = (
         planning["agent"].get(f"/api/v1/activities/{activity2['id']}/execution").json()
     )
-    assert paused["execution_paused"] is True
+    assert paused["execution_paused"] is False
     assert paused["tasks"][0]["execution_started_at"] is None
 
 
@@ -1084,6 +1242,7 @@ def test_first_submission_and_lifecycle_request_serialize(planning, kind, first)
             {
                 "action": "record",
                 "actual_spent": None,
+                "progress": "0",
                 "execution_completed": False,
                 "execution_observation": "Progression initiale enregistrée.",
                 "expected_version": activity["version"],
@@ -1102,6 +1261,7 @@ def test_first_submission_and_lifecycle_request_serialize(planning, kind, first)
             body.update(
                 planned_start=f"{target_year}-02-01",
                 planned_end=f"{target_year}-08-31",
+                tasks=shifted_transfer_tasks(activity, f"{target_year}-02-01"),
             )
         return post(
             planning["agent2"],
@@ -1138,6 +1298,7 @@ def test_concurrent_execution_edits_reject_stale_second_write(planning):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1154,6 +1315,7 @@ def test_concurrent_execution_edits_reject_stale_second_write(planning):
                 "expected_version": started["version"],
                 "expected_approved_revision_id": activity["approved_revision_id"],
                 "actual_spent": amount,
+                "progress": "100",
                 "execution_completed": True,
                 "execution_observation": "Résultat concurrent justifié.",
                 "correction_reason": "Résultat final saisi après la progression.",
@@ -1253,6 +1415,17 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
         },
     ).json()
     target_year = int(activity["placement_year"]) + 1
+    pta_path = f"/api/v1/projects/{activity['project_id']}/ptas/"
+    destination = planning["supervisor"].get(f"{pta_path}{target_year}/").json()["pta"]
+    if destination is None:
+        created = post(
+            planning["supervisor"],
+            pta_path,
+            {"year": target_year, "name": f"PTA {target_year}"},
+        )
+        assert created.status_code == 201, created.text
+        destination = created.json()
+    approved = planning["agent"].get(f"/api/v1/activities/{activity['id']}/").json()
     transfer = post(
         planning["agent"],
         f"/api/v1/activities/{activity['id']}/transfers/",
@@ -1262,6 +1435,8 @@ def test_clean_predecessor_round_trip_preserves_approved_history(planning, auth_
             "reason": "Historique de transfert avant migration.",
             "planned_start": f"{target_year}-02-01",
             "planned_end": f"{target_year}-08-31",
+            "target_pta_id": destination["id"],
+            "tasks": shifted_transfer_tasks(approved, f"{target_year}-02-01"),
         },
     ).json()
     activity = post(
@@ -1379,6 +1554,7 @@ def test_execution_evidence_refuses_destructive_downgrade(planning, auth_env):
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1472,6 +1648,7 @@ def test_database_rejects_reset_removal_and_deletion_of_started_operation(planni
         {
             "action": "record",
             "actual_spent": None,
+            "progress": "0",
             "execution_completed": False,
             "execution_observation": "Progression initiale enregistrée.",
             "expected_version": activity["version"],
@@ -1512,6 +1689,7 @@ def test_execution_and_actor_deactivation_serialize(planning, first):
             {
                 "action": "record",
                 "actual_spent": None,
+                "progress": "0",
                 "execution_completed": False,
                 "execution_observation": "Progression initiale enregistrée.",
                 "expected_version": activity["version"],

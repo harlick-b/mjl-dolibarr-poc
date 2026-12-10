@@ -1,0 +1,14 @@
+[Unit]
+Description=SIGRE weekday reviewer email summaries
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=@SUMMARY_COMMAND@
+TimeoutStartSec=30min
+StandardOutput=journal
+StandardError=journal

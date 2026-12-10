@@ -1,19 +1,17 @@
+from datetime import date
 from typing import Any, Literal, cast
 
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.models import User
-from app.auth.service import AuthError
+from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
-    ActivityAssignment,
     ActivityRevision,
-    AnnualPTA,
     DisbursementRequest,
     Operation,
-    Partner,
     Project,
     ReversementDeclaration,
     Subtask,
@@ -30,6 +28,7 @@ from app.planning.core.task_hierarchy import (
     manual_task_progress,
     percentage,
 )
+from app.planning.operations.execution_read_facts import ExecutionReadFacts
 
 
 def execution_facts(operation: Operation | Subtask) -> dict[str, object]:
@@ -44,20 +43,25 @@ def execution_facts(operation: Operation | Subtask) -> dict[str, object]:
             str(operation.actual_spent) if operation.actual_spent is not None else None
         ),
         "execution_observation": operation.execution_observation,
-        **(
-            {"progress": format_percentage(operation.manual_progress_basis_points)}
-            if isinstance(operation, Operation)
-            else {}
-        ),
+        "progress": format_percentage(operation.manual_progress_basis_points),
     }
 
 
 def approved_operations(
-    db: Session, item: Activity, *, lock: bool = False
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> tuple[ActivityRevision, list[tuple[Operation, dict[str, Any]]]]:
     if not item.approved_revision_id:
         raise AuthError(409, "execution_ineligible")
-    revision = db.get(ActivityRevision, item.approved_revision_id)
+    assert not (lock and read_facts is not None)
+    revision = (
+        read_facts.revisions.get(item.approved_revision_id)
+        if read_facts is not None
+        else db.get(ActivityRevision, item.approved_revision_id)
+    )
     if not revision or revision.activity_id != item.id:
         raise AuthError(409, "execution_ineligible")
     snapshot = revision.snapshot
@@ -73,7 +77,11 @@ def approved_operations(
     )
     if lock:
         statement = statement.order_by(Operation.id).with_for_update()
-    rows = {row.id: row for row in db.scalars(statement)}
+    rows = (
+        {row.id: row for row in read_facts.operations if row.id in ids}
+        if read_facts is not None
+        else {row.id: row for row in db.scalars(statement)}
+    )
     if len(rows) != len(ids) or len(set(ids)) != len(ids):
         raise AuthError(409, "execution_ineligible")
     result: list[tuple[Operation, dict[str, Any]]] = []
@@ -85,8 +93,24 @@ def approved_operations(
     return revision, result
 
 
+def approved_planned_start(revision: ActivityRevision) -> date:
+    raw_start = revision.snapshot.get("planned_start")
+    if not isinstance(raw_start, str):
+        raise AuthError(409, "execution_ineligible")
+    try:
+        return date.fromisoformat(raw_start)
+    except ValueError:
+        raise AuthError(409, "execution_ineligible") from None
+
+
 def pause_reason(
-    db: Session, item: Activity, project: Project | None, *, funding: bool = True
+    db: Session,
+    item: Activity,
+    project: Project | None,
+    *,
+    funding: bool = True,
+    allow_amendment_draft: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
 ) -> str | None:
     if not project or project.state != "active":
         return "project_inactive"
@@ -94,47 +118,70 @@ def pause_reason(
         return "activity_withdrawn"
     if item.state == "closed":
         return "activity_closed"
-    if item.amendment_id:
+    if item.amendment_id and not (
+        allow_amendment_draft and item.state == "amendment_draft"
+    ):
         return "amendment_pending"
     if item.withdrawal_id:
         return "withdrawal_pending"
     if item.transfer_id:
         return "transfer_pending"
-    if item.state != "approved":
+    if item.state != "approved" and not (
+        allow_amendment_draft and item.state == "amendment_draft"
+    ):
         return "activity_not_approved"
     if funding:
         from app.planning.finance.funding_basis import funding_reason
 
-        return funding_reason(db, item)
+        return funding_reason(db, item, read_facts=read_facts)
     return None
 
 
-def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list[str]:
+def closure_blockers(
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    read_facts: ExecutionReadFacts | None = None,
+) -> list[str]:
     """Return server-owned closure blockers; every uncertainty fails closed."""
     if item.state == "closed":
         return []
     blockers: list[str] = []
-    project = db.get(Project, item.request_project_id, with_for_update=lock)
-    if pause_reason(db, item, project) is not None:
+    assert not (lock and read_facts is not None)
+    project = (
+        read_facts.project
+        if read_facts is not None
+        else db.get(Project, item.request_project_id, with_for_update=lock)
+    )
+    if pause_reason(db, item, project, read_facts=read_facts) is not None:
         blockers.append("planning_not_approved")
     try:
         from app.planning.finance.disbursement import verified_financial_basis
 
         spent, operation_facts, _authors = verified_financial_basis(
-            db, item, lock=lock, allow_zero=True
+            db, item, lock=lock, allow_zero=True, read_facts=read_facts
         )
     except AuthError as error:
         blockers.append(error.code)
         return list(dict.fromkeys(blockers))
     if spent == 0:
+        if item.effective_spending_amount == 0:
+            return list(dict.fromkeys(blockers))
         zero_statement = select(ZeroSpendingDeclaration).where(
             ZeroSpendingDeclaration.activity_id == item.id,
             ZeroSpendingDeclaration.state == "approved",
-            ZeroSpendingDeclaration.approved_revision_id == item.approved_revision_id,
         )
         if lock:
             zero_statement = zero_statement.with_for_update()
-        zero_declaration = db.scalar(zero_statement)
+        zero_declaration = (
+            next(
+                (row for row in read_facts.zero_spending if row.state == "approved"),
+                None,
+            )
+            if read_facts is not None
+            else db.scalar(zero_statement)
+        )
         if (
             zero_declaration is None
             or zero_declaration.snapshot.get("total") != "0"
@@ -142,11 +189,11 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         ):
             blockers.append("zero_spending_not_approved")
         return list(dict.fromkeys(blockers))
-    source_statement = select(DisbursementRequest).where(
-        DisbursementRequest.activity_id == item.id,
-        DisbursementRequest.approved_revision_id == item.approved_revision_id,
-        DisbursementRequest.state == "approved",
-    )
+    from app.planning.finance.disbursement import approved_sources
+
+    sources = approved_sources(db, item, lock=lock, read_facts=read_facts)
+    source_ids = {source.id for source in sources}
+    source_total = sum(source.amount for source in sources)
     pending_source_statement = select(DisbursementRequest).where(
         DisbursementRequest.activity_id == item.id,
         DisbursementRequest.state.in_(("submitted", "prevalidated")),
@@ -160,23 +207,50 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         VirementRequest.state.in_(("submitted", "prevalidated")),
     )
     if lock:
-        source_statement = source_statement.with_for_update()
         pending_source_statement = pending_source_statement.with_for_update()
         virement_statement = virement_statement.with_for_update()
         pending_virement_statement = pending_virement_statement.with_for_update()
-    sources = list(db.scalars(source_statement))
-    pending_source = db.scalar(pending_source_statement)
-    virements = list(db.scalars(virement_statement))
-    pending_virement = db.scalar(pending_virement_statement)
-    source_ids = {source.id for source in sources}
-    source_total = sum(source.amount for source in sources)
-    if pending_source is not None or not sources or source_total != spent:
+    pending_source = (
+        next(
+            (
+                row
+                for row in read_facts.disbursements
+                if row.state in {"submitted", "prevalidated"}
+            ),
+            None,
+        )
+        if read_facts is not None
+        else db.scalar(pending_source_statement)
+    )
+    virements = (
+        [row for row in read_facts.virements if row.state == "approved"]
+        if read_facts is not None
+        else list(db.scalars(virement_statement))
+    )
+    pending_virement = (
+        next(
+            (
+                row
+                for row in read_facts.virements
+                if row.state in {"submitted", "prevalidated"}
+            ),
+            None,
+        )
+        if read_facts is not None
+        else db.scalar(pending_virement_statement)
+    )
+    effective_source_total = (
+        min(spent, source_total)
+        if item.effective_spending_amount is not None
+        else source_total
+    )
+    if pending_source is not None or not sources or effective_source_total != spent:
         blockers.append("disbursement_not_settled")
     if (
         pending_virement is not None
         or not virements
         or any(row.disbursement_request_id not in source_ids for row in virements)
-        or sum(row.amount for row in virements) != source_total
+        or sum(row.amount for row in virements) != effective_source_total
     ):
         blockers.append("virement_not_settled")
         return list(dict.fromkeys(blockers))
@@ -190,7 +264,11 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
         )
         if lock:
             confirmation_statement = confirmation_statement.with_for_update()
-        confirmation = db.scalar(confirmation_statement)
+        confirmation = (
+            read_facts.confirmations.get(financial.id)
+            if read_facts is not None
+            else db.scalar(confirmation_statement)
+        )
         if not confirmation or confirmation.amount != financial.amount:
             blockers.append("virement_confirmation_required")
             return list(dict.fromkeys(blockers))
@@ -199,35 +277,175 @@ def closure_blockers(db: Session, item: Activity, *, lock: bool = False) -> list
     required = item.allocation - spent
     if required < 0:
         blockers.append("financial_insufficiency_unresolved")
-    elif required > 0:
-        declaration_statement = (
-            select(ReversementDeclaration)
-            .where(ReversementDeclaration.request_id.in_(confirmations))
-            .order_by(
-                ReversementDeclaration.recorded_at.desc(),
-                ReversementDeclaration.id.desc(),
-            )
-            .limit(1)
+    return list(dict.fromkeys(blockers))
+
+
+def reversement_status(
+    db: Session,
+    item: Activity,
+    *,
+    lock: bool = False,
+    blockers: list[str] | None = None,
+    spent: int | None = None,
+    confirmation_ids: dict[str, str] | None = None,
+    read_facts: ExecutionReadFacts | None = None,
+) -> Literal["not_required", "required", "declared"] | None:
+    """Return the external-return state once every prerequisite is settled."""
+    if item.state == "closed":
+        return closed_reversement_statuses(db, [item], lock=lock)[item.id]
+    if closure_blockers(db, item, lock=lock) if blockers is None else blockers:
+        return None
+    if spent is None:
+        from app.planning.finance.disbursement import verified_financial_basis
+
+        spent, _operation_facts, _authors = verified_financial_basis(
+            db, item, lock=lock, allow_zero=True
+        )
+    if spent == 0:
+        return "not_required"
+    assert item.allocation is not None
+    required = item.allocation - spent
+    if required <= 0:
+        return "not_required"
+    if confirmation_ids is None:
+        virements_statement = select(VirementRequest).where(
+            VirementRequest.activity_id == item.id,
+            VirementRequest.state == "approved",
         )
         if lock:
-            declaration_statement = declaration_statement.with_for_update()
-        declaration = db.scalar(declaration_statement)
-        if (
-            not declaration
-            or declaration.confirmation_id != confirmations[declaration.request_id].id
-            or declaration.amount != required
-        ):
-            blockers.append("reversement_not_settled")
-    return list(dict.fromkeys(blockers))
+            virements_statement = virements_statement.with_for_update()
+        virements = list(db.scalars(virements_statement))
+        confirmation_ids = {}
+        for financial in virements:
+            statement = (
+                select(VirementConfirmation)
+                .where(VirementConfirmation.request_id == financial.id)
+                .order_by(VirementConfirmation.revision.desc())
+                .limit(1)
+            )
+            if lock:
+                statement = statement.with_for_update()
+            confirmation = db.scalar(statement)
+            if confirmation is not None:
+                confirmation_ids[financial.id] = confirmation.id
+    declaration_statement = (
+        select(ReversementDeclaration)
+        .where(ReversementDeclaration.activity_id == item.id)
+        .order_by(
+            ReversementDeclaration.recorded_at.desc(),
+            ReversementDeclaration.id.desc(),
+        )
+        .limit(1)
+    )
+    if lock:
+        declaration_statement = declaration_statement.with_for_update()
+    assert not (lock and read_facts is not None)
+    declaration = (
+        read_facts.reversement
+        if read_facts is not None
+        else db.scalar(declaration_statement)
+    )
+    if (
+        declaration is not None
+        and confirmation_ids.get(declaration.request_id) == declaration.confirmation_id
+        and declaration.amount == required
+    ):
+        return "declared"
+    return "required"
+
+
+def closed_reversement_statuses(
+    db: Session, items: list[Activity], *, lock: bool = False
+) -> dict[str, Literal["not_required", "required", "declared"]]:
+    """Project immutable closed-Activity return states in bounded queries.
+
+    Closure verifies confirmed virements == payable authority == final spending
+    (including reviewed corrections). Database closure guards enforce the same
+    equality; spending and confirmations cannot change after closure. Thus these
+    frozen confirmations also supply the final-spending total without per-row
+    execution queries. Approved zero spending has no confirmations or return.
+    """
+    closed = {item.id: item for item in items if item.state == "closed"}
+    if not closed:
+        return {}
+    confirmation_statement = (
+        select(VirementConfirmation)
+        .join(
+            VirementRequest,
+            VirementRequest.id == VirementConfirmation.request_id,
+        )
+        .where(
+            VirementConfirmation.activity_id.in_(closed),
+            VirementRequest.state == "approved",
+        )
+        .order_by(
+            VirementConfirmation.request_id,
+            VirementConfirmation.revision.desc(),
+        )
+    )
+    if lock:
+        confirmation_statement = confirmation_statement.with_for_update()
+    else:
+        confirmation_statement = confirmation_statement.ext(
+            distinct_on(VirementConfirmation.request_id)
+        )
+    confirmations = list(db.scalars(confirmation_statement))
+    declaration_statement = (
+        select(ReversementDeclaration)
+        .where(ReversementDeclaration.activity_id.in_(closed))
+        .order_by(
+            ReversementDeclaration.activity_id,
+            ReversementDeclaration.recorded_at.desc(),
+            ReversementDeclaration.id.desc(),
+        )
+    )
+    if lock:
+        declaration_statement = declaration_statement.with_for_update()
+    else:
+        declaration_statement = declaration_statement.ext(
+            distinct_on(ReversementDeclaration.activity_id)
+        )
+    declarations: dict[str, ReversementDeclaration] = {}
+    for row in db.scalars(declaration_statement):
+        declarations.setdefault(row.activity_id, row)
+    confirmed_totals: dict[str, int] = {}
+    confirmation_ids: dict[str, dict[str, str]] = {}
+    for confirmation in confirmations:
+        activity_confirmations = confirmation_ids.setdefault(
+            confirmation.activity_id, {}
+        )
+        if confirmation.request_id in activity_confirmations:
+            continue
+        confirmed_totals[confirmation.activity_id] = (
+            confirmed_totals.get(confirmation.activity_id, 0) + confirmation.amount
+        )
+        activity_confirmations[confirmation.request_id] = confirmation.id
+    result: dict[str, Literal["not_required", "required", "declared"]] = {}
+    for activity_id, item in closed.items():
+        confirmed = confirmed_totals.get(activity_id, 0)
+        assert item.allocation is not None
+        required = item.allocation - confirmed
+        if confirmed == 0 or required <= 0:
+            result[activity_id] = "not_required"
+            continue
+        declaration = declarations.get(activity_id)
+        result[activity_id] = (
+            "declared"
+            if declaration is not None
+            and confirmation_ids.get(activity_id, {}).get(declaration.request_id)
+            == declaration.confirmation_id
+            and declaration.amount == required
+            else "required"
+        )
+    return result
 
 
 def matches_verified_closure_state(
     db: Session, item: Activity, state: Literal["reversal", "ready"]
 ) -> bool:
-    blockers = closure_blockers(db, item)
     if state == "ready":
-        return not blockers
-    return blockers == ["reversement_not_settled"]
+        return not closure_blockers(db, item)
+    return reversement_status(db, item) == "required"
 
 
 def execution_detail(
@@ -237,14 +455,18 @@ def execution_detail(
     actor_id: str,
     *,
     assigned: bool | None = None,
-    include_context: bool = True,
+    precomputed_reversement_status: Literal["not_required", "required", "declared"]
+    | None = None,
 ) -> dict[str, Any]:
     can_work = role == "AGENT_SAISIE" and (
         is_assigned_agent(db, item.id, actor_id) if assigned is None else assigned
     )
     revision, operations = approved_operations(db, item)
     project = db.get(Project, item.request_project_id)
-    planning_reason = pause_reason(db, item, project)
+    planning_reason = pause_reason(db, item, project, allow_amendment_draft=True)
+    financial_reason = pause_reason(
+        db, item, project, allow_amendment_draft=bool(item.amendment_expense_facts)
+    )
     reason = planning_reason
     nonterminal_disbursements = list(
         db.scalars(
@@ -270,7 +492,7 @@ def execution_detail(
     zero_declaration = db.scalar(
         select(ZeroSpendingDeclaration).where(
             ZeroSpendingDeclaration.activity_id == item.id,
-            ZeroSpendingDeclaration.state != "returned",
+            ZeroSpendingDeclaration.state.not_in(("returned", "cancelled")),
         )
     )
     approved_disbursements = [
@@ -345,7 +567,14 @@ def execution_detail(
     approved_virement_total = sum(
         row.amount for row in nonterminal_virements if row.state == "approved"
     )
+    if item.effective_spending_amount is not None:
+        effective_remaining = max(
+            0, item.effective_spending_amount - approved_virement_total
+        )
+        available_virement_amount = min(available_virement_amount, effective_remaining)
+        available_source = available_source if available_virement_amount > 0 else None
     all_virements_confirmed = True
+    latest_confirmation_ids: dict[str, str] = {}
     for row in nonterminal_virements:
         if row.state != "approved":
             continue
@@ -358,6 +587,7 @@ def execution_detail(
         if not latest or latest.amount != row.amount:
             all_virements_confirmed = False
             break
+        latest_confirmation_ids[row.id] = latest.id
     current_confirmation = (
         db.scalar(
             select(VirementConfirmation)
@@ -376,7 +606,7 @@ def execution_detail(
         select(text("(clock_timestamp() AT TIME ZONE 'Africa/Porto-Novo')::date"))
     )
     can_mutate = can_work and reason is None
-    can_start = today is not None and today >= item.planned_start
+    can_start = today is not None and today >= approved_planned_start(revision)
     unavailable_reason = (
         "activity_assignment_required"
         if role == "AGENT_SAISIE" and not can_work
@@ -389,6 +619,7 @@ def execution_detail(
         and not can_start
         and not any(
             operation.execution_started_at is not None
+            or operation.manual_progress_basis_points is not None
             for operation, _fact in operations
         )
     ):
@@ -438,9 +669,13 @@ def execution_detail(
                 child = subtask_rows[cast(str, child_fact["id"])]
                 child_weight = percentage(child_fact.get("weight"), required=True)
                 assert child_weight is not None
-                child_weighted.append(
-                    (child_weight, 10000 if child.execution_completed else 0)
+                child_progress = manual_task_progress(
+                    child.manual_progress_basis_points,
+                    completed=child.execution_completed,
+                    weighted=True,
                 )
+                assert child_progress is not None
+                child_weighted.append((child_weight, child_progress))
                 child_actions: list[str] = []
                 if can_mutate and (child.execution_started_at is not None or can_start):
                     child_actions.append("record")
@@ -463,6 +698,7 @@ def execution_detail(
                         "planned_start": cast(str, child_fact["planned_start"]),
                         "planned_end": cast(str, child_fact["planned_end"]),
                         **execution_facts(child),
+                        "progress": format_percentage(child_progress),
                         "allowed_actions": child_actions,
                     }
                 )
@@ -511,10 +747,22 @@ def execution_detail(
                 "subtasks": children,
             }
         )
+    if all_known and item.effective_spending_amount is not None:
+        known_total = item.effective_spending_amount
+        approved_disbursement_total = min(approved_disbursement_total, known_total)
     blockers = closure_blockers(db, item)
+    return_status = precomputed_reversement_status
+    if return_status is None and not blockers:
+        return_status = reversement_status(
+            db,
+            item,
+            blockers=blockers,
+            spent=known_total,
+            confirmation_ids=latest_confirmation_ids,
+        )
     approved_zero = (
         zero_declaration is not None and zero_declaration.state == "approved"
-    )
+    ) or item.effective_spending_amount == 0
     realization_validated = approved_zero or (
         all_known and known_total > 0 and approved_disbursement_total == known_total
     )
@@ -522,6 +770,7 @@ def execution_detail(
         operation.execution_started_at is not None
         or operation.actual_spent is not None
         or operation.execution_completed
+        or operation.manual_progress_basis_points is not None
         for operation, _fact in operations
     )
     realization_status = (
@@ -570,41 +819,8 @@ def execution_detail(
     actions = ["read"]
     if can_work and item.state == "approved" and not blockers:
         actions.append("close")
-    context: dict[str, Any] = {}
-    if include_context:
-        pta = db.get(AnnualPTA, item.pta_id)
-        partner = db.get(Partner, project.partner_id) if project else None
-        assignment_condition: ColumnElement[bool] = (
-            ActivityAssignment.ended_at == item.closed_at
-            if item.state == "closed" and item.closed_at is not None
-            else ActivityAssignment.ended_at.is_(None)
-        )
-        context = {
-            "project_name": project.name if project else "",
-            "partner_name": partner.name if partner else "",
-            "pta_name": pta.name if pta else "",
-            "approved_revision_number": revision.revision_number,
-            "agents": [
-                full_name or "Agent"
-                for (full_name,) in db.execute(
-                    select(User.full_name)
-                    .join(
-                        ActivityAssignment,
-                        ActivityAssignment.agent_id == User.id,
-                    )
-                    .where(
-                        ActivityAssignment.activity_id == item.id,
-                        assignment_condition,
-                    )
-                    .order_by(User.full_name, User.id)
-                )
-            ],
-        }
     return {
         "id": item.id,
-        "pta_id": item.pta_id,
-        "project_id": item.request_project_id,
-        **context,
         "reference": item.reference,
         "name": cast(str, revision.snapshot["name"]),
         "description": cast(str, revision.snapshot["description"]),
@@ -638,11 +854,12 @@ def execution_detail(
             row.state in {"submitted", "prevalidated"}
             for row in nonterminal_disbursements
         )
-        and planning_reason is None,
+        and financial_reason is None,
         "balance": str(balance) if balance is not None else None,
         "required_reversement": (
             str(required_reversement) if required_reversement is not None else None
         ),
+        "reversement_status": return_status,
         "realization_status": realization_status,
         "tasks": projected,
         "virement_context": {
@@ -664,14 +881,14 @@ def execution_detail(
             "can_submit": can_work
             and available_source is not None
             and pending_virement is None
-            and planning_reason is None,
+            and financial_reason is None,
             "unavailable_reason": (
                 "disbursement_required"
                 if available_source is None
                 else "virement_exists"
                 if pending_virement is not None
-                else planning_reason
-                if planning_reason is not None
+                else financial_reason
+                if financial_reason is not None
                 else "reviewer_read_only"
                 if role != "AGENT_SAISIE"
                 else None
@@ -703,6 +920,24 @@ def assert_never_started(db: Session, item: Activity) -> None:
         or row.execution_completed
         or row.actual_spent is not None
         or bool(row.execution_observation)
+        or row.manual_progress_basis_points is not None
         for row in all_rows
+    ):
+        raise AuthError(409, "execution_already_started")
+    subtask_rows = list(
+        db.scalars(
+            select(Subtask)
+            .where(Subtask.activity_id == item.id)
+            .order_by(Subtask.id)
+            .with_for_update()
+        )
+    )
+    if any(
+        row.execution_started_at is not None
+        or row.execution_completed
+        or row.actual_spent is not None
+        or bool(row.execution_observation)
+        or row.manual_progress_basis_points is not None
+        for row in subtask_rows
     ):
         raise AuthError(409, "execution_already_started")

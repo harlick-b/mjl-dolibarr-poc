@@ -3,11 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.core.pagination import list_args
 from app.query.partner_ptas import list_partner_ptas
+from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_ptas import PartnerPTAList
+from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
     prefix="/api/v1/partner-portal/projects/{project_id}/ptas",

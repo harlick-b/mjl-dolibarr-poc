@@ -3,11 +3,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import APIKeyCookie
 
-from app.auth.dto import ErrorResponse
-from app.auth.routes import Auth, evidence
 from app.controllers.activity_edit import edit_activity
 from app.serializers.activity_detail import ActivityOutput
 from app.serializers.activity_edit import ActivityEdit
+from app.serializers.authentication import ErrorResponse
+from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
 
 router = APIRouter(
