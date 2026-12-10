@@ -53,6 +53,14 @@ def test_maps_one_business_role_with_required_application_access():
             "business_role_missing",
         ),
         ({"iss": ISSUER, "sub": "s", "roles": [BASE_ROLE, 42]}, "roles_invalid"),
+        (
+            {
+                "iss": ISSUER,
+                "sub": "s",
+                "roles": {BASE_ROLE: False, "finex_adm": False},
+            },
+            "roles_missing",
+        ),
         ({"iss": ISSUER, "sub": " ", "roles": [BASE_ROLE]}, "subject_missing"),
         ({"iss": ISSUER, "sub": "s", "roles": [BASE_ROLE]}, "business_role_missing"),
     ],
@@ -76,3 +84,13 @@ def test_partner_role_is_not_a_business_role():
                 required_base_role=BASE_ROLE,
                 role_mapping={partner_role: "AGENT_SAISIE"},
             )
+
+
+def test_base_access_cannot_grant_admin_even_when_misconfigured():
+    with pytest.raises(KeycloakContractError, match="business_role_missing"):
+        map_verified_identity(
+            claims(BASE_ROLE),
+            expected_issuer=ISSUER,
+            required_base_role=BASE_ROLE,
+            role_mapping={BASE_ROLE: "ADMIN_PLATEFORME"},
+        )

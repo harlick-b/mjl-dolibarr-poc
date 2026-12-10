@@ -314,9 +314,16 @@ Keycloak claims. It requires the configured issuer and application base role,
 maps exactly one business role to the existing app roles, rejects unknown or
 conflicting mappings, rejects English/French Partner-labelled roles, and never
 changes project/activity authorization. It does not fetch or decode tokens, call
-Keycloak, assign roles or enable login. Ten focused tests, Ruff and mypy pass;
-independent review found no blockers. Exact DSI client registration, role names
-and claim location remain required for the later OIDC slice.
+Keycloak, assign roles or enable login. Review correction: require a JSON list
+of role strings; an object with false-valued role keys must never grant a role.
+The regression failed before the correction; all 12 focused tests, Ruff and
+mypy pass afterward, including base-role-to-Admin misconfiguration coverage.
+Independent re-review confirmed the correction with 12 passing tests and no
+remaining blockers for the disabled helper.
+Exact DSI client registration, role names and claim location remain required for
+the later OIDC slice. The Partner-name check is only a conservative temporary
+guard: live integration must exclude actual linked Partner accounts, irrespective
+of role spelling, and reconcile the guard with the final DSI claim contract.
 
 #### Progress — settings and SMTP transport preparation
 

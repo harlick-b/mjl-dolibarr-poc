@@ -5,7 +5,7 @@ extraction belong to the later login slice. Callers must pass claims that have
 already passed signature, issuer, audience, expiry and nonce checks.
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 APP_ROLES = frozenset(
@@ -49,7 +49,7 @@ def map_verified_identity(
         raise KeycloakContractError("issuer_invalid")
     if not isinstance(subject, str) or not subject.strip():
         raise KeycloakContractError("subject_missing")
-    if not isinstance(roles, Collection) or isinstance(roles, (str, bytes)):
+    if not isinstance(roles, list):
         raise KeycloakContractError("roles_missing")
     if not all(isinstance(role, str) and role for role in roles):
         raise KeycloakContractError("roles_invalid")
