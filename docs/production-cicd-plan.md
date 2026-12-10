@@ -468,3 +468,79 @@ compared the restored guard against the original preprod code, inspected the
 final test logs and cleared the local merge with no remaining merge-specific
 blocker. Standards review cleared the limiter and race corrections. This does
 not clear the inherited failing checks or authorize pushing/deploying the branch.
+
+## Next slice: repair inherited verification failures
+
+Drafted 2026-12-10; planning only. Work belongs on `preprod`. Outcome: correct
+and verify the inherited failures without changing agreed product rules, enabling
+VM deployment, pushing the branch, or changing main/staging. The starting evidence
+is the merge record above, not a claim that these are the only possible failures.
+
+1. Reproduce and group the failures against the implementation candidate. Keep
+   the current check strictness and use disposable PostgreSQL. Preserve unrelated
+   work and record the tested commit/tree and actual commands/results.
+2. Correct the 14 migration lint findings with import ordering/formatting only;
+   preserve SQL, revision identifiers, parent links and upgrade/downgrade behavior.
+3. Correct the 85 type findings at their owners: explicit function inputs/outputs,
+   typed query results and proper narrowing of optional or loosely typed values.
+   Reuse existing contracts; do not silence errors with blanket ignores, broad
+   `Any`, disabled checks or speculative abstractions. Preserve HTTP/data shapes.
+4. Diagnose the 13 document/report failures by workflow, not assertion alone:
+   required reversement approval before declaration/closure; responsible-Agent
+   assignment; PTA years covering the Activity period; and canonical routes.
+   Check failed HTTP responses before reading IDs from them. Update stale fixture
+   setup while retaining workflow, access, audit, exact-XOF and report assertions.
+   Change application code only for a demonstrated violation of approved rules.
+   A contradictory rule or major behavior change requires clarification.
+5. Run affected checks while iterating, then the required foundation checks on
+   the final candidate: backend lint/format/types and real PostgreSQL tests;
+   frontend lint/format/CSS/unit/build and required browser journeys. Retain the
+   existing VM package/release checks. Record skips, failures and incomplete runs
+   separately. Passing these checks does not activate deployment or establish
+   production acceptance. If broader checks expose unrelated work, record its
+   scope rather than silently expanding this slice or claiming all checks pass.
+6. Update this plan and project status with corrections, remaining issues and
+   exact final evidence. End with a separate review-only agent inspecting the
+   actual diff, requirements and verification; resolve merge/slice blocking
+   findings and return corrections to that reviewer before completion.
+
+## Following slice proposal: a fresh-database baseline
+
+The proposed production database is empty. Consolidation would mean creating the
+final schema directly rather than replaying every historical intermediate change.
+There are currently 61 migration files. This may simplify installation history;
+it does not by itself make the running application faster, and file count alone
+is not a reason to change a working migration path. Applying the existing chain
+to an empty database remains a valid installation route.
+
+Recommendation: finish the verification repair first. Do not replace migration
+history only on preprod while main/staging continue extending the old graph.
+Staging already has its own database history, and future main-to-preprod merges
+would reintroduce old revisions or incompatible parent links. The current
+engineering guide also requires revision IDs/parent links to remain immutable.
+A deliberate baseline replacement is a separate shared-history decision, not an
+ordinary migration-file tidy-up. No reset or data deletion is authorized here.
+
+Before proposing that replacement for implementation:
+
+- Inventory the databases that must retain an upgrade path, including staging
+  and developer databases; a fresh production database does not imply those are
+  disposable. Establish how future changes remain compatible across branches.
+- Use a clean, passing candidate as the reference. Compare its fully migrated
+  PostgreSQL schema with the proposed baseline, including constraints, indexes,
+  functions/triggers, defaults/sequences, permissions and required reference
+  values. ORM table definitions alone omit important integrity protections.
+- Preserve exact XOF, immutable approvals/audit, reviewer separation and access
+  isolation. Reconcile the exact migration-head check and integrity manifest in
+  authentication, release probes, migration tests and operator/restore guidance.
+- Verify fresh installation and the supported existing-database transition on
+  disposable copies. Keep migration-history tests until their replacement has
+  equivalent integrity coverage. Never mark a database at a baseline revision
+  without establishing that its real schema matches it.
+- Present the concrete transition and cross-branch coordination before changing
+  the shared migration history. Avoid a permanent second migration framework or
+  production-only schema. End any implementation with independent review-only
+  inspection and correction of blocking findings.
+
+This baseline section is an assessment proposal, not authorization to rewrite
+migrations or reset staging. No live database operation is needed for this plan.
