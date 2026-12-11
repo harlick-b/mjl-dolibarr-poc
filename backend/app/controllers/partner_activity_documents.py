@@ -9,6 +9,7 @@ from app.partner_portal.visibility import shared_document_conditions, visible_ac
 from app.planning.core.models import ActivityDocument
 from app.planning.core.service import locked_read
 from app.planning.operations.document_storage import (
+    DocumentStorageError,
     MinioActivityDocumentStore,
     PostgresActivityDocumentStore,
     read_activity_document_bytes,
@@ -62,7 +63,14 @@ def read_partner_activity_document(
                 if item.storage_backend in {None, "postgres"}
                 else None
             )
-        content = postgres_content or read_activity_document_bytes(storage, item)
+        if postgres_content is not None:
+            content = postgres_content
+        else:
+            if reference[0] != "minio" or not reference[1] or not reference[2]:
+                raise DocumentStorageError
+            content = storage.objects.read(
+                reference[1], reference[2], reference[3], reference[4]
+            )
         with Session(auth.engine) as db, db.begin():
             locked_read(db)
             actor, partner = partner_principal(db, auth, secret)

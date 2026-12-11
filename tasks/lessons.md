@@ -325,3 +325,6 @@ implementation boundaries; [README](../README.md) owns setup.
   commits. Exercise remote-storage upload and download through the real API with
   disposable PostgreSQL; capture scalar references before closing sessions and
   recheck authorization/current references before delivering remote bytes.
+- Keep one-off deployment verification tests and disposable service build/setup
+  artifacts local, outside commits. Record their results with the implementation;
+  the user explicitly excludes this temporary tooling from committed deliverables.

@@ -36,7 +36,10 @@ Git history or the relevant review record.
   S3-compatible implementations. Use cases retain authorization and audit;
   remote writes occur before the final database commit and delivery rechecks the
   current reference before returning bytes. PostgreSQL remains staging's default;
-  Vault selection and real-service verification remain gated.
+  Vault startup and client-service verification remain gated. Local real-MinIO
+  coverage now verifies protected delivery and outages. Remote document readers
+  use captured scalar references outside the database session and reauthorize
+  before delivery; no API contract or additional abstraction is introduced.
 
 ## Remaining adoption work
 

@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-10. SIGRE is under development. Implemented code is not, by
+Updated 2026-12-11. SIGRE is under development. Implemented code is not, by
 itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
@@ -65,8 +65,11 @@ PostgreSQL remains the default staging implementation.
 Logo controller regressions now cover real disposable-PostgreSQL session closure,
 media-type persistence and removal during remote reads using an object-store
 double; configuration rejects missing selection/empty credentials and protects
-converted credential representations. Remote MinIO service
-verification, live Vault retrieval, financial attachments and combined
+converted credential representations. Local real-MinIO verification now covers
+private document/logo delivery, shared Partner downloads, immutable versions,
+outage rollback and restart persistence with disposable PostgreSQL. It exposed
+and corrected closed-session reads in both document download controllers.
+Client-service verification, live Vault retrieval, financial attachments and combined
 backup/restore remain pending; no preprod files were migrated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH

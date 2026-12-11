@@ -495,6 +495,67 @@ progress and unresolved evidence. End implementation with a separate review-only
 agent inspecting requirements, diff, surrounding code and results; fix blocking
 findings and return the candidate to that reviewer before declaring completion.
 
+#### Local real-MinIO verification (2026-12-11)
+
+Build the upstream source at `9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a`
+(`RELEASE.2025-10-15T17-29-55Z`) for disposable local testing only. Earlier
+downloads were inspected before completion; the checkouts now resolve to that
+commit. No client credentials, VM changes or replacement storage product are
+needed. Use loopback-only MinIO, generated test credentials and a private,
+versioned bucket with isolated PostgreSQL fixtures. Exercise actual API upload
+and download, denied access, storage failure and persistence across a MinIO
+restart; repair bounded defects and rerun affected checks. Keep production
+configuration and staging behavior unchanged. Record source/image provenance,
+commands, results and cleanup; obtain independent read-only review before commit.
+Combined restore, live Vault and client-service acceptance remain separate slices.
+
+The source build succeeded using a temporary local Dockerfile; local image
+`mjl-minio-test:9e49d5e7` has ID
+`sha256:62853895a66a18a63602cff086ffc5ba6dbf573eb8a818b9cabf01ecb11e1e14`.
+The first build was cancelled, then restarted successfully. Two live failing runs
+confirmed `DetachedInstanceError`: internal and Partner document readers used an
+expired ORM object after their authorization transaction closed. Both now use
+the already-captured scalar reference, retaining post-read authorization,
+sharing/withdrawal checks, hash verification and audit. No schema changes.
+The fixture also refreshes its local client after Docker reassigns an ephemeral
+port on container restart. Production configuration is unchanged.
+
+The verification harness and build setup were temporary local artifacts, excluded
+from the commit at the user’s request. The following records the command executed
+before their removal, not a repository setup instruction.
+
+Final real-service command (from `backend/`, disposable PostgreSQL URL supplied):
+`MJL_TEST_MINIO_IMAGE=mjl-minio-test:9e49d5e7 MJL_TEST_DATABASE_ROLE=runtime
+UV_CACHE_DIR=/tmp/mjl-uv-cache uv run pytest -q tests/execution/test_real_minio.py
+--tb=short --show-capture=no` — **1 passed**, one existing Starlette deprecation
+warning, 33.98 seconds. This covers PNG/JPEG/PDF, protected internal and shared
+Partner delivery, logo replacement, anonymous object denial, pinned version reads,
+outage rollback, PostgreSQL legacy reads and restart persistence. The default
+opt-in-disabled run was **1 skipped**, not a service verification pass.
+Ruff on both controllers and test files and mypy on both controllers passed.
+Independent review corrected fail-fast source verification and partial-start
+cleanup; the same reviewer inspected the subsequent controller corrections.
+Client TLS, scoped credentials, Vault startup and combined restore are unverified.
+
+Affected regression evidence (same candidate, no migration changes):
+
+- `MJL_TEST_DATABASE_ROLE=runtime uv run pytest -q
+  tests/execution/test_documents.py tests/partner_portal/test_partner_documents.py
+  --tb=short --show-capture=no`: **35 passed, 7 failed**, 227.74 seconds. All seven
+  failures were explicit test DDL denied to the runtime role (three schema guards
+  and four migration tests), not application request failures.
+- With the same disposable PostgreSQL URL, `MJL_TEST_DATABASE_ROLE=owner` and
+  the same paths/options plus `-k 'unexpected_document_schema or
+  unexpected_withdrawal_schema or document_migration_round_trip or
+  predecessor_documents or used_withdrawal_migration or used_document_migration
+  or sharing_after_closure'`: **7 passed, 35 deselected**, 29.35 seconds.
+  This is a focused rerun, not a replacement full-suite pass. Both runs emitted
+  the existing Starlette warning. The application workflow run retained the
+  restricted role; only intentional schema-manipulation tests used the owner.
+- Final container inventory found no remaining disposable MinIO test containers;
+  the clean source checkout still matched the pinned commit. Build inputs/image
+  remain local for reruns. No client VM or production credentials were used.
+
 #### Review correction — MinIO configuration wiring (2026-12-11)
 
 Plan: fix the reviewed session-lifetime regression in both logo readers using

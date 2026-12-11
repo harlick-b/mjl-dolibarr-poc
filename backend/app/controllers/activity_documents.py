@@ -20,6 +20,7 @@ from app.planning.core.service import (
     require_agent_assignment,
 )
 from app.planning.operations.document_storage import (
+    DocumentStorageError,
     MinioActivityDocumentStore,
     PostgresActivityDocumentStore,
     read_activity_document_bytes,
@@ -267,7 +268,14 @@ def read_activity_document_content(
                 if item.storage_backend in {None, "postgres"}
                 else None
             )
-        content = postgres_content or read_activity_document_bytes(storage, item)
+        if postgres_content is not None:
+            content = postgres_content
+        else:
+            if reference[0] != "minio" or not reference[1] or not reference[2]:
+                raise DocumentStorageError
+            content = storage.objects.read(
+                reference[1], reference[2], reference[3], reference[4]
+            )
         with Session(auth.engine) as db, db.begin():
             locked_read(db)
             actor = principal(db, auth, session_id)
