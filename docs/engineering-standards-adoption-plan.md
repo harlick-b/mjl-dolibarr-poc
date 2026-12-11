@@ -46,6 +46,12 @@ Git history or the relevant review record.
   and fresh authorization after remote I/O. Migration `0061_financial_storage`
   preserves PostgreSQL rows and protects immutable remote references; no frontend
   contract or financial approval rule changes.
+- Schema integrity uses two exact whole-manifest fingerprints for the current
+  migration head: freshly migrated and independently reviewed PostgreSQL 17
+  restored definitions. Repeated and populated restores establish the second
+  representation; altered rules remain rejected. No runtime normalization,
+  learning or per-object mixing is allowed. Revalidate both expectations after
+  schema changes, including real dump/restore checks.
 
 ## Remaining adoption work
 

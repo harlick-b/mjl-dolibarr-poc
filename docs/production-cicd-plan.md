@@ -497,6 +497,10 @@ findings and return the candidate to that reviewer before declaring completion.
 
 #### Combined recovery rehearsal (application restore blocked, 2026-12-11)
 
+Historical failure record: the local application blocker below was subsequently
+resolved by the restore-compatible schema verification slice below. Operational
+activation and client-service recovery remain unverified.
+
 Outcome: prove on disposable PostgreSQL 17 and MinIO that one recovery point
 restores records and private files together. The user agreed on 2026-12-11 to
 the local pause-and-measure approach. The service-level feasibility check passed;
@@ -657,11 +661,11 @@ The independent reviewer confirmed the exact-text fingerprint blocker and the
 limits of partial evidence. Recovery remains blocked, not complete; this slice
 does not authorize operational activation.
 
-#### Next slice — restore-compatible schema verification (planned, 2026-12-11)
+#### Restore-compatible schema verification (implemented, 2026-12-11)
 
 Outcome: a legitimate PostgreSQL 17 restore passes the existing application
 schema guard and protected recovery checks, while altered database rules remain
-rejected. This is the plan only; implementation follows separately. Changes
+rejected. Plan reviewed; implementation authorized on 2026-12-11. Changes
 belong on `preprod`; no push, VM deployment or staging configuration change.
 
 Chosen approach: first evaluate a small, explicit allowlist of **whole-schema
@@ -726,14 +730,90 @@ Implementation sequence:
    and the standards adoption record if the guard implementation changes.
 6. Finish with a separate review-only agent inspecting the actual implementation,
    both manifest variants, complete diff and test evidence. Fix blocking findings
-   and return corrections to the reviewer. Commit reviewed implementation/docs on
-   `preprod`, excluding temporary verification tooling. No production readiness
+   and return corrections to the reviewer. Leave reviewed implementation/docs on
+   `preprod` uncommitted until the user asks for a commit; keep temporary tooling
+   outside the repository. No production readiness
    claim follows solely from these checks.
 
 No new client input is required for this correction. Live MinIO recovery method,
 Vault configuration and production interruption approval remain later gates.
-Progress: plan drafted; no guard change or additional runtime test performed in
-this planning turn.
+Progress: implemented with the existing guard, without new helpers or SQL
+normalization. Both complete manifest expectations retain the same 974 entries.
+Independent review of all 54 changed entries found 48 CHECK constraints and five
+partial indexes with equivalent array/per-element casts, plus one CHECK with
+equivalent AND grouping. No column, function or trigger definition changed.
+The first restore, second successive restore and API-populated restore all use
+the same restored fingerprint:
+
+- Fresh: `b1a8d3f852a5fe4679051de49f89aa48652bb3fe8c049374d40536b6c5a97423`.
+- Restored: `79cdcac4a81d15a06cf470a34192de80e4240875f5679aced972aaf71e125c9b`.
+
+Candidate: uncommitted changes on `preprod`, based on
+`12fd97cecda706643350448bc053ccf0d90963c2`, migration head
+`0061_financial_storage`. Final `backend/app/controllers/authentication.py`
+SHA-256: `a05eb1bf5ad1d37560a0b4435244a462e1741e02803c765def542ac6b0d5b72a`.
+PostgreSQL server, pg_dump and pg_restore are **17.11**; PostgreSQL and MinIO
+image IDs are those recorded in the historical rehearsal above. The only source
+edit after runtime verification was moving fingerprint comments onto separate
+lines to satisfy lint/format; behavior and hashes were unchanged.
+
+Verification commands from `backend`, with `PYTHONPATH=.` and disposable
+`TEST_DATABASE_URL` on loopback port 55442:
+
+```text
+.venv/bin/python -m pytest -q /tmp/mjl-app-recovery-dU78Zg/test_schema_restore.py /tmp/mjl-app-recovery-dU78Zg/test_guard_tamper.py --tb=short --show-capture=no
+  15 passed, 1 warning in 27.15s
+.venv/bin/python -m pytest -q /tmp/mjl-app-recovery-dU78Zg/test_recovery.py --tb=short --show-capture=no
+  1 passed, 1 warning in 22.97s
+.venv/bin/python -m pytest -q tests/auth/test_lifecycle.py tests/auth/test_recovery.py -k 'local_database_allows_provider_metadata or local_provider_support_rejects or synthetic_database_still_rejects or eligibility_requires_verified_database or guard_rejects_unknown_schema or delivery_and_inspection_fail_closed_on_provenance_or_schema or valid_recovery_preserves_identity' --tb=short --show-capture=no
+  18 passed, 114 deselected, 1 warning in 31.36s
+.venv/bin/ruff check app/controllers/authentication.py
+  passed
+.venv/bin/ruff format --check app/controllers/authentication.py
+  passed
+.venv/bin/mypy app/controllers/authentication.py
+  passed (one source file)
+```
+
+Before the implementation, the same restore-acceptance test failed on the
+restored guard: 1 failed, 1 warning in 3.88s. Afterward it passed for fresh and
+two successive restored databases. Fourteen negative cases rejected changed
+CHECKs, partial-index predicates, trigger enablement, function bodies, column
+types/defaults and migration heads on fresh/restored databases. Existing focused
+tests additionally covered provider metadata, schema shadowing, unknown schema,
+context binding and password recovery. The full authentication suite was not
+run; the 114 deselections are not passes. Each pytest warning is the existing
+Starlette TestClient/httpx deprecation. Initial lint found overlong inline
+comments; moving them above the hashes resolved both lint and format checks.
+
+The actual application rehearsal now succeeds: seven exact MinIO references
+(1,105 bytes), ten protected downloads (including replaced logo, all three
+financial attachment types and legacy PostgreSQL bytes), and twelve denied
+downloads. Newer object versions did not replace referenced bytes. Removing a
+referenced version and separately corrupting actual restored object bytes both
+returned sanitized 503/no-store through the API; unchanged source downloads
+still succeeded. Temporary bundle checks rejected missing/corrupt/incomplete
+sets and preserved the valid recovery set.
+
+Measured local source pause: **1.180s**, including **0.291s** capture/checksum.
+Restore to first protected download: **2.075s**; restore plus all successful and
+denied route checks: **3.607s**. Database: 11,179,699 bytes; bundle: 400,292 bytes;
+thirty identical copies: 12,008,760 bytes; temporary files before restore:
+1,529,923 bytes. This sequential ASGI test had no concurrent writers/jobs and
+does not test Nginx/Compose draining, peak disk use, production grants/Vault/TLS,
+client MinIO topology or production timing. It cannot certify the four-hour
+recovery target or approve a daily interruption. Operational combined backup,
+retention and monitoring remain separate work.
+
+Disposable MinIO containers and restore databases were removed; temporary
+harnesses and diagnostic evidence remain outside the repository, uncommitted.
+No deployment or commit was performed. Separate read-only specification/security
+and standards reviewers inspected the complete diff, surrounding guard, manifests,
+temporary test sources and recorded results; neither found blocking or actionable
+findings. They did not rerun runtime tests. Final `git diff --check` passed.
+Future schema migrations must revalidate both fingerprints against
+fresh and restored databases; passing migrations alone is insufficient evidence
+for recovery compatibility.
 
 #### Financial attachments — MinIO slice (implemented, 2026-12-11)
 

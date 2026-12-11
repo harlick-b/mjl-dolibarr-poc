@@ -386,9 +386,15 @@ class AuthService:
         ]
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
-        if manifest_hash != (
-            "b1a8d3f852a5fe4679051de49f89aa48652bb3fe8c049374d40536b6c5a97423"
-        ):
+        # Whole-schema variants for 0061_financial_storage, independently reviewed.
+        # PostgreSQL 17 dump/restore re-renders equivalent CHECK/index expressions.
+        # Revalidate both after migrations; never learn hashes from a live database.
+        if manifest_hash not in {
+            # Fresh migration.
+            "b1a8d3f852a5fe4679051de49f89aa48652bb3fe8c049374d40536b6c5a97423",
+            # PostgreSQL 17 restore.
+            "79cdcac4a81d15a06cf470a34192de80e4240875f5679aced972aaf71e125c9b",
+        }:
             raise AuthError(409, "eligibility_unverified")
         if require_context:
             from app.planning.core.models import OwnershipContext
