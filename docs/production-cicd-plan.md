@@ -657,6 +657,84 @@ The independent reviewer confirmed the exact-text fingerprint blocker and the
 limits of partial evidence. Recovery remains blocked, not complete; this slice
 does not authorize operational activation.
 
+#### Next slice — restore-compatible schema verification (planned, 2026-12-11)
+
+Outcome: a legitimate PostgreSQL 17 restore passes the existing application
+schema guard and protected recovery checks, while altered database rules remain
+rejected. This is the plan only; implementation follows separately. Changes
+belong on `preprod`; no push, VM deployment or staging configuration change.
+
+Chosen approach: first evaluate a small, explicit allowlist of **whole-schema
+fingerprints** for this migration head: the current fresh-migration fingerprint
+and a reviewed, reproducible dump/restore fingerprint. This retains exact matching
+over the entire existing manifest. It does not infer SQL equivalence at runtime,
+remove casts/parentheses with regexes, or accept a fingerprint supplied by a live
+database/operator. Prefer this bounded correction over a SQL normalization layer.
+The second fingerprint is conditional on the verification below; it must not be
+added merely because a failed restore produced it.
+
+Invariants and impact:
+
+- Keep schema inventory, migration head, search-path, ownership-context and
+  required-constraint checks. Preserve the existing column/default, constraint,
+  index, trigger and function definitions included in the manifest.
+- Both complete fingerprints are source-controlled expectations tied to the
+  same reviewed migrations. Any unrecognized schema still fails closed. Never
+  auto-learn hashes or select individual permitted object definitions to assemble
+  an otherwise unreviewed schema.
+- No migrations, stored data, financial references, permissions, API contracts,
+  file storage or backup schedule change. The only intended behavior change is
+  accepting the verified restored representation. Fresh staging databases must
+  continue to pass the existing provider-compatibility rules.
+- Main risk: accepting a hash whose differences have not been fully inspected,
+  or assuming one restore representation stays stable. Review the complete
+  manifest diff and repeated restores before deciding the implementation.
+
+Implementation sequence:
+
+1. Reuse the temporary failing restore harness and produce manifests from a clean
+   migration at the candidate head, its first PostgreSQL 17 dump/restore, and a
+   second dump/restore of that restored database. Independently compare every
+   difference, including casts and regrouped boolean expressions; do not classify
+   every textual difference as harmless automatically. Record exact server/tool
+   versions and hashes. Confirm the same restored manifest for the API-populated
+   database so user data cannot affect the acceptance decision.
+2. If the fresh/restored variants are equivalent and repeatable, replace the
+   single expected fingerprint with the bounded pair in the existing guard seam.
+   Document which variant each hash represents and that migration changes require
+   revalidation of both. Reuse existing code; no new abstraction unless needed for
+   clear ownership. If repeated restores produce new variants or any difference
+   is not understood, stop with evidence and revise this plan before introducing
+   normalization or broadening the allowlist.
+3. Verify fresh and restored acceptance and explicit rejection after controlled
+   tampering on disposable copies: changed CHECK rule under the same name,
+   altered partial-index predicate, disabled/replaced immutability trigger or
+   changed function body, and changed column/default. Reuse existing lifecycle,
+   migration-head and provider/search-path tests; exercise the modified guard
+   through affected recovery/business routes. Do not weaken failure assertions.
+4. Rerun the actual-app PostgreSQL/MinIO rehearsal: exact version/size/hash checks,
+   protected downloads for Activity files, replaced logos, all three financial
+   types and legacy PostgreSQL bytes; shared/private/withdrawn and denied reads.
+   Finish the previously unreached missing/corrupt restored-object checks and
+   incomplete/corrupt bundle cases. Measure local source pause and successful
+   restore-to-app-use separately. Keep the Nginx/drain, production-volume,
+   grants/Vault/TLS and four-hour-target limitations explicit.
+5. Run focused existing guard/staging compatibility checks, lint/type checks for
+   touched Python and `git diff --check`. Record exact candidate and actual
+   results, including failures/skips. Keep temporary tests, fixtures, data and
+   setup outside commits as requested. Update this existing plan, project status
+   and the standards adoption record if the guard implementation changes.
+6. Finish with a separate review-only agent inspecting the actual implementation,
+   both manifest variants, complete diff and test evidence. Fix blocking findings
+   and return corrections to the reviewer. Commit reviewed implementation/docs on
+   `preprod`, excluding temporary verification tooling. No production readiness
+   claim follows solely from these checks.
+
+No new client input is required for this correction. Live MinIO recovery method,
+Vault configuration and production interruption approval remain later gates.
+Progress: plan drafted; no guard change or additional runtime test performed in
+this planning turn.
+
 #### Financial attachments — MinIO slice (implemented, 2026-12-11)
 
 Outcome: décaissement, virement and reversement attachments use the selected
