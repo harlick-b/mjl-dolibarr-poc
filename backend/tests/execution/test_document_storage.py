@@ -4,9 +4,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from app.planning.core.models import ActivityDocument
+from app.planning.core.models import ActivityDocument, Partner
 from app.planning.operations.document_storage import (
     DocumentStorageError,
+    MinioActivityDocumentStore,
+    MinioPartnerLogoStore,
+    ObjectReference,
     PostgresActivityDocumentStore,
 )
 from tests.auth.test_access import admin
@@ -99,3 +102,54 @@ def test_postgres_storage_rejects_missing_truncated_or_corrupted_bytes(content, 
     )
     with pytest.raises(DocumentStorageError):
         PostgresActivityDocumentStore().read(document)
+
+
+def test_minio_activity_store_records_and_verifies_immutable_reference():
+    class Objects:
+        def __init__(self):
+            self.data = {}
+
+        def write(self, key, content, media_type):
+            self.data[key] = (content, media_type)
+            return ObjectReference(key, "version-1")
+
+        def read(self, key, version, size, digest):
+            content, _media_type = self.data[key]
+            assert version == "version-1"
+            assert len(content) == size
+            import hashlib
+
+            assert hashlib.sha256(content).hexdigest() == digest
+            return content
+
+    document = ActivityDocument(id="activity-1", media_type="image/png")
+    store = MinioActivityDocumentStore(Objects())
+    store.write(document, b"png-bytes")
+
+    assert document.content is None
+    assert document.storage_backend == "minio"
+    assert document.storage_key == "activity/activity-1"
+    assert store.read(document) == b"png-bytes"
+
+
+def test_minio_logo_store_keeps_logo_bytes_out_of_postgres():
+    class Objects:
+        def write(self, key, content, media_type):
+            self.value = (key, content, media_type)
+            return ObjectReference(key, "version-2")
+
+        def read(self, key, version, size, digest):
+            assert (key, version, size) == (
+                self.value[0],
+                "version-2",
+                len(self.value[1]),
+            )
+            return self.value[1]
+
+    partner = Partner(id="partner-1")
+    store = MinioPartnerLogoStore(Objects())
+    store.write(partner, b"logo-bytes", "image/png")
+
+    assert partner.logo_content is None
+    assert partner.logo_storage_backend == "minio"
+    assert store.read(partner) == b"logo-bytes"

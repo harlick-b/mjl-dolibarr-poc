@@ -307,7 +307,147 @@ explicit recipient/name. No runtime tests, email or VM actions were performed.
 
 ### Work possible before client configuration arrives
 
+#### Next slice — private MinIO Activity documents and Partner logos (proposed, 2026-12-11)
+
+Outcome: prove that internal users can upload, download and preview Activity
+documents and manage Partner organization logos through FastAPI while bytes live
+in a private disposable MinIO service. PostgreSQL retains file references,
+metadata, permissions and audit. This is
+local integration preparation, not activation on the client VM. Implementation
+requires approval of this slice; no application changes are made by this plan.
+
+The user confirms there are no existing files in preprod: no file transfer or
+backfill is needed there. Preserve PostgreSQL storage/schema compatibility for
+staging; an empty preprod database does not authorize rewriting migration history.
+
+Partner user portal features are deferred by the user; internal management of
+Partner organizations and their logos is included. The two known Partner annual-PTA
+visibility failures remain recorded, not waived or fixed here: the affected tests
+return three years, including a draft-only year, where only approved years should
+be visible. Before enabling Partner access, resolve that finding and verify scope.
+Deferral is not evidence that existing Partner routes/accounts are disabled.
+Shared document changes must preserve existing Partner authorization; do not
+expand the Partner portal or include its visibility repair in this slice.
+
+Invariants and implementation:
+
+1. Preserve PDF/JPEG/PNG validation, the 20-MiB limit, immutable original bytes,
+   withdrawal history, protected previews, no-store responses and atomic database
+   metadata/audit. No public buckets, browser-to-storage uploads or signed download
+   links; existing API payloads and UI stay the same.
+2. Extend the existing Activity document storage seam with one S3-compatible
+   adapter, reusing its byte IO for logos while keeping each use case's rules
+   separate. No generic provider framework. Use typed, injected settings
+   (endpoint, bucket, region if required,
+   credentials and TLS trust); no application environment-variable settings or
+   committed secrets. Production selection remains disconnected until Vault
+   wiring exists. Tests explicitly inject disposable settings. Keep PostgreSQL
+   as the existing runtime/staging default; never silently fall back to it after
+   a MinIO error. Use bounded requests, reads and retries; redact provider errors.
+3. Add an additive migration identifying exactly one storage location per present file:
+   existing database bytes or a private bucket/key and exact object version.
+   Retain size and SHA-256 independently of the S3 ETag. Preserve existing rows
+   and database immutability guards, updating schema verification as required.
+   A Partner without a logo has neither bytes nor an object reference; extend
+   logo metadata consistency checks accordingly. No migration-history rewrite
+   or automatic copying/deletion of stored files. Reads follow each file's saved
+   location, independently of the provider selected for new uploads.
+4. Upload: authorize and validate first, write to a unique opaque key in a
+   versioned private test bucket, verify the stored bytes, then reauthorize under
+   the existing mutation lock and commit the reference with its upload audit.
+   Remote IO must occur outside long-held database transactions/locks. A failed
+   storage operation must not create a successful document record. A failed or
+   uncertain database commit must not trigger deletion of a possibly referenced
+   object. Document that unreferenced objects can remain; a tested operator
+   reconciliation procedure is required before real activation. Automatic cleanup
+   is outside this slice and is not a prerequisite in itself.
+5. Delivery: authorize and capture immutable reference metadata, fetch and check
+   bounded bytes/size/hash outside the database transaction, then recheck current
+   session/resource/withdrawal permissions under the existing lock before recording
+   delivery audit and returning bytes. Missing, corrupt or unavailable objects
+   produce the existing safe storage error without successful delivery audit.
+   Withdrawal revokes access without deleting the original object.
+   The existing Partner reader shares this storage seam: apply the same safe IO
+   sequence there, including final Partner binding, Activity visibility and current
+   sharing checks. This is adjacent access protection, not new Partner functionality
+   or the deferred annual-PTA repair. Test unsharing during a remote read as well.
+6. Logos: preserve PNG/JPEG validation, the 5-MiB limit and image-dimension guard,
+   Validator-only changes, required expected-version conflict checks, identical
+   upload no-op behavior, existing business audit and private no-store delivery.
+   Unlike Activity evidence, the current logo can be replaced or removed. Upload
+   a new unique object outside the transaction, then reauthorize and check the
+   expected version before atomically replacing its DB reference and audit.
+   Failed replacement leaves the old logo usable. Removal clears the current
+   reference/metadata with its version increment and audit; it does not delete
+   remote bytes in the request. Superseded/unreferenced objects belong to the
+   later operator reconciliation procedure, not an invented logo history feature.
+   For internal and existing own-Partner reads, check authorization before IO,
+   verify bytes, then recheck permission and the current logo reference/version
+   under the lock. If replaced/removed meanwhile, do not deliver the stale logo;
+   return a controlled conflict/not-found response without an unbounded retry.
+   Keep existing successful API shapes and update logo error contracts as needed.
+
+Verification uses disposable PostgreSQL 17 and a real disposable MinIO service,
+with no client VM connection or real data. Record the exact server source/image
+and digest used; verify provenance and availability before selecting it. The
+older version discussion below is not an approved image pin. If a suitable test
+artifact cannot be obtained, report the integration verification blocked rather
+than treating mocked S3 tests as a MinIO pass.
+
+- Exercise upload, byte-identical download, image preview, withdrawal and existing
+  validation; anonymous/direct bucket access must fail.
+- Verify denial before storage access and revocation/withdrawal during remote IO;
+  no bytes or successful delivery audit may escape after the final denial.
+- Cover missing/corrupt objects, service outage, and failed/uncertain DB commits;
+  verify no dangling successful document and no unsafe object deletion.
+- Exercise logo upload/read, identical-upload no-op, replacement, removal, stale
+  writes and replacement/removal during reads; test existing role/Partner isolation,
+  size/type/image validation and truthful business audit on success and failure.
+- Run migration/guard checks on fresh and existing PostgreSQL-backed document
+  and logo fixtures, plus the affected document/logo/API regression tests. Include
+  mixed PostgreSQL/MinIO rows with MinIO selected for new uploads to establish
+  reads follow persisted locations. These are disposable compatibility fixtures,
+  not a preprod backfill. Preserve staging's database-backed workflow and report
+  deferred Partner failures separately.
+- Record exact commands, candidate and results; perform focused lint/type checks.
+  End implementation with a separate review-only agent inspecting requirements,
+  actual diff, surrounding code and evidence. Fix blocking findings and return
+  the candidate to that reviewer before committing the slice on `preprod`.
+
+Excluded: financial attachments, live Vault retrieval, SMTP/SSO,
+client-service installation, VM configuration, deployment, real-file migration,
+generic storage frameworks, queues and automatic cleanup. Financial attachments
+remain a subsequent internal-user storage slice, not a deferred Partner feature.
+Production activation also requires client-approved MinIO hosting/version/access,
+private versioned bucket policy, orphan reconciliation, and coordinated database
+plus object backup/restore evidence against the accepted 24-hour loss window,
+30-day retention and four-hour recovery target. A PostgreSQL-only backup will
+not recover MinIO file bytes. No public/sensitive use is enabled by this slice.
+
 #### Progress — Activity document storage preparation
+
+#### Progress — MinIO adapter and file references (implemented, 2026-12-11)
+
+The candidate now has additive storage references for Activity documents and
+Partner logos, a pinned MinIO Python client, and injected MinIO adapters. The
+existing PostgreSQL implementation remains the default dependency, so staging
+continues to store bytes in PostgreSQL. The runtime schema guard and manifest
+were updated for migration `0060_object_storage_references`; no preprod file
+backfill is performed. MinIO remote writes are prepared before the final database
+transaction for new Activity uploads and logo replacements, then references are
+reattached only after fresh authorization/version checks. Reads verify bytes and
+recheck the current logo reference before delivery.
+
+Focused PostgreSQL document/logo regressions previously passed (6 tests), and adapter integrity
+tests pass (5 tests). A later broader run reached 43 passing tests but seven
+schema-manipulation tests failed because the disposable database user did not
+own tables; a subsequent rerun could not connect after that disposable
+container became unavailable. The proposed MinIO server image could not be
+pulled from the public registries checked, so real MinIO integration and mixed-
+location race tests remain verification gates. No client VM or real data was
+used. Independent review found no blocking code defect after the corrections;
+these verification limits remain explicit and are not a production-readiness
+claim.
 
 This slice routes Activity upload and internal/Partner download/preview through
 one PostgreSQL storage implementation with two operations: write and read. It

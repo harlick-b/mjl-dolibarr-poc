@@ -8,6 +8,11 @@ from app.controllers.authentication import AuthError, AuthService
 from app.partner_portal.access import partner_principal
 from app.planning.core.models import Partner
 from app.planning.core.service import CONTEXT, locked_mutation, principal
+from app.planning.operations.document_storage import (
+    DocumentStorageError,
+    MinioPartnerLogoStore,
+    PostgresPartnerLogoStore,
+)
 
 MAX_LOGO_BYTES = 5 * 1024 * 1024
 ALLOWED_TYPES = {"image/png", "image/jpeg"}
@@ -54,8 +59,61 @@ def save_partner_logo(
     media_type: str,
     body: bytes,
     expected_version: int | None = None,
+    *,
+    storage: PostgresPartnerLogoStore | MinioPartnerLogoStore | None = None,
 ) -> dict[str, object]:
     _validate(media_type, body)
+    if isinstance(storage, MinioPartnerLogoStore):
+        with Session(auth.engine) as db, db.begin():
+            actor = principal(
+                db,
+                auth,
+                credentials[0],
+                credentials[1],
+                roles={"VALIDATEUR_DEFINITIF"},
+                mutation=True,
+            )
+            item = db.get(Partner, identifier)
+            if not item or item.context_id != CONTEXT:
+                raise AuthError(404, "partner_not_found")
+            if expected_version is not None and item.logo_version != expected_version:
+                raise AuthError(409, "partner_logo_stale")
+            digest = hashlib.sha256(body).hexdigest()
+            if item.logo_sha256 == digest and item.logo_media_type == media_type:
+                return {"has_logo": True, "version": item.logo_version}
+            partner_id = item.id
+        prepared = storage.prepare(Partner(id=partner_id), body, media_type)
+        with Session(auth.engine) as db, db.begin():
+            locked_mutation(db)
+            actor = principal(
+                db,
+                auth,
+                credentials[0],
+                credentials[1],
+                roles={"VALIDATEUR_DEFINITIF"},
+                mutation=True,
+            )
+            item = db.get(Partner, identifier, with_for_update=True)
+            if not item or item.context_id != CONTEXT:
+                raise AuthError(404, "partner_not_found")
+            if expected_version is not None and item.logo_version != expected_version:
+                raise AuthError(409, "partner_logo_stale")
+            storage.attach(item, body, prepared)
+            item.logo_version = (item.logo_version or 0) + 1
+            item.updated_at = auth.now(db)
+            auth.business_audit(
+                db,
+                "partner.logo.update",
+                actor.id,
+                item.id,
+                {
+                    "context_id": CONTEXT,
+                    "media_type": media_type,
+                    "byte_size": len(body),
+                    "sha256": item.logo_sha256,
+                },
+            )
+            return {"has_logo": True, "version": item.logo_version}
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -122,6 +180,9 @@ def delete_partner_logo(
         item.logo_media_type = None
         item.logo_byte_size = None
         item.logo_sha256 = None
+        item.logo_storage_key = None
+        item.logo_storage_version = None
+        item.logo_storage_backend = "postgres"
         item.logo_version = (item.logo_version or 0) + 1
         item.updated_at = auth.now(db)
         auth.business_audit(
@@ -130,8 +191,64 @@ def delete_partner_logo(
 
 
 def read_partner_logo(
-    auth: AuthService, secret: str | None, identifier: str
+    auth: AuthService,
+    secret: str | None,
+    identifier: str,
+    *,
+    storage: PostgresPartnerLogoStore | MinioPartnerLogoStore | None = None,
 ) -> tuple[bytes, str | None]:
+    if isinstance(storage, MinioPartnerLogoStore):
+        with Session(auth.engine) as db, db.begin():
+            principal(
+                db,
+                auth,
+                secret,
+                roles={
+                    "ADMIN_PLATEFORME",
+                    "AGENT_SAISIE",
+                    "AGENT_VERIFICATEUR",
+                    "VALIDATEUR_DEFINITIF",
+                },
+            )
+            item = db.get(Partner, identifier)
+            if not item or item.context_id != CONTEXT or item.logo_byte_size is None:
+                raise AuthError(404, "partner_logo_not_found")
+            if item.logo_storage_backend in {None, "postgres"}:
+                return PostgresPartnerLogoStore().read(item), item.logo_media_type
+            reference = (
+                item.id,
+                item.logo_storage_key,
+                item.logo_storage_version,
+                item.logo_byte_size,
+                item.logo_sha256,
+                item.logo_media_type,
+                item.logo_version,
+            )
+        if reference[1] is None or reference[2] is None or reference[4] is None:
+            raise DocumentStorageError
+        content = storage.objects.read(
+            reference[1], reference[2], reference[3], reference[4]
+        )
+        with Session(auth.engine) as db, db.begin():
+            principal(
+                db,
+                auth,
+                secret,
+                roles={
+                    "ADMIN_PLATEFORME",
+                    "AGENT_SAISIE",
+                    "AGENT_VERIFICATEUR",
+                    "VALIDATEUR_DEFINITIF",
+                },
+            )
+            current = db.get(Partner, identifier)
+            if (
+                not current
+                or current.logo_storage_key != reference[1]
+                or current.logo_storage_version != reference[2]
+            ):
+                raise AuthError(409, "partner_logo_changed")
+        return content, reference[5]
     with Session(auth.engine) as db, db.begin():
         principal(
             db,
@@ -151,8 +268,39 @@ def read_partner_logo(
 
 
 def read_own_partner_logo(
-    auth: AuthService, secret: str | None
+    auth: AuthService,
+    secret: str | None,
+    *,
+    storage: PostgresPartnerLogoStore | MinioPartnerLogoStore | None = None,
 ) -> tuple[bytes, str | None]:
+    if isinstance(storage, MinioPartnerLogoStore):
+        with Session(auth.engine) as db, db.begin():
+            _actor, partner = partner_principal(db, auth, secret)
+            if partner.logo_byte_size is None:
+                raise AuthError(404, "partner_logo_not_found")
+            if partner.logo_storage_backend in {None, "postgres"}:
+                return PostgresPartnerLogoStore().read(partner), partner.logo_media_type
+            reference = (
+                partner.id,
+                partner.logo_storage_key,
+                partner.logo_storage_version,
+                partner.logo_byte_size,
+                partner.logo_sha256,
+                partner.logo_media_type,
+            )
+        if reference[1] is None or reference[2] is None or reference[4] is None:
+            raise DocumentStorageError
+        content = storage.objects.read(
+            reference[1], reference[2], reference[3], reference[4]
+        )
+        with Session(auth.engine) as db, db.begin():
+            _actor, current = partner_principal(db, auth, secret)
+            if (
+                current.logo_storage_key != reference[1]
+                or current.logo_storage_version != reference[2]
+            ):
+                raise AuthError(409, "partner_logo_changed")
+        return content, reference[5]
     with Session(auth.engine) as db, db.begin():
         _actor, partner = partner_principal(db, auth, secret)
         if partner.logo_content is None:

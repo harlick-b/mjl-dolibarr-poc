@@ -51,6 +51,11 @@ class Partner(Base):
     logo_content: Mapped[bytes | None] = deferred(
         mapped_column(LargeBinary, nullable=True)
     )
+    logo_storage_backend: Mapped[str] = mapped_column(
+        String(16), default="postgres", server_default=text("'postgres'")
+    )
+    logo_storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    logo_storage_version: Mapped[str | None] = mapped_column(String(256), nullable=True)
     logo_media_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
     logo_byte_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     logo_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -744,7 +749,12 @@ class ActivityDocument(Base):
     media_type: Mapped[str] = mapped_column(String(32))
     byte_size: Mapped[int] = mapped_column(Integer)
     sha256: Mapped[str] = mapped_column(String(64))
-    content: Mapped[bytes] = mapped_column(LargeBinary)
+    content: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
+    storage_backend: Mapped[str] = mapped_column(
+        String(16), default="postgres", server_default=text("'postgres'")
+    )
+    storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    storage_version: Mapped[str | None] = mapped_column(String(256), nullable=True)
     uploaded_by_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

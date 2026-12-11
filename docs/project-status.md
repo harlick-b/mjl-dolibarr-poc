@@ -59,9 +59,10 @@ recipient is unset.
 SMTP transport and a typed database/auth/SMTP settings boundary are implemented
 with disposable tests. Vault retrieval and startup/worker/CLI wiring remain
 pending; client-connected verification and real-use deployment remain gated.
-Activity documents now share PostgreSQL byte storage/integrity checks across
-internal and Partner delivery. MinIO references, remote storage, finance/logo
-storage and combined backup/restore remain pending; current storage is unchanged.
+Activity documents and Partner logos now have additive MinIO reference fields and
+injected adapters while PostgreSQL remains the default staging implementation.
+Remote MinIO service verification, Vault selection, financial attachments and
+combined backup/restore remain pending; no preprod files were migrated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH
 access; pushes to `preprod` prepare candidates only. The operator procedure still

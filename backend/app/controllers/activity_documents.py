@@ -5,7 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, defer, load_only
 
 from app.controllers.authentication import AuthError, AuthService
-from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
+from app.planning.core.models import (
+    ActivityDocument,
+    ActivityDocumentWithdrawal,
+    identifier,
+)
 from app.planning.core.service import (
     CONTEXT,
     can_manage_reversement,
@@ -15,7 +19,11 @@ from app.planning.core.service import (
     principal,
     require_agent_assignment,
 )
-from app.planning.operations.document_storage import PostgresActivityDocumentStore
+from app.planning.operations.document_storage import (
+    MinioActivityDocumentStore,
+    PostgresActivityDocumentStore,
+    read_activity_document_bytes,
+)
 from app.planning.operations.execution import reversement_status
 from app.query.activity_documents import (
     activity_parent,
@@ -87,6 +95,12 @@ def store_activity_document(
     *,
     storage: PostgresActivityDocumentStore,
 ) -> StoredActivityDocument:
+    prepared = None
+    prepared_item = None
+    if isinstance(storage, MinioActivityDocumentStore):
+        authorize_activity_document_upload(auth, credentials, activity_id, purpose)
+        prepared_item = ActivityDocument(id=identifier(), media_type=media_type)
+        prepared = storage.prepare(prepared_item, body)
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -99,6 +113,7 @@ def store_activity_document(
         parent = activity_parent(db, activity_id, actor)
         _require_upload_access(db, parent, actor, purpose)
         item = ActivityDocument(
+            id=prepared_item.id if prepared_item else identifier(),
             context_id=CONTEXT,
             activity_id=activity_id,
             display_name=name,
@@ -106,7 +121,11 @@ def store_activity_document(
             uploaded_by_id=actor.id,
             uploaded_at=auth.now(db),
         )
-        storage.write(item, body)
+        if prepared is not None:
+            assert isinstance(storage, MinioActivityDocumentStore)
+            storage.attach(item, body, prepared)
+        else:
+            storage.write(item, body)
         db.add(item)
         db.flush()
         auth.audit(
@@ -216,6 +235,83 @@ def read_activity_document_content(
     preview: bool,
     storage: PostgresActivityDocumentStore,
 ) -> ActivityDocumentContent:
+    if isinstance(storage, MinioActivityDocumentStore):
+        with Session(auth.engine) as db, db.begin():
+            locked_read(db)
+            actor = principal(db, auth, session_id)
+            activity_parent(db, activity_id, actor)
+            item = db.get(
+                ActivityDocument, document_id, options=[defer(ActivityDocument.content)]
+            )
+            if (
+                not item
+                or item.activity_id != activity_id
+                or item.context_id != CONTEXT
+            ):
+                raise AuthError(404, "document_not_found")
+            if db.get(ActivityDocumentWithdrawal, item.id):
+                raise AuthError(409, "document_withdrawn")
+            if preview and item.media_type not in {"image/jpeg", "image/png"}:
+                raise AuthError(422, "document_preview_unsupported")
+            reference = (
+                item.storage_backend,
+                item.storage_key,
+                item.storage_version,
+                item.byte_size,
+                item.sha256,
+                item.media_type,
+                item.display_name,
+            )
+            postgres_content = (
+                read_activity_document_bytes(storage, item)
+                if item.storage_backend in {None, "postgres"}
+                else None
+            )
+        content = postgres_content or read_activity_document_bytes(storage, item)
+        with Session(auth.engine) as db, db.begin():
+            locked_read(db)
+            actor = principal(db, auth, session_id)
+            activity_parent(db, activity_id, actor)
+            current = db.get(
+                ActivityDocument, document_id, options=[defer(ActivityDocument.content)]
+            )
+            current_reference = (
+                (
+                    current.storage_backend,
+                    current.storage_key,
+                    current.storage_version,
+                    current.byte_size,
+                    current.sha256,
+                    current.media_type,
+                    current.display_name,
+                )
+                if current
+                else None
+            )
+            withdrawn = (
+                db.get(ActivityDocumentWithdrawal, current.id) is not None
+                if current
+                else False
+            )
+            if (
+                not current
+                or current.activity_id != activity_id
+                or current.context_id != CONTEXT
+                or withdrawn
+                or current_reference != reference
+            ):
+                raise AuthError(409, "document_changed")
+            auth.audit(
+                db,
+                "document.preview" if preview else "document.download",
+                actor.id,
+                current.id,
+                details={"activity_id": activity_id},
+            )
+            return ActivityDocumentContent(
+                content, current.media_type, current.display_name
+            )
+
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id)
@@ -229,7 +325,7 @@ def read_activity_document_content(
             raise AuthError(409, "document_withdrawn")
         if preview and item.media_type not in {"image/jpeg", "image/png"}:
             raise AuthError(422, "document_preview_unsupported")
-        content = storage.read(item)
+        content = read_activity_document_bytes(storage, item)
         auth.audit(
             db,
             "document.preview" if preview else "document.download",

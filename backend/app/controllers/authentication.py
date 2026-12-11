@@ -197,7 +197,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0059_reviewer_summary_delivery"]:
+        if revisions != ["0060_object_storage_references"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -287,6 +287,8 @@ class AuthService:
             "auth_user_partner_immutable",
             "reviewer_summary_recipient_day_once",
             "reviewer_summary_status_allowed",
+            "document_storage_reference",
+            "partner_logo_storage_reference",
         }
         found = set(
             db.scalars(
@@ -384,7 +386,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "5ae4756e55638af82b265cf847b653f1ff0d6797c83a259cef01a549393e9ce5"
+            "cbbebd2a3d54412ead7f0421dd413562c5c010977da28d0f59e4cf05c574c2a8"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
