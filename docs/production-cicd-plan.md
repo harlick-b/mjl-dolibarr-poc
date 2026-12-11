@@ -495,6 +495,168 @@ progress and unresolved evidence. End implementation with a separate review-only
 agent inspecting requirements, diff, surrounding code and results; fix blocking
 findings and return the candidate to that reviewer before declaring completion.
 
+#### Combined recovery rehearsal (application restore blocked, 2026-12-11)
+
+Outcome: prove on disposable PostgreSQL 17 and MinIO that one recovery point
+restores records and private files together. The user agreed on 2026-12-11 to
+the local pause-and-measure approach. The service-level feasibility check passed;
+the subsequent actual-application restore failed its schema integrity guard.
+Keep temporary tests, service setup and credentials outside commits; record
+results here. No VM access, deployment, live schedule, application/schema change
+or staging change belongs to this slice.
+
+Current gap: `scripts/vm-backup.sh` saves only PostgreSQL, publishes after dump
+validation/checksum and applies 30-day retention. `scripts/vm-restore.sh` requires
+a separate empty database. Both still depend on the older environment-file
+configuration. Neither establishes recovery of MinIO files under the approved
+Vault-only VM configuration contract.
+
+Invariants: recover exact object versions, sizes and hashes referenced by the
+restored database, including Activity documents, Partner logos and all three
+financial attachment types. Preserve permissions, sharing/withdrawal state,
+financial immutability and readability of historical PostgreSQL bytes. Treat
+database and objects as one recovery point: missing/corrupt objects invalidate
+it. Failed captures must not prune previous valid points. Preserve every version
+needed by any recovery point retained during the agreed 30 days. Restore into
+isolated empty targets only; no automatic live switch or reference rewriting.
+
+Execution plan:
+
+1. Inventory persisted references and backup/restore, monitor and release consumers.
+   Reuse the PostgreSQL dump/restore seam and disposable MinIO artifact; record
+   exact source/image versions. Keep backup bytes and metadata private.
+2. Prove version-preserving recovery first. Do not assume ordinary copying or
+   re-uploading keeps MinIO version IDs. Evaluate a supported recovery method
+   against the exact disposable service. Any filesystem capture must stop that
+   disposable MinIO, include all required storage/configuration and restore using
+   a compatible image; success proves only that topology. If recovery requires
+   client-managed facilities or changing application references, stop and present
+   that dependency instead of adding remapping or bypassing immutable triggers.
+3. For this local rehearsal, pause application writers and scheduled jobs and drain
+   in-flight work before the matched capture; keep sources unchanged until it
+   completes. Measure the full interruption, from blocking new work until the
+   local app is usable again, separately from capture and restore durations.
+   Present the measured pause, test data volume and limits to the user before
+   proposing a production window. No client VM interruption is authorized.
+4. Restore into a fresh disposable database and separate private MinIO target.
+   Validate every referenced version against stored size/hash, then check protected
+   downloads through the app: original versions despite newer versions, replaced
+   logos, withdrawn/shared document permissions, all three financial types and
+   legacy database bytes. Exercise missing/corrupt objects and interrupted capture:
+   reject incomplete recovery sets and preserve existing recovery points.
+5. Record capture, restore and verification times, data sizes, temporary space and
+   estimated 30-day footprint. Targets remain at most 24 hours of lost work and
+   four hours to recover. Tiny test data cannot certify production timing/capacity;
+   the eventual schedule must account for completion time and failed runs.
+6. Update this plan with evidence and the smallest operational follow-up for
+   combined publication, retention, monitor/release checks and operator guidance.
+   Do not make the current database-only monitor report complete MinIO protection.
+   Vault-backed operator configuration and backup encryption/key recovery remain
+   activation dependencies; no environment-secret workaround is authorized.
+7. End with a separate review-only agent inspecting requirements, actual artifacts
+   and evidence. Resolve blocking findings and return corrections for review.
+
+Questions/dependencies (not blockers to disposable verification):
+
+- Settled for local testing: use the simple pause-and-capture approach and measure
+  its interruption. Production daily downtime remains undecided; return with
+  measured results and a concrete choice rather than asking for approval now.
+- Client: who operates MinIO and its backups, and can their recovery method restore
+  the exact historical file versions referenced by the app? If we operate it,
+  confirm storage topology and backup permissions; do not assume filesystem access
+  to a client-managed service.
+- Before real-data activation: approved Vault bootstrap/operator access, backup
+  encryption and recovery-key custody, and a restore procedure usable during a
+  service outage. Backups stay on the VM as requested; loss of the VM also loses
+  those backups. No external storage or alternative S3 provider is proposed.
+
+Initial feasibility evidence only (not completion): a PostgreSQL 17 database
+containing a stand-in attachment-reference table and a versioned MinIO object was
+dumped, and MinIO data was captured with its service stopped, then restored into a new database
+and a separate MinIO data directory using the same reviewed disposable image
+(`mjl-minio-test:9e49d5e7`). The exact object version ID, database reference,
+size and SHA-256 were preserved; a newer version remained separately readable.
+The capture took 0.335 seconds and restore plus verification took 0.980 seconds
+for tiny test data. Deleting the restored referenced version caused the required
+read to fail, so a missing object was detected rather than accepted. This is
+service-level evidence only: it does not measure the application maintenance
+window, production capacity, encryption, client MinIO recovery or the four-hour
+target. The stopped-data-directory method is topology-specific and must not be
+assumed for a client-managed MinIO service.
+
+Correction to the earlier cleanup/completion report: the old harness and data
+archives remained in `/tmp`; only its containers were removed. The three old
+data directories and the first application-test run's root-owned MinIO leftovers
+were explicitly removed during this follow-up. Temporary harnesses and redacted
+diagnostic evidence remain outside the repository for reproducibility; none are
+committed. No real client data or credentials were used.
+
+Application follow-up, tested against `64ba1d57a0e6d828fc6ba3bdea01db5c3b894217`:
+
+- Used the actual migrated schema and API-created records: Activity documents
+  (shared, private, withdrawn), replaced Partner logo, all three financial
+  attachment types, and legacy PostgreSQL document/financial bytes. Source-side
+  protected downloads and permission denials passed before capture. Restored
+  database references exactly matched all seven referenced MinIO versions and
+  every byte count/SHA-256 checked through the production object-store adapter.
+  Newer versions at the same keys did not replace the referenced bytes.
+- A temporary local ASGI maintenance wrapper rejected new requests with 503;
+  there were no in-flight requests or scheduler jobs in this sequential fixture.
+  It stayed closed through the database/object capture and MinIO restart. The
+  measured pause until source PostgreSQL and MinIO downloads worked again was
+  **1.123 seconds**, including **0.226 seconds** of capture/checksum work. This
+  does not exercise Nginx/Compose drain or a loaded VM.
+- The temporary bundle checker rejected missing archives, changed archive bytes
+  and an interrupted set lacking its completion manifest, while the previous
+  complete set still verified. This is rehearsal logic, not an implemented
+  operational backup/retention guarantee. The seven referenced files totalled
+  1,105 bytes; the database occupied 11,179,699 bytes; the complete compressed-DB
+  plus uncompressed-object bundle occupied 400,242 bytes. Thirty identical copies
+  would be 12,007,260 bytes, an illustration only, excluding production growth,
+  filesystem overhead and other VM storage. Temporary files before restore used
+  1,529,723 bytes; peak restore disk use was not measured.
+- **P1 blocker:** after `pg_dump -Fc` / `pg_restore --single-transaction`, the
+  first restored protected download returned **409 `eligibility_unverified`**.
+  `AuthService.environment_verified` rejects the restored schema's fingerprint.
+  A minimal fresh-schema dump/restore reproduces this without application data:
+  PostgreSQL renders some CHECK constraints and partial indexes differently
+  (array-level casts become per-element casts, and parentheses regroup). The
+  guard hashes exact definition text, so the restored representation fails the
+  fixed hash at `backend/app/controllers/authentication.py:392`.
+- Time to the failed restored-app probe was 1.812 seconds; this is **not** recovery
+  time. Restored-route success, restored permission/withdrawal/legacy delivery,
+  missing/corrupt restored-object API checks and the four-hour target remain
+  unverified. No guard bypass or schema/reference rewriting was performed.
+
+Commands/results (from `backend`, with `PYTHONPATH=.` and the disposable owner
+`TEST_DATABASE_URL` at loopback port 55442; no client connection):
+
+```text
+.venv/bin/python -m pytest -q /tmp/mjl-app-recovery-dU78Zg/test_recovery.py --tb=short --show-capture=no
+  final run: 1 failed, 5 warnings in 18.25s (schema guard rejection)
+.venv/bin/python -m pytest -q /tmp/mjl-app-recovery-dU78Zg/test_schema_restore.py --tb=short --show-capture=no
+  diagnostic run: 1 failed, 4 warnings in 1.86s (fresh/restored manifest mismatch)
+```
+
+Earlier attempts failed on disposable setup (shared TestClient IP throttle,
+root-owned cleanup, and diagnostic AST parsing); they are not passing evidence.
+The fixture alone uses a 1,000-request bound for its shared address; application
+policies are unchanged. Warnings were the existing TestClient deprecation, tar
+extraction deprecation, and cleanup warnings for now-removed root-owned files.
+MinIO image: `sha256:62853895a66a18a63602cff086ffc5ba6dbf573eb8a818b9cabf01ecb11e1e14`.
+PostgreSQL image: `sha256:ab20e934b27ba3ff927c1b4c9ff8cf6c32f315f743efe68dd3441182a87fb085`.
+Owner-role restore, synthetic authentication and loopback HTTP MinIO do not verify
+production grants, Vault bootstrap, TLS or restricted service credentials.
+
+Next correction proposed: make schema verification accept verified equivalent
+fresh/restored definitions while retaining fail-closed checks for changed rules,
+then rerun these actual-app recovery checks. This requires a separately reviewed
+application/security change; no such change is included here. Client MinIO
+topology and approved recovery method remain later activation dependencies.
+The independent reviewer confirmed the exact-text fingerprint blocker and the
+limits of partial evidence. Recovery remains blocked, not complete; this slice
+does not authorize operational activation.
+
 #### Financial attachments — MinIO slice (implemented, 2026-12-11)
 
 Outcome: décaissement, virement and reversement attachments use the selected

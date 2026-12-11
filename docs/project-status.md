@@ -74,7 +74,15 @@ MinIO backend, with immutable version references and fresh authorization before
 delivery. Disposable real-service checks cover outage rollback, revocation during
 reads and migration preservation; PostgreSQL remains staging's default.
 Client-service verification, live Vault retrieval and combined backup/restore
-remain pending; no preprod files were migrated.
+remain pending; no preprod files were migrated. The actual-app disposable recovery
+follow-up restored seven exact MinIO references/bytes but exposed a blocker:
+PostgreSQL dump/restore changes schema-definition text and the app's fixed schema
+fingerprint rejects the result (409 `eligibility_unverified`). Protected restored
+downloads and production recovery are not verified. The next correction is
+restore-compatible schema verification that preserves tamper detection, followed
+by rerunning app recovery checks. See the
+[recovery evidence](production-cicd-plan.md#combined-recovery-rehearsal-application-restore-blocked-2026-12-11).
+No operational backup change has been activated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH
 access; pushes to `preprod` prepare candidates only. The operator procedure still
