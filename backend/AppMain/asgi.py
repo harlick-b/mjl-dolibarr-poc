@@ -24,7 +24,15 @@ from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
-from app.planning.operations.document_storage import DocumentStorageError
+from app.core.vm_settings import ObjectStorageSettings
+from app.planning.operations.document_storage import (
+    DocumentStorageError,
+    MinioActivityDocumentStore,
+    MinioObjectStore,
+    MinioPartnerLogoStore,
+    PostgresActivityDocumentStore,
+    PostgresPartnerLogoStore,
+)
 from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
@@ -221,7 +229,9 @@ def public_form_fields(
 
 
 def create_app(
-    database_url: str | None = None, frontend_directory: Path | None = None
+    database_url: str | None = None,
+    frontend_directory: Path | None = None,
+    storage_settings: ObjectStorageSettings | None = None,
 ) -> FastAPI:
     url = read_database_url(database_url)
     policy = load_policy(url)
@@ -233,10 +243,26 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = make_engine(url)
+        storage_overrides: list[type[object]] = []
         try:
+            if storage_settings and storage_settings.backend == "minio":
+                minio_settings = storage_settings.minio_settings()
+                assert minio_settings is not None
+                objects = MinioObjectStore(minio_settings)
+                app.dependency_overrides[PostgresActivityDocumentStore] = (
+                    lambda: MinioActivityDocumentStore(objects)
+                )
+                app.dependency_overrides[PostgresPartnerLogoStore] = (
+                    lambda: MinioPartnerLogoStore(objects)
+                )
+                storage_overrides.extend(
+                    [PostgresActivityDocumentStore, PostgresPartnerLogoStore]
+                )
             app.state.auth = AuthService(app.state.engine, policy) if policy else None
             yield
         finally:
+            for dependency in storage_overrides:
+                app.dependency_overrides.pop(dependency, None)
             app.state.engine.dispose()
 
     app = FastAPI(

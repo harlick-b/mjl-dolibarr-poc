@@ -24,6 +24,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 from app.auth.policy import Policy, normalize_email
+from app.planning.operations.document_storage import MinioSettings
 
 
 class SMTPSettings(BaseModel):
@@ -63,6 +64,76 @@ class SMTPSettings(BaseModel):
         return self
 
 
+class ObjectStorageSettings(BaseModel):
+    """Validated storage settings supplied by the future Vault loader."""
+
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, strict=True, hide_input_in_errors=True
+    )
+
+    backend: Literal["postgres", "minio"] = "postgres"
+    endpoint: str | None = None
+    bucket: str | None = Field(default=None, min_length=1, max_length=63)
+    access_key: SecretStr | None = None
+    secret_key: SecretStr | None = None
+    secure: bool = True
+    connect_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    read_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    max_retries: int = Field(default=2, ge=0, le=3)
+
+    @model_validator(mode="after")
+    def validate_backend(self) -> Self:
+        supplied = (
+            self.endpoint,
+            self.bucket,
+            self.access_key,
+            self.secret_key,
+        )
+        if self.backend == "postgres":
+            if any(value is not None for value in supplied):
+                raise ValueError("PostgreSQL storage cannot include MinIO settings")
+            return self
+        if any(value is None for value in supplied):
+            raise ValueError("MinIO storage requires endpoint, bucket and credentials")
+        if not self.secure:
+            raise ValueError("MinIO TLS verification is required for VM settings")
+        assert self.endpoint is not None
+        parsed = urlsplit(self.endpoint)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or any(c.isspace() or ord(c) < 32 for c in self.endpoint)
+        ):
+            raise ValueError("MinIO endpoint must be an HTTPS host")
+        return self
+
+    def minio_settings(self) -> MinioSettings | None:
+        """Build the storage adapter settings without fetching or logging secrets."""
+        if self.backend != "minio":
+            return None
+        assert (
+            self.endpoint is not None
+            and self.bucket is not None
+            and self.access_key is not None
+            and self.secret_key is not None
+        )
+        return MinioSettings(
+            endpoint=self.endpoint,
+            bucket=self.bucket,
+            access_key=self.access_key.get_secret_value(),
+            secret_key=self.secret_key.get_secret_value(),
+            secure=self.secure,
+            connect_timeout_seconds=self.connect_timeout_seconds,
+            read_timeout_seconds=self.read_timeout_seconds,
+            max_retries=self.max_retries,
+        )
+
+
 class VMSettings(BaseModel):
     model_config = ConfigDict(
         extra="forbid", frozen=True, strict=True, hide_input_in_errors=True
@@ -74,6 +145,7 @@ class VMSettings(BaseModel):
     auth_key: SecretStr
     gateway_address: str
     smtp: SMTPSettings
+    storage: ObjectStorageSettings
 
     @field_validator("database_url")
     @classmethod

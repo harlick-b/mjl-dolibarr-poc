@@ -386,7 +386,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "cbbebd2a3d54412ead7f0421dd413562c5c010977da28d0f59e4cf05c574c2a8"
+            "ac5b6ce5460b5a166c7869bdc3cb9087f03a04b399c55d41ec44898755f1df34"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:

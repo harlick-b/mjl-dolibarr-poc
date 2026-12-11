@@ -359,13 +359,20 @@ worker or CLI wiring is enabled yet.
 | `smtp.security` | `starttls` or `ssl`; plaintext is rejected |
 | `smtp.sender`, `smtp.reply_to` | Valid sender and optional reply address |
 | `smtp.username`, `smtp.password` | Both supplied, or both omitted for a client-approved TLS relay |
+| `storage.backend` | `postgres` for staging, or `minio` for a VM that has approved private object storage |
+| `storage.endpoint`, `storage.bucket` | Required for MinIO; an HTTPS service origin and private bucket name |
+| `storage.access_key`, `storage.secret_key` | Required for MinIO; bucket-scoped credentials supplied by Vault |
+| `storage.secure` | `true`; TLS certificate verification is required for VM settings |
+| `storage.connect_timeout_seconds`, `storage.read_timeout_seconds`, `storage.max_retries` | Bounded transport values: 1–60 seconds, 1–300 seconds and 0–3 retries |
 
 The boundary rejects missing required values and unknown fields. It never reads
 environment variables or files. `auth_policy()` supplies the existing SMTP/login
 policy without contacting services; callers must not log or serialize that policy
 as it contains runtime secrets (its debug representation hides them). MinIO and
-Keycloak integration are separate pending work. Validation alone does not prove
-credentials work or establish deployment readiness.
+Keycloak integration are separate pending work. The application construction hook
+can select the validated MinIO adapter, while the default remains PostgreSQL for
+staging. Validation alone does not prove credentials work, bucket versioning or
+service reachability, and does not establish deployment readiness.
 
 ### Prepare releases for operator deployment over SSH
 

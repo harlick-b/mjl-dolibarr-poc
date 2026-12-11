@@ -18,6 +18,7 @@ def settings_payload():
         "app_base_url": "https://app.example.com",
         "auth_key": "a" * 64,
         "gateway_address": "192.168.240.254",
+        "storage": {"backend": "postgres"},
         "smtp": {
             "host": "smtp.example.com",
             "port": 587,
@@ -129,6 +130,53 @@ def test_settings_and_policy_representations_hide_secrets():
         assert value not in repr(settings)
         assert value not in settings.model_dump_json()
         assert value not in repr(policy)
+
+
+def test_minio_settings_are_validated_and_keep_credentials_secret():
+    payload = settings_payload()
+    payload["storage"] = {
+        "backend": "minio",
+        "endpoint": "https://minio.example.com",
+        "bucket": "mjl-private",
+        "access_key": "disposable-access",
+        "secret_key": "disposable-secret",
+        "connect_timeout_seconds": 4.0,
+        "read_timeout_seconds": 20.0,
+        "max_retries": 1,
+    }
+    settings = load_vm_settings(payload)
+    adapter = settings.storage.minio_settings()
+    assert adapter is not None
+    assert adapter.endpoint == "https://minio.example.com"
+    assert adapter.bucket == "mjl-private"
+    assert adapter.connect_timeout_seconds == 4.0
+    assert adapter.max_retries == 1
+    assert "disposable-access" not in repr(settings)
+    assert "disposable-secret" not in settings.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    "storage",
+    [
+        {"backend": "minio"},
+        {
+            "backend": "minio",
+            "endpoint": "http://minio.example.com",
+            "bucket": "mjl-private",
+            "access_key": "access",
+            "secret_key": "secret",
+        },
+        {
+            "backend": "postgres",
+            "endpoint": "https://minio.example.com",
+        },
+    ],
+)
+def test_invalid_storage_settings_fail_closed(storage):
+    payload = settings_payload()
+    payload["storage"] = storage
+    with pytest.raises(ValueError, match="^Invalid VM settings from Vault$"):
+        load_vm_settings(payload)
 
 
 def test_unauthenticated_tls_relay_and_production_use_existing_policy():

@@ -2,8 +2,8 @@
 
 The caller owns the transaction and audit. Writes attach bytes to a new document;
 reads run only after parent, withdrawal and Partner-sharing checks. Neither
-operation commits or deletes evidence. MinIO references and external IO are a
-later slice; this implementation retains the existing database layout.
+operation commits or deletes evidence. PostgreSQL remains the default; the
+validated VM configuration can select the MinIO adapters.
 """
 
 from __future__ import annotations
@@ -15,7 +15,9 @@ from urllib.parse import urlparse
 
 from minio import Minio
 from minio.error import MinioException
+from urllib3 import PoolManager
 from urllib3.exceptions import HTTPError
+from urllib3.util import Retry, Timeout
 
 from app.planning.core.models import ActivityDocument, Partner
 from app.planning.operations.documents import MAX_BYTES
@@ -32,6 +34,9 @@ class MinioSettings:
     secret_key: str
     bucket: str
     secure: bool = True
+    connect_timeout_seconds: float = 5.0
+    read_timeout_seconds: float = 30.0
+    max_retries: int = 2
 
     def client(self) -> Minio:
         parsed = urlparse(
@@ -40,11 +45,26 @@ class MinioSettings:
         host = parsed.netloc or parsed.path
         if not host or parsed.path not in {"", "/"}:
             raise ValueError("MinIO endpoint must be a host and optional port")
+        http_client = PoolManager(
+            timeout=Timeout(
+                connect=self.connect_timeout_seconds,
+                read=self.read_timeout_seconds,
+            ),
+            retries=Retry(
+                total=self.max_retries,
+                connect=self.max_retries,
+                read=self.max_retries,
+                redirect=0,
+                backoff_factor=0.2,
+                raise_on_status=False,
+            ),
+        )
         return Minio(
             host,
             access_key=self.access_key,
             secret_key=self.secret_key,
             secure=self.secure,
+            http_client=http_client,
         )
 
 
@@ -141,6 +161,8 @@ def read_activity_document_bytes(
     document: ActivityDocument,
 ) -> bytes:
     if document.storage_backend in {None, "postgres"}:
+        if isinstance(storage, PostgresActivityDocumentStore):
+            return storage.read(document)
         return PostgresActivityDocumentStore().read(document)
     if document.storage_backend == "minio" and isinstance(
         storage, MinioActivityDocumentStore
@@ -254,6 +276,8 @@ def read_partner_logo_bytes(
     partner: Partner,
 ) -> bytes:
     if partner.logo_storage_backend in {None, "postgres"}:
+        if isinstance(storage, PostgresPartnerLogoStore):
+            return storage.read(partner)
         return PostgresPartnerLogoStore().read(partner)
     if partner.logo_storage_backend == "minio" and isinstance(
         storage, MinioPartnerLogoStore

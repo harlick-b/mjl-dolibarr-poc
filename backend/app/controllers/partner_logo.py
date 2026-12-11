@@ -12,6 +12,7 @@ from app.planning.operations.document_storage import (
     DocumentStorageError,
     MinioPartnerLogoStore,
     PostgresPartnerLogoStore,
+    read_partner_logo_bytes,
 )
 
 MAX_LOGO_BYTES = 5 * 1024 * 1024
@@ -214,7 +215,7 @@ def read_partner_logo(
             if not item or item.context_id != CONTEXT or item.logo_byte_size is None:
                 raise AuthError(404, "partner_logo_not_found")
             if item.logo_storage_backend in {None, "postgres"}:
-                return PostgresPartnerLogoStore().read(item), item.logo_media_type
+                return read_partner_logo_bytes(storage, item), item.logo_media_type
             reference = (
                 item.id,
                 item.logo_storage_key,
@@ -226,9 +227,7 @@ def read_partner_logo(
             )
         if reference[1] is None or reference[2] is None or reference[4] is None:
             raise DocumentStorageError
-        content = storage.objects.read(
-            reference[1], reference[2], reference[3], reference[4]
-        )
+        content = read_partner_logo_bytes(storage, item)
         with Session(auth.engine) as db, db.begin():
             principal(
                 db,
@@ -284,7 +283,10 @@ def read_own_partner_logo(
             if partner.logo_byte_size is None:
                 raise AuthError(404, "partner_logo_not_found")
             if partner.logo_storage_backend in {None, "postgres"}:
-                return PostgresPartnerLogoStore().read(partner), partner.logo_media_type
+                return (
+                    read_partner_logo_bytes(storage, partner),
+                    partner.logo_media_type,
+                )
             reference = (
                 partner.id,
                 partner.logo_storage_backend,
@@ -297,9 +299,7 @@ def read_own_partner_logo(
             )
         if reference[2] is None or reference[3] is None or reference[5] is None:
             raise DocumentStorageError
-        content = storage.objects.read(
-            reference[2], reference[3], reference[4], reference[5]
-        )
+        content = read_partner_logo_bytes(storage, partner)
         with Session(auth.engine) as db, db.begin():
             _actor, current = partner_principal(db, auth, secret)
             if (

@@ -424,6 +424,91 @@ plus object backup/restore evidence against the accepted 24-hour loss window,
 30-day retention and four-hour recovery target. A PostgreSQL-only backup will
 not recover MinIO file bytes. No public/sensitive use is enabled by this slice.
 
+#### Next slice — MinIO configuration wiring (planned)
+
+Outcome: prepare the existing Activity-document and Partner-logo adapters to
+consume validated, in-memory configuration supplied by the future Vault loader.
+This is application preparation, not live Vault integration or deployment.
+Staging retains PostgreSQL storage. VM configuration must explicitly select
+MinIO; missing or invalid required values must fail configuration validation,
+never silently select PostgreSQL. Reads continue following persisted locations.
+
+Implementation boundaries:
+
+1. Extend `app/core/vm_settings.py` with the normalized storage contract: backend,
+   endpoint, bucket, access key, secret key, TLS trust configuration where needed,
+   and bounded connection/read timeout and retry settings. Reuse or adapt the
+   existing `MinioSettings` instead of creating competing configuration models.
+   Require HTTPS and certificate verification for VM settings; any disposable
+   local HTTP fixture is test-only. Hide credentials in representations and
+   validation errors. No environment, generated file or hard-coded-secret fallback.
+2. Add a small explicit application-construction hook for validated storage
+   settings and use the existing dependencies for both document readers and both
+   logo readers/writers. Construct/reuse the clients per application, not per
+   request. Preserve the current construction path for staging. Do not invent a
+   generic provider registry or a Vault authentication method.
+3. Set finite connection/read timeouts and a bounded retry policy in the MinIO
+   transport. Keep uncertain writes safe: no application-level upload replay or
+   object deletion after an uncertain outcome. Document that socket timeouts are
+   not a guaranteed total request deadline. Preserve controlled storage errors.
+4. Document the normalized values and placeholder-only example in README. These
+   are the values the future Vault adapter must supply, not a VM configuration
+   file. Missing configuration is a construction failure; live service readiness,
+   versioning/private-bucket verification and Vault startup wiring remain later
+   integration work. Do not claim the current readiness endpoint proves MinIO.
+
+Prerequisite verification: the preceding slice remains incomplete in runtime
+evidence. Re-establish disposable PostgreSQL and check the tightened migration
+against the exact runtime schema manifest (the guard still contains the hash
+recorded before the constraint correction). If mismatched, correct the guard
+with measured evidence before treating this candidate as usable. Exercise the
+MinIO path through the real controllers, including session closure and logo
+media-type persistence; adapter-only tests cannot establish these outcomes.
+Record discovered prerequisite defects explicitly and fix bounded corrections
+needed for this wiring; stop if a major contract/architecture change is needed.
+
+Focused checks:
+
+- Valid/invalid settings, HTTPS/trust and secret-safe errors/representations;
+  invalid MinIO settings never fall back to PostgreSQL.
+- Application dependency wiring selects the intended adapters across internal
+  and existing Partner routes; unchanged staging setup still uses PostgreSQL.
+- Transport timeout/retry settings and safe failure conversion using controlled
+  doubles. These checks do not count as a real MinIO integration pass.
+- Disposable PostgreSQL tests for fresh migration/guard, PostgreSQL compatibility,
+  mixed-location delivery, and permission/reference changes during simulated
+  remote reads; verify denied delivery produces no success audit.
+- Focused Ruff/mypy, configuration/API regressions and `git diff --check`; record
+  actual commands, candidate and results. An unavailable test service remains an
+  open gate rather than evidence of success.
+
+External inputs remain: Vault address, authentication/bootstrap delivery method,
+  mount/path/field mapping, MinIO operator/endpoint/bucket/credentials and CA trust.
+  No client question blocks this preparation. Live activation additionally needs
+  private versioned storage, real-service tests, coordinated object/database
+  restore evidence and the existing hosting/security approvals.
+
+Excluded: live Vault calls, SMTP/Keycloak changes, financial attachments, file
+migration, VM installation/deployment, public access and backup implementation.
+Work stays on `preprod`; no automatic VM delivery. Update this plan with actual
+progress and unresolved evidence. End implementation with a separate review-only
+agent inspecting requirements, diff, surrounding code and results; fix blocking
+findings and return the candidate to that reviewer before declaring completion.
+
+#### Progress — MinIO configuration wiring (implemented, 2026-12-11)
+
+The candidate now validates a Vault-shaped `storage` mapping, including HTTPS,
+private bucket credentials, secret-safe representations and bounded transport
+values. Application construction can select shared MinIO adapters from validated
+settings while preserving the PostgreSQL default for staging. MinIO transport
+requests now use finite connect/read timeouts and bounded retries. Focused
+configuration, storage and adapter checks pass, including the injected-store
+failure paths for Activity documents and Partner logos. Independent review found
+and the implementation fixed a dependency-bypass regression in those read paths.
+Fresh migration-guard verification remains limited by the disposable database
+ownership setup, and no real MinIO service was used; those are external runtime
+gates before production activation.
+
 #### Progress — Activity document storage preparation
 
 #### Progress — MinIO adapter and file references (implemented, 2026-12-11)
