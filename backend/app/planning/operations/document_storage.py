@@ -9,7 +9,7 @@ validated VM configuration can select the MinIO adapters.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from urllib.parse import urlparse
 
@@ -30,8 +30,8 @@ class DocumentStorageError(Exception):
 @dataclass(frozen=True)
 class MinioSettings:
     endpoint: str
-    access_key: str
-    secret_key: str
+    access_key: str = field(repr=False)
+    secret_key: str = field(repr=False)
     bucket: str
     secure: bool = True
     connect_timeout_seconds: float = 5.0

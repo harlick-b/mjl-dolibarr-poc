@@ -495,19 +495,58 @@ progress and unresolved evidence. End implementation with a separate review-only
 agent inspecting requirements, diff, surrounding code and results; fix blocking
 findings and return the candidate to that reviewer before declaring completion.
 
-#### Progress — MinIO configuration wiring (implemented, 2026-12-11)
+#### Review correction — MinIO configuration wiring (2026-12-11)
+
+Plan: fix the reviewed session-lifetime regression in both logo readers using
+captured object references, retaining fresh authorization/reference checks after
+remote reads. Require explicit storage selection and nonempty credentials; hide
+credentials in converted adapter representations. Verify configuration rejection
+and redaction, real disposable-PostgreSQL logo delivery through both routes with
+a controlled object store, and application dependency selection. Keep staging's
+default and public API unchanged. No live Vault/MinIO or VM deployment is included.
+Finish with a separate review-only agent; resolve findings before committing.
+
+#### Progress — MinIO configuration wiring (corrected, 2026-12-11)
 
 The candidate now validates a Vault-shaped `storage` mapping, including HTTPS,
 private bucket credentials, secret-safe representations and bounded transport
 values. Application construction can select shared MinIO adapters from validated
 settings while preserving the PostgreSQL default for staging. MinIO transport
 requests now use finite connect/read timeouts and bounded retries. Focused
-configuration, storage and adapter checks pass, including the injected-store
-failure paths for Activity documents and Partner logos. Independent review found
-and the implementation fixed a dependency-bypass regression in those read paths.
-Fresh migration-guard verification remains limited by the disposable database
-ownership setup, and no real MinIO service was used; those are external runtime
-gates before production activation.
+configuration, storage and adapter checks pass. A subsequent review overturned
+the earlier clean review: passing expired ORM instances outside the logo read
+transaction broke MinIO delivery; missing backend values defaulted silently and
+converted settings exposed secrets in their representations. These are corrected.
+Request-level regression tests also exposed missing media-type persistence on
+MinIO logo upload; that bounded prerequisite correction is included.
+
+Verification of the correction against parent `06be97bb`: configuration regressions
+first failed (4 failures), then passed. Both logo endpoint regressions first failed
+on upload and, after media-type correction, failed on delivery. After fixing reads,
+the combined command below passed all 37 tests with no deselections, using isolated
+databases created and dropped by fixtures on disposable PostgreSQL 17. It includes
+fresh migrations and ordinary authentication guards, both internal/Partner logo
+delivery paths and removal during remote reads, plus PostgreSQL document/logo
+regressions and app-lifespan storage selection. External object IO uses a controlled
+double; this is not a real MinIO integration test. A single existing Starlette
+TestClient deprecation warning remains.
+
+```sh
+MJL_TEST_DATABASE_ROLE=runtime TEST_DATABASE_URL='<disposable PostgreSQL URL>' \
+UV_CACHE_DIR=/tmp/mjl-uv-cache uv run pytest -q \
+  tests/core/test_vm_settings.py tests/planning/test_partner_logo.py \
+  tests/execution/test_document_storage.py --tb=short --show-capture=no
+```
+
+Focused Ruff check/format checks passed for all five touched Python files; mypy
+passed for the three changed implementation files. `git diff --check` passed.
+The separate migration/schema-manipulation suite has not been rerun; earlier
+ownership-related failures remain distinct from this successful focused run.
+Live MinIO/Vault integration, transport fault testing and combined restore remain
+open gates. The separate read-only reviewer found no remaining blockers in the
+corrected code, tests and documentation. Their additional sandbox test invocation
+was interrupted after stalling at TestClient startup (exit 130); it is not counted
+as a pass. The completed 37-test run above supplies the runtime evidence.
 
 #### Progress — Activity document storage preparation
 

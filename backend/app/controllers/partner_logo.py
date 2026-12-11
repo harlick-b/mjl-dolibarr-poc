@@ -100,6 +100,7 @@ def save_partner_logo(
             if expected_version is not None and item.logo_version != expected_version:
                 raise AuthError(409, "partner_logo_stale")
             storage.attach(item, body, prepared)
+            item.logo_media_type = media_type
             item.logo_version = (item.logo_version or 0) + 1
             item.updated_at = auth.now(db)
             auth.business_audit(
@@ -227,7 +228,10 @@ def read_partner_logo(
             )
         if reference[1] is None or reference[2] is None or reference[4] is None:
             raise DocumentStorageError
-        content = read_partner_logo_bytes(storage, item)
+        # Only captured values survive transaction commit and session closure.
+        content = storage.objects.read(
+            reference[1], reference[2], reference[3], reference[4]
+        )
         with Session(auth.engine) as db, db.begin():
             principal(
                 db,
@@ -299,7 +303,10 @@ def read_own_partner_logo(
             )
         if reference[2] is None or reference[3] is None or reference[5] is None:
             raise DocumentStorageError
-        content = read_partner_logo_bytes(storage, partner)
+        # Only captured values survive transaction commit and session closure.
+        content = storage.objects.read(
+            reference[2], reference[3], reference[4], reference[5]
+        )
         with Session(auth.engine) as db, db.begin():
             _actor, current = partner_principal(db, auth, secret)
             if (

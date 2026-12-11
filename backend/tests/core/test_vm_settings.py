@@ -1,13 +1,21 @@
 import traceback
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from starlette.requests import Request
 
 from app.auth.client_address import client_address
 from app.controllers.authentication import AuthService
 from app.core.vm_settings import load_vm_settings
+from app.planning.operations.document_storage import (
+    MinioActivityDocumentStore,
+    MinioPartnerLogoStore,
+    PostgresActivityDocumentStore,
+    PostgresPartnerLogoStore,
+)
 from app.xlib.mail import SMTPMailer
+from AppMain.asgi import create_app
 
 
 def settings_payload():
@@ -153,11 +161,14 @@ def test_minio_settings_are_validated_and_keep_credentials_secret():
     assert adapter.max_retries == 1
     assert "disposable-access" not in repr(settings)
     assert "disposable-secret" not in settings.model_dump_json()
+    assert "disposable-access" not in repr(adapter)
+    assert "disposable-secret" not in repr(adapter)
 
 
 @pytest.mark.parametrize(
     "storage",
     [
+        {},
         {"backend": "minio"},
         {
             "backend": "minio",
@@ -177,6 +188,52 @@ def test_invalid_storage_settings_fail_closed(storage):
     payload["storage"] = storage
     with pytest.raises(ValueError, match="^Invalid VM settings from Vault$"):
         load_vm_settings(payload)
+
+
+@pytest.mark.parametrize("field", ["access_key", "secret_key"])
+def test_empty_minio_credentials_are_rejected(field):
+    payload = settings_payload()
+    payload["storage"] = {
+        "backend": "minio",
+        "endpoint": "https://minio.example.com",
+        "bucket": "mjl-private",
+        "access_key": "disposable-access",
+        "secret_key": "disposable-secret",
+    }
+    payload["storage"][field] = ""
+    with pytest.raises(ValueError, match="^Invalid VM settings from Vault$"):
+        load_vm_settings(payload)
+
+
+def test_application_selects_shared_minio_storage_without_changing_default(monkeypatch):
+    monkeypatch.setenv("MJL_AUTH_MODE", "off")
+    monkeypatch.delenv("MJL_FRONTEND_DIRECTORY", raising=False)
+    payload = settings_payload()
+    payload["storage"] = {
+        "backend": "minio",
+        "endpoint": "https://minio.example.com",
+        "bucket": "mjl-private",
+        "access_key": "disposable-access",
+        "secret_key": "disposable-secret",
+    }
+    settings = load_vm_settings(payload)
+    app = create_app(
+        database_url=settings.database_url.get_secret_value(),
+        storage_settings=settings.storage,
+    )
+    # Startup constructs clients but neither connects to storage nor queries the DB.
+    with TestClient(app):
+        documents = app.dependency_overrides[PostgresActivityDocumentStore]()
+        logos = app.dependency_overrides[PostgresPartnerLogoStore]()
+        assert isinstance(documents, MinioActivityDocumentStore)
+        assert isinstance(logos, MinioPartnerLogoStore)
+        assert documents.objects is logos.objects
+    assert PostgresActivityDocumentStore not in app.dependency_overrides
+    assert PostgresPartnerLogoStore not in app.dependency_overrides
+    default = create_app(database_url=settings.database_url.get_secret_value())
+    with TestClient(default):
+        assert PostgresActivityDocumentStore not in default.dependency_overrides
+        assert PostgresPartnerLogoStore not in default.dependency_overrides
 
 
 def test_unauthenticated_tls_relay_and_production_use_existing_policy():

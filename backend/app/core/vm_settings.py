@@ -71,11 +71,11 @@ class ObjectStorageSettings(BaseModel):
         extra="forbid", frozen=True, strict=True, hide_input_in_errors=True
     )
 
-    backend: Literal["postgres", "minio"] = "postgres"
+    backend: Literal["postgres", "minio"]
     endpoint: str | None = None
     bucket: str | None = Field(default=None, min_length=1, max_length=63)
-    access_key: SecretStr | None = None
-    secret_key: SecretStr | None = None
+    access_key: SecretStr | None = Field(default=None, min_length=1)
+    secret_key: SecretStr | None = Field(default=None, min_length=1)
     secure: bool = True
     connect_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     read_timeout_seconds: float = Field(default=30.0, gt=0, le=300)

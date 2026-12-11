@@ -321,3 +321,7 @@ implementation boundaries; [README](../README.md) owns setup.
 - Synthetic mail files use random identifiers. Tests that need the newest message
   must use delivery order, never filename order; UUID sorting can select an old
   invitation or login code and create intermittent authentication failures.
+- Storage-adapter tests do not establish controller correctness across database
+  commits. Exercise remote-storage upload and download through the real API with
+  disposable PostgreSQL; capture scalar references before closing sessions and
+  recheck authorization/current references before delivering remote bytes.

@@ -61,7 +61,11 @@ with disposable tests. Vault retrieval and startup/worker/CLI wiring remain
 pending; client-connected verification and real-use deployment remain gated.
 Activity documents and Partner logos now have additive MinIO reference fields and
 injected adapters; validated VM storage settings can select those adapters while
-PostgreSQL remains the default staging implementation. Remote MinIO service
+PostgreSQL remains the default staging implementation.
+Logo controller regressions now cover real disposable-PostgreSQL session closure,
+media-type persistence and removal during remote reads using an object-store
+double; configuration rejects missing selection/empty credentials and protects
+converted credential representations. Remote MinIO service
 verification, live Vault retrieval, financial attachments and combined
 backup/restore remain pending; no preprod files were migrated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
