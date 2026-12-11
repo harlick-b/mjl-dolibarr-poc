@@ -51,14 +51,17 @@ def upgrade() -> None:
     op.create_check_constraint(
         "partner_logo_storage_reference",
         "pta_partner",
-        "(logo_byte_size IS NULL AND logo_content IS NULL "
+        "(logo_storage_backend = 'postgres' AND logo_byte_size IS NULL "
+        "AND logo_content IS NULL "
         "AND logo_media_type IS NULL AND logo_sha256 IS NULL "
         "AND logo_storage_key IS NULL AND logo_storage_version IS NULL) OR "
         "(logo_storage_backend = 'postgres' AND logo_byte_size IS NOT NULL "
-        "AND logo_content IS NOT NULL AND logo_storage_key IS NULL "
+        "AND logo_content IS NOT NULL AND logo_media_type IS NOT NULL "
+        "AND logo_sha256 IS NOT NULL AND logo_storage_key IS NULL "
         "AND logo_storage_version IS NULL) OR "
         "(logo_storage_backend = 'minio' AND logo_byte_size IS NOT NULL "
-        "AND logo_content IS NULL AND logo_storage_key IS NOT NULL "
+        "AND logo_content IS NULL AND logo_media_type IS NOT NULL "
+        "AND logo_sha256 IS NOT NULL AND logo_storage_key IS NOT NULL "
         "AND logo_storage_version IS NOT NULL)",
     )
 

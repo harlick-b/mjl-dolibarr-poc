@@ -449,6 +449,16 @@ used. Independent review found no blocking code defect after the corrections;
 these verification limits remain explicit and are not a production-readiness
 claim.
 
+#### Review correction — MinIO storage safeguards (2026-12-11)
+
+The follow-up review correction now maps MinIO and urllib3 transport failures to
+the controlled storage error, rechecks all captured Partner-logo metadata after
+remote reads, and tightens the migration constraint so empty, PostgreSQL and
+MinIO logo rows cannot omit their required backend, media type or digest fields.
+Ruff, mypy and the focused adapter tests pass. Real MinIO integration remains
+unverified because no usable server image was available; runtime MinIO selection
+also remains gated on the later Vault configuration slice.
+
 This slice routes Activity upload and internal/Partner download/preview through
 one PostgreSQL storage implementation with two operations: write and read. It
 owns bytes, size and SHA-256 consistency; existing use cases retain authorization,

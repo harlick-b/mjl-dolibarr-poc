@@ -14,7 +14,8 @@ from io import BytesIO
 from urllib.parse import urlparse
 
 from minio import Minio
-from minio.error import S3Error
+from minio.error import MinioException
+from urllib3.exceptions import HTTPError
 
 from app.planning.core.models import ActivityDocument, Partner
 from app.planning.operations.documents import MAX_BYTES
@@ -80,7 +81,7 @@ class MinioObjectStore:
             if stat.size != len(content):
                 raise DocumentStorageError
             return ObjectReference(key, version)
-        except (S3Error, OSError, ValueError) as error:
+        except (MinioException, HTTPError, OSError, ValueError) as error:
             raise DocumentStorageError from error
 
     def read(
@@ -95,7 +96,7 @@ class MinioObjectStore:
             finally:
                 response.close()
                 response.release_conn()
-        except (S3Error, OSError, ValueError) as error:
+        except (MinioException, HTTPError, OSError, ValueError) as error:
             raise DocumentStorageError from error
         if (
             len(content) != expected_size

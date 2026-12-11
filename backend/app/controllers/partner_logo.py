@@ -244,8 +244,13 @@ def read_partner_logo(
             current = db.get(Partner, identifier)
             if (
                 not current
+                or current.logo_storage_backend != "minio"
                 or current.logo_storage_key != reference[1]
                 or current.logo_storage_version != reference[2]
+                or current.logo_byte_size != reference[3]
+                or current.logo_sha256 != reference[4]
+                or current.logo_media_type != reference[5]
+                or current.logo_version != reference[6]
             ):
                 raise AuthError(409, "partner_logo_changed")
         return content, reference[5]
@@ -282,25 +287,32 @@ def read_own_partner_logo(
                 return PostgresPartnerLogoStore().read(partner), partner.logo_media_type
             reference = (
                 partner.id,
+                partner.logo_storage_backend,
                 partner.logo_storage_key,
                 partner.logo_storage_version,
                 partner.logo_byte_size,
                 partner.logo_sha256,
                 partner.logo_media_type,
+                partner.logo_version,
             )
-        if reference[1] is None or reference[2] is None or reference[4] is None:
+        if reference[2] is None or reference[3] is None or reference[5] is None:
             raise DocumentStorageError
         content = storage.objects.read(
-            reference[1], reference[2], reference[3], reference[4]
+            reference[2], reference[3], reference[4], reference[5]
         )
         with Session(auth.engine) as db, db.begin():
             _actor, current = partner_principal(db, auth, secret)
             if (
-                current.logo_storage_key != reference[1]
-                or current.logo_storage_version != reference[2]
+                current.logo_storage_backend != reference[1]
+                or current.logo_storage_key != reference[2]
+                or current.logo_storage_version != reference[3]
+                or current.logo_byte_size != reference[4]
+                or current.logo_sha256 != reference[5]
+                or current.logo_media_type != reference[6]
+                or current.logo_version != reference[7]
             ):
                 raise AuthError(409, "partner_logo_changed")
-        return content, reference[5]
+        return content, reference[6]
     with Session(auth.engine) as db, db.begin():
         _actor, partner = partner_principal(db, auth, secret)
         if partner.logo_content is None:
