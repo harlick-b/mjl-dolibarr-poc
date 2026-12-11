@@ -495,6 +495,83 @@ progress and unresolved evidence. End implementation with a separate review-only
 agent inspecting requirements, diff, surrounding code and results; fix blocking
 findings and return the candidate to that reviewer before declaring completion.
 
+#### Financial attachments — MinIO slice (implemented, 2026-12-11)
+
+Outcome: décaissement, virement and reversement attachments use the selected
+private storage backend without changing routes, validation, financial facts,
+approval rules or permissions. PostgreSQL remains staging's default; existing
+PostgreSQL attachments remain readable. No file backfill or client deployment.
+
+Invariants: request attachment bytes and references are immutable; an unavailable
+store cannot leave a submitted request or audit behind. Remote operations must
+not hold database transactions. Authorize before remote writes and recheck all
+submission rules at commit; capture scalar references for reads and reauthorize
+before delivery. Unreferenced objects from failed commits remain private; no
+automatic deletion or lifecycle policy is introduced.
+
+Implementation: reuse the MinIO object client and validated storage selection;
+add backend/key/version columns and database constraints/immutability protection
+to the three request records through an additive migration. Keep API/UI payloads
+unchanged and preserve no-store delivery and sanitized storage failures.
+
+Verification: temporary local API tests with disposable PostgreSQL/MinIO cover
+all three requests, privacy, immutable delivery, outage rollback and legacy reads.
+Verify fresh and predecessor migrations, downgrade refusal with remote evidence,
+schema guard, focused existing finance checks, Ruff and mypy. Keep temporary
+tests/build setup outside commits; record actual results here. Finish with a
+separate review-only agent, fix findings and return the candidate for review.
+Client TLS/credentials, Vault startup and combined restore remain separate gates.
+
+Implemented the three route/dependency paths, shared financial byte adapter,
+preauthorized upload and post-read authorization, plus migration
+`0061_financial_storage`. PostgreSQL reads now also verify stored size/hash.
+Schema verification retains fail-closed behavior with the measured fingerprint
+`b1a8d3f852a5fe4679051de49f89aa48652bb3fe8c049374d40536b6c5a97423`.
+An initial revision identifier exceeded Alembic's length limit; it was shortened
+before successful migration verification. No production configuration changed.
+
+Temporary verification harnesses are excluded from commits. Historical commands
+below ran from `backend/`, with an isolated `TEST_DATABASE_URL`,
+`UV_CACHE_DIR=/tmp/mjl-uv-cache`, and the previously recorded local image
+`MJL_TEST_MINIO_IMAGE=mjl-minio-test:9e49d5e7` where needed:
+
+- `MJL_TEST_DATABASE_ROLE=runtime uv run pytest -q
+  tests/execution/test_local_financial_minio.py -k financial_real
+  --tb=short --show-capture=no`: **3 passed, 1 deselected**, 45.12 seconds.
+  All three routes verified actual upload/download, absent database file bytes,
+  admin denial/unknown-activity rejection, immutable version delivery, rejected reference
+  mutation, outage rollback without request/audit, restart, and revocation during
+  a remote read. The first single-flow red test failed before implementation;
+  its initial implemented décaissement run then passed.
+- `MJL_TEST_DATABASE_ROLE=owner uv run pytest -q
+  tests/execution/test_local_financial_minio.py tests/test_local_manifest.py
+  --tb=short --show-capture=no`: **6 passed**, 57.60 seconds. Adds downgrade refusal
+  with actual remote references for each request type, preserved PostgreSQL bytes
+  across downgrade/upgrade and during a MinIO outage, fresh/predecessor schema
+  fingerprint equality and application backend selection/cleanup. No schema
+  source changed after fingerprint measurement.
+- `MJL_TEST_DATABASE_ROLE=runtime uv run pytest -q
+  tests/execution/test_disbursement.py tests/execution/test_virement.py
+  tests/execution/test_reversement_requests.py -k 'bounded_disbursement_details or
+  no_greater_than_approved_disbursement or requires_an_agent_entered_amount or
+  confirmed_virement_reads_follow_reversement_review or
+  transfer_blocks_new_reversement_submission or cancellation_or_return_releases'
+  --tb=short --show-capture=no`: **10 passed, 76 deselected**, 99.50 seconds.
+  These are focused PostgreSQL-default regressions, not a full backend run.
+- `uv run pytest -q tests/core/test_vm_settings.py
+  tests/execution/test_document_storage.py --tb=short --show-capture=no`:
+  **32 passed, 2 setup errors** (missing disposable database URL), 2.24 seconds.
+  An earlier restricted-sandbox run stalled in TestClient and was interrupted;
+  it is not passing evidence. With the disposable URL and runtime role supplied,
+  `uv run pytest -q tests/execution/test_document_storage.py -k failed_storage
+  --tb=short --show-capture=no`: **2 passed, 5 deselected**, 11.06 seconds.
+- Ruff checks and formatting passed on all 16 changed/new Python files; mypy
+  passed on those same 16 files. `git diff --check` passed.
+
+Runs emitted the existing Starlette TestClient deprecation warning. Real-client
+TLS, scoped credentials, file retention/orphan handling and combined restore
+remain operational gates; no temporary test/build setup belongs to this commit.
+
 #### Local real-MinIO verification (2026-12-11)
 
 Build the upstream source at `9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a`

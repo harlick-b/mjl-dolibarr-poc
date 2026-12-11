@@ -25,6 +25,10 @@ from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
 from app.core.vm_settings import ObjectStorageSettings
+from app.planning.finance.attachment_storage import (
+    MinioRequestAttachmentStore,
+    PostgresRequestAttachmentStore,
+)
 from app.planning.operations.document_storage import (
     DocumentStorageError,
     MinioActivityDocumentStore,
@@ -249,14 +253,21 @@ def create_app(
                 minio_settings = storage_settings.minio_settings()
                 assert minio_settings is not None
                 objects = MinioObjectStore(minio_settings)
-                app.dependency_overrides[PostgresActivityDocumentStore] = (
-                    lambda: MinioActivityDocumentStore(objects)
+                app.dependency_overrides[PostgresActivityDocumentStore] = lambda: (
+                    MinioActivityDocumentStore(objects)
                 )
-                app.dependency_overrides[PostgresPartnerLogoStore] = (
-                    lambda: MinioPartnerLogoStore(objects)
+                app.dependency_overrides[PostgresPartnerLogoStore] = lambda: (
+                    MinioPartnerLogoStore(objects)
+                )
+                app.dependency_overrides[PostgresRequestAttachmentStore] = lambda: (
+                    MinioRequestAttachmentStore(objects)
                 )
                 storage_overrides.extend(
-                    [PostgresActivityDocumentStore, PostgresPartnerLogoStore]
+                    [
+                        PostgresActivityDocumentStore,
+                        PostgresPartnerLogoStore,
+                        PostgresRequestAttachmentStore,
+                    ]
                 )
             app.state.auth = AuthService(app.state.engine, policy) if policy else None
             yield

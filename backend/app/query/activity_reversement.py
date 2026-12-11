@@ -10,8 +10,10 @@ from app.planning.core.service import (
     Cursor,
     can_manage_reversement,
     get_activity,
+    locked_read,
     principal,
 )
+from app.planning.finance.attachment_storage import PostgresRequestAttachmentStore
 from app.planning.finance.disbursement import verified_financial_basis
 from app.planning.finance.request_attachments import (
     AttachmentDownload,
@@ -19,6 +21,7 @@ from app.planning.finance.request_attachments import (
 )
 from app.planning.finance.reversement_request import output, outputs, processing_allowed
 from app.planning.finance.virement import settlement_ready_for_reversement
+from app.planning.operations.document_storage import DocumentStorageError
 
 
 def retrieve(
@@ -48,9 +51,15 @@ def retrieve(
 
 
 def retrieve_attachment(
-    auth: AuthService, session_id: str | None, identifier: str, request_id: str
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    request_id: str,
+    storage: PostgresRequestAttachmentStore | None = None,
 ) -> AttachmentDownload:
+    storage = storage or PostgresRequestAttachmentStore()
     with Session(auth.engine) as db, db.begin():
+        locked_read(db)
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
@@ -61,7 +70,28 @@ def retrieve_attachment(
         )
         if not row:
             raise AuthError(404, "reversement_not_found")
-        return attachment_download(row)
+        snapshot = attachment_download(row)
+
+        if snapshot.attachment_storage_backend == "postgres":
+            return storage.read(snapshot)
+    content = storage.read(snapshot)
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id)
+        item = get_activity(db, identifier, actor=actor, shared=False)
+        row = db.scalar(
+            select(ReversementRequest).where(
+                ReversementRequest.id == request_id,
+                ReversementRequest.activity_id == item.id,
+            )
+        )
+        if not row:
+            raise AuthError(404, "reversement_not_found")
+        current = attachment_download(row)
+
+        if current != snapshot:
+            raise DocumentStorageError
+        return content
 
 
 def listing(

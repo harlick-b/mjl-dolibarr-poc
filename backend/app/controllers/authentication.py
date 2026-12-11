@@ -197,7 +197,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0060_object_storage_references"]:
+        if revisions != ["0061_financial_storage"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -362,6 +362,7 @@ class AuthService:
                      'pta_preserve_funding',
                      'pta_validate_funding_state',
                      'pta_preserve_disbursement',
+                     'pta_preserve_financial_attachment',
                      'pta_validate_disbursement_state',
                      'pta_preserve_virement',
                      'pta_validate_virement_state',
@@ -386,7 +387,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "ac5b6ce5460b5a166c7869bdc3cb9087f03a04b399c55d41ec44898755f1df34"
+            "b1a8d3f852a5fe4679051de49f89aa48652bb3fe8c049374d40536b6c5a97423"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:

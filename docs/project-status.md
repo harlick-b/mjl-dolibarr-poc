@@ -69,8 +69,12 @@ converted credential representations. Local real-MinIO verification now covers
 private document/logo delivery, shared Partner downloads, immutable versions,
 outage rollback and restart persistence with disposable PostgreSQL. It exposed
 and corrected closed-session reads in both document download controllers.
-Client-service verification, live Vault retrieval, financial attachments and combined
-backup/restore remain pending; no preprod files were migrated.
+Décaissement, virement and reversement attachments also support the selected
+MinIO backend, with immutable version references and fresh authorization before
+delivery. Disposable real-service checks cover outage rollback, revocation during
+reads and migration preservation; PostgreSQL remains staging's default.
+Client-service verification, live Vault retrieval and combined backup/restore
+remain pending; no preprod files were migrated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH
 access; pushes to `preprod` prepare candidates only. The operator procedure still

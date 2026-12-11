@@ -37,6 +37,8 @@ class RequestAttachment:
     media_type: str
     content: bytes
     sha256: str
+    storage_key: str | None = None
+    storage_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,10 @@ class AttachmentDownload:
     attachment_media_type: str | None
     attachment_size: int | None
     attachment_content: bytes | None
+    attachment_sha256: str | None
+    attachment_storage_backend: str
+    attachment_storage_key: str | None
+    attachment_storage_version: str | None
 
 
 class HasAttachment(Protocol):
@@ -58,6 +64,10 @@ class HasAttachment(Protocol):
     attachment_media_type: str | None
     attachment_size: int | None
     attachment_content: bytes | None
+    attachment_sha256: str | None
+    attachment_storage_backend: str
+    attachment_storage_key: str | None
+    attachment_storage_version: str | None
 
 
 async def read_request_attachment(
@@ -116,7 +126,10 @@ def attachment_values(attachment: RequestAttachment | None) -> dict[str, object]
         "attachment_media_type": attachment.media_type,
         "attachment_size": len(attachment.content),
         "attachment_sha256": attachment.sha256,
-        "attachment_content": attachment.content,
+        "attachment_content": None if attachment.storage_key else attachment.content,
+        "attachment_storage_backend": "minio" if attachment.storage_key else "postgres",
+        "attachment_storage_key": attachment.storage_key,
+        "attachment_storage_version": attachment.storage_version,
     }
 
 
@@ -148,13 +161,21 @@ def attachment_response(request: HasAttachment) -> Response:
 
 def attachment_download(request: HasAttachment) -> AttachmentDownload:
     name = request.attachment_name
-    content = request.attachment_content
+    content = (
+        request.attachment_content
+        if request.attachment_storage_backend == "postgres"
+        else None
+    )
     media_type = request.attachment_media_type
-    if not name or content is None or not media_type:
+    if not name or not media_type:
         raise AuthError(404, "financial_attachment_not_found")
     return AttachmentDownload(
         attachment_name=name,
         attachment_media_type=media_type,
-        attachment_size=len(content),
+        attachment_size=request.attachment_size,
         attachment_content=content,
+        attachment_sha256=request.attachment_sha256,
+        attachment_storage_backend=request.attachment_storage_backend,
+        attachment_storage_key=request.attachment_storage_key,
+        attachment_storage_version=request.attachment_storage_version,
     )

@@ -40,6 +40,12 @@ Git history or the relevant review record.
   coverage now verifies protected delivery and outages. Remote document readers
   use captured scalar references outside the database session and reauthorize
   before delivery; no API contract or additional abstraction is introduced.
+- Financial attachments reuse the same object client for décaissement, virement
+  and reversement. Submission preauthorizes before remote writes, then rechecks
+  financial rules in its existing atomic transaction. Reads use scalar snapshots
+  and fresh authorization after remote I/O. Migration `0061_financial_storage`
+  preserves PostgreSQL rows and protects immutable remote references; no frontend
+  contract or financial approval rule changes.
 
 ## Remaining adoption work
 

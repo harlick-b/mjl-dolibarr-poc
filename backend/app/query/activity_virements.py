@@ -8,12 +8,20 @@ from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import VirementRequest
-from app.planning.core.service import Cursor, get_activity, is_assigned_agent, principal
+from app.planning.core.service import (
+    Cursor,
+    get_activity,
+    is_assigned_agent,
+    locked_read,
+    principal,
+)
+from app.planning.finance.attachment_storage import PostgresRequestAttachmentStore
 from app.planning.finance.request_attachments import (
     AttachmentDownload,
     attachment_download,
 )
 from app.planning.finance.virement import exact_request, output, outputs
+from app.planning.operations.document_storage import DocumentStorageError
 
 
 def retrieve_activity_virement(
@@ -37,11 +45,27 @@ def retrieve_activity_virement_attachment(
     session_id: str | None,
     identifier: str,
     request_id: str,
+    storage: PostgresRequestAttachmentStore | None = None,
 ) -> AttachmentDownload:
+    storage = storage or PostgresRequestAttachmentStore()
     with Session(auth.engine) as db, db.begin():
+        locked_read(db)
         actor = principal(db, auth, session_id)
         item = get_activity(db, identifier, actor=actor, shared=True)
-        return attachment_download(exact_request(db, item.id, request_id))
+        snapshot = attachment_download(exact_request(db, item.id, request_id))
+
+        if snapshot.attachment_storage_backend == "postgres":
+            return storage.read(snapshot)
+    content = storage.read(snapshot)
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id)
+        item = get_activity(db, identifier, actor=actor, shared=True)
+        current = attachment_download(exact_request(db, item.id, request_id))
+
+        if current != snapshot:
+            raise DocumentStorageError
+        return content
 
 
 def list_activity_virements(

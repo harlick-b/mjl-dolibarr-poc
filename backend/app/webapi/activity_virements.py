@@ -13,6 +13,7 @@ from app.controllers.activity_virements import (
 )
 from app.core.api_contracts import MUTATION_HEADERS, created
 from app.core.pagination import list_args
+from app.planning.finance.attachment_storage import PostgresRequestAttachmentStore
 from app.planning.finance.request_attachments import (
     REQUEST_ATTACHMENT_OPENAPI,
     attachment_response,
@@ -117,6 +118,9 @@ async def submit_with_attachment(
     request: Request,
     background_tasks: BackgroundTasks,
     auth: Auth,
+    storage: Annotated[
+        PostgresRequestAttachmentStore, Depends(PostgresRequestAttachmentStore)
+    ],
     x_request_metadata_length: Annotated[
         int, Header(alias="X-Request-Metadata-Length", ge=2, le=20000)
     ],
@@ -142,6 +146,7 @@ async def submit_with_attachment(
         identifier,
         body,
         upload.attachment,
+        storage,
     )
     return mutation_response(request, auth, background_tasks, result)
 
@@ -157,11 +162,17 @@ def detail(
 
 @router.get("/{request_id}/attachment/")
 def download_attachment(
-    identifier: str, request_id: str, request: Request, auth: Auth
+    identifier: str,
+    request_id: str,
+    request: Request,
+    auth: Auth,
+    storage: Annotated[
+        PostgresRequestAttachmentStore, Depends(PostgresRequestAttachmentStore)
+    ],
 ) -> Response:
     return attachment_response(
         retrieve_activity_virement_attachment(
-            auth, evidence(request, auth)[0], identifier, request_id
+            auth, evidence(request, auth)[0], identifier, request_id, storage
         )
     )
 

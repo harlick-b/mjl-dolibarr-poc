@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.controllers.authentication import AuthError, AuthService
+from app.controllers.financial_attachments import prepare_attachment
 from app.planning.core.models import (
     DisbursementDecision as DisbursementDecisionModel,
 )
@@ -17,6 +18,7 @@ from app.planning.core.service import (
     locked_mutation,
     principal,
 )
+from app.planning.finance.attachment_storage import PostgresRequestAttachmentStore
 from app.planning.finance.disbursement import (
     allowed_actions,
     approved_amount,
@@ -57,7 +59,9 @@ def submit_activity_disbursement(
     identifier: str,
     body: DisbursementSubmit,
     attachment: RequestAttachment | None = None,
+    storage: PostgresRequestAttachmentStore | None = None,
 ) -> ActivityDisbursementResult:
+    attachment = prepare_attachment(auth, credentials, identifier, attachment, storage)
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
