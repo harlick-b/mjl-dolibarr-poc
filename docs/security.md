@@ -4,24 +4,20 @@ Source verification date: 2026-10-22; requirements consolidated 2026-11-04.
 This guide defines requirements, not evidence of compliance or production readiness.
 Legal/source currency and external acceptance remain subject to the gates below.
 
-## Pending client VM integration revision
+## Client VM requirements
 
-The client's 2026-12-10 requirements supersede the old production assumptions:
-Docker, Vault-backed configuration without environment-variable injection,
-SMTP mail from Vault settings, private MinIO file storage, and optional Keycloak
-login for internal users including eligible Admins. Standard app login remains;
-Partner users are excluded from SSO for now. Keycloak controls business-user login
-eligibility: suspension there must block both SSO and standard login; existing
-sessions must lose access within five minutes at most; the enforcement mechanism
-is still pending. DSI assigns exactly one business role per governed person in
-Keycloak; the app displays but does not edit that role. Existing resource access,
-assignments and no-self-validation rules remain. Partner users stay outside this
-SSO scope; Admin SSO remains optional. These VM changes are not yet implemented.
-Staging keeps its existing behavior.
-The [integration plan](production-cicd-plan.md#client-integration-revision--2026-12-10)
-records the proposed changes and unresolved contracts. These requirements are not
-yet implemented. Older local-login/Resend descriptions below remain the current
-implementation and staging contract, not a prohibition on this approved planning.
+The approved VM target uses Docker, Vault for all application settings and
+secrets without environment injection, SMTP and private MinIO storage. The client
+manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
+DSI assigns exactly one business role per governed user in Keycloak; the app
+controls resource access and no-self-validation. Standard login remains, Partners
+are excluded from SSO and Admin SSO is optional. Disablement or role/access removal
+must block both login routes and existing sessions within five minutes.
+
+Settings composition, SMTP and MinIO adapters exist; live Vault retrieval and
+Keycloak enforcement do not. See [project status](project-status.md) for capability
+and [the remaining plan](production-cicd-plan.md) for integration dependencies.
+The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
 
 ## Authority and source register
 

@@ -168,65 +168,27 @@ FastAPI from one origin; local development keeps separate Vite/FastAPI processes
 Migrations, ownership-context provisioning and first-Admin bootstrap remain explicit
 operator actions and never run during application startup.
 
-Self-hosted VM deployments use the distinct fail-closed `vm` policy with private
-PostgreSQL 17. `vm-rehearsal` requires an explicit disposable-data acknowledgment
-and a `/tmp/mjl-vm-mail-*` capture; `vm-preprod` and `vm-production` reject that
-mailbox and require the existing live Resend settings. A different client email
-system remains a later provider-specific integration after client selection.
+The client VM target uses the explicit validated settings seam, SMTP and MinIO,
+with self-hosted PostgreSQL 17. All application settings and secrets come from
+Vault; no environment or file fallback is permitted. Runtime database credentials
+are distinct from privileged migration/context/Admin credentials. Startup never
+runs those operator actions. The application factory and jobs accept explicit
+settings; `AppMain.vm` fails closed until Vault retrieval is implemented.
+
 VM Nginx overwrites `X-MJL-Client-IP` from its observed connection address and
-clears generic forwarded-address headers. FastAPI accepts that value only for VM
-fixtures when the socket caller exactly matches the configured gateway address;
-other private-network callers and other policies retain their socket address.
-VM mode also requires the Compose `postgres:5432` PostgreSQL seam. Public ingress and any later upstream gateway need
-their own deployment verification.
+clears generic forwarded-address headers. FastAPI trusts it only when the socket
+caller exactly matches the configured gateway; other callers retain their socket
+address. The current VM database seam is private `postgres:5432`. Actual public
+routing and any upstream gateway require separate verification.
 
-VM continuity uses PostgreSQL 17 custom-format dumps through the host-side
-`scripts/vm-backup.sh` and `scripts/vm-restore.sh` operator interfaces. The backup
-publishes only after `pg_restore --list` validation and checksum creation, then
-applies the fixed 30-day retention. Restore verifies the environment and checksum
-and accepts only a separate existing empty database in one transaction. The
-commands serialize through one backup-directory lock and remain explicit operator
-or systemd actions; application startup never creates, deletes or restores a
-backup. Systemd executes a root-owned operational copy rather than a writable
-source checkout, and backup paths must already exist in canonical private form.
-`scripts/vm-backup-monitor.py` checks those recovery points and the backup systemd
-result every 15 minutes. It keeps only bounded root-private delivery state, uses
-encrypted SMTP settings from a separate private operator file and sends one alert,
-daily reminders and one recovery notice. Its status mode performs the same checks
-without sending or changing alert state. Application startup and runtime remain
-independent from this host continuity monitor.
-
-Production release candidates are built only after the complete GitHub foundation
-job passes for a `preprod` push. Backend and gateway images are published privately
-by commit and consumed by immutable digest; PostgreSQL 17 is also pinned by digest
-and is never recreated by an ordinary application release. The root-owned
-`scripts/vm_deploy.py` interface validates a checksummed release descriptor,
-serializes releases, binds rollback evidence to the actual preceding release,
-creates a fresh verified backup before upgrades and never restores or downgrades
-the database automatically. A host-owned maintenance flag makes Nginx return
-uncached 503 responses through migration or unresolved failure. Private probes
-verify the active Alembic baseline before mutation, the exact candidate head and
-restricted runtime reads before traffic reopens. The backend receives a bounded
-graceful stop after maintenance begins so an in-flight request can finish before
-backup and migration. The deployment-only backup mode relies on the immediately
-preceding live environment/schema probe and skips the stopped backend's duplicate
-environment query; scheduled backups keep that query. CI preserves the descriptor,
-checksum and exact operator files as one candidate package. An upgrade adapter
-must test and bind the exact installed predecessor before it can deliver that
-package to a VM.
-A deployment preserves one verified preceding descriptor/operator package before
-maintenance starts. Preservation failure leaves the current application running.
-After rollback, active release state describes the restored application images
-and the candidate schema that remains in PostgreSQL; a later release validates
-against that real combined state.
-Candidate image pulls also complete before maintenance or backend drain. A failure
-to persist rollback state is reported without closing an already verified rollback;
-later deployment preflight rejects the stale state before interrupting service.
-Rollback startup or health failure is reported separately and keeps maintenance
-enabled.
-A clean first installation has a separate empty-database path and must establish a
-backup plus healthy monitoring before activation. GitHub-to-VM delivery remains
-disabled until the client selects restricted SSH or a dedicated self-hosted runner.
+The user transfers versioned Docker archives through VPN/SSH. A `preprod` push
+prepares candidates only. Follow the [VM guide](../deploy/vm/README.md) for the
+install-only boundary, settings contract and remaining gates. Environment-based
+release tooling and database-only backup/monitor scripts are retained legacy
+rehearsal tools; they do not implement Vault or combined MinIO recovery. Preserve
+verified backup publication, retention after success, separate empty-target
+restore, failure before traffic interruption and compatible app-only rollback
+when adapting them. Never automatically downgrade or restore the database.
 
 Keep generic Uvicorn proxy-header trust disabled. Render staging derives abuse-
 limit client addresses only from a syntactically valid `CF-Connecting-IP` paired

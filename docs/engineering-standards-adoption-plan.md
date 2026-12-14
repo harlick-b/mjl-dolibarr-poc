@@ -1,6 +1,6 @@
 # Engineering standards adoption
 
-Updated 2026-12-07. This page records current project adaptations and remaining
+Updated 2026-12-14. This page records current project adaptations and remaining
 adoption work. Historical implementation logs and test transcripts belong in
 Git history or the relevant review record.
 
@@ -53,12 +53,12 @@ Git history or the relevant review record.
   learning or per-object mixing is allowed. Revalidate both expectations after
   schema changes, including real dump/restore checks.
 
-## Remaining adoption work
-
 VM configuration composition reuses the existing auth service, SMTP transport and
 job/operator use cases. The VM policy supplies the existing security-log bound
 explicitly; legacy staging retains its environment setting. No API/data contract
 or additional service layer is introduced.
+
+## Remaining adoption work
 
 - Apply the accepted API/UI standards to newly modified modules and keep their
   local references valid when they change.
