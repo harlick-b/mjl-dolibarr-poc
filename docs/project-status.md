@@ -27,8 +27,10 @@ Updated 2026-12-14. Implemented code is not production acceptance.
 ## VM delivery boundary
 
 The committed install-only handoff can be copied over VPN/SSH and its versioned
-Docker images loaded with services stopped. No client VM deployment or live
-service verification has been performed by this work. See the
+Docker images loaded with services stopped. User screenshots now confirm the
+archives were verified and all three images
+loaded on the client VM, with no containers running. This establishes installation
+only; no live application or client-service verification has completed. See the
 [VM guide](../deploy/vm/README.md) and [remaining plan](production-cicd-plan.md).
 `preprod` pushes prepare candidates, not VM deployments. Staging keeps
 Render/Supabase/Resend and PostgreSQL file storage. Documentation should travel
@@ -45,8 +47,15 @@ Implemented locally:
   recovery verified seven MinIO references and authorized/denied downloads.
 - A disabled Keycloak claim-contract helper. This is not working SSO or revocation.
 
-The client manages Vault, MinIO and Keycloak. Their connection/authentication
-contracts are pending. Live Vault retrieval, Keycloak enforcement for both login
+The client manages Vault, MinIO and Keycloak. The Vault procedure specifies
+AppRole and KV v2-shaped reads. The isolated AppRole/KV v2 protocol client is now
+implemented and tested with disposable HTTP fixtures and local HTTPS certificate
+checks, including rejection of environment proxy/CA overrides and compressed
+responses before consumption; it is not wired into VM
+startup. The user accepts restarting to reload changed settings without
+redeployment; bootstrap credentials must not be stored on the VM. Exact
+connection details, paths and delivery on startup/restart remain pending. Live
+Vault settings retrieval, Keycloak enforcement for both login
 paths, combined operational backups, Vault-based scheduling and client-connected
 SMTP/storage checks remain unfinished. The first Admin recipient is unknown.
 Backup targets are 24 hours / 30 days / four hours, on the VM only. Small local
@@ -71,7 +80,8 @@ This remains separate from corrected return emails and reviewer summaries.
 
 VPN/SSH/sudo access and outbound HTTPS were demonstrated by the user. Domains and
 sender have been supplied, but live DNS, TLS, public routing and mail delivery are
-unverified. Docker was absent at the last host check. Client service registration,
+unverified. Docker Engine 29.10.2 and Compose 5.8.1 are installed according to
+user output. Client service registration,
 Vault bootstrap, storage residency, security-log retention, first Admin identity,
 alert recipient and backup pause agreement remain unresolved.
 

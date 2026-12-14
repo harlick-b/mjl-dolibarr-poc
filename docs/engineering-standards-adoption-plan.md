@@ -58,6 +58,12 @@ job/operator use cases. The VM policy supplies the existing security-log bound
 explicitly; legacy staging retains its environment setting. No API/data contract
 or additional service layer is introduced.
 
+The isolated Vault protocol client accepts bootstrap values explicitly in memory,
+uses one AppRole token per retrieval session, bounds streamed responses, disables
+environment transport settings and returns sanitized errors. It does not read
+files/environment, wire VM startup or choose credential delivery; those remain
+client integration decisions.
+
 ## Remaining adoption work
 
 - Apply the accepted API/UI standards to newly modified modules and keep their
