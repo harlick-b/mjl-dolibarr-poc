@@ -1,12 +1,15 @@
+import asyncio
 import traceback
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from starlette.requests import Request
 
 from app.auth.client_address import client_address
 from app.controllers.authentication import AuthService
+from app.core.vm_runtime import open_vm_runtime
 from app.core.vm_settings import load_vm_settings
 from app.planning.operations.document_storage import (
     MinioActivityDocumentStore,
@@ -16,6 +19,7 @@ from app.planning.operations.document_storage import (
 )
 from app.xlib.mail import SMTPMailer
 from AppMain.asgi import create_app
+from AppMain.vm import load_settings_from_vault
 
 
 def settings_payload():
@@ -234,6 +238,56 @@ def test_application_selects_shared_minio_storage_without_changing_default(monke
     with TestClient(default):
         assert PostgresActivityDocumentStore not in default.dependency_overrides
         assert PostgresPartnerLogoStore not in default.dependency_overrides
+
+
+def test_vm_factory_uses_explicit_settings_and_never_environment(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://wrong:wrong@wrong/db")
+    monkeypatch.setenv("MJL_FRONTEND_DIRECTORY", "/must-not-be-mounted")
+    monkeypatch.setenv("MJL_SECURITY_LOG_MAX_PER_MINUTE", "invalid")
+    payload = settings_payload()
+    payload["storage"] = {
+        "backend": "minio",
+        "endpoint": "https://minio.example.com",
+        "bucket": "mjl-private",
+        "access_key": "disposable-access",
+        "secret_key": "disposable-secret",
+    }
+    settings = load_vm_settings(payload)
+
+    def reject_frontend_environment(*_args, **_kwargs):
+        raise AssertionError("VM factory read frontend environment")
+
+    monkeypatch.setattr("AppMain.asgi.FrontendFiles", reject_frontend_environment)
+    app = create_app(vm_settings=settings)
+
+    async def exercise_lifespan():
+        async with app.router.lifespan_context(app):
+            documents = app.dependency_overrides[PostgresActivityDocumentStore]()
+            assert isinstance(documents, MinioActivityDocumentStore)
+            auth = app.state.auth
+            assert auth.engine.url == make_url(settings.database_url.get_secret_value())
+            assert auth.policy.origin == "https://app.example.com"
+            assert isinstance(auth.mail, SMTPMailer)
+            assert auth.mail.host == "smtp.example.com"
+            assert auth.security_log.limit == 120
+
+    asyncio.run(exercise_lifespan())
+    assert PostgresActivityDocumentStore not in app.dependency_overrides
+    with pytest.raises(RuntimeError, match="Vault adapter is not configured"):
+        load_settings_from_vault()
+
+
+def test_vm_factory_rejects_postgres_file_storage():
+    settings = load_vm_settings(settings_payload())
+    with pytest.raises(ValueError, match="VM settings require MinIO storage"):
+        create_app(vm_settings=settings)
+
+
+def test_vm_runtime_ignores_security_log_environment(monkeypatch):
+    monkeypatch.setenv("MJL_SECURITY_LOG_MAX_PER_MINUTE", "invalid")
+    with open_vm_runtime(load_vm_settings(settings_payload())) as auth:
+        assert auth.security_log.limit == 120
+        assert isinstance(auth.mail, SMTPMailer)
 
 
 def test_unauthenticated_tls_relay_and_production_use_existing_policy():

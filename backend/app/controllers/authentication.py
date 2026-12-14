@@ -69,7 +69,10 @@ class AuthService:
         self.dummy_hash = self.hasher.hash(secrets.token_urlsafe(32))
         from app.auth.security_log import SecurityLog
 
-        self.security_log = SecurityLog()
+        # VM policy uses a fixed bound, independent of legacy environment settings.
+        self.security_log = SecurityLog(
+            limit=120 if policy.fixture == "vm-v1" else None
+        )
         self.engine = engine
         self.policy = policy
         if policy.smtp_host:

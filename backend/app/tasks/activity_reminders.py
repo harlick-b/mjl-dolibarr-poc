@@ -12,6 +12,8 @@ from app.auth.models import User
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthError, AuthService
 from app.core.database import make_engine
+from app.core.vm_runtime import open_vm_runtime
+from app.core.vm_settings import VMSettings
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -128,6 +130,12 @@ def dispatch_due_reminders(auth: AuthService, today: date) -> int:
     for reminder_id in created_ids:
         deliver_reminder(auth, reminder_id)
     return len(created_ids)
+
+
+def dispatch_due_reminders_from_settings(settings: VMSettings, today: date) -> int:
+    """Run the VM job from settings retrieved by its caller from Vault."""
+    with open_vm_runtime(settings) as auth:
+        return dispatch_due_reminders(auth, today)
 
 
 def deliver_reminder(auth: AuthService, reminder_id: str) -> str | None:

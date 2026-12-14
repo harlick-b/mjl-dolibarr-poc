@@ -328,3 +328,7 @@ implementation boundaries; [README](../README.md) owns setup.
 - Keep one-off deployment verification tests and disposable service build/setup
   artifacts local, outside commits. Record their results with the implementation;
   the user explicitly excludes this temporary tooling from committed deliverables.
+- Verify configuration isolation through real downstream constructors: a factory
+  that accepts explicit settings can still read environment values through a
+  logger or another helper. Mocks at that boundary can conceal the dependency.
+  Missing local test infrastructure is setup work, not a client-information gate.

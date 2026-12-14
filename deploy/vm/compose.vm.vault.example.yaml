@@ -1,0 +1,22 @@
+# Inactive handoff template. Do not start until the Vault adapter and client
+# bootstrap method are implemented and approved.
+services:
+  backend:
+    image: mjl-backend:vm-vault-pending
+    command:
+      - python
+      - -m
+      - AppMain.vm
+    profiles: [vault-pending]
+
+  gateway:
+    image: mjl-gateway:vm-vault-pending
+    profiles: [vault-pending]
+
+  postgres:
+    # Built from postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: mjl-postgres:17-alpine-vault-pending
+    profiles: [vault-pending]
+
+# This file intentionally contains no application settings, credentials,
+# environment-file references, certificates or startup dependencies.

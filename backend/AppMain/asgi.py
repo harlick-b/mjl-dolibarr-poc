@@ -17,14 +17,14 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth.client_address import client_address
 from app.auth.models import Context
-from app.auth.policy import load_policy
+from app.auth.policy import Policy, load_policy
 from app.controllers.authentication import AuthError, AuthService, digest, request_id
 from app.core.branding import APP_NAME
 from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
-from app.core.vm_settings import ObjectStorageSettings
+from app.core.vm_settings import ObjectStorageSettings, VMSettings
 from app.planning.finance.attachment_storage import (
     MinioRequestAttachmentStore,
     PostgresRequestAttachmentStore,
@@ -236,13 +236,24 @@ def create_app(
     database_url: str | None = None,
     frontend_directory: Path | None = None,
     storage_settings: ObjectStorageSettings | None = None,
+    *,
+    vm_settings: VMSettings | None = None,
 ) -> FastAPI:
-    url = read_database_url(database_url)
-    policy = load_policy(url)
-    configured_frontend = os.environ.get("MJL_FRONTEND_DIRECTORY")
-    frontend_directory = frontend_directory or (
-        Path(configured_frontend) if configured_frontend else None
-    )
+    if vm_settings is not None:
+        if any(value is not None for value in (database_url, storage_settings)):
+            raise ValueError("VM settings cannot be combined with legacy settings")
+        if vm_settings.storage.backend != "minio":
+            raise ValueError("VM settings require MinIO storage")
+        url = read_database_url(vm_settings.database_url.get_secret_value())
+        policy: Policy | None = vm_settings.auth_policy()
+        storage_settings = vm_settings.storage
+    else:
+        url = read_database_url(database_url)
+        policy = load_policy(url)
+        configured_frontend = os.environ.get("MJL_FRONTEND_DIRECTORY")
+        frontend_directory = frontend_directory or (
+            Path(configured_frontend) if configured_frontend else None
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

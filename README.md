@@ -11,6 +11,17 @@ a PWA, but business operations require an internet connection. It is currently
 under development; see [project status](docs/project-status.md) for available
 features and remaining limits.
 
+## VM install-only handoff
+
+The client VM package is currently an inactive Docker handoff. See
+[`deploy/vm/README.md`](deploy/vm/README.md) and
+[`deploy/vm/compose.vm.vault.example.yaml`](deploy/vm/compose.vm.vault.example.yaml).
+It may be copied to the VM and images may be loaded after Docker Engine and
+Compose v2 are available, but services must remain stopped. The application
+does not start until the client-approved Vault connection and bootstrap identity
+are implemented. No credentials, certificates or environment configuration are
+included in the package.
+
 ## Engineering standards
 
 Accepted backend and frontend rules live in the
@@ -244,9 +255,9 @@ Free Render services sleep and share the workspace's monthly free-instance hours
 free Supabase projects can pause and have no automatic backups. Those limits make
 this staging package unsuitable for production or important data.
 
-## Rehearse authenticated VM deployment
+## Rehearse the local VM scaffold (not the client VM)
 
-`compose.vm.yaml` packages the immutable Vite build behind Nginx, FastAPI and a
+`compose.vm.yaml` is a local disposable scaffold. It packages the immutable Vite build behind Nginx, FastAPI and a
 self-hosted PostgreSQL 17 database. It is an infrastructure scaffold for the
 proposed preproduction and production VMs. Its `vm` authentication mode reuses
 the existing invitation, password, email-code, session and password-reset flows.
@@ -345,8 +356,9 @@ uploaded documents, write-ahead logs and 30 retained days of backups; the propos
 `backend/app/core/vm_settings.py` validates the following normalized mapping for
 the future Vault adapter. This is an internal Python contract, not a config file
 to install on the VM or a committed secret. The client must still provide Vault
-authentication, mount/path and source field names. No Vault fetch, startup,
-worker or CLI wiring is enabled yet.
+authentication, mount/path and source field names. The explicit VM factory and
+settings-driven worker/operator entry points are wired, but the VM entry point
+fails closed until that Vault adapter is supplied.
 
 | Field | Required value |
 | --- | --- |
@@ -388,7 +400,14 @@ reflects existing tooling and still requires the Vault integration and disposabl
 rehearsal described in [the plan](docs/production-cicd-plan.md#client-integration-revision--2026-12-10)
 before real client use.
 
-The VM deployment interface is:
+### Historical environment-based VM deployment (not for the client VM)
+
+The following operator interface belongs to the earlier environment-file
+deployment flow. Do not use it for the client VM: it injects settings through a
+private environment file and predates the Vault-only startup path. The client VM
+handoff is the inactive package in `deploy/vm/` above.
+
+The historical deployment interface is:
 
 ```bash
 sudo /usr/local/libexec/mjl/vm_deploy.py \

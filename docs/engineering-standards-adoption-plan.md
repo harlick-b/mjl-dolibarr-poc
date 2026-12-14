@@ -55,6 +55,11 @@ Git history or the relevant review record.
 
 ## Remaining adoption work
 
+VM configuration composition reuses the existing auth service, SMTP transport and
+job/operator use cases. The VM policy supplies the existing security-log bound
+explicitly; legacy staging retains its environment setting. No API/data contract
+or additional service layer is introduced.
+
 - Apply the accepted API/UI standards to newly modified modules and keep their
   local references valid when they change.
 - Keep project status concise and update it when a capability or operational

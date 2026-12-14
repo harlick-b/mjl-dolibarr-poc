@@ -57,8 +57,15 @@ session revocation and role assignment are not. Access removal must take effect
 within five minutes for both login routes and existing sessions. The first Admin
 recipient is unset.
 SMTP transport and a typed database/auth/SMTP settings boundary are implemented
-with disposable tests. Vault retrieval and startup/worker/CLI wiring remain
-pending; client-connected verification and real-use deployment remain gated.
+with disposable tests. The VM factory now consumes one explicit validated
+settings object, and scheduled/operator entry points expose settings-driven
+execution without changing staging commands. The VM image fails closed until a
+client Vault adapter is supplied. Client-connected verification and real-use
+deployment remain gated.
+Local VM correction checks now pass against disposable PostgreSQL: explicit
+context/Admin operations, both mail jobs, cleanup and focused staging regressions.
+VM security logging uses its fixed policy bound without environment fallback;
+SMTP was captured at the transport boundary, not sent through the client service.
 Activity documents and Partner logos now have additive MinIO reference fields and
 injected adapters; validated VM storage settings can select those adapters while
 PostgreSQL remains the default staging implementation.
@@ -86,8 +93,10 @@ No operational backup change has been activated.
 User-supplied evidence confirms VPN/SSH/admin access to the VM and
 outbound HTTPS connectivity. The user will deploy through their own VPN/SSH
 access; pushes to `preprod` prepare candidates only. The operator procedure still
-needs Vault adaptation and rehearsal. This does not establish public
-HTTPS routing, SMTP delivery or a successful image pull.
+needs Vault adaptation and rehearsal. An inactive install-only Docker handoff is
+documented under `deploy/vm/`; local linux/amd64 image builds passed, but this
+does not establish public HTTPS routing, SMTP delivery or a successful client VM
+image load.
 
 ## Known implementation gaps
 

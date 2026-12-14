@@ -64,8 +64,12 @@ def identity(value: str | None) -> str | None:
 
 
 class SecurityLog:
-    def __init__(self) -> None:
-        self.limit = int(os.environ.get("MJL_SECURITY_LOG_MAX_PER_MINUTE", "120"))
+    def __init__(self, *, limit: int | None = None) -> None:
+        self.limit = (
+            limit
+            if limit is not None
+            else int(os.environ.get("MJL_SECURITY_LOG_MAX_PER_MINUTE", "120"))
+        )
         if not 1 <= self.limit <= 10000:
             raise ValueError(
                 "MJL_SECURITY_LOG_MAX_PER_MINUTE must be between 1 and 10000"

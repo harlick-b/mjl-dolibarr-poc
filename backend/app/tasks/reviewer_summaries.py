@@ -14,6 +14,8 @@ from app.auth.models import User
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthService
 from app.core.database import make_engine
+from app.core.vm_runtime import open_vm_runtime
+from app.core.vm_settings import VMSettings
 from app.planning.core.models import OwnershipContext, ReviewerSummaryDelivery
 from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
@@ -161,6 +163,14 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
                 delivery.status = status
                 delivery.completed_at = auth.now(db)
     return len(deliveries)
+
+
+def dispatch_reviewer_summaries_from_settings(
+    settings: VMSettings, now: datetime | None = None
+) -> int:
+    """Run the VM job from settings retrieved by its caller from Vault."""
+    with open_vm_runtime(settings) as auth:
+        return dispatch_reviewer_summaries(auth, now)
 
 
 def main() -> None:

@@ -1,4 +1,178 @@
-# Automatic production deployment from `preprod`
+# VM deployment and client integration
+
+## Next slice — configuration wiring and SSH installation package (2026-12-14)
+
+Status: implemented on `preprod` and left uncommitted, 2026-12-14. No push or VM
+operation was performed. The client confirms its team will
+configure Vault, MinIO and Keycloak; service details and SMTP credentials will
+be available through Vault. We do not install those services. Hosting topology,
+Vault authentication and paths remain unverified; no client questions are needed
+to complete this bounded preparation.
+
+Outcome: finish the application-side consumption of validated configuration and
+produce a versioned Docker package that the user can copy/load through SSH.
+Installation means images/files are present, with services stopped. It does not
+mean the application is usable, integrated with Vault or production-ready.
+Actual VM transfer/startup is a separate operator step; the assistant does not
+connect to the VM. Staging continues to use its current entry points/settings.
+
+### Invariants and boundaries
+
+- All VM application settings and secrets ultimately come from Vault. Reuse
+  `VMSettings`, its auth-policy conversion, SMTP transport and MinIO adapters.
+  No `.env`, exported secrets, JSON configuration file or `_FILE` workaround.
+  Disposable test injection is not a supported production configuration source.
+- Keep runtime database credentials separate from migration/owner credentials;
+  never put owner access into the web app or scheduled mail jobs. Do not invent
+  privileged Vault paths or extend the runtime settings object with owner secrets.
+- Preserve password/OTP rules, permissions, immutable evidence, exact XOF and
+  private file delivery. Missing VM settings fail before serving requests or
+  sending mail; no implicit auth-off, PostgreSQL-file-store or Resend fallback.
+- No migrations or first-Admin creation at startup. No public ingress, real data,
+  scheduled jobs, service replacement, automatic deployment or backup activation.
+  Keycloak login/role/revocation completion, live Vault retrieval and combined
+  operational backups remain separate work; no access-control bypass for testing.
+
+### Implementation sequence
+
+1. **Wire validated settings into the existing application seams.** Extend
+   `AppMain/asgi.py` so the explicit VM path receives database URL, auth policy,
+   SMTP and selected MinIO storage from one validated settings object, without
+   calling legacy environment loaders. Preserve the default staging factory.
+   Reuse existing helpers; no general configuration/provider framework or mutable
+   process-wide settings. VM startup must require MinIO under the agreed VM
+   storage policy; PostgreSQL remains available for staging and historical bytes.
+2. **Use the same settings in relevant commands.** Wire explicit settings into
+   `activity_reminders`, `reviewer_summaries`, `provision_context` and
+   `bootstrap_admin`, preserving their existing transactions and manual execution.
+   Preserve CLI inputs that are operator actions, not deployment settings.
+   Keep the existing staging command behavior. Identify the future migration and
+   release-probe entry points, including Alembic's owner connection, but leave
+   VM execution of these privileged operations unavailable until their Vault
+   credential delivery is implemented. Do not expand this slice into a rewrite
+   of backup, migration or release orchestration.
+3. **Make the VM image boundary explicit.** Provide a VM startup command that
+   cannot silently invoke the old environment-based factory. Until the actual
+   Vault adapter exists, invoking that command exits with a sanitized, actionable
+   configuration-unavailable message and nonzero status before opening a port.
+   Test the configured application through explicit in-process injection; do not
+   ship a synthetic settings loader or fake successful Vault connection. Docker
+   tooling variables such as PATH are not application configuration.
+   Keep the staging image's default command unchanged; select the VM command
+   explicitly in the VM-specific image/package.
+4. **Prepare an install-only package.** Keep `deploy/` and reuse existing backend
+   and frontend/Nginx image builds and release metadata where suitable. Supply
+   an explicit image inventory (including PostgreSQL 17), immutable identifiers,
+   checksums and an SSH copy/`docker load` procedure for versioned image archives.
+   Build/select `linux/amd64` images for the x86_64 VM; record and verify their
+   platform, local image IDs and archive checksums. Do not treat archive loading
+   as compatibility with the older registry-pull deployment flow.
+   The user must be able to transfer the package without VM registry credentials.
+   No secrets, test certificates or disposable setup in the package. Leave the
+   older environment-based Compose/operator path clearly marked as incompatible
+   with the new Vault target; do not instruct the user to run it. Include only
+   an explicitly inactive deployment template for the new target, without legacy
+   environment injection or executable placeholder credentials. No automatic
+   `compose up`, migration, database initialization, firewall edit or service start.
+5. **Write the handoff in README and existing deployment docs.** Describe exactly
+   the prerequisites: check Docker Engine and Compose availability before loading
+   images. The last VM evidence showed Docker absent; installation, if still
+   needed, is a separate operator preparation step, not an automatic package action.
+   Describe what was installed versus what is waiting: Vault bootstrap/retrieval, owner
+   credentials/PostgreSQL initialization, TLS/public routing, Keycloak enforcement
+   and combined backups. Document the existing normalized settings fields without
+   choosing the client's secret paths, authentication mechanism or file injection.
+   The next client handoff explains that the images are available and which
+   integration remains; it must not claim DevOps configuration alone finishes SSO.
+
+### Verification and completion
+
+- With disposable PostgreSQL, exercise the explicitly configured app's auth/mail
+  policy and MinIO selection, both scheduled mail command paths, and explicit
+  `provision_context`/`bootstrap_admin` execution. Verify the latter preserve their
+  operator actions and staging paths, and never run during startup. Check that
+  missing/invalid settings fail with no secrets in errors and that conflicting
+  environment values cannot influence the VM path. Reuse meaningful existing
+  guard/storage/SMTP coverage; no exhaustive duplicate suite.
+- Build the images and run the VM command with no Vault configuration: require a
+  clear failure, no listener and no database/mail side effects. Check that staged
+  images can be saved, checksummed and loaded with unchanged identities in an
+  isolated local rehearsal. Check package contents for accidental credentials.
+  Successful local injections are not evidence of a working production bootstrap.
+- Run focused staging startup/policy/job regressions, changed-code lint/type checks,
+  package/template validation and `git diff --check`. Record exact source/image
+  identities, commands, outcomes and any unavailable Docker verification. Keep
+  one-off service setup, credentials and test harnesses outside the repository as
+  requested; no client service connections. This plan-only turn uses doc checks.
+- Update this plan and project status with actual progress and remaining gates.
+  No commit/push without a new user request. A later SSH installation reports
+  images/files present and services stopped; it does not report application health.
+- End with a separate review-only agent inspecting requirements, actual diff,
+  surrounding code and verification evidence. Resolve blocking findings and return
+  corrections to the reviewer before declaring this slice complete.
+
+Implementation: `create_app(vm_settings=...)` now uses one explicit validated
+settings object for the VM database, auth policy, SMTP policy and MinIO adapters;
+the legacy staging factory remains unchanged. `AppMain.vm` is an explicit VM
+entry point and exits with a sanitized configuration-unavailable message until
+the client Vault adapter is supplied. The four operator/job modules expose
+settings-driven entry points without changing their existing staging commands.
+The inactive handoff template and instructions are in `deploy/vm/`; no secrets,
+certificates or environment configuration are included.
+Review corrections: VM security logging explicitly retains the existing bound
+of 120 events per minute instead of reading the legacy environment setting.
+The real authentication runtime is now exercised by the settings tests; the
+argument-forwarding-only test was removed.
+
+Verification on 2026-12-14:
+
+```text
+ruff check / format --check: nine changed production Python files and settings tests passed
+mypy: same nine production files passed
+From backend/, with TEST_DATABASE_URL pointing only to disposable local PostgreSQL 17:
+PYTHONPATH=. .venv/bin/python -m pytest -q tests/core/test_vm_settings.py tests/auth/test_auth_policy.py tests/auth/test_mail_smtp.py tests/auth/test_security_logging.py tests/tasks/test_reviewer_summaries.py tests/execution/test_reminders.py::test_exact_due_cycle_is_deduplicated_and_recipient_only tests/tasks/test_reviewer_summary_workflows.py::test_old_pending_without_notification_is_sent_once_and_stays_pending --tb=short --show-capture=no
+  53 passed, no skips/deselections, 1 deprecation warning in 24.62s
+PYTHONPATH=. .venv/bin/python -m pytest -q /tmp/test_vm_findings_integration.py --tb=short --show-capture=no
+  2 passed, no skips/deselections, 1 deprecation warning in 10.07s
+docker compose -f deploy/vm/compose.vm.vault.example.yaml config --quiet
+  passed
+docker build --platform linux/amd64 -f backend/Dockerfile.vm backend/ passed
+docker build --platform linux/amd64 -f frontend/Dockerfile.vm frontend/ passed
+offline package (backend, gateway and pinned PostgreSQL 17 archives):
+  SHA-256SUMS and image identity/architecture inspection passed; PostgreSQL
+  local tag survived remove-and-reload rehearsal
+```
+
+Built local image IDs were recorded outside Git; backend, gateway and PostgreSQL
+were `linux/amd64`. Running the rebuilt backend image with `python -m AppMain.vm` returned
+status 2 with `VM configuration unavailable: Vault adapter is not configured`.
+No listener or service was started. The temporary archives and credentials-free
+package directory remain outside the repository. The previously unfinished
+MinIO lifespan case completed when rerun outside the sandbox; the final focused
+regression run above includes the full settings suite. The temporary integration
+harness uses a fresh migrated database per test, real runtime/job/operator code,
+and captures SMTP only at the external transport boundary. It checks startup has
+no provisioning/mail side effects, explicit context/Admin creation and audit,
+invitation delivery, engine disposal on success/error, reminders, summaries and
+duplicate prevention. The test settings object substitutes the disposable
+database's loopback transport after validation; no production loader bypass is
+shipped. Fixture setup and teardown create/drop only disposable test databases.
+This establishes local workflow behavior, not client SMTP delivery or live MinIO
+connectivity. Temporary tests/setup remain outside Git as requested.
+
+Planning specification and standards reviewers found no blocking findings. The
+implementation reviewer independently inspected the corrections, temporary
+harness and completed logs and closed both the environment-setting finding and
+workflow verification gap. The earlier missing disposable database was local
+setup work, not a client dependency. No blocking code finding remains.
+Remaining gates are the client Vault bootstrap/retrieval method, real MinIO and
+SMTP settings, PostgreSQL owner initialization, TLS/public routing, Keycloak
+enforcement and combined operational backups. This package is install-only and
+does not establish application health or production readiness.
+
+---
+
+## Earlier deployment work and integration plans
 
 Status: repository-side slice implemented and tested, 2026-12-02. The
 client-selected VM connection and external activation gates remain pending. This
