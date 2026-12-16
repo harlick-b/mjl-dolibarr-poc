@@ -1,76 +1,57 @@
-# SIGRE — Complément de configuration Vault
+# SIGRE — Actions DevOps pour le démarrage
 
-Document de coordination DevOps — 16 décembre 2026.
+**VM :** `srvfinex` — `172.17.57.20`
 
-SIGRE sera déployé avec Docker sur `srvfinex` (`172.17.57.20`). Le client fournit
-PostgreSQL, Vault, MinIO, SMTP et Keycloak. Des images antérieures sont chargées
-sur la VM, mais l’application n’est pas en service. Les corrections nécessitent
-une nouvelle image backend et une vérification avant activation.
+**Vault :** `https://vault.justice.bj` — moteur KV v2 `secret`
 
-## Accès déjà vérifiés
+## 1. Créer le secret applicatif
 
-Les contrôles exécutés par notre opérateur depuis la VM ont confirmé AppRole sur
-`https://vault.justice.bj`, le moteur KV v2 `secret` et la lecture des secrets :
+Chemin dans le moteur `secret` : **`pprod/finex/env/application`**.
+Les quatre champs sont de type texte :
 
-- `pprod/finex/env/database`
-- `pprod/finex/env/keycloak`
-- `pprod/finex/env/mail`
-- `pprod/finex/env/minio`
-
-Seuls les noms et types des champs ont été affichés, jamais leurs valeurs. Cela
-ne prouve pas encore la connexion aux services. `pprod/finex/env` est le chemin
-parent, pas un secret unique.
-
-Les cinq paramètres initiaux `VAULT_ADDR`, `VAULT_MOUNT`, `VAULT_SECRET_PATH`,
-`VAULT_ROLE_ID` et `VAULT_SECRET_ID` sont conservés dans
-`/etc/mjl/sigre-vault-bootstrap`, propriétaire UID 10001, permissions `0600`.
-Docker monte ce fichier en lecture seule ; l’application le lit comme des
-données, sans le charger dans l’environnement. Il est exclu de Git et des images.
-Tous les paramètres applicatifs et mots de passe de service viennent de Vault.
-
-## Secret supplémentaire à créer
-
-Dans le moteur `secret`, créer **`pprod/finex/env/application`** et autoriser
-l’AppRole existant à le lire. Le chemin de politique KV v2 est
-`secret/data/pprod/finex/env/application`, avec la capacité `read`.
-
-| Champ (texte) | Valeur |
+| Champ | Valeur |
 | --- | --- |
 | `environment` | `vm-preprod` |
 | `app_base_url` | `https://finex.justice.bj` |
-| `gateway_address` | `192.168.240.254`, adresse privée fixe du conteneur Nginx proposée par notre package. Notre équipe vérifiera la compatibilité du sous-réseau avant activation. Ce n’est pas l’adresse de la VM. |
-| `auth_key` | Générer une fois avec `openssl rand -hex 32` : 64 caractères hexadécimaux minuscules. Stocker directement dans Vault, conserver après redémarrage, ne pas envoyer par courriel. |
+| `gateway_address` | `192.168.240.254` — adresse privée Nginx prévue dans notre configuration Docker |
+| `auth_key` | Générer avec `openssl rand -hex 32`, puis enregistrer le résultat dans Vault. Conserver cette clé après les redémarrages. |
 
-## Contrat des services
+Ajouter à la politique de l’AppRole SIGRE existant :
 
-Les champs existants restent utilisés ; aucun déplacement des secrets de service
-n’est demandé.
+```hcl
+path "secret/data/pprod/finex/env/application" {
+  capabilities = ["read"]
+}
+```
 
-| Secret | Champs utilisés et contraintes |
+Ne pas remplacer les autorisations existantes. Notre équipe vérifiera le
+sous-réseau Docker avant activation et vous signalera tout changement d’adresse
+Nginx nécessaire.
+
+## 2. Préparer la connexion PostgreSQL
+
+Dans **`secret/pprod/finex/env/database`** :
+
+- Définir `DB_SSLMODE` à `verify-full`.
+- Vérifier que `DB_HOST` correspond à un nom couvert par le certificat serveur.
+- Confirmer que la base fournie utilise le schéma `public` (`DB_SCHEMA`). Si un
+  autre schéma est prévu, nous le signaler avant toute modification.
+
+Nous transmettre un **fichier PEM contenant les certificats d’autorité nécessaires
+à la vérification du serveur PostgreSQL**, sans clé privée. Notre équipe
+l’installera sur la VM à `/etc/mjl/tls/postgres-ca.crt`.
+
+## 3. Préciser le mode SMTP
+
+Dans **`secret/pprod/finex/env/mail`**, renseigner le champ texte `MAIL_USE_TLS`
+avec la valeur correspondant au serveur :
+
+| Mode du serveur | Valeur |
 | --- | --- |
-| `database` | `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` : textes non vides ; `DB_PORT` : entier ; `DB_SCHEMA=public` ; `DB_SSLMODE=verify-full`. Utilisateur applicatif restreint, distinct de l’accès de migration. |
-| `mail` | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` : textes ; `MAIL_PORT` : entier ; `MAIL_USE_TLS=starttls` pour STARTTLS ou `ssl` pour TLS dès la connexion. Le texte `true` ne distingue pas ces deux modes. |
-| `minio` | `MINIO_ENDPOINT`, `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` : textes ; `MINIO_SECURE` : booléen `true`. Endpoint HTTPS, bucket privé avec versionnement et droits limités à ses objets/versions. |
-| `keycloak` | Les champs présents sont conservés. Leur consommation et le contrôle des connexions restent une étape distincte. |
+| Connexion SMTP puis passage au chiffrement par STARTTLS | `starttls` |
+| Connexion chiffrée dès son ouverture | `ssl` |
 
-Pour PostgreSQL, fournir la chaîne d’autorités de certification approuvée. Notre
-équipe la montera en lecture seule depuis `/etc/mjl/tls/postgres-ca.crt` vers
-`/run/secrets/mjl-postgres-ca.crt`. Le certificat serveur doit correspondre à
-`DB_HOST`. Un certificat non reconnu ou un nom différent sera refusé. Ce fichier
-contient des certificats publics, jamais une clé privée. Aucun mode TLS dégradé
-ne sera utilisé pour contourner une erreur.
+La valeur `true` n’est pas acceptée : elle ne distingue pas ces deux modes.
 
-Merci de confirmer le sens de la valeur SMTP existante si elle n’est pas déjà
-`starttls` ou `ssl`. Ne pas transmettre de mot de passe dans la réponse.
-
-## Mise en service et changements
-
-Les paramètres sont relus au démarrage : leur modification nécessite un
-redémarrage coordonné, pas une nouvelle image. Terminer les changements des
-différents secrets avant de redémarrer. Aucun cache persistant de jeton ni
-fichier de secours applicatif n’est utilisé.
-
-Notre équipe vérifiera les connexions, les certificats et les droits avant
-activation. Les migrations, le premier Admin, les essais d’envoi SMTP, Keycloak
-et la validation de restauration ne sont pas exécutés au démarrage. La présence
-des paramètres dans Vault n’autorise pas à elle seule la mise en production.
+**Retour attendu :** confirmation des trois actions et fichier PEM PostgreSQL.
+Ne pas transmettre `auth_key` ni les mots de passe par courriel.

@@ -1,28 +1,19 @@
-**Objet : SIGRE — Complément de configuration Vault**
+**Objet : SIGRE — Configuration nécessaire au démarrage**
 
 Bonjour,
 
-Les vérifications depuis la VM ont confirmé l’accès aux quatre secrets
-`database`, `keycloak`, `mail` et `minio`. L’intégration est adaptée à cette
-organisation et à votre base PostgreSQL. L’application n’est pas encore en
-service ; une nouvelle image backend sera transférée après validation locale.
+Pour démarrer SIGRE sur la VM, merci de réaliser les trois actions suivantes :
 
-Le document joint précise le secret `pprod/finex/env/application` à créer dans
-le moteur `secret`, avec l’accès en lecture pour l’AppRole existant. Les valeurs
-non sensibles y figurent. Merci de générer et conserver `auth_key` directement
-dans Vault, sans la transmettre par courriel.
+1. Créer le secret `pprod/finex/env/application` dans le moteur Vault `secret`,
+   avec les quatre champs du document joint, et autoriser sa lecture par notre
+   AppRole.
+2. Pour PostgreSQL, fournir les certificats d’autorité au format PEM, configurer
+   `DB_SSLMODE=verify-full` et confirmer que `DB_HOST` correspond au certificat
+   serveur et que le schéma fourni est `public`.
+3. Dans le secret `pprod/finex/env/mail`, renseigner `MAIL_USE_TLS` avec `starttls`
+   ou `ssl`, selon le mode utilisé par votre serveur SMTP.
 
-Pour finaliser les connexions :
-
-- PostgreSQL : nous utilisons `DB_SSLMODE=verify-full`. Merci de fournir la chaîne
-  de certificats d’autorité approuvée et de confirmer que le certificat serveur
-  correspond à `DB_HOST`. Le schéma attendu est `public`.
-- SMTP : `MAIL_USE_TLS` désigne-t-il STARTTLS ou TLS dès l’ouverture de la
-  connexion ? Notre contrat accepte respectivement `starttls` et `ssl` ; nous
-  ne déduisons pas ce choix du port ou du texte `true`.
-
-Les identifiants restent échangés par le canal sécurisé convenu. Un redémarrage
-coordonné permettra de relire les paramètres sans nouvelle image. Keycloak
-fera l’objet d’un raccordement distinct.
+Merci de nous confirmer la réalisation de ces actions et de nous transmettre
+le fichier PEM. Aucun mot de passe ni clé applicative n’est attendu par courriel.
 
 Cordialement,
