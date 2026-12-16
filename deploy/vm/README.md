@@ -1,14 +1,14 @@
 # VM deployment guide
 
-This directory is an inactive handoff template. It does not start the
-application and does not contain Vault, MinIO, Keycloak, SMTP or PostgreSQL
-credentials.
+This directory contains the client-VM package template. It does not contain
+Vault, MinIO, Keycloak, SMTP or PostgreSQL credentials. The backend reads runtime
+settings from the protected Vault bootstrap mount and client-managed PostgreSQL;
+the package remains stopped until activation is authorized.
 
 The VM must have Docker Engine and Docker Compose v2 installed by the client
 operator. Confirm that the host is `linux/amd64` before loading images. Prepare
-a versioned directory containing this compose template, the three image archives
-(`backend-linux-amd64.tar`, `gateway-linux-amd64.tar` and
-`postgres-linux-amd64.tar`) and a `SHA256SUMS` file. The release inventory must
+a versioned directory containing this compose template, the two image archives
+(`backend-linux-amd64.tar` and `gateway-linux-amd64.tar`) and a `SHA256SUMS` file. The release inventory must
 record each archive checksum, image ID and `linux/amd64` architecture. Do not
 pull images from a registry on the VM.
 
@@ -20,58 +20,74 @@ docker version
 docker compose version
 docker load --input backend-linux-amd64.tar
 docker load --input gateway-linux-amd64.tar
-docker load --input postgres-linux-amd64.tar
 docker image inspect mjl-backend:<release> --format '{{.Id}} {{.Architecture}}'
 docker image inspect mjl-gateway:<release> --format '{{.Id}} {{.Architecture}}'
-docker image inspect mjl-postgres:17-alpine-vault-pending --format '{{.Id}} {{.Architecture}}'
 ```
 
 Compare the printed IDs with the release inventory before any compose command.
-The PostgreSQL archive is tagged locally so the reference survives an offline
-`docker load`; the source image digest is recorded in the compose comment and
-the release inventory.
+PostgreSQL is supplied by the client and is not part of this package.
 Copying the directory over SSH is acceptable; the operator must verify the
 checksum after copying. The placeholder tags in the inactive compose template
 are not a release identity and must be replaced by the versioned backend and
 gateway tags recorded in that inventory.
 
-Do not run `docker compose --profile vault-pending up`. The VM startup command
-fails closed until the application has a client-approved Vault adapter and
-bootstrap identity. Database initialization, migrations, TLS setup, public
-routing, Keycloak activation and combined backup setup remain operator/client
-integration steps.
+Do not start the package until the client provisions the application Vault record
+and the operator verifies the release. The backend fails closed when the
+bootstrap file or any fixed Vault record is missing. Migrations, TLS setup,
+public routing, Keycloak activation and combined backup setup remain
+operator/client integration steps.
+
+Before starting, create `/etc/mjl/sigre-vault-bootstrap` with owner UID 10001
+and mode `0600`. Install the client-approved certificate and key as
+`/etc/mjl/tls/fullchain.pem` and `/etc/mjl/tls/privkey.pem`, readable by Docker
+for the gateway, and create `/var/lib/mjl-maintenance` as a root-owned read-only
+directory. The Compose template mounts these paths; it does not create or supply
+them; missing paths cause Compose to fail rather than create empty directories.
+Install the approved PostgreSQL CA certificate bundle at
+`/etc/mjl/tls/postgres-ca.crt`, readable by UID 10001 and not writable by that
+account. The container mounts it read-only at `/run/secrets/mjl-postgres-ca.crt`.
+This is public trust material, not a private key. The client must supply the
+appropriate CA chain; no database TLS bypass or environment override is supported.
+The backend joins a private application network and an outbound network for the
+client services, without publishing its API port. Confirm the private subnet is
+compatible with the VM routes before activation. Nginx has its own edge network
+to support Docker port forwarding; the published address remains loopback-only.
 
 ## Settings contract
 
 `backend/app/core/vm_settings.py` validates the following normalized mapping for
-the future Vault adapter. This is an internal Python contract, not a config file
-to install on the VM or a committed secret. The client must still provide Vault
-authentication, mount/path and source field names. The explicit VM factory and
-settings-driven worker/operator entry points are wired, but the VM entry point
-fails closed until that Vault adapter is supplied.
+the Vault adapter. This is an internal Python contract, not a config file
+to install on the VM or a committed secret. The adapter reads the confirmed
+`database`, `mail`, `minio` and proposed `application` records under the configured
+root. See the [client handoff](../../docs/vault-client-handoff.md) for exact fields.
+The web factory is wired; scheduled-job CLI integration remains deferred.
+The VM entry point fails closed until its protected bootstrap file and fixed
+records exist. `python -m AppMain.vm` validates configuration and exits; Compose
+starts the server through `uvicorn AppMain.vm:create_app --factory`.
 
 | Field | Required value |
 | --- | --- |
 | `environment` | `vm-preprod` or `vm-production` |
-| `database_url` | Runtime PostgreSQL credentials in a `postgresql+psycopg` URL; current Compose host `postgres`, explicit port `5432`, database name, no query overrides. Not an operator/migration credential. |
+| `database_url` | Runtime PostgreSQL credentials; explicit client host/port/name, `sslmode=verify-full` and fixed `sslrootcert=/run/secrets/mjl-postgres-ca.crt`. `DB_SCHEMA` must be `public`. Not an operator/migration credential. |
 | `app_base_url` | HTTPS origin, without credentials, path, query or fragment |
 | `auth_key` | At least 64 lowercase hexadecimal characters, generated securely |
 | `gateway_address` | Private IPv4 address assigned to Nginx on the application network |
 | `smtp.host`, `smtp.port` | Mail server host and integer port 1–65535 |
-| `smtp.security` | `starttls` or `ssl`; plaintext is rejected |
+| `smtp.security` | `MAIL_USE_TLS` must explicitly specify `starttls` or `ssl` (TLS-on-connect); ambiguous boolean text and plaintext are rejected |
 | `smtp.sender`, `smtp.reply_to` | Valid sender and optional reply address |
-| `smtp.username`, `smtp.password` | Both supplied, or both omitted for a client-approved TLS relay |
+| `smtp.username`, `smtp.password` | Both required by the current VM Vault mapping |
 | `storage.backend` | `minio` for the explicit VM application factory; PostgreSQL storage remains staging’s default |
 | `storage.endpoint`, `storage.bucket` | Required for MinIO; an HTTPS service origin and private bucket name |
 | `storage.access_key`, `storage.secret_key` | Required for MinIO; bucket-scoped credentials supplied by Vault |
 | `storage.secure` | `true`; TLS certificate verification is required for VM settings |
 | `storage.connect_timeout_seconds`, `storage.read_timeout_seconds`, `storage.max_retries` | Bounded transport values: greater than zero through 60 seconds, greater than zero through 300 seconds and 0–3 retries |
 
-The boundary rejects missing required values and unknown fields. It never reads
-environment variables or files. `auth_policy()` supplies the existing SMTP/login
+The boundary rejects missing required values and unknown fields. The VM loader
+reads only the protected Vault bootstrap file; it never reads application
+settings from environment variables. `auth_policy()` supplies the existing SMTP/login
 policy without contacting services; callers must not log or serialize that policy
-as it contains runtime secrets (its debug representation hides them). Live Vault
-retrieval and Keycloak integration remain pending. The application construction hook
+as it contains runtime secrets (its debug representation hides them). Keycloak
+integration remains pending. The application construction hook
 can select the validated MinIO adapter, while the default remains PostgreSQL for
 staging. Validation alone does not prove credentials work, bucket versioning or
 service reachability, and does not establish deployment readiness.
@@ -83,14 +99,16 @@ candidates through GitHub checks and image publication; it does not deploy to th
 VM. Private GHCR publication is a build artifact path, not a requirement for the
 VM to download images. Staging continues through its existing Render workflow.
 
-Install-only means verified archives loaded with services stopped. The template
-is not an operational Compose deployment. The client manages Vault, MinIO and
-Keycloak; we must still implement the application’s Vault connection. All VM
+Install-only means verified archives loaded with services stopped. This template
+requires release tags, protected mounts and client configuration before use.
+The client manages Vault, PostgreSQL, MinIO and
+Keycloak. The application now reads its VM configuration through the Vault
+adapter. All VM
 application settings and secrets come from Vault. The 2026-12-16 decision permits
 a protected bootstrap `.env` with Vault connection details and AppRole credentials
 only, and selects the client-prepared database instead of the packaged PostgreSQL
-container. The current template and validator have not yet been adapted; do not
-start that container. See the [updated plan](../../docs/production-cicd-plan.md).
+container. The VM Compose package has no local PostgreSQL service. See the
+[updated plan](../../docs/production-cicd-plan.md).
 No service-setting environment or file fallback is permitted.
 
 Before activation, complete the [remaining integration plan](../../docs/production-cicd-plan.md):

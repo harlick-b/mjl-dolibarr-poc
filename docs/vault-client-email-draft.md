@@ -1,29 +1,28 @@
-**Objet : SIGRE — Préparation de la configuration Vault**
-
-> Remplacé le 16/12/2026 après la réponse du client : fichier protégé pour les accès
-> initiaux à Vault et base PostgreSQL du client acceptés. Ancien brouillon, à ne pas
-> envoyer en l’état. Voir le [plan actuel](production-cicd-plan.md).
+**Objet : SIGRE — Complément de configuration Vault**
 
 Bonjour,
 
-Les images Docker sont chargées sur la VM ; l’application n’est pas encore
-démarrée. Vous trouverez en pièce jointe la liste des paramètres nécessaires
-dans Vault pour finaliser son raccordement.
+Les vérifications depuis la VM ont confirmé l’accès aux quatre secrets
+`database`, `keycloak`, `mail` et `minio`. L’intégration est adaptée à cette
+organisation et à votre base PostgreSQL. L’application n’est pas encore en
+service ; une nouvelle image backend sera transférée après validation locale.
 
-Pourriez-vous nous communiquer l’adresse de Vault, les chemins de nos paramètres
-et un exemple de leur structure avec les valeurs sensibles masquées ?
+Le document joint précise le secret `pprod/finex/env/application` à créer dans
+le moteur `secret`, avec l’accès en lecture pour l’AppRole existant. Les valeurs
+non sensibles y figurent. Merci de générer et conserver `auth_key` directement
+dans Vault, sans la transmettre par courriel.
 
-Nous souhaitons également convenir des trois points suivants :
+Pour finaliser les connexions :
 
-- Comment l’application recevra-t-elle ses accès à Vault après un redémarrage,
-  sans les conserver sur la VM ni utiliser de variables d’environnement ?
-- Les mots de passe restent-ils valides jusqu’à leur changement ou expirent-ils
-  automatiquement ? Nous prévoyons un redémarrage coordonné pour prendre en
-  compte les changements, sans redéployer les images.
-- Comment fournir l’accès privilégié nécessaire à la première initialisation
-  de PostgreSQL, en respectant les mêmes contraintes ?
+- PostgreSQL : nous utilisons `DB_SSLMODE=verify-full`. Merci de fournir la chaîne
+  de certificats d’autorité approuvée et de confirmer que le certificat serveur
+  correspond à `DB_HOST`. Le schéma attendu est `public`.
+- SMTP : `MAIL_USE_TLS` désigne-t-il STARTTLS ou TLS dès l’ouverture de la
+  connexion ? Notre contrat accepte respectivement `starttls` et `ssl` ; nous
+  ne déduisons pas ce choix du port ou du texte `true`.
 
-Les précisions techniques figurent dans le document joint. Les identifiants et
-secrets seront échangés uniquement par le canal sécurisé convenu.
+Les identifiants restent échangés par le canal sécurisé convenu. Un redémarrage
+coordonné permettra de relire les paramètres sans nouvelle image. Keycloak
+fera l’objet d’un raccordement distinct.
 
 Cordialement,

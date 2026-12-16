@@ -1,7 +1,7 @@
 """Validate normalized Vault values; no fetching, environment or startup wiring.
 
-The later Vault adapter must supply this mapping after authenticated retrieval.
-This contract covers database/auth/SMTP only, not full deployment readiness.
+The Vault adapter supplies this mapping after authenticated retrieval.
+This contract covers database/auth/SMTP/storage, not full deployment readiness.
 """
 
 import re
@@ -25,6 +25,8 @@ from sqlalchemy.exc import ArgumentError
 
 from app.auth.policy import Policy, normalize_email
 from app.planning.operations.document_storage import MinioSettings
+
+POSTGRES_CA_PATH = "/run/secrets/mjl-postgres-ca.crt"
 
 
 class SMTPSettings(BaseModel):
@@ -65,7 +67,7 @@ class SMTPSettings(BaseModel):
 
 
 class ObjectStorageSettings(BaseModel):
-    """Validated storage settings supplied by the future Vault loader."""
+    """Validated storage settings supplied by the Vault loader."""
 
     model_config = ConfigDict(
         extra="forbid", frozen=True, strict=True, hide_input_in_errors=True
@@ -153,14 +155,17 @@ class VMSettings(BaseModel):
         url = make_url(value.get_secret_value())
         if (
             url.drivername != "postgresql+psycopg"
-            or url.host != "postgres"
-            or url.port != 5432
+            or not url.host
+            or url.port is None
+            or not 1 <= url.port <= 65535
             or not url.database
             or not url.username
             or not url.password
-            or url.query
+            or set(url.query) != {"sslmode", "sslrootcert"}
+            or url.query.get("sslmode") != "verify-full"
+            or url.query.get("sslrootcert") != POSTGRES_CA_PATH
         ):
-            raise ValueError("Expected the private Compose PostgreSQL database")
+            raise ValueError("Expected a client PostgreSQL database with approved TLS")
         return value
 
     @field_validator("app_base_url")

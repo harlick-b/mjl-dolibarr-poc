@@ -1,71 +1,76 @@
-# SIGRE — Configuration Vault à préparer
+# SIGRE — Complément de configuration Vault
 
-> Remplacé le 16/12/2026 après la réponse du client : fichier protégé pour les accès
-> initiaux à Vault et base PostgreSQL du client acceptés. Ancien brouillon, à ne pas
-> envoyer en l’état. Voir le [plan actuel](production-cicd-plan.md).
+Document de coordination DevOps — 16 décembre 2026.
 
-Document de coordination avec l’équipe DevOps — 14 décembre 2026.
+SIGRE sera déployé avec Docker sur `srvfinex` (`172.17.57.20`). Le client fournit
+PostgreSQL, Vault, MinIO, SMTP et Keycloak. Des images antérieures sont chargées
+sur la VM, mais l’application n’est pas en service. Les corrections nécessitent
+une nouvelle image backend et une vérification avant activation.
 
-Les images Docker sont chargées sur la VM `srvfinex` (`172.17.57.20`) ; l’application n’est pas encore
-démarrée. Le composant de connexion Vault est vérifié localement. Son raccordement
-au démarrage nécessite les informations ci-dessous. Votre équipe administre
-Vault, MinIO et Keycloak ; notre équipe réalise l’intégration applicative.
+## Accès déjà vérifiés
 
-## 1. Accès à Vault
+Les contrôles exécutés par notre opérateur depuis la VM ont confirmé AppRole sur
+`https://vault.justice.bj`, le moteur KV v2 `secret` et la lecture des secrets :
 
-L’intégration préparée utilise **AppRole** pour l’authentification et **KV v2**
-pour lire les paramètres. Merci de fournir :
+- `pprod/finex/env/database`
+- `pprod/finex/env/keycloak`
+- `pprod/finex/env/mail`
+- `pprod/finex/env/minio`
 
-- L’adresse HTTPS de Vault, le certificat d’autorité si nécessaire et le namespace
-  s’il est utilisé. La VM et ses conteneurs doivent pouvoir joindre ce service.
-- Le point de montage AppRole, le point de montage KV v2 et les chemins réservés
-  à SIGRE.
-- Un exemple des champs et de leurs types, avec les valeurs sensibles masquées.
-  Nous adapterons la lecture à votre organisation ; les groupes ci-dessous ne
-  constituent pas des chemins imposés.
-- Une identité applicative autorisée à lire uniquement les paramètres nécessaires.
-  Les accès privilégiés d’administration de la base doivent rester séparés.
+Seuls les noms et types des champs ont été affichés, jamais leurs valeurs. Cela
+ne prouve pas encore la connexion aux services. `pprod/finex/env` est le chemin
+parent, pas un secret unique.
 
-Les RoleID/SecretID et autres secrets seront transmis exclusivement par le canal
-sécurisé convenu, jamais dans ce document ou dans un courriel ordinaire.
+Les cinq paramètres initiaux `VAULT_ADDR`, `VAULT_MOUNT`, `VAULT_SECRET_PATH`,
+`VAULT_ROLE_ID` et `VAULT_SECRET_ID` sont conservés dans
+`/etc/mjl/sigre-vault-bootstrap`, propriétaire UID 10001, permissions `0600`.
+Docker monte ce fichier en lecture seule ; l’application le lit comme des
+données, sans le charger dans l’environnement. Il est exclu de Git et des images.
+Tous les paramètres applicatifs et mots de passe de service viennent de Vault.
 
-## 2. Paramètres à stocker
+## Secret supplémentaire à créer
 
-| Groupe | Informations nécessaires |
+Dans le moteur `secret`, créer **`pprod/finex/env/application`** et autoriser
+l’AppRole existant à le lire. Le chemin de politique KV v2 est
+`secret/data/pprod/finex/env/application`, avec la capacité `read`.
+
+| Champ (texte) | Valeur |
 | --- | --- |
-| Application | Environnement (`vm-preprod` ou `vm-production`), URL HTTPS de l’application (`https://finex.justice.bj` prévue), clé de signature aléatoire d’au moins 32 octets encodée en hexadécimal minuscule, adresse IPv4 privée du conteneur Nginx de confiance. Notre équipe précisera l’environnement et cette adresse lors du raccordement Docker. |
-| PostgreSQL | Nom de base, utilisateur applicatif restreint et mot de passe. Cible prévue : PostgreSQL 17 auto-hébergé dans Docker, accessible en interne à `postgres:5432`. Identifiants d’initialisation/migration séparés, non lisibles par l’identité applicative. |
-| SMTP | Serveur, port, mode TLS (`starttls` ou `ssl`), utilisateur et mot de passe, adresse d’expédition autorisée (`noreply-finex@justice.bj` prévue) et nom d’expéditeur. Si un relais sans identifiants est prévu, le préciser. Adresse de réponse distincte uniquement si nécessaire. |
-| MinIO | URL HTTPS, bucket privé avec versionnement activé, clé d’accès et clé secrète limitées à ce bucket. L’application doit pouvoir écrire les objets et lire leurs versions précises, y compris leurs métadonnées. Les anciennes versions référencées ne doivent pas être supprimées automatiquement. |
+| `environment` | `vm-preprod` |
+| `app_base_url` | `https://finex.justice.bj` |
+| `gateway_address` | `192.168.240.254`, adresse privée fixe du conteneur Nginx proposée par notre package. Notre équipe vérifiera la compatibilité du sous-réseau avant activation. Ce n’est pas l’adresse de la VM. |
+| `auth_key` | Générer une fois avec `openssl rand -hex 32` : 64 caractères hexadécimaux minuscules. Stocker directement dans Vault, conserver après redémarrage, ne pas envoyer par courriel. |
 
-Les réglages de transport MinIO proposés sont : TLS activé, délai de connexion
-5 secondes, délai de lecture 30 secondes et 2 reprises maximum. Ils feront partie
-de la configuration Vault. Merci de signaler toute autorité de certification
-privée nécessaire pour MinIO ou SMTP.
+## Contrat des services
 
-Keycloak fera l’objet d’un raccordement distinct : ses paramètres et secrets
-passeront également par Vault. Aucun nom de champ SSO n’est imposé à ce stade.
+Les champs existants restent utilisés ; aucun déplacement des secrets de service
+n’est demandé.
 
-## 3. Décisions restantes
+| Secret | Champs utilisés et contraintes |
+| --- | --- |
+| `database` | `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` : textes non vides ; `DB_PORT` : entier ; `DB_SCHEMA=public` ; `DB_SSLMODE=verify-full`. Utilisateur applicatif restreint, distinct de l’accès de migration. |
+| `mail` | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` : textes ; `MAIL_PORT` : entier ; `MAIL_USE_TLS=starttls` pour STARTTLS ou `ssl` pour TLS dès la connexion. Le texte `true` ne distingue pas ces deux modes. |
+| `minio` | `MINIO_ENDPOINT`, `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` : textes ; `MINIO_SECURE` : booléen `true`. Endpoint HTTPS, bucket privé avec versionnement et droits limités à ses objets/versions. |
+| `keycloak` | Les champs présents sont conservés. Leur consommation et le contrôle des connexions restent une étape distincte. |
 
-1. **Démarrage et redémarrage :** comment fournir à l’application les accès
-   initiaux à Vault, sans variables d’environnement ni stockage permanent des
-   identifiants sur la VM ? Le mécanisme doit couvrir un redémarrage de la VM,
-   des conteneurs et les commandes planifiées. Sera-t-il automatique ou nécessitera-t-il
-   une intervention ? Merci de préciser aussi les durées de validité et limites
-   d’utilisation des SecretID et jetons, ainsi que leur remplacement.
-2. **Rotation :** les mots de passe de service, notamment PostgreSQL, restent-ils
-   valides jusqu’à leur changement, ou expirent-ils automatiquement ? Nous prévoyons
-   un redémarrage coordonné pour relire les changements, sans reconstruire ni
-   redéployer les images. Une expiration automatique nécessite une adaptation.
-   Les mises à jour du code applicatif pourront, elles, nécessiter la construction
-   et le transfert de nouvelles images Docker sur la VM via SSH.
-3. **Première initialisation PostgreSQL :** quel mécanisme approuvé permettra de
-   fournir son accès privilégié depuis Vault, sans secret dans l’environnement,
-   avant le premier démarrage de la base ? À convenir entre nos deux équipes.
+Pour PostgreSQL, fournir la chaîne d’autorités de certification approuvée. Notre
+équipe la montera en lecture seule depuis `/etc/mjl/tls/postgres-ca.crt` vers
+`/run/secrets/mjl-postgres-ca.crt`. Le certificat serveur doit correspondre à
+`DB_HOST`. Un certificat non reconnu ou un nom différent sera refusé. Ce fichier
+contient des certificats publics, jamais une clé privée. Aucun mode TLS dégradé
+ne sera utilisé pour contourner une erreur.
 
-Toutes les configurations applicatives seront récupérées depuis Vault, sans
-fichier de secours ni variables d’environnement. Si un paramètre obligatoire
-est absent ou invalide, l’application ne démarrera pas. Après accord sur les
-points ci-dessus, notre équipe terminera le raccordement et vérifiera les accès
-avant la mise en service.
+Merci de confirmer le sens de la valeur SMTP existante si elle n’est pas déjà
+`starttls` ou `ssl`. Ne pas transmettre de mot de passe dans la réponse.
+
+## Mise en service et changements
+
+Les paramètres sont relus au démarrage : leur modification nécessite un
+redémarrage coordonné, pas une nouvelle image. Terminer les changements des
+différents secrets avant de redémarrer. Aucun cache persistant de jeton ni
+fichier de secours applicatif n’est utilisé.
+
+Notre équipe vérifiera les connexions, les certificats et les droits avant
+activation. Les migrations, le premier Admin, les essais d’envoi SMTP, Keycloak
+et la validation de restauration ne sont pas exécutés au démarrage. La présence
+des paramètres dans Vault n’autorise pas à elle seule la mise en production.

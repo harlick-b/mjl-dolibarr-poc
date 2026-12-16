@@ -26,7 +26,7 @@ def settings_payload():
     # Disposable values, never a runtime configuration source.
     return {
         "environment": "vm-preprod",
-        "database_url": "postgresql+psycopg://runtime:disposable@postgres:5432/mjl_test_settings",
+        "database_url": "postgresql+psycopg://runtime:disposable@postgres:5432/mjl_test_settings?sslmode=verify-full&sslrootcert=/run/secrets/mjl-postgres-ca.crt",
         "app_base_url": "https://app.example.com",
         "auth_key": "a" * 64,
         "gateway_address": "192.168.240.254",
@@ -87,11 +87,7 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
         ("database_url", "not-a-url-with-secret"),
         (
             "database_url",
-            "postgresql+psycopg://runtime:secret@public.example.com:5432/db",
-        ),
-        (
-            "database_url",
-            "postgresql+psycopg://runtime:secret@postgres:5432/db?host=public.example.com",
+            "postgresql+psycopg://runtime:secret@public.example.com:5432/db?sslmode=disable",
         ),
         ("app_base_url", "http://app.example.com"),
         ("app_base_url", "https://app.example.com:99999"),
@@ -273,7 +269,7 @@ def test_vm_factory_uses_explicit_settings_and_never_environment(monkeypatch):
 
     asyncio.run(exercise_lifespan())
     assert PostgresActivityDocumentStore not in app.dependency_overrides
-    with pytest.raises(RuntimeError, match="Vault adapter is not configured"):
+    with pytest.raises(RuntimeError, match="Vault settings could not be loaded"):
         load_settings_from_vault()
 
 

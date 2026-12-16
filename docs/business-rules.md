@@ -20,8 +20,9 @@ controls resource access and no-self-validation. Standard login remains, Partner
 are excluded from SSO and Admin SSO is optional. Disablement or role/access removal
 must block both login routes and existing sessions within five minutes.
 
-Settings composition, SMTP and MinIO adapters exist; live Vault retrieval and
-Keycloak enforcement do not. See [project status](project-status.md) for capability
+Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
+client-connected startup and Keycloak enforcement remain unverified/unfinished.
+See [project status](project-status.md) for capability
 and [the remaining plan](production-cicd-plan.md) for integration dependencies.
 The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
 

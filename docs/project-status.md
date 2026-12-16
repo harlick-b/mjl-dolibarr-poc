@@ -56,12 +56,25 @@ startup. The user accepts restarting to reload changed settings without
 redeployment. On 2026-12-16 the user accepted a protected persistent bootstrap
 `.env` and the client-prepared PostgreSQL database. Vault address/path are known,
 real bootstrap values are available to the user, and credentials are assumed
-non-expiring pending verification. The user reports the ignored bootstrap file is
-filled. A temporary field-only discovery probe and VM commands are prepared and
-eight disposable local checks pass; no client connection has been made by this
-work. Live field discovery, startup wiring and replacement of the
-local-database restriction remain pending; see the updated remaining plan. Live
-Vault settings retrieval, Keycloak enforcement for both login
+non-expiring pending verification. The user filled the ignored bootstrap file and ran
+read-only probes on the VM. Screenshots confirm AppRole authentication, the
+`secret` KV v2 mount and successful reads of
+`pprod/finex/env/{database,keycloak,mail,minio}`. The parent read returned 404;
+scoped listing and all child reads succeeded. Only field names/types were shown.
+Application settings (environment, origin, auth key and trusted Nginx address)
+were not present in those records. The additional application-record contract is
+implemented and tested locally; the updated handoff/email provide its exact
+configuration and key-generation instructions for client provisioning/read access.
+The user will send that email. Live startup still requires that record.
+The local Vault mapping adapter and fail-closed VM startup wiring are implemented.
+Review corrections enforce PostgreSQL `verify-full` with a read-only CA mount,
+explicit SMTP security modes and separate backend outbound/gateway edge networks.
+The package contains backend/gateway only. The client handoff and email draft now
+describe the proposed application record and remaining database trust/SMTP inputs.
+Local disposable verification and artifact identities are recorded in the
+[current plan](production-cicd-plan.md); they do not establish client-service
+connectivity or production readiness. Client application-record provisioning,
+live startup verification and Keycloak enforcement for both login
 paths, combined operational backups, Vault-based scheduling and client-connected
 SMTP/storage checks remain unfinished. The first Admin recipient is unknown.
 Backup targets are 24 hours / 30 days / four hours, on the VM only. Small local

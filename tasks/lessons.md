@@ -216,6 +216,10 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Reliable verification and local operation
 
+- Compose syntax validation does not prove network reachability. A backend using
+  external services needs an outbound network; a loopback-published gateway also
+  needs a non-internal network. Verify both with the actual candidate containers.
+
 - A raw SQL expanding bind can infer the wrong type for an empty collection.
   Return the neutral empty projection before executing the query, or bind an
   explicit database type when empty input must still reach SQL. Exercise the

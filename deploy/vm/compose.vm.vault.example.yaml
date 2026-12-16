@@ -1,22 +1,79 @@
-# Inactive handoff template. Do not start until the Vault adapter and client
-# bootstrap method are implemented and approved.
+# Client-VM package. The host bootstrap file must be owned by UID 10001,
+# mode 0600, and contain only the Vault connection/AppRole keys.
 services:
   backend:
-    image: mjl-backend:vm-vault-pending
-    command:
-      - python
-      - -m
-      - AppMain.vm
-    profiles: [vault-pending]
+    image: mjl-backend:REPLACE_WITH_RELEASE
+    command: ["uvicorn", "AppMain.vm:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--no-access-log"]
+    volumes:
+      - type: bind
+        source: /etc/mjl/sigre-vault-bootstrap
+        target: /run/secrets/mjl-vault-bootstrap
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/mjl/tls/postgres-ca.crt
+        target: /run/secrets/mjl-postgres-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      application:
+      outbound:
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   gateway:
-    image: mjl-gateway:vm-vault-pending
-    profiles: [vault-pending]
+    image: mjl-gateway:REPLACE_WITH_RELEASE
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      application:
+        ipv4_address: 192.168.240.254
+      edge:
+    volumes:
+      - type: bind
+        source: /etc/mjl/tls/fullchain.pem
+        target: /run/secrets/mjl-tls.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/mjl/tls/privkey.pem
+        target: /run/secrets/mjl-tls.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/mjl-maintenance
+        target: /run/mjl-maintenance
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:8443:8443"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
-  postgres:
-    # Built from postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
-    image: mjl-postgres:17-alpine-vault-pending
-    profiles: [vault-pending]
-
-# This file intentionally contains no application settings, credentials,
-# environment-file references, certificates or startup dependencies.
+networks:
+  outbound:
+  edge:
+  application:
+    internal: true
+    ipam:
+      config:
+        - subnet: 192.168.240.0/24

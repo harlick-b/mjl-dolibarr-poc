@@ -5,12 +5,18 @@ import sys
 from fastapi import FastAPI
 
 from app.core.vm_settings import VMSettings
+from app.core.vm_vault import load_vm_settings_from_vault as load_vault_settings
 from AppMain.asgi import create_app as build_app
 
 
 def load_settings_from_vault() -> VMSettings:
-    """Fail closed until the client's Vault bootstrap adapter is configured."""
-    raise RuntimeError("VM configuration unavailable: Vault adapter is not configured")
+    """Load the complete VM configuration from the protected Vault bootstrap."""
+    try:
+        return load_vault_settings()
+    except RuntimeError:
+        raise RuntimeError(
+            "VM configuration unavailable: Vault settings could not be loaded"
+        ) from None
 
 
 def create_app() -> FastAPI:
@@ -19,7 +25,7 @@ def create_app() -> FastAPI:
 
 
 def main() -> int:
-    """Fail before opening a listener until the client Vault adapter is ready."""
+    """Validate Vault configuration without starting a server or provisioning data."""
     try:
         load_settings_from_vault()
     except RuntimeError as error:

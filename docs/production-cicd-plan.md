@@ -58,14 +58,12 @@ Known bootstrap inputs:
 
 - `VAULT_ADDR=https://vault.justice.bj`
 - `VAULT_SECRET_PATH=pprod/finex/env`
-- `VAULT_MOUNT`: name of the KV secrets-store mount supplied by the client;
-  connection metadata, not an authentication credential. Interpret it as the KV
-  mount for the initial check, separately from the AppRole authentication mount.
+- `VAULT_MOUNT=secret`: confirmed KV mount; connection metadata, not an
+  authentication credential or the AppRole authentication mount.
 - `VAULT_ROLE_ID`, `VAULT_SECRET_ID`: authentication values available to the user
   through the secure channel; never request them in chat or record them here.
-- Assume KV v2, AppRole mount `auth/approle`, no namespace and standard certificate
-  trust initially. Validate these during the connection check rather than asking
-  the client to repeat information we can inspect.
+- User-run checks confirmed KV v2 and successful authentication at `auth/approle`
+  without a namespace header, using standard certificate verification.
 
 The client explicitly requested a protected `.env` for RoleID and SecretID. The
 address, KV mount and secret path were supplied separately as connection values.
@@ -80,88 +78,295 @@ complete snapshot and discard the token. No background renewal or automatic logi
 replay is planned. Unexpected expiry or limited-use credentials require correction
 of the assumption, not an authentication loop.
 
-### Immediate slice: bootstrap file and read-only discovery
+### Completed user-run discovery — 16 December 2026
 
-The protected local input file exists and the user reports its values are filled.
-A temporary probe and user-run commands are prepared under `.local/vault-check/`.
-No assistant VM connection, Vault request, database write, deployment or commit
-has occurred. Live discovery remains pending user execution.
+Evidence: the user's terminal screenshots, using the loaded
+`mjl-backend:vm-vault-pending` image and temporary read-only mounted scripts under
+`~/.sigre-vault-check/`. This is not a new application-image verification.
 
-1. The user fills `.env.vault-bootstrap` in the project root. It is ignored by Git
-   and the Docker build context, restricted to mode `0600`, and contains only the
-   five bootstrap keys above. Do not print its contents after it is populated.
-   The file is an input template, not yet consumed by current application code.
-2. In the next execution slice, provide a temporary read-only probe for the user
-   to run on the VM. Transfer the bootstrap file through SSH into a protected
-   service-owned directory; owner-only permissions, outside release/image folders.
-   Do not source it as shell code or put secrets in command arguments, logs or
-   Compose configuration output. Parse only the expected bootstrap keys as data.
-3. Authenticate once over verified HTTPS and read the specified KV path. Print
-   only success/failure and structural field names/types, never values, tokens,
-   response bodies or raw exceptions. Keep retrieved data in memory. Do not write
-   to Vault, contact SMTP/MinIO, run migrations or start application services.
-4. Record the actual field mapping without values. Inspect nonsecret connection
-   requirements privately when needed; request only missing facts established by
-   a failed check (for example a private CA), never disable certificate validation.
-   This determines the minimal settings translation before implementation.
+- Host/container HTTPS health checks and AppRole authentication succeeded.
+- Offline comparison confirmed address/mount/path; scoped discovery confirmed
+  mount `secret/`, type KV, version 2.
+- Reading `secret/data/pprod/finex/env` returned HTTP 404. Listing
+  `secret/metadata/pprod/finex/env` returned HTTP 200 with four child entries.
+- Each child read succeeded. Only names/types were displayed, never values.
+  The root is a parent prefix for these settings, not the combined record assumed
+  by the initial probe. Do not repeat discovery or guess other paths.
 
-Local probe verification (16 December):
-`backend/.venv/bin/python -m pytest /tmp/mjl-vault-probe-tests -q` — 8 passed,
-using disposable files and HTTP fixtures, not client credentials. Covered successful
-field-only output, bad permissions/symlink/missing/duplicate/unknown bootstrap
-entries, literal shell-like values and sanitized errors. Ruff lint/format passed
-for the probe; `git diff --check` passed. Probe SHA-256:
+| Child under `pprod/finex/env` | Observed JSON fields/types |
+| --- | --- |
+| `database` | Text: `DB_HOST`, `DB_NAME`, `DB_PASSWORD`, `DB_SCHEMA`, `DB_SSLMODE`, `DB_USER`; number: `DB_PORT` |
+| `keycloak` | Text: `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_REALM`, `KEYCLOAK_REDIRECT_URI`, `KEYCLOAK_URL` |
+| `mail` | Text: `MAIL_FROM_ADDRESS`, `MAIL_HOST`, `MAIL_PASSWORD`, `MAIL_USERNAME`, `MAIL_USE_TLS`; number: `MAIL_PORT` |
+| `minio` | Text: `MINIO_ACCESS_KEY`, `MINIO_BUCKET`, `MINIO_ENDPOINT`, `MINIO_SECRET_KEY`; boolean: `MINIO_SECURE` |
+
+This establishes scoped read access, not value validity, downstream connectivity,
+bucket versioning, database privileges, SSO or production readiness. These probes
+made no service writes and did not start the application. The assistant made no
+VM connection. Temporary scripts, bootstrap inputs and test setup remain uncommitted.
+
+Earlier local probe evidence: eight disposable checks passed with
+`backend/.venv/bin/python -m pytest /tmp/mjl-vault-probe-tests -q`, plus Ruff
+lint/format. Those checks covered parsing/permissions and safe output, not the
+later multi-record command or application startup. Original probe SHA-256:
 `036673f587943d69569b436e728d9fd7b006f8a011781e6defa454cfe0c7c750`.
-The copied protocol module matches the previously verified source hash below.
-Scripts, tests and bootstrap input remain outside commits. These checks do not
-establish VM connectivity, actual Vault policy or populated settings completeness.
+The protocol module hash is retained below.
 
-### Next slice: application integration and Docker package
+### Next slice: confirmed service mapping and complete settings contract
 
-Outcome: startup loads a complete validated Vault snapshot and connects to the
-client database. Preserve staging's existing environment/Resend/PostgreSQL-file
-behavior. No business, public API or schema change is planned.
+Outcome: a small explicit adapter for the confirmed service records, verified with
+disposable local data. Preserve staging's environment/Resend/PostgreSQL-file
+behavior. No business, public API or database schema change is planned. The
+adapter and fail-closed VM factory are now implemented locally; this does not
+authorize VM activation or public traffic.
 
-1. Add a small bootstrap loader around the existing Vault protocol client and
-   `AppMain.vm.load_settings_from_vault()` seam. Read the protected file directly
-   through a read-only mount; do not inject retrieved settings into the process
-   environment. Allow only bootstrap keys in the file. No secret cache on disk.
-   Use the same path for the web process and settings-driven operational commands.
-2. Map the discovered keys into `VMSettings`, including SMTP and private versioned
-   MinIO storage. Validate the whole snapshot before opening a listener or database
-   connection; missing, malformed or inaccessible settings stop startup safely.
-3. Replace the VM-only `postgres:5432` restriction with the client database's
-   supplied host/port/name and approved TLS requirements. Construct URLs safely,
-   including passwords with special characters; do not accept arbitrary connection
-   overrides or weaken staging policy. Check actual PostgreSQL version, required
-   extensions, existing schema and migration privileges before any schema write.
-   Retain restricted runtime and separately authorized operator identities.
-4. Wire the serving entry point: current `python -m AppMain.vm` validates and exits;
-   it must serve the app after successful loading. No migrations, Admin creation
-   or outgoing mail at startup. Document restart and scheduled-command behavior.
-5. Update the inactive VM Compose/package to contain backend and gateway, with no
-   local PostgreSQL service or initialization step. Provide protected read-only
-   bootstrap-file access to the intended service account, including after reboot.
-   Ensure packaging excludes secrets. Do not remove staging/test database services.
-6. Rebuild affected Docker images after verification and independent review.
-   Transfer the versioned package through SSH when deployment is authorized.
-   Code updates can require new images; changing Vault settings requires only a
-   coordinated restart. Neither an image transfer nor this plan permits public
-   activation or sensitive-data use by itself.
+**Application settings — prepare locally, hand off after implementation:** the
+user approved supplying one additional Vault record with the four existing
+`VMSettings` fields below. Prepare the contract and test it locally now; do not
+wait for client provisioning to implement it. Use `pprod/finex/env/application`
+as our proposed delivery path under the existing `secret` mount; it is not known
+to exist yet. The final client handoff must match the implemented/tested path.
+
+| Field | What we provide or ask the client to do |
+| --- | --- |
+| `app_base_url` | Supply `https://finex.justice.bj`, the already provided website address. |
+| `environment` | Supply `vm-preprod` for the current deployment; this is an application label, not another VM. |
+| `gateway_address` | We choose the fixed private Nginx container address in the Docker package and supply that exact value. Check subnet compatibility before VM activation; do not use the VM host/public IP. The client only stores the supplied value in Vault. |
+| `auth_key` | The client generates a cryptographically random 64-character lowercase hexadecimal key, for example with `openssl rand -hex 32`, and stores it directly in Vault. Generate it once, preserve it across restarts, never reuse a service password or send the key by email. |
+
+After implementation, tests and independent review, prepare a short email and
+update the existing handoff with the exact path, field names, nonsecret values,
+key-generation instructions and read access needed by the existing AppRole. State
+what was verified locally and what remains to be checked on the VM. The user will
+send it to the client; this plan does not authorize sending mail automatically.
+Do not send the superseded handoff unchanged or create a new client questionnaire
+for values we own. Client provisioning/read access remains a live-startup gate,
+not a local implementation gate.
+
+All four application values still come from Vault at runtime. Local tests use a
+disposable application record/key. Do not enumerate unrelated paths, hard-code
+fallback application values or generate a new authentication key at startup.
+Incomplete live configuration must fail safely.
+
+1. Reuse `app/core/vault_client.py` and `AppMain.vm.load_settings_from_vault()`.
+   Read the protected bootstrap file as data through a read-only mount; allow
+   only the five bootstrap keys, owner-only permissions and no shell evaluation.
+   Keep settings/tokens in memory, never process environment, logs or disk caches.
+   Authenticate once per startup/job; reuse that token for the fixed child reads.
+   No renewal service, runtime listing, generic flattening or retry/login loop.
+2. Explicitly map `database`, `mail`, `minio` and the agreed application record
+   into validated `VMSettings`. Discard partial/invalid retrievals before opening
+   a listener or database connection. Keycloak consumption belongs to slice 2;
+   readable credentials do not enable SSO or satisfy the application auth key.
+   Separate KV reads are not an atomic snapshot: coordinate related configuration
+   changes before restarting, without adding a cross-record versioning service.
+3. Apply these concrete mapping rules:
+   - Database: safely construct the psycopg URL from host/port/name/user/password
+     and SSL mode, including passwords with special characters. Replace only the
+     VM `postgres:5432` restriction. Require server-certificate/hostname validation
+     and protected CA material if needed; incompatible `DB_SSLMODE` blocks live
+     use rather than silently weakening TLS. Allowlist connection options. Retain
+     restricted runtime access and separately authorized migration/operator access;
+     the supplied `DB_USER` does not establish either permission set.
+   - Handle `DB_SCHEMA` explicitly. Inspect runtime SQL, Alembic and integrity
+     fingerprints before supporting a non-default schema. Never ignore it or
+     interpolate it into SQL/search-path text. An incompatible schema requires a
+     separately reviewed scope decision, not an automatic schema/migration rewrite.
+   - SMTP: map host/port/credentials/sender. `MAIL_USE_TLS` is text; accept explicit
+     documented values that distinguish STARTTLS from TLS-on-connect. Do not use
+     string truthiness or infer the security mode from port alone. If private
+     inspection cannot establish its meaning, ask that specific question.
+   - MinIO: map endpoint/bucket/keys and the actual boolean `MINIO_SECURE`.
+     Normalize host-only endpoints to HTTPS only when the flag agrees; reject
+     conflicting schemes or insecure transport. Preserve private versioned objects.
+   - Require valid integer ports and secret-free validation errors; never print
+     settings objects, raw provider responses or parser exceptions.
+4. Exercise the real loader and web composition seams with disposable local records
+   and PostgreSQL. The Compose command uses the `AppMain.vm:create_app` Uvicorn
+   factory; `python -m AppMain.vm` remains a validation command. Existing commands
+   accepting explicit settings remain reusable; scheduled-job CLI wiring belongs
+   to the later operational slice and must not be reported as completed here.
+   No migrations, first Admin creation
+   or mail sending at startup. Incomplete configuration must remain fail-closed.
+5. After local checks and independent review, update the inactive VM package to
+   backend/gateway only, with protected bootstrap mounting and no local PostgreSQL
+   service. Keep staging/test databases untouched. Verify the container UID can
+   read the restricted mount after restart, secret exclusion from archives/layers,
+   private API networking and loopback-only gateway binding. Rebuild affected
+   images and record source/image identities. Transfer by SSH only when authorized.
+   Code changes require a new image; changed Vault settings require a coordinated
+   restart, not a rebuild. Neither packaging nor transfer enables public access.
+6. After explicit authorization, give the user bounded service checks against the
+   candidate: PostgreSQL TLS/version/schema/privileges with read-only inspection;
+   MinIO access/versioning without object writes; Keycloak discovery/issuer without
+   user login; SMTP TLS negotiation without sending mail. Audit/authentication
+   events may be generated. Do not migrate, create users/buckets or send messages.
+   Actual delivery and disposable object round trips need their later scoped checks.
+
+Implementation status: `app/core/vm_vault.py` now reads the owner-only bootstrap
+file, retrieves the fixed `database`, `mail`, `minio` and proposed `application`
+records in one session, maps their exact fields and validates the result before
+app construction. `AppMain.vm` uses this loader and exposes only a generic failure.
+The VM Compose handoff now mounts `/etc/mjl/sigre-vault-bootstrap` read-only,
+contains backend and gateway only, and has no local PostgreSQL service. Disposable
+tests cover the fixed-record mapping, missing bootstrap/application data and
+secret-free validation. Focused local verification passed 31 tests (one existing
+MinIO application test was excluded because it hangs in this environment), Ruff
+and Compose syntax validation. The existing test warning is unrelated to this
+slice. Review found blocking network and database TLS defects; the correction
+work and fresh evidence below supersede that incomplete candidate.
+
+### Correction plan after the Vault adapter review
+
+Scope: finish this adapter slice and its local evidence. Preserve staging, business
+behavior and the existing four service-record names. No client connection, VM
+change, migration, commit, transfer or email sending is authorized by this plan.
+
+1. **Restore backend outbound connectivity.** Keep the private application network
+   and add an outbound-capable network to the backend. Publish no backend ports;
+   retain the gateway's loopback binding and fixed address on the private network.
+   Check the effective Compose configuration and actual container access to
+   disposable external services. Do not replace the private network with host
+   networking or open public ingress.
+2. **Enforce PostgreSQL server identity.** Require `verify-full` in both the raw
+   Vault mapping and normalized VM settings validation. Provide an explicit,
+   read-only CA trust path usable by the container, without environment-variable
+   fallback. Retain a narrow connection-option allowlist, required host/port,
+   safe URL construction and the existing `public` schema boundary. Document the
+   CA mount contract; client CA material remains a live input if their database
+   requires it. Reject incompatible SSL modes rather than silently upgrading or
+   weakening a client value. Test valid trust, untrusted certificates and hostname
+   mismatch against disposable PostgreSQL, including a special-character password.
+3. **Remove the unsupported SMTP inference.** Accept documented explicit STARTTLS
+   and TLS-on-connect values. Reject ambiguous values such as `true` until their
+   meaning is established from client documentation or a narrowly scoped client
+   clarification. Do not guess from the port. Local tests can cover both explicit
+   modes now; client interpretation is a live-mail configuration dependency, not
+   a blocker to these corrections. No email is sent during these checks.
+4. **Keep the code small and the handoff accurate.** Normalize the application
+   record once rather than four times. Update the deployment guide to the two-image
+   package and confirmed bootstrap/record contract. Reconcile touched status and
+   security statements that still describe local PostgreSQL or a missing adapter.
+   Update the existing client handoff and short email with the proposed
+   `application` record, nonsecret values, key-generation/read-access instructions
+   and only unresolved TLS/SMTP details. Clearly distinguish implemented web
+   loading from deferred job scheduling and Keycloak enforcement.
+5. **Close the local verification gap.** Use a disposable HTTPS Vault fixture
+   through the real protocol client and a disposable PostgreSQL database. Exercise
+   complete loading and application startup, failed/partial retrieval before
+   startup, and safe error output. Verify bootstrap ownership/readability under
+   the container UID, rejection of unsafe permissions, restart/reload behavior,
+   backend egress, private API exposure and loopback gateway access. Reproduce
+   the omitted MinIO composition check in a bounded run; resolve the cause or
+   record the remaining gap explicitly rather than claiming a complete pass.
+   Keep new diagnostic harnesses/setup outside commit content, as requested.
+   Run affected staging regression checks, lint, format and Compose validation.
+6. **Rebuild and record the candidate.** After source corrections pass focused
+   checks, build the affected images and verify the actual package locally with
+   disposable data. Record source identity (including an uncommitted-source
+   manifest where needed), image IDs, archive checksums and exact check results.
+   Verify bootstrap files, credentials and temporary harnesses are excluded from
+   build contexts and archives. Produce backend/gateway artifacts only. No SSH
+   transfer or activation is part of this correction.
+7. **Independent final review.** A separate review-only agent inspects the actual
+   diff, surrounding code, plan and fresh runtime/artifact evidence. Resolve
+   concrete blocking findings and return corrections to that reviewer. Update
+   this plan with passed checks and remaining client inputs; do not equate local
+   completion with production acceptance.
+
+The implementation can proceed locally without client secrets. Live startup still
+requires the application record and verified database trust/settings; an ambiguous
+SMTP value requires its meaning to be resolved. No new configuration framework,
+token-renewal service or automatic deployment workflow is needed.
+
+Correction progress (16 December): the backend now has outbound access and the
+gateway a separate edge network, while API ports remain private and the gateway
+binds only to loopback. Real Docker testing showed the gateway also needs its edge
+network for published-port access; this was included in the correction. Both
+database validation boundaries require `verify-full` and the fixed CA path
+`/run/secrets/mjl-postgres-ca.crt`. Ambiguous SMTP boolean text is rejected; the
+application record is mapped once. The operator guide, client handoff and email
+are updated. New temporary harnesses live under `/tmp/sigre-vault-correction`,
+not in the repository or image; backend tests are excluded from the image context.
+
+Final local verification (16 December, disposable data only):
+
+- `PYTHONPATH=backend backend/.venv/bin/pytest backend/tests/core/test_vm_settings.py backend/tests/auth/test_mail_smtp.py /tmp/sigre-vault-correction/test_adapter.py -q`:
+  **45 passed**, no deselections, one existing Starlette deprecation warning.
+  This includes the formerly omitted MinIO composition check; local socket
+  permission resolved its sandbox limitation. Temporary checks first reproduced
+  acceptance of weak database modes and ambiguous SMTP text, then passed after
+  correction. Both raw and normalized TLS boundaries are covered.
+- From `backend`, `TEST_DATABASE_URL=<disposable-local-database> .venv/bin/pytest tests/auth/test_auth_policy.py -q`:
+  **8 passed** with isolated PostgreSQL 17 and fixture teardown. An initial run
+  without that fixture had six passes and two setup errors; the complete rerun
+  replaces that incomplete evidence. No client database was used.
+- `backend/.venv/bin/python /tmp/sigre-vault-correction/rehearse.py`: **exit 0,
+  seven checks passed** using the actual candidate images and Compose topology.
+  Covered real HTTPS AppRole/KV reads, TLS PostgreSQL readiness through Nginx,
+  special-character credentials, private backend/loopback gateway, untrusted CA
+  and hostname rejection with specific error causes, running-app settings reload
+  after restart (readiness 503 for a nonexistent test database, then 200 after
+  restoring it), and missing application record preventing startup without
+  fixture secrets in logs. A separate invocation of the real loader under UID
+  10001 rejected a mounted file with unsafe permissions. It is not a claim about
+  a complete Compose startup in that last permissions check.
+  The test CA is injected only into the disposable fixture deployment. Earlier
+  runs exposed an invalid test CA, missing gateway edge network and brittle
+  Compose-state timing assertions; only this final full run is passing evidence.
+  All rehearsal containers/networks and the separate policy database were removed.
+- `docker build -f backend/Dockerfile.vm -t mjl-backend:vault-correction-20261216 backend`
+  and the corresponding frontend build with `frontend/Dockerfile.vm` and
+  `mjl-gateway:vault-correction-20261216`: **passed**.
+- `backend/.venv/bin/python /tmp/sigre-vault-correction/package.py`: **passed**.
+  The two-image package is `/tmp/sigre-vault-correction/release`; its manifest
+  records image IDs, source hashes and archive checksums. Actual manifest layer
+  references were inspected: backend 11 layers/11,847 entries, gateway 13
+  layers/3,500 entries, with no application `.env`, bootstrap or temporary harness
+  files. The initial archive scanner missed OCI-style layer names; its empty-scan
+  result was discarded and replaced by this nonempty scan. Checksum verification
+  was independently repeated.
+- Ruff lint/format for the four touched Python files, Compose `config --quiet`
+  and `git diff --check`: **passed**. No broad application suite or production
+  audit was run; readiness checks are not authenticated business acceptance.
+
+Candidate image identities (`linux/amd64`):
+
+- Backend: `sha256:1fd70cbba64d79ffd5e2e9005e0f4b822e29c7d9c4d9f1f07d721e0f7534a743`.
+- Gateway: `sha256:8f942958699e06563a18ab5d6b3f6b39e6655b8130e34b6700df62c3546290fc`.
+- Uncommitted build-input manifest SHA-256:
+  `cb606d4ffec2db96a01c7088784f7800b5357716e48ccb015c09dbd85614cb64`.
+
+No migration or schema change was introduced. The rehearsal uses an empty
+disposable database for connectivity; it does not establish client migration
+permissions, schema compatibility or a restored production database. No commit,
+client connection, transfer or activation was performed. Independent review
+inspected the diff, runtime evidence, actual archive layers and checksums, and
+reran the ten temporary adapter checks. Its archive-inspection finding and minor
+documentation corrections were resolved and returned for review. No blocking
+finding remains for this local correction slice; client activation gates remain.
+
+Live startup depends on the missing application record and validated service
+settings. Public/authenticated use additionally depends on Keycloak enforcement,
+recovery and acceptance gates below. Do not combine those independent features
+with this adapter slice. End the implementation with a separate review-only agent,
+resolve concrete findings and return corrections to that reviewer before closure.
 
 ### Remaining checks, not new client questionnaires
 
-The client has answered bootstrap delivery and database ownership. Read Vault
-before requesting more configuration descriptions. Still verify the field mapping,
+Bootstrap delivery, database ownership and service field discovery are settled.
+The application record contract is prepared by us; client provisioning and read
+access follow the post-implementation handoff. Still verify the field mapping,
 reachability and certificate trust, required settings completeness, database
 version/security/permissions and schema state. A prepared database is not proof of
 an empty schema or permission to migrate it. Review how existing backup/restore
 commands access a client-managed database before reusing them; the agreed recovery
 targets remain unchanged. Keycloak enforcement remains a separate slice.
 
-The earlier [client handoff](vault-client-handoff.md) and
-[email draft](vault-client-email-draft.md) are superseded by these decisions and
-must not be sent as new requests without revision.
+The [client handoff](vault-client-handoff.md) and
+[email draft](vault-client-email-draft.md) now reflect the confirmed records and
+the proposed application record. The user sends them after local review; neither
+document claims that the client services or production operation are verified.
 
 ### Completed isolated protocol slice (14 December evidence)
 
@@ -208,9 +413,9 @@ Commands and results:
 - `backend/.venv/bin/mypy --strict --follow-imports=skip backend/app/core/vault_client.py`:
   passed. `git diff --check`: passed.
 
-These are protocol and transport checks, not real Vault server integration. No
-client Vault or VM service was contacted. Actual client policy, configuration
-mapping and startup wiring remain unverified; the decisions above define the next slice.
+These historical checks did not contact client Vault or VM services. Later
+user-run discovery above confirms scoped live reads; application mapping/startup
+and downstream service integration remain unverified.
 
 This slice reuses the client’s documented AppRole direction; if the client later requires
 an Agent to own authentication, reassess reuse before adding a second login path.
@@ -227,8 +432,10 @@ committed, as requested. Test the public loader seam with an isolated HTTPS Vaul
 fixture and, before client acceptance, a disposable real Vault AppRole/KV v2
 instance. Bind version and commands/results to the actual candidate. Cover:
 
-- Valid AppRole retrieval creates a fully validated MinIO/SMTP/runtime DB settings
-  object before application/database construction; web and jobs use the same path.
+- Fixed child reads plus the agreed application record create a fully validated
+  MinIO/SMTP/runtime DB settings object before application/database construction;
+  the web factory uses that path; job CLI integration remains the later
+  operational slice.
 - Verify protected bootstrap-file access and data-only parsing: values must not
   execute shell expressions or appear in logs/errors. Verify connection to a
   non-Compose PostgreSQL host with the required TLS checks and passwords containing
@@ -236,6 +443,8 @@ instance. Bind version and commands/results to the actual candidate. Cover:
 - Wrong identity/policy, expired or consumed SecretID, unavailable/sealed Vault,
   invalid TLS, timeout, missing/deleted KV version, malformed/incomplete values and
   partial multi-record reads all fail safely without fallback or secret leakage.
+- Exact observed field names/types, port bounds, text TLS handling, endpoint
+  normalization, schema compatibility and missing application settings.
 - The agreed token/rotation behavior, worker/job restarts and no persistent token
   cache; do not claim a mock verifies the real client policy.
 - Startup has no provisioning/mail side effects, operator identity separation,
@@ -270,7 +479,9 @@ Preserve this contract:
 - Bind identities explicitly; never auto-link by email/name or automatically
   grant Admin. Reconcile the protected bootstrap Admin with external authority.
 
-Confirm client ID, exact redirect/logout URLs, role names and claim locations,
+Client ID/realm/URL/secret/redirect field names are known, but values and service
+registration remain unverified. Confirm exact redirect/logout URLs, role names
+and claim locations,
 test identities, identity binding and the supported status/revocation mechanism.
 Agree the backend authorization-code/PKCE session flow against the guide’s SPA
 examples. Keep secrets and provider tokens out of the browser; the Vault-only

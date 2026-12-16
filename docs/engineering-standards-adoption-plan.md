@@ -28,10 +28,11 @@ Git history or the relevant review record.
   stream without buffering. Safe form errors coexist with generic authentication
   failures and `Retry-After`; the grouped history endpoints share the existing
   request budget and private-response cache policy.
-- The VM settings boundary validates an explicit mapping from the future Vault
+- The VM settings boundary validates an explicit mapping from the Vault
   adapter, with no environment/file fallback. It reuses the auth policy and SMTP
   transport, hides secret inputs in errors, and adds no HTTP/API contract or
-  provider framework. Startup integration remains separately gated.
+  provider framework. The web factory now loads fixed records from the protected
+  bootstrap mount; client activation and job CLI integration remain gated.
 - Activity document and Partner-logo byte storage use injected PostgreSQL or
   S3-compatible implementations. Use cases retain authorization and audit;
   remote writes occur before the final database commit and delivery rechecks the
@@ -62,7 +63,10 @@ The isolated Vault protocol client accepts bootstrap values explicitly in memory
 uses one AppRole token per retrieval session, bounds streamed responses, disables
 environment transport settings and returns sanitized errors. It does not read
 files/environment, wire VM startup or choose credential delivery; those remain
-client integration decisions.
+caller responsibilities. The VM adapter now reads the agreed owner-only bootstrap
+file and composes the fixed service/application records. PostgreSQL uses
+`verify-full` and a fixed read-only CA mount; SMTP requires an explicit mode.
+No environment fallback, new provider framework or public API contract is added.
 
 ## Remaining adoption work
 

@@ -17,8 +17,9 @@ controls resource access and no-self-validation. Standard login remains, Partner
 are excluded from SSO and Admin SSO is optional. Disablement or role/access removal
 must block both login routes and existing sessions within five minutes.
 
-Settings composition, SMTP and MinIO adapters exist; live Vault retrieval and
-Keycloak enforcement do not. See [project status](project-status.md) for capability
+Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
+client-connected startup and Keycloak enforcement remain unverified/unfinished.
+See [project status](project-status.md) for capability
 and [the remaining plan](production-cicd-plan.md) for integration dependencies.
 The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
 
@@ -240,9 +241,11 @@ The self-hosted VM policy is a separate production-preparation deliverable. Its
 disposable rehearsal requires HTTPS, a strong private authentication key, private
 PostgreSQL 17, an explicit disposable-data acknowledgment and a container-local
 test mailbox. Real VM modes forbid that mailbox and currently require approved
-Resend settings. Nginx overwrites the VM client-address header and FastAPI trusts
+SMTP settings retrieved from Vault. Nginx overwrites the VM client-address header and FastAPI trusts
 it only when the socket caller exactly matches Nginx's configured private Compose
-address. VM mode accepts only the Compose `postgres:5432` database seam. This does not approve public ingress,
+address. The VM Vault adapter targets the client's PostgreSQL database with
+`verify-full`, an explicit read-only CA bundle and the `public` schema boundary.
+Staging retains its existing configuration. This does not approve public ingress,
 real data, a provider/region, certificate custody, live email, backups or
 production operation; SEC-E1 through SEC-E6 remain open as applicable.
 
