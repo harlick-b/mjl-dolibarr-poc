@@ -10,8 +10,11 @@ business choices; do not invent exception workflows.
 ## Client VM requirements
 
 The approved VM target uses Docker, Vault for all application settings and
-secrets without environment injection, SMTP and private MinIO storage. The client
-manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
+secrets, SMTP and private MinIO storage. On 2026-12-16 the user approved a protected
+persistent `.env` for Vault bootstrap connection details and AppRole credentials
+only; application/service settings still come exclusively from Vault. Use the
+client-prepared PostgreSQL database rather than a local VM database container.
+The client manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
 DSI assigns exactly one business role per governed user in Keycloak; the app
 controls resource access and no-self-validation. Standard login remains, Partners
 are excluded from SSO and Admin SSO is optional. Disablement or role/access removal

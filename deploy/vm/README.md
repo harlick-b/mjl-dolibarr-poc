@@ -86,11 +86,15 @@ VM to download images. Staging continues through its existing Render workflow.
 Install-only means verified archives loaded with services stopped. The template
 is not an operational Compose deployment. The client manages Vault, MinIO and
 Keycloak; we must still implement the application’s Vault connection. All VM
-application settings and secrets come from Vault, with no environment, `.env` or
-`_FILE` fallback. The bootstrap identity delivery method requires agreement.
+application settings and secrets come from Vault. The 2026-12-16 decision permits
+a protected bootstrap `.env` with Vault connection details and AppRole credentials
+only, and selects the client-prepared database instead of the packaged PostgreSQL
+container. The current template and validator have not yet been adapted; do not
+start that container. See the [updated plan](../../docs/production-cicd-plan.md).
+No service-setting environment or file fallback is permitted.
 
 Before activation, complete the [remaining integration plan](../../docs/production-cicd-plan.md):
-Vault retrieval and renewal, separate runtime and migration credentials, TLS and
+Vault retrieval and restart behavior, separate runtime and migration credentials, TLS and
 routing, SMTP delivery, Keycloak enforcement, combined backup/restore and release
 verification. Migrations and first-Admin creation are explicit future operator
 steps, never startup actions. The first Admin recipient is still unknown;

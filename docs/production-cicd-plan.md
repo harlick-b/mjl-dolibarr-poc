@@ -1,6 +1,6 @@
 # Remaining VM integration plan
 
-Updated 2026-12-14. This plan tracks unfinished work, not permission to deploy.
+Updated 2026-12-16. This plan tracks unfinished work, not permission to deploy.
 [The VM guide](../deploy/vm/README.md) owns the current operator instructions;
 [project status](project-status.md) separates implemented capability from gaps.
 Completed plans and full test transcripts are in Git history; retained scoped
@@ -8,12 +8,15 @@ results and known failures are in [verification history](verification-history.md
 
 ## Confirmed boundary
 
-- Docker Compose with Nginx, FastAPI and self-hosted PostgreSQL 17. Nginx serves
-  static Vite files and same-origin `/api`; API and database stay private.
+- Docker Compose with Nginx and FastAPI, connected to the PostgreSQL database
+  already prepared by the client. Do not provision a second database container.
+  Nginx serves static Vite files and same-origin `/api`; API and database stay private.
 - The user publishes through VPN/SSH. A `preprod` push prepares candidates only.
   Install-only delivery loads versioned images and leaves services stopped.
 - The client manages Vault, MinIO and Keycloak. All VM application settings and
-  secrets come from Vault; no application environment variables or file fallback.
+  secrets come from Vault. The user approved one exception: a protected persistent
+  `.env` containing only Vault bootstrap connection details and AppRole credentials.
+  No database, SMTP, MinIO or application-setting fallback is allowed.
 - SMTP uses Vault settings. MinIO stores Activity documents, financial attachments
   and Partner logos. Existing PostgreSQL storage and Resend remain for staging.
 - No historical data import; no preprod files need migration. Existing migration
@@ -43,57 +46,127 @@ images and 30 days of backup sets. These observations are not a live VM audit.
 
 ## 1. Connect the approved Vault boundary
 
-### Source review and confirmed direction
+### Decisions confirmed on 16 December 2026
 
-Reviewed the client’s [HashiCorp procedure](../ressources/00-Procédure%20de%20configuration%20Hashicorp.pdf),
-11 pages, revision entry 1.1 dated 14/12/2026 (cover version still says 1.0).
-Pages 2–3 establish AppRole, TLS and startup configuration; pages 4–8 show login,
-token lookup and KV reads; pages 10–11 describe error handling, renewal and
-rotation. The document installs a PHP client library into Laravel. It does not
-instruct us to install a Vault server on the VM. The client still owns that service.
+The client’s reply confirms AppRole; its guide shows KV v2-shaped reads. The user accepts
+protected bootstrap credentials on the VM and use of the client-prepared database.
+These decisions replace the previous no-persistent-bootstrap rule and local
+`postgres:5432` deployment target. The PostgreSQL archive already loaded is not
+needed for this target; do not start or delete it as part of this planning task.
 
-Adapt the protocol to FastAPI/Python; do not add Laravel, PHP, a separate log
-database, read replicas or a Vault server because they appear in the example.
-The sample uses `POST /v1/auth/approle/login` and KV v2-shaped
-`GET /v1/secret/data/<root>/<key>` responses (`data.data`). Those are usable
-protocol references, not the actual client endpoint, mount or SIGRE paths.
-AppRole is now known; do not ask the client to select an authentication method again.
+Known bootstrap inputs:
 
-The example uses `.env` for Vault address, RoleID, SecretID and path. Our approved
-no-environment rule still applies. SecretID is a credential even if it is not a
-business password. The user confirms credentials arrive through a separate channel and must not
-live on the VM. Protected persistent credential files are therefore not the
-selected design. Credentials must still reach the process at startup; human
-handoff versus automatic client-controlled in-memory delivery is unresolved.
-No environment or durable credential cache is permitted. Confirm whether the
-external channel may also deliver nonsecret bootstrap connection details.
-Initial authentication cannot depend on retrieving its own credential from Vault.
+- `VAULT_ADDR=https://vault.justice.bj`
+- `VAULT_SECRET_PATH=pprod/finex/env`
+- `VAULT_MOUNT`: name of the KV secrets-store mount supplied by the client;
+  connection metadata, not an authentication credential. Interpret it as the KV
+  mount for the initial check, separately from the AppRole authentication mount.
+- `VAULT_ROLE_ID`, `VAULT_SECRET_ID`: authentication values available to the user
+  through the secure channel; never request them in chat or record them here.
+- Assume KV v2, AppRole mount `auth/approle`, no namespace and standard certificate
+  trust initially. Validate these during the connection check rather than asking
+  the client to repeat information we can inspect.
 
-The user asks whether access credentials can stay on the operator’s local
-computer. Yes, as a proposed delivery option: a future local helper could read
-protected local credential storage and send it through SSH to a process input
-kept in memory, never an environment variable, command argument or VM file.
-This is not implemented or selected yet. The remote application still needs
-the credentials transiently to authenticate. A host reboot loses that memory;
-manual delivery requires an operator and their computer for recovery, and cannot
-silently promise unattended scheduled jobs or crash restarts. Confirm that trade-off
-before designing the helper. Never request credentials in chat or Git-tracked
-local project settings. Client-managed automatic delivery remains the alternative. Ask which existing
-procedure the client operates before adding tooling. Vault Agent can manage login
-and renewal, but still needs initial credentials after losing its memory; it is
-not by itself a solution to the no-persistent-credential requirement. Persistent
-protected files would require an explicit change to the user’s current rule;
-platform identity would require an agreed change from the documented AppRole
-integration. None of these alternatives is selected by this plan.
+The client explicitly requested a protected `.env` for RoleID and SecretID. The
+address, KV mount and secret path were supplied separately as connection values.
+Grouping all five in the local probe template is our convenience, not a client
+requirement that all five be environment variables. The future loader reads its
+bootstrap input as data; application/service settings still come only from Vault.
 
-The explicit settings mapping, VM application composition, SMTP transport and
-settings-driven job/operator functions exist. `AppMain.vm` deliberately exits
-until a Vault adapter is provided. This plan does not authorize activation.
+The user reports all service credentials are already in Vault and authorizes the
+working assumption that credentials do not expire. This does not prove that Vault
+session tokens have unlimited lifetime: authenticate at each startup/job, read a
+complete snapshot and discard the token. No background renewal or automatic login
+replay is planned. Unexpected expiry or limited-use credentials require correction
+of the assumption, not an authentication loop.
 
-### Protocol slice implemented while client feedback is pending
+### Immediate slice: bootstrap file and read-only discovery
 
-The AppRole/KV v2 protocol code is implemented as an isolated slice. It can be
-verified locally without choosing how credentials reach the VM:
+The protected local input file exists and the user reports its values are filled.
+A temporary probe and user-run commands are prepared under `.local/vault-check/`.
+No assistant VM connection, Vault request, database write, deployment or commit
+has occurred. Live discovery remains pending user execution.
+
+1. The user fills `.env.vault-bootstrap` in the project root. It is ignored by Git
+   and the Docker build context, restricted to mode `0600`, and contains only the
+   five bootstrap keys above. Do not print its contents after it is populated.
+   The file is an input template, not yet consumed by current application code.
+2. In the next execution slice, provide a temporary read-only probe for the user
+   to run on the VM. Transfer the bootstrap file through SSH into a protected
+   service-owned directory; owner-only permissions, outside release/image folders.
+   Do not source it as shell code or put secrets in command arguments, logs or
+   Compose configuration output. Parse only the expected bootstrap keys as data.
+3. Authenticate once over verified HTTPS and read the specified KV path. Print
+   only success/failure and structural field names/types, never values, tokens,
+   response bodies or raw exceptions. Keep retrieved data in memory. Do not write
+   to Vault, contact SMTP/MinIO, run migrations or start application services.
+4. Record the actual field mapping without values. Inspect nonsecret connection
+   requirements privately when needed; request only missing facts established by
+   a failed check (for example a private CA), never disable certificate validation.
+   This determines the minimal settings translation before implementation.
+
+Local probe verification (16 December):
+`backend/.venv/bin/python -m pytest /tmp/mjl-vault-probe-tests -q` — 8 passed,
+using disposable files and HTTP fixtures, not client credentials. Covered successful
+field-only output, bad permissions/symlink/missing/duplicate/unknown bootstrap
+entries, literal shell-like values and sanitized errors. Ruff lint/format passed
+for the probe; `git diff --check` passed. Probe SHA-256:
+`036673f587943d69569b436e728d9fd7b006f8a011781e6defa454cfe0c7c750`.
+The copied protocol module matches the previously verified source hash below.
+Scripts, tests and bootstrap input remain outside commits. These checks do not
+establish VM connectivity, actual Vault policy or populated settings completeness.
+
+### Next slice: application integration and Docker package
+
+Outcome: startup loads a complete validated Vault snapshot and connects to the
+client database. Preserve staging's existing environment/Resend/PostgreSQL-file
+behavior. No business, public API or schema change is planned.
+
+1. Add a small bootstrap loader around the existing Vault protocol client and
+   `AppMain.vm.load_settings_from_vault()` seam. Read the protected file directly
+   through a read-only mount; do not inject retrieved settings into the process
+   environment. Allow only bootstrap keys in the file. No secret cache on disk.
+   Use the same path for the web process and settings-driven operational commands.
+2. Map the discovered keys into `VMSettings`, including SMTP and private versioned
+   MinIO storage. Validate the whole snapshot before opening a listener or database
+   connection; missing, malformed or inaccessible settings stop startup safely.
+3. Replace the VM-only `postgres:5432` restriction with the client database's
+   supplied host/port/name and approved TLS requirements. Construct URLs safely,
+   including passwords with special characters; do not accept arbitrary connection
+   overrides or weaken staging policy. Check actual PostgreSQL version, required
+   extensions, existing schema and migration privileges before any schema write.
+   Retain restricted runtime and separately authorized operator identities.
+4. Wire the serving entry point: current `python -m AppMain.vm` validates and exits;
+   it must serve the app after successful loading. No migrations, Admin creation
+   or outgoing mail at startup. Document restart and scheduled-command behavior.
+5. Update the inactive VM Compose/package to contain backend and gateway, with no
+   local PostgreSQL service or initialization step. Provide protected read-only
+   bootstrap-file access to the intended service account, including after reboot.
+   Ensure packaging excludes secrets. Do not remove staging/test database services.
+6. Rebuild affected Docker images after verification and independent review.
+   Transfer the versioned package through SSH when deployment is authorized.
+   Code updates can require new images; changing Vault settings requires only a
+   coordinated restart. Neither an image transfer nor this plan permits public
+   activation or sensitive-data use by itself.
+
+### Remaining checks, not new client questionnaires
+
+The client has answered bootstrap delivery and database ownership. Read Vault
+before requesting more configuration descriptions. Still verify the field mapping,
+reachability and certificate trust, required settings completeness, database
+version/security/permissions and schema state. A prepared database is not proof of
+an empty schema or permission to migrate it. Review how existing backup/restore
+commands access a client-managed database before reusing them; the agreed recovery
+targets remain unchanged. Keycloak enforcement remains a separate slice.
+
+The earlier [client handoff](vault-client-handoff.md) and
+[email draft](vault-client-email-draft.md) are superseded by these decisions and
+must not be sent as new requests without revision.
+
+### Completed isolated protocol slice (14 December evidence)
+
+The AppRole/KV v2 protocol code was implemented as an isolated slice before the
+bootstrap decision. Its original scope was:
 
 - Reuse `httpx` in one focused module. Accept explicit in-memory connection inputs,
   RoleID/SecretID and a requested KV path from the caller; authenticate and read
@@ -109,7 +182,7 @@ verified locally without choosing how credentials reach the VM:
   template, add a credential-delivery service, install Vault Agent or presume
   actual SIGRE path names. No VM changes or rebuilt release needed for this slice.
 
-Implemented in the working tree as `app/core/vault_client.py`: the client accepts
+Implemented as `app/core/vault_client.py`: the client accepts
 explicit in-memory bootstrap values, authenticates once per client session,
 reuses its token for subsequent reads, bounds streamed responses, disables
 environment transport settings, refuses redirects and sanitizes failures. It
@@ -137,7 +210,7 @@ Commands and results:
 
 These are protocol and transport checks, not real Vault server integration. No
 client Vault or VM service was contacted. Actual client policy, configuration
-mapping and startup delivery remain unverified and outside this slice.
+mapping and startup wiring remain unverified; the decisions above define the next slice.
 
 This slice reuses the client’s documented AppRole direction; if the client later requires
 an Agent to own authentication, reassess reuse before adding a second login path.
@@ -146,123 +219,6 @@ A separate reviewer checks the implementation and focused evidence before closur
 Independently, the existing closure, frontend/browser and monitor verification
 failures can be reproduced and corrected in separate focused slices without
 client credentials. Do not combine that backlog with the Vault protocol change.
-
-### Integration slice, after decisions below
-
-Outcome: one loader authenticates to the client’s existing Vault, retrieves the
-complete approved configuration, validates it and only then permits application
-construction. Keep staging’s existing behavior. No frontend, business, schema or
-public API changes. No migrations, Admin creation or outgoing mail at startup.
-
-1. Reuse and extend the protocol module from the preceding slice at the existing
-   `AppMain.vm.load_settings_from_vault()` seam; do not add a second login implementation. Reuse the installed `httpx` client
-   and `load_vm_settings()`; no provider framework, generic secret manager,
-   per-request Vault call or background refresh engine in the first slice.
-2. After approval, define a small explicit bootstrap input: HTTPS address,
-   AppRole mount, KV mount/root or exact paths, optional namespace and CA trust,
-   RoleID and SecretID. Receive credentials through the agreed external handoff
-   into process memory only; no persistent VM file, image, Git, environment,
-   command argument or log storage. Do not select stdin, an agent or another
-   delivery mechanism before the client/operator handoff is clarified. Define
-   delivery on restart, host reboot and scheduled jobs. If credentials are supplied
-   manually, automatic restarts/jobs cannot be promised. If wrapped/single-use,
-   design the consumption/replacement contract before implementation; do not
-   assume a reusable unlimited SecretID.
-3. Authenticate with AppRole and read only the agreed app paths over verified
-   TLS. Bound connection/read timeouts, response size and network retries; reject
-   redirects to avoid forwarding credentials. Keep tokens only in memory and
-   close the client on all exits. Do not blindly retry an ambiguous login with a
-   limited-use SecretID. Never log tokens, request/response bodies or raw exceptions.
-4. Translate the agreed Vault shape to `VMSettings` and validate the complete
-   snapshot before opening any database connection or listener. Do not substitute defaults for
-   missing required secrets/settings or accept a partial old/new configuration
-   when a required read fails.
-   Map mail `encryption` to approved `starttls`/`ssl` semantics and sender fields
-   explicitly; never downgrade TLS. Construct the PostgreSQL URL safely from
-   fields, preserving special characters. Retain private `postgres:5432` and
-   distinct restricted runtime/privileged credentials. An incompatible client
-   hostname is a contract issue, not a reason to weaken validation silently.
-5. Wire the VM web factory and settings-driven jobs through the same loader.
-   Confirm the container entry command actually serves the application after
-   loading: the current `python -m AppMain.vm` only checks configuration and exits.
-   Privileged migration/provisioning remain explicit, separately authorized commands
-   with separately scoped identities; they are not given the runtime identity.
-6. Document the exact startup and failure behavior and rebuild the candidate only
-   after focused verification and independent review. Client VM services stay
-   stopped until the separate activation gates are satisfied.
-
-Failure to authenticate/read/validate stops startup with a generic operator error;
-no application configuration from environment or disk may rescue it. Do not copy
-PHP `dd($e)`, exception payload logging, empty-array fallback or partial startup.
-The gateway’s availability response belongs to later operational wiring, not a
-claim that a process failing before startup can return HTTP 503 itself.
-
-### Configuration shape to agree
-
-Prefer the client’s existing grouped records over a parallel settings store.
-The PDF demonstrates `mail`, `database` and `database-logs`, but contains no real
-values or full SIGRE schema. Propose the following minimum mapping, with exact
-path/key names confirmed from a redacted example before coding the translation:
-
-| Record | Required contents and adaptation |
-| --- | --- |
-| Application | Environment, HTTPS origin, signing key, trusted gateway address. All must come from Vault under the approved rule. |
-| Database | Restricted runtime host/port/database/user/password, or agreed URL. Self-hosted PostgreSQL stays the target. No extra `database-logs` service or replicas. |
-| Mail | Host, port, encryption/TLS mode, paired user/password or approved TLS relay, sender address/name and optional reply address. Confirm any required `auth_mode` is supported. |
-| MinIO | HTTPS endpoint, private versioned bucket, bucket-scoped credentials and transport settings. The PDF does not define these. |
-| Privileged operations | Separate owner/migration access and database initialization contract; not readable by the web application identity. |
-
-Keycloak settings remain part of the separate SSO slice. Bootstrapping the fresh
-PostgreSQL container without environment secrets is also unresolved: decide how
-its initial owner credential is retrieved and supplied securely before changing
-the inactive Compose template. App configuration retrieval alone does not start
-a fresh database or make this package operational.
-
-### Renewal and rotation decision
-
-The document recommends cached tokens, token lifetime under one hour, automatic
-renewal and password rotation without redeployment. Its example checks a token
-before reads and reauthenticates; it does not demonstrate proactive renewal or
-refreshing an already-created long-running database pool.
-
-Distinguish Vault token lifetime from service-password lifetime. The proposed
-first slice reads static KV settings for each process startup/job, retains no
-durable token cache, and uses client-coordinated restart to reload changed values.
-The user accepts a restart, but not rebuilding/redeploying the application, for
-this purpose. Record that interpretation with the client; it is not transparent
-live rotation and cannot support expiring database leases by itself. Reauthentication/restart must remain possible with the agreed
-SecretID expiry/use limits. Within a bounded retrieval operation, define any
-expiry retry from that policy instead of an unbounded renewal loop.
-
-If uninterrupted rotation or dynamically leased database credentials is required,
-stop before implementing the startup-only design. Plan token/lease renewal,
-credential refresh, connection replacement and an outage/freshness policy as a
-separate agreed scope. Signing-key rotation also affects existing sessions and
-proofs; never treat it as an ordinary mail-password refresh. No promise of live
-rotation is made by this first slice.
-
-### Real blocking questions
-
-The concise client-facing request is [SIGRE — Configuration Vault à préparer](vault-client-handoff.md).
-It lists required settings and the remaining bootstrap, rotation and database
-initialization decisions; it contains no credentials and has not been sent.
-
-- Credentials arrive through a separate channel and must not be stored on the
-  VM: does an operator supply them in memory at each start, or will the client
-  provide automatic delivery? Clarify host reboot, automatic restart and scheduled
-  jobs. Are SecretIDs wrapped, single-use or reusable? No actual secrets in chat.
-- Restart without rebuilding/redeploying is accepted. Are database credentials
-  static KV values or dynamically leased? Confirm token and SecretID lifetimes,
-  use limits and replacement policy; do not infer these from the restart decision.
-- Supply the actual Vault HTTPS address, trusted CA/namespace if applicable,
-  AppRole/KV mounts, SIGRE paths and a redacted key/type example. Confirm minimal
-  read policies and separate operator access. Endpoint/service versions and
-  reachability are verification inputs, not reasons to install a second Vault.
-
-The isolated protocol slice is complete. Actual startup integration is blocked:
-do not invent bootstrap delivery, secret layout or rotation rules. The new module
-is not wired into `AppMain.vm`; VM startup remains fail-closed and staging is
-unchanged.
 
 ### Focused verification and independent review
 
@@ -273,6 +229,10 @@ instance. Bind version and commands/results to the actual candidate. Cover:
 
 - Valid AppRole retrieval creates a fully validated MinIO/SMTP/runtime DB settings
   object before application/database construction; web and jobs use the same path.
+- Verify protected bootstrap-file access and data-only parsing: values must not
+  execute shell expressions or appear in logs/errors. Verify connection to a
+  non-Compose PostgreSQL host with the required TLS checks and passwords containing
+  special characters; invalid certificates must fail without a plaintext fallback.
 - Wrong identity/policy, expired or consumed SecretID, unavailable/sealed Vault,
   invalid TLS, timeout, missing/deleted KV version, malformed/incomplete values and
   partial multi-record reads all fail safely without fallback or secret leakage.

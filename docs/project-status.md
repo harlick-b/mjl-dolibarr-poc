@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-14. Implemented code is not production acceptance.
+Updated 2026-12-16. Implemented code is not production acceptance.
 [Business rules](business-rules.md), [engineering](engineering.md) and
 [security](security.md) own requirements. [README](../README.md) owns setup.
 
@@ -53,8 +53,14 @@ implemented and tested with disposable HTTP fixtures and local HTTPS certificate
 checks, including rejection of environment proxy/CA overrides and compressed
 responses before consumption; it is not wired into VM
 startup. The user accepts restarting to reload changed settings without
-redeployment; bootstrap credentials must not be stored on the VM. Exact
-connection details, paths and delivery on startup/restart remain pending. Live
+redeployment. On 2026-12-16 the user accepted a protected persistent bootstrap
+`.env` and the client-prepared PostgreSQL database. Vault address/path are known,
+real bootstrap values are available to the user, and credentials are assumed
+non-expiring pending verification. The user reports the ignored bootstrap file is
+filled. A temporary field-only discovery probe and VM commands are prepared and
+eight disposable local checks pass; no client connection has been made by this
+work. Live field discovery, startup wiring and replacement of the
+local-database restriction remain pending; see the updated remaining plan. Live
 Vault settings retrieval, Keycloak enforcement for both login
 paths, combined operational backups, Vault-based scheduling and client-connected
 SMTP/storage checks remain unfinished. The first Admin recipient is unknown.
@@ -82,7 +88,7 @@ VPN/SSH/sudo access and outbound HTTPS were demonstrated by the user. Domains an
 sender have been supplied, but live DNS, TLS, public routing and mail delivery are
 unverified. Docker Engine 29.10.2 and Compose 5.8.1 are installed according to
 user output. Client service registration,
-Vault bootstrap, storage residency, security-log retention, first Admin identity,
+Vault integration, storage residency, security-log retention, first Admin identity,
 alert recipient and backup pause agreement remain unresolved.
 
 Sensitive data and public activation require the relevant hosting/security

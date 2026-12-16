@@ -1,5 +1,9 @@
 **Objet : SIGRE — Préparation de la configuration Vault**
 
+> Remplacé le 16/12/2026 après la réponse du client : fichier protégé pour les accès
+> initiaux à Vault et base PostgreSQL du client acceptés. Ancien brouillon, à ne pas
+> envoyer en l’état. Voir le [plan actuel](production-cicd-plan.md).
+
 Bonjour,
 
 Les images Docker sont chargées sur la VM ; l’application n’est pas encore

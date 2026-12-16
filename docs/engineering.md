@@ -169,8 +169,10 @@ Migrations, ownership-context provisioning and first-Admin bootstrap remain expl
 operator actions and never run during application startup.
 
 The client VM target uses the explicit validated settings seam, SMTP and MinIO,
-with self-hosted PostgreSQL 17. All application settings and secrets come from
-Vault; no environment or file fallback is permitted. Runtime database credentials
+with the client-prepared PostgreSQL database. All application settings and secrets
+come from Vault; the approved exception is a protected persistent bootstrap `.env`
+containing only Vault connection details and AppRole credentials. No service-setting
+file/environment fallback is permitted. Runtime database credentials
 are distinct from privileged migration/context/Admin credentials. Startup never
 runs those operator actions. The application factory and jobs accept explicit
 settings; `AppMain.vm` fails closed until Vault retrieval is implemented.
@@ -178,7 +180,8 @@ settings; `AppMain.vm` fails closed until Vault retrieval is implemented.
 VM Nginx overwrites `X-MJL-Client-IP` from its observed connection address and
 clears generic forwarded-address headers. FastAPI trusts it only when the socket
 caller exactly matches the configured gateway; other callers retain their socket
-address. The current VM database seam is private `postgres:5432`. Actual public
+address. The current VM database validator still enforces `postgres:5432`; adapting
+it to the client database and its TLS requirements is planned, not implemented. Actual public
 routing and any upstream gateway require separate verification.
 
 The user transfers versioned Docker archives through VPN/SSH. A `preprod` push
