@@ -1,0 +1,366 @@
+"""Complete browser flows against generated identities, never ministry accounts."""
+
+from contextlib import nullcontext
+from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth.keycloak_contract import map_verified_identity
+from app.auth.models import Audit, Context, User
+from app.auth.sso_models import SSOSession
+from app.controllers.keycloak_login import KeycloakLogin, SSOIdentity
+from AppMain.asgi import create_app
+from tests.auth.test_keycloak_oidc import provider as provider_fixture
+from tests.planning.test_planning import admin as admin_fixture
+from tests.planning.test_planning import planning as planning_fixture
+
+provider = provider_fixture
+planning = planning_fixture
+admin = admin_fixture
+ORIGIN = "https://app.example.com"
+
+
+def synthetic_identity(token):
+    claims = token.identity
+    if claims.get("email_verified") is not True:
+        raise ValueError("Untrusted synthetic email")
+    identity = map_verified_identity(
+        claims,
+        expected_issuer="https://sso.example.com/realms/Justice",
+        required_base_role="test_access",
+        role_mapping={"test_agent": "AGENT_SAISIE", "test_admin": "ADMIN_PLATEFORME"},
+    )
+    return SSOIdentity(
+        identity.issuer,
+        identity.subject,
+        claims["email"],
+        identity.application_role,
+        "Synthetic User",
+    )
+
+
+@pytest.fixture
+def browser(auth_env, provider):
+    protocol, metadata, claims, _, _ = provider
+    claims["roles"] = ["test_access", "test_agent"]
+    metadata["end_session_endpoint"] = (
+        metadata["issuer"] + "/protocol/openid-connect/logout"
+    )
+    with TestClient(create_app(auth_env.url), base_url=ORIGIN) as client:
+        auth = client.app.state.auth
+        auth.policy = auth.policy.model_copy(
+            update={"lifecycle_database": auth.engine.url.database, "origin": ORIGIN}
+        )
+        auth.provision_context("test-operator", "Synthetic SSO journey")
+        auth.sso = KeycloakLogin(
+            auth,
+            protocol.settings,
+            resolve_identity=synthetic_identity,
+            client_factory=lambda: nullcontext(protocol),
+        )
+        yield client, auth, claims
+
+
+def start(client, claims):
+    session = client.get("/api/v1/auth/session").json()
+    response = client.post(
+        "/api/v1/auth/keycloak/start",
+        json={},
+        headers={"Origin": ORIGIN, "X-CSRF-Token": session["csrf"]},
+    )
+    assert response.status_code == 200
+    query = parse_qs(urlsplit(response.json()["authorization_url"]).query)
+    claims["nonce"] = query["nonce"][0]
+    return "/api/v1/auth/keycloak/callback?code=test&state=" + query["state"][0]
+
+
+def login(client, claims):
+    result = client.get(start(client, claims), follow_redirects=False)
+    assert result.status_code == 303 and result.headers["location"] == "/"
+    return client.get("/api/v1/auth/session").json()
+
+
+def expire_token(auth):
+    with Session(auth.engine) as db, db.begin():
+        for stored in db.scalars(select(SSOSession)):
+            stored.valid_until = auth.now(db) - timedelta(seconds=1)
+
+
+def test_login_enrollment_refresh_logout_and_replay(browser):
+    client, auth, claims = browser
+    callback = start(client, claims)
+    result = client.get(callback, follow_redirects=False)
+    assert result.headers["location"] == "/"
+    signed_in = client.get("/api/v1/auth/session").json()
+    assert signed_in["state"] == "verified"
+    assert signed_in["user"]["role"] == "AGENT_SAISIE"
+    with Session(auth.engine) as db:
+        stored = db.scalar(select(SSOSession))
+        assert "local-refresh-token" not in stored.credentials
+        user = db.scalar(select(User))
+        assert user.password_hash is None and user.auth_type == "keycloak"
+    expire_token(auth)
+    assert client.get("/api/v1/auth/session").json()["state"] == "verified"
+    assert (
+        client.get(callback, follow_redirects=False).headers["location"]
+        == "/login?sso=invalid"
+    )
+    logout = client.post(
+        "/api/v1/auth/logout",
+        json={},
+        headers={"Origin": ORIGIN, "X-CSRF-Token": signed_in["csrf"]},
+    )
+    assert logout.status_code == 204
+    assert logout.headers["X-MJL-Logout-URL"].endswith(
+        "/logout?client_id=sigre_backend"
+    )
+    assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+    with Session(auth.engine) as db:
+        assert db.scalar(select(SSOSession)) is None
+        actions = list(db.scalars(select(Audit.action)))
+        assert "sso_enroll" in actions
+        assert not {"sso_start", "sso_callback", "sso_login", "sso_renew"}.intersection(
+            actions
+        )
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["expired", "stale", "provider_rejected", "roles_removed", "email_untrusted"],
+)
+def test_expired_session_can_sign_in_again(browser, change):
+    client, auth, claims = browser
+    login(client, claims)
+    with Session(auth.engine) as db, db.begin():
+        if change == "expired":
+            db.scalar(select(Context).where(Context.state == "verified")).expires_at = (
+                auth.now(db) - timedelta(seconds=1)
+            )
+        elif change == "stale":
+            db.scalar(select(User)).version += 1
+    if change in {"provider_rejected", "roles_removed", "email_untrusted"}:
+        if change == "provider_rejected":
+            claims["sub"] = "changed-person"
+        elif change == "roles_removed":
+            claims["roles"] = []
+        else:
+            claims["email_verified"] = False
+        expire_token(auth)
+    failed = client.get("/api/v1/auth/session")
+    assert failed.status_code == 401
+    assert "Max-Age=0" in failed.headers["set-cookie"]
+    assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+    assert start(client, claims)
+
+
+@pytest.mark.parametrize(
+    "roles",
+    [[], ["test_agent"], ["test_access"], ["test_access", "test_agent", "test_admin"]],
+)
+def test_denied_roles_never_create_account(browser, roles):
+    client, auth, claims = browser
+    claims["roles"] = roles
+    result = client.get(start(client, claims), follow_redirects=False)
+    assert result.headers["location"] == "/login?sso=denied"
+    with Session(auth.engine) as db:
+        assert db.scalar(select(User)) is None
+    assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+
+
+def test_email_collision_never_links_accounts(browser):
+    client, auth, claims = browser
+    with Session(auth.engine) as db, db.begin():
+        db.add(
+            User(
+                email=claims["email"],
+                full_name="Local Person",
+                role="AGENT_SAISIE",
+                state="active",
+                password_hash="synthetic-unused-hash",
+            )
+        )
+    result = client.get(start(client, claims), follow_redirects=False)
+    assert result.headers["location"] == "/login?sso=conflict"
+    with Session(auth.engine) as db:
+        users = list(db.scalars(select(User)))
+        assert len(users) == 1 and users[0].auth_type == "standard"
+        assert db.scalar(select(SSOSession)) is None
+
+
+@pytest.mark.parametrize("failure", ["state", "cookie", "cancelled", "duplicate"])
+def test_callback_binding_and_cancellation(browser, failure):
+    client, auth, claims = browser
+    callback = start(client, claims)
+    if failure == "state":
+        callback = callback.rsplit("=", 1)[0] + "=wrong"
+    elif failure == "cookie":
+        client.cookies.clear()
+    elif failure == "cancelled":
+        callback = callback.replace("code=test", "error=access_denied")
+    else:
+        callback += "&state=duplicate"
+    result = client.get(callback, follow_redirects=False)
+    expected = "cancelled" if failure == "cancelled" else "invalid"
+    assert result.headers["location"] == "/login?sso=" + expected
+    with Session(auth.engine) as db:
+        assert db.scalar(select(User)) is None
+
+
+def test_incompatible_callback_disables_sso_without_provider_request(browser, provider):
+    client, auth, _ = browser
+    auth.sso.settings = auth.sso.settings.model_copy(
+        update={"redirect_uri": ORIGIN + "/wrong"}
+    )
+    assert client.get("/api/v1/auth/session").json()["sso"] == "unavailable"
+    assert provider[3] == []
+
+
+def test_unconfigured_sso_does_not_change_standard_login(auth_env):
+    with TestClient(create_app(auth_env.url), base_url="http://localhost") as client:
+        session = client.get("/api/v1/auth/session").json()
+        assert session["sso"] == "disabled"
+        response = client.post(
+            "/api/v1/auth/keycloak/start",
+            json={},
+            headers={"Origin": "http://localhost", "X-CSRF-Token": session["csrf"]},
+        )
+        assert response.status_code == 503
+        assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+
+
+def test_role_change_on_business_request_requires_fresh_login(browser):
+    client, auth, claims = browser
+    claims["roles"] = ["test_access", "test_admin"]
+    first = login(client, claims)
+    assert client.get("/api/v1/access/users").status_code == 200
+    first_cookie = client.cookies.get(auth.policy.cookie_name)
+    client.cookies.clear()
+    login(client, claims)
+    claims.pop("nonce")
+    claims["roles"] = ["test_access", "test_agent"]
+    expire_token(auth)
+    response = client.get("/api/v1/access/users")
+    assert response.status_code == 401
+    assert response.json()["code"] == "session_expired"
+    assert client.cookies.get(auth.policy.cookie_name) is None
+    assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+    renewed = login(client, claims)
+    assert renewed["user"]["role"] == "AGENT_SAISIE"
+    assert renewed["user"]["id"] == first["user"]["id"]
+    assert client.get("/api/v1/access/users").status_code == 403
+    client.cookies.clear()
+    client.cookies.set(auth.policy.cookie_name, first_cookie)
+    assert client.get("/api/v1/auth/session").status_code == 401
+    with Session(auth.engine) as db:
+        assert len(list(db.scalars(select(User)))) == 1
+
+
+def test_refresh_email_collision_closes_session_without_merging(browser):
+    client, auth, claims = browser
+    login(client, claims)
+    with Session(auth.engine) as db, db.begin():
+        db.add(
+            User(
+                email="local@example.test",
+                full_name="Local Person",
+                role="AGENT_SAISIE",
+                state="pending",
+            )
+        )
+    claims["email"] = "local@example.test"
+    expire_token(auth)
+    assert client.get("/api/v1/auth/session").status_code == 401
+    with Session(auth.engine) as db:
+        sso_user = db.scalar(select(User).where(User.auth_type == "keycloak"))
+        assert sso_user.email == "person@example.com"
+        assert db.scalar(select(SSOSession)) is None
+
+
+def test_concurrent_refresh_exchanges_token_only_once(browser, provider):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    client, auth, claims = browser
+    login(client, claims)
+    expire_token(auth)
+    entered, release = Event(), Event()
+    protocol = provider[0]
+    original = protocol.refresh
+
+    def paused(*args, **kwargs):
+        entered.set()
+        assert release.wait(10)
+        return original(*args, **kwargs)
+
+    protocol.refresh = paused
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(client.get, "/api/v1/auth/session")
+        try:
+            assert entered.wait(10)
+            overlapping = client.get("/api/v1/auth/session")
+            assert overlapping.status_code == 503
+            assert overlapping.json()["code"] == "sso_renewing"
+            assert overlapping.headers["Retry-After"] == "1"
+        finally:
+            release.set()
+        assert first.result(timeout=15).json()["state"] == "verified"
+    token_posts = [r for r in provider[3] if r.method == "POST"]
+    assert len(token_posts) == 2  # Original login and exactly one refresh.
+    assert client.get("/api/v1/auth/session").json()["state"] == "verified"
+
+
+def test_sso_migration_refuses_to_discard_bound_identity(browser):
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import text
+
+    client, auth, claims = browser
+    login(client, claims)
+    with pytest.raises(RuntimeError, match="Refusing to discard SSO identity"):
+        command.downgrade(Config("alembic.ini"), "0062_account_login_types")
+    with Session(auth.engine) as db:
+        assert (
+            db.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0063_keycloak_sessions"
+        )
+        assert db.scalar(select(SSOSession)) is not None
+
+
+def test_sso_agent_resource_access_still_requires_assignment(browser, planning):
+    from uuid import uuid4
+
+    from tests.planning.test_planning import post, put, references
+
+    client, _, claims = browser
+    signed_in = login(client, claims)
+    _, _, project = references(planning)
+    local_agent = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
+    created = post(
+        planning["supervisor"],
+        f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
+        {
+            "request_key": str(uuid4()),
+            "name": "Assigned brief",
+            "agent_ids": [local_agent],
+        },
+    )
+    assert created.status_code == 201, created.text
+    activity = created.json()
+    path = f"/api/v1/activities/{activity['id']}"
+    assert client.get(path + "/").status_code == 404
+    assigned = put(
+        planning["supervisor"],
+        path + "/assignments/",
+        {
+            "expected_version": activity["version"],
+            "agent_ids": activity["agent_ids"] + [signed_in["user"]["id"]],
+        },
+    )
+    assert assigned.status_code == 200, assigned.text
+    visible = client.get(path + "/")
+    assert visible.status_code == 200
+    assert "edit" in visible.json()["allowed_actions"]

@@ -11,6 +11,29 @@ import { ApiError } from '@/helpers/RestClient'
 
 afterEach(() => sessionStorage.clear())
 
+test('waits for another tab to renew SSO without requiring logout', async () => {
+  const readSession = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new ApiError('Renewing', { status: 503, code: 'sso_renewing' }),
+    )
+    .mockResolvedValueOnce(verifiedSession())
+  const coordinator = createAccessCoordinator({
+    queryClient: new QueryClient(),
+    readSession,
+  })
+  try {
+    await expect(coordinator.verify()).resolves.toMatchObject({
+      state: 'verified',
+    })
+    expect(coordinator.getSnapshot().status).toBe('verified')
+    expect(sessionStorage.getItem('mjl.logout-pending')).toBeNull()
+    expect(readSession).toHaveBeenCalledTimes(2)
+  } finally {
+    coordinator.dispose()
+  }
+})
+
 function verifiedSession() {
   return {
     state: 'verified',
@@ -23,6 +46,58 @@ function verifiedSession() {
     },
   }
 }
+
+test('SSO renewal waiting cannot extend the session verification deadline', async () => {
+  const readSession = vi
+    .fn()
+    .mockRejectedValue(
+      new ApiError('Renewing', { status: 503, code: 'sso_renewing' }),
+    )
+  const coordinator = createAccessCoordinator({
+    queryClient: new QueryClient(),
+    readSession,
+    timeoutMs: 20,
+  })
+  try {
+    await expect(coordinator.verify()).rejects.toMatchObject({
+      kind: 'timeout',
+    })
+    expect(readSession).toHaveBeenCalledTimes(1)
+    expect(coordinator.getSnapshot().status).toBe('blocked')
+  } finally {
+    coordinator.dispose()
+  }
+})
+
+test('a role-change 401 clears the old role and cached administrative data', async () => {
+  const queryClient = new QueryClient()
+  const administrator = verifiedSession()
+  administrator.user.role = 'ADMIN_PLATEFORME'
+  const readSession = vi
+    .fn()
+    .mockResolvedValueOnce(administrator)
+    .mockResolvedValueOnce({ state: 'anonymous', csrf: 'new-csrf' })
+  const coordinator = createAccessCoordinator({ queryClient, readSession })
+  try {
+    await coordinator.verify()
+    queryClient.setQueryData(
+      ['access', 'users'],
+      [{ email: 'private@example.test' }],
+    )
+    await coordinator.requestFailed(
+      '/api/v1/access/users',
+      new ApiError('Expired', {
+        status: 401,
+        code: 'session_expired',
+      }),
+    )
+    expect(coordinator.getSnapshot().status).toBe('anonymous')
+    expect(coordinator.getSnapshot().session.user).toBeUndefined()
+    expect(queryClient.getQueryData(['access', 'users'])).toBeUndefined()
+  } finally {
+    coordinator.dispose()
+  }
+})
 
 function AccessStatus() {
   const access = useAccess()

@@ -45,6 +45,7 @@ class Identity(SessionIdentity):
 class Anonymous(BaseModel):
     state: Literal["anonymous"]
     csrf: str
+    sso: Literal["disabled", "unavailable", "ready"] = "disabled"
 
 
 class Pending(BaseModel):

@@ -45,7 +45,8 @@ Implemented locally:
   immutable version references, fresh read authorization and outage protection.
 - Fresh/restored PostgreSQL 17 whole-schema fingerprints; disposable actual-app
   recovery verified seven MinIO references and authorized/denied downloads.
-- A disabled Keycloak claim-contract helper. This is not working SSO or revocation.
+- A locally implemented Keycloak journey with live SSO disabled pending the
+  ministry claim contract; see the integration boundary below.
 
 The client manages Vault, MinIO and Keycloak. The Vault procedure specifies
 AppRole and KV v2-shaped reads. The isolated AppRole/KV v2 protocol client is now
@@ -74,8 +75,8 @@ describe the proposed application record and remaining database trust/SMTP input
 Local disposable verification and artifact identities are recorded in the
 [current plan](production-cicd-plan.md); they do not establish client-service
 connectivity or production readiness. Client application-record provisioning,
-live startup verification and Keycloak enforcement for both login
-paths, combined operational backups, Vault-based scheduling and client-connected
+live startup verification and the independent Keycloak login integration,
+combined operational backups, Vault-based scheduling and client-connected
 SMTP/storage checks remain unfinished. The first Admin recipient is unknown.
 Backup targets are 24 hours / 30 days / four hours, on the VM only. Small local
 recovery timings do not establish production capacity or recovery time.
@@ -109,3 +110,41 @@ approvals, candidate verification and tested combined restore. Existing legacy
 operator scripts are not a Vault-compatible production procedure. French API and
 schema deliverables retain dated baselines and need refreshing before delivery;
 see the [documentation plan](plan-livrables-documentaires.md).
+
+## Keycloak integration — 2026-12-17
+
+The user separated standard and Keycloak login: local accounts remain usable
+independently of Keycloak disablement. No five-minute cross-login check or
+ministry configuration change is planned. The [Keycloak slice](production-cicd-plan.md#2-integrate-the-existing-ministry-keycloak-service)
+now covers existing roles, backend SSO, session renewal and verification.
+Keycloak is primary and standard login secondary, with separate account types,
+one role per account and unique app email addresses. No linking/conversion or
+role-per-login design remains. The target VM has no existing users; staging users
+are preserved. Settings and a standalone OIDC protocol client are implemented:
+discovery, PKCE authorization URL, signed code exchange and identity-preserving
+refresh. The complete protocol/settings test files pass (44 tests); independent
+review found no blocking issue in that limited scope.
+
+Account separation is implemented in migration `0062_account_login_types`:
+existing users remain standard accounts with unchanged credentials and IDs.
+Keycloak accounts are passwordless, cannot acquire local credentials or have
+their role edited locally, and share the existing unique email constraint.
+Login type cannot be converted.
+
+The local SSO journey is implemented: browser start/callback, passwordless
+enrollment by issuer/subject, encrypted server-held refresh credentials, role
+renewal and logout. Migration `0063_keycloak_sessions` adds the identity, one-use
+login request and SSO session records. The login screen offers ministry access
+first and local login separately; staging keeps its existing login screen.
+Role/email changes discovered during renewal require a fresh login and clear the
+old browser role/cache. Concurrent session checks wait for renewal within the
+existing verification deadline.
+
+Live SSO remains unavailable: the production claim adapter is deliberately unset
+until the ministry's base role, four business role names, claim location and
+email trust are verified. The supplied callback must match the served same-origin
+`/api/v1/auth/keycloak/callback`; a mismatch disables SSO and needs an application
+routing adjustment, not an assumed ministry configuration change. Local tests use
+synthetic identities only. No ministry user, VM action, image rebuild or deployment
+was performed. Verification and remaining live checks are recorded in the
+[existing integration plan](production-cicd-plan.md#c-verify-and-deliver).

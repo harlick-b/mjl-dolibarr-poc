@@ -649,3 +649,66 @@ test('a valid reset proof survives an offline and online transition', async () =
     screen.queryByText('Lien de réinitialisation invalide ou expiré'),
   ).not.toBeInTheDocument()
 })
+
+test.each(['/login', '/login?sso=unavailable'])(
+  'unavailable ministry login shows one notice and keeps local login usable at %s',
+  async (path) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              state: 'anonymous',
+              csrf: 'fixture',
+              sso: 'unavailable',
+            }),
+          ),
+      ),
+    )
+    render(
+      <App
+        router={makeRouter(createMemoryHistory({ initialEntries: [path] }))}
+      />,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Connexion ministère' }),
+    ).toBeDisabled()
+    expect(screen.getByLabelText('Adresse e-mail *')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled()
+    expect(
+      screen.getAllByText(
+        'La connexion ministère est momentanément indisponible.',
+      ),
+    ).toHaveLength(1)
+  },
+)
+
+test('SSO denial is explained without showing provider text', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: 'anonymous',
+            csrf: 'fixture',
+            sso: 'ready',
+          }),
+        ),
+    ),
+  )
+  render(
+    <App
+      router={makeRouter(
+        createMemoryHistory({ initialEntries: ['/login?sso=denied'] }),
+      )}
+    />,
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Votre compte ministère ne dispose pas des accès requis',
+  )
+  expect(
+    screen.getByRole('button', { name: 'Connexion ministère' }),
+  ).toBeEnabled()
+})

@@ -1,6 +1,6 @@
 # Remaining VM integration plan
 
-Updated 2026-12-16. This plan tracks unfinished work, not permission to deploy.
+Updated 2026-12-17. This plan tracks unfinished work, not permission to deploy.
 [The VM guide](../deploy/vm/README.md) owns the current operator instructions;
 [project status](project-status.md) separates implemented capability from gaps.
 Completed plans and full test transcripts are in Git history; retained scoped
@@ -459,35 +459,416 @@ Protocol references: [AppRole API](https://developer.hashicorp.com/vault/api-doc
 [KV v2 API](https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2),
 [AppRole delivery guidance](https://developer.hashicorp.com/vault/docs/auth/approle/approle-pattern).
 
-## 2. Complete Keycloak login and authority
+## 2. Integrate the existing ministry Keycloak service
 
-The client [SSO guide](../ressources/guide-sso-keycloak.pdf) identifies
-`https://authenticate.justice.bj`, realm `Justice`. Registration and connectivity
-are unverified. The disabled claim-contract helper is not live SSO support.
+Updated 2026-12-17. VM settings load the existing Keycloak record. A standalone
+OIDC client now implements discovery, authorization URL construction with PKCE,
+code exchange, signed identity validation and refresh. The local browser login,
+account enrollment, session renewal and logout journey is implemented and tested.
+Live SSO remains disabled while the ministry identity resolver is unset. No VM
+action has occurred. The user confirmed that the actual ministry role names are unavailable.
+Outcome: primary ministry login with secondary password/email-code login. Adapt our
+app to the existing service; do not change Keycloak clients, roles or policies.
+No provider framework, role-management console or background polling job.
 
-Preserve this contract:
+### Contract and evidence
 
-- DSI assigns exactly one business role (Agent, Supervisor, Validator or Admin)
-  per governed person plus the required application-access role. The app displays
-  the role without editing it; unknown or conflicting roles deny access.
-- The app owns projects, activities, assignments, immutable history and
-  no-self-validation. Identity roles cannot silently broaden resource access.
-- Standard password/email-code login remains. Partners are excluded from SSO;
-  Admin SSO is optional. For governed business users, disabling the identity or
-  removing access/role blocks both login routes and existing sessions within five
-  minutes. When that freshness cannot be established, access fails closed.
-- Bind identities explicitly; never auto-link by email/name or automatically
-  grant Admin. Reconcile the protected bootstrap Admin with external authority.
+- Standard login is independent: Keycloak disablement does not disable an enabled
+  local account or its sessions. Local roles remain app-managed. This replaces
+  the previous five-minute cross-login restriction.
+- SSO uses the ministry's application-access role and exactly one recognized
+  business role. Partners remain excluded; Admin SSO is optional. Both routes
+  preserve resource isolation, immutable approvals and no-self-validation.
+- The [client guide](../ressources/guide-sso-keycloak.pdf), sections 3.3–3.5,
+  specifies a base role `[appname]`, business roles `[appname]_[code_du_role]`,
+  optional `users_[code_entite]` roles and backend confidential-code login.
+  Missing base access requires an access-denied page. Organization roles must
+  not silently broaden SIGRE project/activity permissions.
+- Section 4.5 specifies short-lived tokens (5–15 minutes), renewal and server-side
+  token storage. Respect actual provider lifetimes, without separate five-minute
+  polling. Actual role-removal, disablement and logout behavior needs testing.
+- VM checks confirmed readable `KEYCLOAK_URL`, `KEYCLOAK_REALM`,
+  `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_REDIRECT_URI`.
+  They did not confirm successful login, exact roles or token claim locations.
 
-Client ID/realm/URL/secret/redirect field names are known, but values and service
-registration remain unverified. Confirm exact redirect/logout URLs, role names
-and claim locations,
-test identities, identity binding and the supported status/revocation mechanism.
-Agree the backend authorization-code/PKCE session flow against the guide’s SPA
-examples. Keep secrets and provider tokens out of the browser; the Vault-only
-requirement overrides `.env` examples. No new role-management console is needed.
-Test both login routes, five-minute revocation, role ambiguity, outages, session
-cleanup and existing resource isolation before enabling this integration.
+### A. Verify the supplied contract and establish separate account types
+
+#### Integration checkpoint — 2026-12-17
+
+Source: `ressources/guide-sso-keycloak.pdf`, version 1.0, sections 3.2–3.5,
+4.5 and 6–7; current application code and the user-reported VM checks above.
+This checkpoint used local files only, without contacting the VM or Keycloak.
+
+| Topic | Evidence and consequence |
+| --- | --- |
+| Login approach | Section 3.5 supports a confidential backend client. FastAPI owns the code exchange and secrets; React uses an app cookie. The section 3.4 public-SPA example is not a reason to put tokens or the client secret in React. The supplied secret supports this choice but does not prove the client's enabled flow. |
+| Vault settings | The five Keycloak fields were readable. `vm_vault.py` and `vm_settings.py` now load them. Their actual callback compatibility and live client authentication remain unverified. |
+| Protocol | `keycloak_oidc.py` supports discovery, code exchange and renewal with signed identity checks. It now feeds the local browser journey; the production claim adapter remains unset. |
+| Accounts | Migration `0062` and credential guards implement separate login types, shared email uniqueness and passwordless Keycloak accounts. Migration `0063` now binds issuer/subject and enrolls authorized SSO accounts. |
+| Permissions | Sections 3.3.1–3.3.2 require base access plus business roles, but supply naming examples only. `keycloak_contract.py` accepts an explicitly supplied mapping and a normalized `roles` list; it does not establish the ministry's claim format. |
+| Sessions | `AuthService.context()` checks local validity and SSO authority. Middleware renews expired provider authority before protected work; standard sessions stay independent. |
+
+**Minimum missing access contract:** the exact existing base-access role; the
+existing Keycloak role corresponding to each of Agent (`AGENT_SAISIE`),
+Supervisor (`AGENT_VERIFICATEUR`), Validator (`VALIDATEUR_DEFINITIF`) and Admin
+(`ADMIN_PLATEFORME`); where those roles are delivered (which token/response and
+which field); and whether the delivered email is verified/trusted. These are
+names and structural facts, not passwords or complete tokens. The five service
+settings cannot answer them. Section 3.3 normally asks the supplier to submit
+roles for DSI creation; our instruction is to adapt to existing configuration,
+so request its existing mapping, not new roles or provider changes. If one of
+the required roles has no existing equivalent, report that mismatch explicitly.
+
+**What can be verified without changing ministry configuration:** a later,
+user-run read-only discovery check can establish issuer, advertised code/PKCE
+support, signing keys and endpoint URLs. It cannot establish client-specific
+redirect registration, effective roles or trustworthy email. An existing
+authorized user's browser login can verify the callback and show that user's
+role/email fields, with explicit authorization and redacted observations only.
+One user's response cannot establish the mapping for all four business roles;
+the remaining names require DSI confirmation or authorized observations.
+App client credentials are not that person's login. Do not use directory
+enumeration or create a ministry user.
+Neither check is executed by this planning task.
+
+**Implemented local boundary:** one SSO journey,
+covering primary login action → ministry redirect → callback → authorized
+account/session → renewal → logout. Use synthetic roles and identities in tests
+only. Do not ship a guessed mapping or enable live SSO without the verified
+access contract. Missing role mapping leaves standard login available and SSO
+unavailable; it must never create an account or grant a default role. Existing
+mandatory Vault/database configuration checks still apply at startup.
+The final claim adapter and mapping can be completed once the missing facts
+arrive; until then local tests demonstrate our flow, not ministry compatibility.
+
+Progress: VM settings now validate the five Keycloak fields and expose the
+validated record to the VM application factory. Standard login remains unchanged.
+The role-independent protocol client is tested with synthetic identities and
+locally generated signing keys. The exact base role, four business role names
+and their claim location remain external inputs; none is inferred from examples.
+An existing authorized ministry account can be used for the later browser check.
+Do not create ministry users or require a new account for local implementation.
+
+Use the guide and user-run read-only VM checks. Verify discovery/issuer, supplied
+callback and client flow; use an existing authorized account to inspect the required
+role structure. Never print secrets or complete tokens, guess role prefixes or
+scan unrelated clients. Record the existing base role, four business mappings
+and claim source without credentials. If the client cannot support the backend
+flow, explain the mismatch before changing our architecture; do not assume a
+Keycloak configuration change is available.
+
+The user confirms no existing accounts on the target VM. Use two mutually
+exclusive account types, `keycloak` and `standard`, with one stored business role
+per account and normalized email uniqueness across both types. A Keycloak account
+is identified by the stable issuer/subject pair, not by email alone. No account
+linking, merging, conversion or role-per-login model is needed.
+
+On the first valid SSO login, create the Keycloak account from verified identity
+and the required base role plus exactly one supported business role. No local
+password or email OTP is created. Reject an email already owned by another app
+account, including during later email changes; never take over that account.
+Verify that the supplied identity provides a trustworthy email suitable for this
+rule; missing/untrusted identity data denies enrollment, rather than changing the
+ministry configuration. Do not import or search the whole ministry directory.
+
+Standard accounts retain the existing invitation/password/OTP process and cannot
+reuse an email already registered in SIGRE. Keycloak accounts cannot acquire
+standard access through invitation, password reset or account administration.
+The primary/secondary distinction is a login choice, not automatic fallback.
+Same-email uniqueness applies to SIGRE's registered accounts, not the entire
+Keycloak directory. It cannot prove two different emails belong to different
+people; do not claim it supplies global person deduplication.
+
+Migration `0062` has replaced the former password requirement for every active
+account with account-type-specific constraints, without inventing passwords.
+Existing staging users remain standard accounts with their roles and credentials.
+Resource assignments and audit continue to reference the existing user ID.
+Persist the current validated Keycloak role on SSO enrollment/renewal; do not
+allow local role editing for Keycloak accounts. Role changes must invalidate
+stale SSO sessions and update assignment/reviewer eligibility consistently,
+without rewriting historical decisions. Standard-account roles remain local.
+
+### B. Implement one complete login path
+
+Account-separation slice (implemented 2026-12-17; verification below): migration
+`0062_account_login_types` adds an immutable login type, defaulting existing and
+invited users to `standard`. Database constraints keep
+Keycloak users passwordless and exclude Partner SSO; the existing normalized
+email uniqueness applies across both types. Guard local login, invitations,
+password recovery and local role changes for Keycloak users. Preserve standard
+credentials/session proofs and existing resource IDs. No SSO enrollment, identity
+linking, role guesses or client execution is part of this slice. Verify migration
+preservation, cross-type credential rejection and email collisions using isolated
+PostgreSQL, refresh fresh/restored schema fingerprints, rerun affected auth flows,
+then obtain independent review. No new public account-creation API is needed.
+
+The steps below form one delivery boundary, not separately usable login slices.
+Reuse the completed settings, protocol client and account-type constraints.
+
+1. Bind verified provider identity to the observed access contract. Extract only
+   the relevant application's roles from the confirmed response, then reuse the
+   role check. Do not treat a decoded, unverified access token as authorization,
+   assume roles are in the ID token, or infer a role prefix from the client ID.
+   Service/application settings remain in Vault; test mappings remain test-only.
+2. Add login-start and callback handling beside existing auth routes, using
+   authorization code, PKCE S256, state, nonce and maintained OIDC validation.
+   Validate signature, issuer, audience, expiry and exact callback; reject replay
+   and arbitrary return URLs. Reuse opaque cookies, CSRF, rate limits and audit.
+   Provider tokens never reach React, browser storage or logs.
+3. Add only external-identity and SSO-session persistence required
+   by A. Enforce email and issuer/subject uniqueness in the database, including
+   concurrent first logins/invitations. Reuse stored `User.role` consistently in
+   session responses, guards, transactional authorization, assignment lists,
+   reviewer eligibility, notifications and audit. Use additive migrations and update schema-integrity checks;
+   preserve staging history. No automatic migrations at startup.
+4. Renew SSO tokens when needed during active use, respecting provider expiry
+   and app session limits. Re-evaluate roles on renewal; deny SSO access when
+   renewal fails or roles become absent/ambiguous. Protect stored refresh tokens,
+   serialize concurrent renewal and clear credentials on logout. A valid local
+   cookie alone must not extend expired SSO authority. Standard login does not
+   contact Keycloak and remains usable during a Keycloak outage.
+5. End the app session on logout and integrate the provider logout supported by
+   the existing client. Do not assume configured back-channel notifications or
+   promise immediate revocation. Measure actual access-removal behavior.
+6. Present ministry login as the primary action and standard login as the
+   secondary choice, with denied/cancelled, email-conflict and unavailable states.
+   Preserve standard login/OTP for standard accounts. Use existing design,
+   localization and accessibility conventions; no new dashboard.
+
+Integrate these changes through existing `webapi/authentication.py`, the auth
+controller/session checks, User/Context persistence and the Auth page. Keep
+provider calls outside database transactions and recheck account/session state
+before granting access. Match routing to the supplied exact callback, including
+Nginx and rate-limit coverage; do not silently substitute the path in our tests
+for the client's value. Callback codes/tokens must not enter access logs or
+browser storage. Do not broaden CORS/CSP merely to copy the guide's SPA example.
+Record any difference from the guide's security-header and silent-SSO checklist
+for DSI acceptance; do not claim backend renewal alone proves that acceptance.
+
+#### Journey implementation — 2026-12-17
+
+The browser routes, UI, enrollment and renewal are implemented locally. Production
+still supplies no identity resolver, so missing role/email evidence cannot grant
+an account or enable ministry login. A callback URL is usable only when it equals
+`app_base_url + /api/v1/auth/keycloak/callback`. Verify the actual supplied value;
+if it differs, adapt application routing in a reviewed follow-up without changing
+Keycloak or silently replacing its value.
+
+Renewal retains the existing app session ceiling and provider token expiry. A
+role/email change increments the user version and invalidates every existing
+session, including the renewing one. Its 401 response clears the browser’s old
+role and protected cache; a fresh login receives the updated identity. Concurrent
+renewal returns a short retry response instead of reusing a refresh token. Session
+verification retries only that response within its existing ten-second deadline. Failure closes access and
+clears the cookie so the person can sign in again. No five-minute polling is added.
+
+Provider logout uses the discovered HTTPS end-session endpoint and client ID only,
+after confirmed local logout. Keycloak may request confirmation; no token is sent
+to React, no return URL is invented and no global logout guarantee is claimed.
+If discovery has no logout endpoint, only local logout is available. Real logout,
+role-removal timing and client compatibility still require an authorized ministry
+browser check. The backend flow does not implement the guide's SPA iframe checks.
+
+Migration `0063` refuses downgrade when identity bindings exist. Refresh tokens,
+login nonce and PKCE verifier are encrypted using a domain-separated key derived
+from the existing `auth_key`; retain that key for recovery. Key replacement forces
+reauthentication rather than silently creating new credentials. Nginx API error
+logging is suppressed because it can include callback codes in query strings;
+backend safe error reporting remains enabled, and access logging remains off.
+
+### C. Verify and deliver
+
+Local verification on 2026-12-17, working candidate based on `209d3625`:
+
+- From `backend/`: `.venv/bin/pytest -q tests/auth/test_keycloak_oidc.py
+  tests/core/test_vm_settings.py` — 44 passed, one existing Starlette/httpx
+  deprecation warning. The sandboxed attempt timed out in `TestClient.__enter__`;
+  the complete rerun outside the sandbox passed in 3.02 seconds. Neither run
+  contacted ministry services or used real credentials.
+- Targeted Ruff and mypy checks cover the protocol module; `git diff --check`
+  checks the pending diff. Independent spec and standards reviewers inspected
+  the actual code and reran focused tests, with no blocking protocol findings.
+- Review fixes restore raw-secret redaction assertions and test HTTPS rejection
+  with otherwise complete Keycloak settings. No new ministry test user is needed.
+
+Account-separation verification, same working candidate plus migration `0062`:
+
+- Dedicated disposable PostgreSQL 17.11, loopback only; no client services or
+  shared development database. `.venv/bin/pytest -q tests/auth/test_account_types.py`
+  — 6 passed, including preserved credentials, cross-type email collisions,
+  local credential rejection, upgrade/downgrade and destructive-downgrade refusal.
+- `.venv/bin/pytest -q tests/auth` — 258 passed, 24 skipped, 4 failed before
+  test corrections (551.01s). Three historical migration tests wrongly tried
+  downgrading through the existing irreversible `0058`; one schema assertion
+  omitted the existing optional error `fields` property. Corrected the fixtures
+  and assertion, without changing application behavior or weakening protections.
+- Affected-file rerun: `.venv/bin/pytest -q tests/auth/test_profile_migrations.py
+  tests/auth/test_access.py tests/auth/test_auth.py` — 30 passed, 1 failed due to
+  a missing synthetic row version. After fixing that fixture,
+  `.venv/bin/pytest -q tests/auth/test_profile_migrations.py` — 2 passed (6.74s).
+  The whole auth suite was not rerun after these test-only corrections. Skips
+  retain disabled Admin role-change cases; deprecation warnings concern
+  Starlette/httpx and OpenAPI validation.
+- Fresh `alembic upgrade head`, PostgreSQL `pg_dump -Fc`/`pg_restore --exit-on-error`
+  into another empty disposable database, and actual `environment_verified`
+  calls accept both schemas. Manifest SHA-256 values are `393c0232…b13` (fresh)
+  and `9d8a10c8…bad34` (restored). These are historical migration-0062 values;
+  the current integrity allowlist uses migration-0063 values recorded below.
+  Removing the new credential constraint is rejected by the runtime check.
+- Targeted Ruff and mypy pass. Independent read-only security and migration
+  reviews inspected code, manifests and corrections; security review reran the
+  six account tests and the updated migration test. No blocking findings remain.
+
+Historical migration tests must construct their intended predecessor directly
+in an isolated database; later irreversible migrations cannot be used as their
+setup downgrade path. Existing standard session proofs remain unchanged.
+
+Remaining live integration: confirm the existing ministry role/claim/email
+contract, implement its exact adapter and verify supplied callback compatibility.
+The local journey above is implemented. No image has been rebuilt, transferred
+or started in this slice.
+
+Use disposable local data/identities with teardown. Cover successful SSO,
+invalid/replayed callback, missing base role, conflicting/unknown business roles,
+expiry, renewal, logout and outage. Check resource isolation and no-self-validation
+for both account types, concurrent sessions and role changes that leave standard
+accounts untouched. Cover first SSO enrollment, email collisions in both signup
+orders and later updates, concurrent enrollment, forbidden cross-type login/reset,
+assignment/reviewer eligibility and notification recipients after role changes.
+Run focused standard login/OTP/recovery, bootstrap and staging regressions.
+
+Use an existing authorized ministry account for client-connected callback,
+role, renewal and logout checks. Exercise disablement and role changes locally;
+perform these against ministry accounts only with explicit DSI authorization.
+Record observed access-removal delay when authorized. Without a live login check,
+record an external verification gap; local tests are not ministry acceptance.
+Do not create ministry users, edit provider configuration or enable public access.
+
+Rebuild verified backend/gateway archives after implementation, record source and
+image identity and transfer via SSH when authorized. The previous package cannot
+acquire SSO from Vault changes alone. No deployment or commit is authorized by
+this planning task.
+
+#### Journey verification before review corrections — 2026-12-17
+
+Candidate: uncommitted `preprod` working tree based on `209d3625`; SHA-256 of the
+sorted per-file hashes/names for its 33 changed backend/frontend files:
+`c3a2a9db4cd694a36e1485537f384abfe0f0f86b72b4644b524360f5bbab6bfb`.
+No client credentials or services were used. PostgreSQL 17.11 ran in an isolated
+loopback-only container; every test used disposable data with teardown.
+
+- Backend focused protocol/account/journey run: 37 passed before the final
+  logging and assignment checks. Final `.venv/bin/pytest
+  tests/auth/test_sso_journey.py tests/auth/test_security_logging.py -q` —
+  25 passed (65.57s), including role/email rejection on renewal, concurrent refresh,
+  expired-cookie recovery, protected-endpoint role changes and SSO assignment.
+- Broad `.venv/bin/pytest tests/auth tests/core/test_vm_settings.py -q` —
+  313 passed, 24 skipped, three existing deprecation warnings (639.34s). Skips
+  retain tests for the deliberately disabled Admin role-change API. This run
+  started before the final SSO-only logging/test corrections; the final affected
+  files were fully rerun above. It is not a full-backend or live-provider run.
+- Frontend: `npx vitest run src/App/sso-navigation.test.jsx
+  src/pages/Auth/index.test.jsx` — 22 passed. Covers primary/unavailable SSO,
+  denial feedback, authorization navigation, failed-start retry, local logout
+  confirmation before provider navigation and unchanged standard logout.
+- Broader UI command `npx vitest run src/pages/Auth/index.test.jsx src/App/
+  src/context/AccessProvider.test.jsx` — 69 passed, two failed. Both upload-control
+  failures in `state-handling.test.jsx` reproduce on an untouched `209d3625`
+  archive; they are existing verification debt, not a green full UI suite.
+- Adjacent planning checks: current reviewer-created brief workflow passes.
+  Three older assignment/role-change cases and one cross-year draft fixture fail
+  identically on untouched `209d3625`. They expect access to private Agent drafts,
+  omit a now-required amount, or omit the 2028 PTA. These unrelated fixtures were
+  not rewritten in the SSO slice. The new SSO assignment test uses an authorized
+  reviewer-created brief and confirms 404 before assignment, then editable access.
+- Fresh migration and `pg_dump -Fc` / `pg_restore --exit-on-error` into another
+  empty local database pass the actual runtime schema check. Manifest hashes:
+  fresh `100cae2e2d723c7512b15ff3587e4a5dc7c2aa94737568725d4f9da35478a39e`,
+  restored `7860e661d0c1722de8a387d77a7efdaa1dbb0d2bce2653b5452b3e524111c0a0`.
+  The restored check concerns schema compatibility, not a complete recovery drill.
+- Changed Python files pass Ruff; `mypy AppMain app` passes (224 files).
+  Changed UI files pass ESLint and focused Prettier checks; `npm run build`
+  passes with the existing chunk-size warning. `git diff --check` passes.
+- Nginx `-t` passes with the edited config mounted into the existing local
+  `mjl-gateway:vault-correction-20261216` image, a disposable certificate,
+  no network and writable temporary directories. An initial harness attempt
+  lacked `/var/lib/nginx/tmp`; adding the Compose-equivalent tmpfs fixed it.
+  No new Docker image was built and no server was started.
+
+Independent security and structure reviewers inspected requirements, actual
+changes, surrounding code and evidence. Corrections clear expired/consumed cookies
+without ending a valid session on callback replay, fail closed on incompatible
+callbacks, and verify navigation, role-based endpoint access and resource scope.
+Routine SSO activity uses bounded security output; enrollment/identity changes
+retain atomic audit. No new architecture or ministry configuration change was
+needed. Existing baseline test debt and live integration gates remain explicit.
+
+### Readiness and independent review
+
+The complete local journey is implemented and tested using synthetic
+provider responses. Finishing the real claim adapter and enabling live login
+depend on the access contract in A. Account separation is settled; no
+account-association decision remains. Client acceptance uses an existing
+authorized ministry account, not a request to create a new test user. No request
+to recreate known Vault credentials is needed. The user authorized the local implementation after the checkpoint. Deployment,
+commit and client communication remain outside this slice. The checkpoint itself
+was documentation-only; implementation evidence is recorded above.
+
+Finish with a separate review-only agent inspecting requirements, actual diff,
+surrounding authentication/resource access and exact verification evidence.
+Resolve blocking findings, rerun affected checks and return corrections to the
+same reviewer before declaring completion.
+
+
+#### Review corrections and current verification — 2026-12-17
+
+Fixed the two browser/session interactions missed by the earlier checks:
+concurrent session verification now retries only `503 sso_renewing` within the
+existing deadline; a role/email change discovered on any protected request
+invalidates every old session. Its 401 clears the cookie and browser cache before
+a fresh login. Updated the stale implementation summary and historical hash note.
+
+Current candidate: uncommitted `preprod` on `209d3625`, 35 changed backend/frontend
+files, sorted source-manifest SHA-256:
+`48cf0e9c22b08321c2f3909e2e4d51c49c5ae4b8064d1ac948ae3fec31d0ade5`.
+Manifest: `/tmp/sigre-sso-review-fixes-source-manifest.txt`.
+
+- Regression tests reproduced both findings before the fixes.
+- `.venv/bin/pytest tests/auth/test_sso_journey.py
+  tests/auth/test_security_logging.py -q`: 25 passed (41.35s), one existing
+  Starlette/httpx deprecation warning. Actual HTTP overlap exchanges one refresh
+  token; Admin-to-Agent renewal on a business request expires both old sessions,
+  and fresh login has the new role. Disposable PostgreSQL only.
+- `npx vitest run src/context/AccessProvider.test.jsx
+  src/App/sso-navigation.test.jsx src/pages/Auth/index.test.jsx`: 51 passed.
+  Includes bounded renewal waiting and removal of cached administrative data.
+- Targeted Ruff, `mypy AppMain app` (224 files), focused Prettier and
+  `npm run build` pass. ESLint has no errors and retains the existing lifecycle
+  ref-cleanup warning; the build retains its existing chunk-size warning.
+- `git diff --check` passes. Schema/migrations were unchanged by these fixes;
+  earlier schema evidence remains applicable. Broad suites were not rerun;
+  previously recorded baseline failures remain outstanding.
+
+The same independent security and structure reviewers rechecked the corrections;
+no blocking findings remain. No client service, VM, image rebuild, deployment or
+commit was involved. Live ministry integration remains gated as described above.
+
+
+#### UI review corrections — 2026-12-17
+
+Ministry login retains the shared primary auth button. When SSO is offered,
+local login uses the existing outline button with full width and a 44px minimum
+height; staging retains its original primary action. Unavailable feedback now
+has one message slot, including the callback-error case. No backend, shared
+component or design-token changes were needed.
+
+`npx vitest run src/pages/Auth/index.test.jsx src/App/sso-navigation.test.jsx`:
+23 passed. Targeted ESLint, Prettier and `git diff --check` pass. No backend suites
+were rerun for these UI-only fixes. The independent design reviewer cleared both
+findings; rendered mobile/zoom/keyboard acceptance remains outstanding.
+Current sorted source-manifest SHA-256 (35 changed backend/frontend files):
+`09c828becffcf047b23a018b3f1b164a85378e4410c4b9d7df148989fbc41950`. Earlier backend evidence applies to unchanged backend source;
+the earlier UI candidate hashes are historical. No commit or deployment performed.
 
 ## 3. Finish operational recovery and release activation
 

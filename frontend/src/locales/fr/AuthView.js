@@ -21,6 +21,16 @@ export const strings = new LocalizedStrings({
     verificationMessage: 'Nous vérifions votre session avant de poursuivre.',
     accountLoading: 'Chargement du compte',
     loginHeading: 'Connexion',
+    ssoLogin: 'Connexion ministère',
+    standardLogin: 'Connexion avec un compte local',
+    ssoDenied:
+      'Votre compte ministère ne dispose pas des accès requis. Contactez votre administrateur.',
+    ssoConflict:
+      'Cette adresse e-mail est déjà utilisée par un autre compte SIGRE. Contactez votre administrateur.',
+    ssoCancelled: 'Connexion ministère annulée. Vous pouvez réessayer.',
+    ssoUnavailable: 'La connexion ministère est momentanément indisponible.',
+    ssoInvalid:
+      'Cette demande de connexion est invalide ou expirée. Réessayez.',
     loginSubmit: 'Se connecter',
     otpHeading: 'Vérification',
     otpPrompt: 'Saisissez le code envoyé à',

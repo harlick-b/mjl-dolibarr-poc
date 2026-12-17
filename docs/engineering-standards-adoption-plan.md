@@ -68,6 +68,35 @@ file and composes the fixed service/application records. PostgreSQL uses
 `verify-full` and a fixed read-only CA mount; SMTP requires an explicit mode.
 No environment fallback, new provider framework or public API contract is added.
 
+The first Keycloak slice validates the client-supplied VM record and carries it
+through the existing application factory without changing staging or standard
+authentication. The standalone OIDC client uses Authlib's code-flow claims
+validation and joserfc signatures, restricts discovery endpoints to the configured
+HTTPS origin, and disables environment transport settings and redirects. Provider
+errors and token representations omit secrets. The protocol boundary is consumed by `KeycloakLogin`, which owns short database
+transactions around external calls. The existing auth middleware renews SSO
+sessions; transactional guards independently reject expired provider authority.
+No role mapping is guessed from configuration field names. An explicit verified
+claim adapter remains absent in production until the ministry contract is known.
+
+Account separation uses the existing User model and credential workflows:
+an immutable login-type column and database checks preserve standard accounts
+and prevent password credentials on Keycloak accounts. Existing email uniqueness
+and user IDs remain shared. Guards reuse existing invitation/recovery/OTP errors;
+no new public API or provider abstraction is added. Schema integrity includes
+the new constraints and trigger in both fresh and restored database manifests.
+
+The browser journey reuses opaque app cookies, CSRF, rate limits, existing
+security headers and audit. Three additive tables bind external identity, consume
+login state once and encrypt refresh credentials with a domain-separated key
+from the existing app key. One committed renewal claim prevents concurrent reuse
+of a rotating token; uncertain renewal requires signing in again. React uses the
+shared RestClient/Query and a small auth-owned component; it stores no provider
+tokens. Session verification retries only `sso_renewing`, within its existing
+ten-second deadline. Renewed identity changes reuse the established 401/cache
+purge flow rather than introducing another browser identity notification contract.
+Logout closes local access before opening the provider confirmation page.
+
 ## Remaining adoption work
 
 - Apply the accepted API/UI standards to newly modified modules and keep their

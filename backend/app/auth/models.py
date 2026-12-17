@@ -40,7 +40,16 @@ class User(Base):
             name="auth_user_partner_binding",
         ),
         CheckConstraint("state IN ('pending','active','inactive')"),
-        CheckConstraint("state = 'pending' OR password_hash IS NOT NULL"),
+        CheckConstraint(
+            "auth_type IN ('standard','keycloak')", name="auth_user_login_type"
+        ),
+        CheckConstraint(
+            "(auth_type = 'standard' AND "
+            "(state = 'pending' OR password_hash IS NOT NULL)) OR "
+            "(auth_type = 'keycloak' AND password_hash IS NULL "
+            "AND role <> 'PARTENAIRE')",
+            name="auth_user_login_credentials",
+        ),
         CheckConstraint("email = lower(email)"),
         CheckConstraint(
             "email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'",
@@ -57,6 +66,9 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(32), default="ADMIN_PLATEFORME")
     state: Mapped[str] = mapped_column(String(16), default="pending")
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    auth_type: Mapped[str] = mapped_column(
+        String(16), default="standard", server_default="standard"
+    )
     version: Mapped[int] = mapped_column(default=1)
     partner_id: Mapped[str | None] = mapped_column(ForeignKey("pta_partner.id"))
 

@@ -7,6 +7,7 @@ export const ApiUrls = Object.freeze({
     'password-reset/inspect': '/api/v1/auth/password-reset/inspect',
     'password-reset/complete': '/api/v1/auth/password-reset/complete',
     login: '/api/v1/auth/login',
+    'keycloak/start': '/api/v1/auth/keycloak/start',
     'otp/verify': '/api/v1/auth/otp/verify',
     'otp/resend': '/api/v1/auth/otp/resend',
     logout: '/api/v1/auth/logout',

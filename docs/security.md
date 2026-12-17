@@ -12,13 +12,27 @@ persistent `.env` for Vault bootstrap connection details and AppRole credentials
 only; application/service settings still come exclusively from Vault. Use the
 client-prepared PostgreSQL database rather than a local VM database container.
 The client manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
-DSI assigns exactly one business role per governed user in Keycloak; the app
-controls resource access and no-self-validation. Standard login remains, Partners
-are excluded from SSO and Admin SSO is optional. Disablement or role/access removal
-must block both login routes and existing sessions within five minutes.
+Standard login and Keycloak login are independent (user decision 2026-12-17).
+Standard login retains app-managed authentication, account status and roles;
+Keycloak disablement does not block an otherwise enabled standard-login account.
+For Keycloak login, DSI supplies exactly one business role and application access;
+the app retains resource access and no-self-validation. Partners are excluded
+from SSO and Admin SSO is optional. Adapt to the existing ministry configuration,
+without changing Keycloak. Respect its token/session lifetimes for SSO; there is
+no separate five-minute polling requirement or Keycloak check on standard login.
+Keycloak is the primary login and standard login the secondary option. Accounts
+have exactly one authentication type and one business role. A normalized email
+address is unique across both types inside SIGRE; reject collisions without
+linking, merging or converting accounts. Keycloak accounts have no local password
+and cannot use standard login, invitation acceptance or password recovery to gain
+one. Keycloak supplies their roles; standard-account roles remain app-managed.
+The user confirms no existing accounts on the target VM; no account reconciliation
+or migration of client users is needed. Existing staging accounts must be preserved.
 
 Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
-client-connected startup and Keycloak enforcement remain unverified/unfinished.
+the local SSO journey now checks provider authority before protected work. Live
+SSO remains disabled until the ministry role/email contract is verified and its
+claim adapter installed. Client-connected startup remains unverified.
 See [project status](project-status.md) for capability
 and [the remaining plan](production-cicd-plan.md) for integration dependencies.
 The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
@@ -52,10 +66,12 @@ Trust boundaries are browser to API, API to PostgreSQL/private storage, and
 application to email/hosting operators. The Ministry of Justice and Legislation owns the application; organizational
 and Partner scopes are authorization inputs, not a generic SaaS tenancy model.
 
-Authentication remains Admin invitation, password definition, email/password,
-email OTP, then authenticated session. No public registration, LDAP/SSO, new
-identity provider or remembered device. Maximum idle and absolute session
-lifetimes are both 24 hours; expiry requires password and OTP again. Email OTP
+Standard authentication remains Admin invitation, password definition,
+email/password, email OTP, then authenticated session. The approved VM Keycloak
+login is a separate route; no public registration, additional identity provider
+or remembered device is authorized. Maximum idle and absolute session
+lifetimes are both 24 hours; standard-login expiry requires password and OTP
+again. SSO reauthentication follows the approved Keycloak flow. Email OTP
 is the approved mechanism, not a claim that independent evaluators accepted its
 assurance level. Actual delivery and security acceptance remain required.
 
@@ -66,9 +82,10 @@ including an uppercase letter, lowercase letter, decimal digit and non-whitespac
 special character. Existing passwords remain usable until an ordinary password
 reset. Passwords use a maintained adaptive password hash,
 not an obsolete fast-hash example from an annex. No browser storage of bearer
-credentials. First Admin creation must be a guarded, one-time operator action
+credentials. Standard bootstrap Admin creation must be a guarded, one-time operator action
 without default credentials or sample users. Authenticated Admins may invite
-additional Admins; those accounts use normal password recovery. The bootstrap
+additional standard Admins; those accounts use normal password recovery.
+Keycloak Admin accounts follow the separate SSO enrollment and login contract. The bootstrap
 Admin remains excluded from application recovery and invitation reissue.
 
 Role separation applies on the server to every resource/action and again inside
@@ -162,8 +179,8 @@ coverage does not establish completion of the underlying deliverable.
 | Modeling and dictionary | CLIENT-DOC-01 | 11, 20 (including MCD, MLD, SPD) |
 | Training and knowledge transfer | CLIENT-DOC-01 | 14, 20 |
 
-CLIENT-INFRA-01 retains Ministry constraints, but LDAP/SSO is expressly not a
-current dependency. CLIENT-MIG-01 requires an empty-source/no-reprise assessment and client acceptance
+CLIENT-INFRA-01 retains Ministry constraints. Standard login does not depend on
+LDAP/SSO; the independent VM Keycloak integration is planned separately. CLIENT-MIG-01 requires an empty-source/no-reprise assessment and client acceptance
 when no production data exists. Do not create data import tooling or backups of
 nonexistent data. A real future import requires the safeguards listed below.
 
@@ -405,15 +422,16 @@ Client wording:
 
 > Respecter les contraintes et obligations imposées par l'infrastructure du MJL (hébergement, connectivité, annuaire, SSO).
 
-Confirmed project clarification:
+Confirmed project clarification (updated 2026-12-17):
 
-- the Ministry may have LDAP or directory services;
-- current SIGRE account creation DOES NOT depend on Ministry LDAP;
-- account creation remains through the SIGRE in-application invitation process;
-- current SIGRE authentication remains application-managed;
-- do not redesign authentication around LDAP or SSO;
-- do not leave LDAP/SSO as an implicit dependency of current authentication;
-- if the client later formally requires federation, that is a future architecture change and must trigger baseline revision.
+- Standard account creation and login remain app-managed; neither depends on LDAP
+  or Keycloak. Existing invitation, password and OTP behavior is preserved.
+- The client-required VM Keycloak login is a separate approved integration,
+  adapting to ministry configuration without changing its service.
+- Keycloak supplies SSO identity and roles; SIGRE retains resource authorization.
+  Disabling Keycloak access does not disable an enabled standard-login account.
+- SSO creates separate Keycloak accounts; duplicate app email addresses are
+  rejected. No linking to standard accounts or conversion is authorized.
 
 Infrastructure controls that genuinely depend on unknown target hosting/network parameters may remain `TO_VERIFY`.
 

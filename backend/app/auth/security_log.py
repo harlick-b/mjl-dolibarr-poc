@@ -21,6 +21,10 @@ if not logger.handlers:
     logger.addHandler(handler)
 
 ROUTINE = {
+    "sso_start",
+    "sso_callback",
+    "sso_login",
+    "sso_renew",
     "login",
     "otp_prepare",
     "otp_delivery",
@@ -164,6 +168,10 @@ class SecurityLog:
             kind, actor = "authentication_failure", identity(target) or "anonymous"
         elif action == "otp_delivery" and outcome == "failed":
             kind, outcome = "authentication_failure", "otp_delivery_failed"
+        elif action == "sso_login":
+            kind = "authentication_success"
+        elif action == "sso_renew" and outcome != "ok":
+            kind = "authentication_failure"
         elif action == "otp_verify":
             kind = (
                 "authentication_success"

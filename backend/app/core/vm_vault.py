@@ -11,7 +11,11 @@ from typing import Any
 from sqlalchemy.engine import URL
 
 from app.core.vault_client import VaultAppRoleClient
-from app.core.vm_settings import POSTGRES_CA_PATH, VMSettings, load_vm_settings
+from app.core.vm_settings import (
+    POSTGRES_CA_PATH,
+    VMSettings,
+    load_vm_settings,
+)
 
 BOOTSTRAP_PATH = Path("/run/secrets/mjl-vault-bootstrap")
 BOOTSTRAP_KEYS = frozenset(
@@ -143,6 +147,17 @@ def _application(record: Mapping[str, Any]) -> dict[str, object]:
     }
 
 
+def _keycloak(record: Mapping[str, Any]) -> dict[str, object]:
+    required = {
+        "KEYCLOAK_CLIENT_ID": "client_id",
+        "KEYCLOAK_CLIENT_SECRET": "client_secret",
+        "KEYCLOAK_REALM": "realm",
+        "KEYCLOAK_REDIRECT_URI": "redirect_uri",
+        "KEYCLOAK_URL": "url",
+    }
+    return {target: _text(record, source) for source, target in required.items()}
+
+
 def load_vm_settings_from_vault(
     bootstrap_path: Path = BOOTSTRAP_PATH,
     *,
@@ -161,6 +176,7 @@ def load_vm_settings_from_vault(
             database = vault.read_kv(root + "/database")
             mail = vault.read_kv(root + "/mail")
             minio = vault.read_kv(root + "/minio")
+            keycloak = vault.read_kv(root + "/keycloak")
             application = vault.read_kv(root + "/application")
         return load_vm_settings(
             {
@@ -168,6 +184,7 @@ def load_vm_settings_from_vault(
                 "database_url": _database_url(database),
                 "smtp": _smtp(mail),
                 "storage": _minio(minio),
+                "keycloak": _keycloak(keycloak),
             }
         )
     except VMVaultConfigurationError:

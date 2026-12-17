@@ -173,13 +173,27 @@ export function createAccessCoordinator({
       rejectDeadline(deadlineError)
     }, timeoutMs)
     let reads = 0
-    const read = () => {
-      if (deadlineError) return Promise.reject(deadlineError)
+    const read = async () => {
       reads += 1
-      return Promise.race([
-        readSession({ signal: controller.signal }),
-        deadline,
-      ])
+      // Another tab may own the single provider refresh. Retry only this
+      // temporary result, within the same verification deadline.
+      while (true) {
+        if (deadlineError) throw deadlineError
+        controller.signal.throwIfAborted()
+        try {
+          return await Promise.race([
+            readSession({ signal: controller.signal }),
+            deadline,
+          ])
+        } catch (error) {
+          if (error?.status !== 503 || error?.code !== 'sso_renewing')
+            throw error
+          await Promise.race([
+            new Promise((resolve) => setTimeout(resolve, 1000)),
+            deadline,
+          ])
+        }
+      }
     }
     const readFinalContext = async () => {
       try {

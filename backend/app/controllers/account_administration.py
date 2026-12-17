@@ -154,7 +154,9 @@ def change_lifecycle(
             raise AuthError(404, "account_not_found")
         if user.id == actor.id or user.role == "ADMIN_PLATEFORME":
             raise AuthError(403, "admin_target_forbidden")
-        if isinstance(body, RoleChange) and user.role == "PARTENAIRE":
+        if isinstance(body, RoleChange) and (
+            user.role == "PARTENAIRE" or user.auth_type != "standard"
+        ):
             raise AuthError(409, "account_ineligible")
         auth.lifecycle_eligible(db, user.id)
         if user.state != "active":

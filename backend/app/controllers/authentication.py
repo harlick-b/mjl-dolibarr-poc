@@ -6,7 +6,7 @@ import secrets
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from uuid import uuid4
 
 from sqlalchemy import Engine, func, select, text
@@ -15,6 +15,9 @@ from sqlalchemy.orm import Session
 from app.auth.models import OTP, Abuse, Audit, Context, Invitation, Recovery, User
 from app.auth.policy import Policy, normalize_email, normalize_full_name
 from app.xlib.mail import MailRenderer, ResendMailer, SMTPMailer, TestMailbox
+
+if TYPE_CHECKING:
+    from app.controllers.keycloak_login import KeycloakLogin
 
 request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 logger = logging.getLogger(__name__)
@@ -102,6 +105,7 @@ class AuthService:
             )
         self.mail_renderer = MailRenderer()
         self.clock: Callable[[], datetime] | None = None
+        self.sso: KeycloakLogin | None = None
 
     def environment_verified(
         self, db: Session, *, require_context: bool = True
@@ -160,6 +164,9 @@ class AuthService:
                 "auth_otp",
                 "auth_abuse",
                 "auth_recovery",
+                "auth_sso_identity",
+                "auth_sso_request",
+                "auth_sso_session",
                 "mjl_ownership_context",
                 "pta_partner",
                 "pta_operation_type",
@@ -200,7 +207,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0061_financial_storage"]:
+        if revisions != ["0063_keycloak_sessions"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -288,6 +295,9 @@ class AuthService:
             "document_withdrawal_not_self",
             "auth_user_partner_binding",
             "auth_user_partner_immutable",
+            "auth_user_login_type",
+            "auth_user_login_credentials",
+            "auth_user_login_type_immutable",
             "reviewer_summary_recipient_day_once",
             "reviewer_summary_status_allowed",
             "document_storage_reference",
@@ -381,7 +391,7 @@ class AuthService:
                      OR p.proname IN ('pta_preserve_zero_spending',
                        'pta_validate_zero_spending_state',
                        'pta_validate_activity_document_withdrawal',
-                       'auth_preserve_partner_binding')
+                       'auth_preserve_partner_binding', 'auth_preserve_login_type')
                 ) manifest ORDER BY kind,object,name
                 """),
                 {"tables": table_names},
@@ -389,14 +399,14 @@ class AuthService:
         ]
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
-        # Whole-schema variants for 0061_financial_storage, independently reviewed.
+        # Whole-schema variants for 0063_keycloak_sessions, independently reviewed.
         # PostgreSQL 17 dump/restore re-renders equivalent CHECK/index expressions.
         # Revalidate both after migrations; never learn hashes from a live database.
         if manifest_hash not in {
             # Fresh migration.
-            "b1a8d3f852a5fe4679051de49f89aa48652bb3fe8c049374d40536b6c5a97423",
+            "100cae2e2d723c7512b15ff3587e4a5dc7c2aa94737568725d4f9da35478a39e",
             # PostgreSQL 17 restore.
-            "79cdcac4a81d15a06cf470a34192de80e4240875f5679aced972aaf71e125c9b",
+            "7860e661d0c1722de8a387d77a7efdaa1dbb0d2bce2653b5452b3e524111c0a0",
         }:
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -2018,6 +2028,8 @@ class AuthService:
     def prepare_invitation(
         self, db: Session, user: User, invitation: Invitation, actor: str, action: str
     ) -> tuple[str, str, str, str, str]:
+        if user.auth_type != "standard":
+            raise AuthError(409, "account_ineligible")
         secret = secrets.token_urlsafe(32)
         previous = invitation.state or "prepared"
         invitation.verifier = digest(secret)
@@ -2062,6 +2074,8 @@ class AuthService:
         }
 
     def invitation_bound(self, db: Session, user: User, invitation: Invitation) -> bool:
+        if user.auth_type != "standard":
+            return False
         facts = db.scalar(
             select(Audit.details)
             .where(
@@ -2093,8 +2107,14 @@ class AuthService:
                 invitee = lookup.execute(
                     select(User.full_name, User.role)
                     .join(Invitation, Invitation.user_id == User.id)
-                    .where(Invitation.id == selector, User.email == email)
-                ).one()
+                    .where(
+                        Invitation.id == selector,
+                        User.email == email,
+                        User.auth_type == "standard",
+                    )
+                ).one_or_none()
+                if invitee is None:
+                    raise AuthError(409, "delivery_superseded")
             provider_message_id = self.send_mail(
                 email,
                 "invitation",
@@ -2199,6 +2219,7 @@ class AuthService:
             if (
                 not user
                 or user.state != "active"
+                or user.auth_type != "standard"
                 or self.is_bootstrap_admin(db, user.id)
             ):
                 return None
@@ -2257,6 +2278,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
+                or user.auth_type != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
@@ -2292,6 +2314,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
+                or user.auth_type != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
@@ -2344,6 +2367,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
+                or user.auth_type != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(recovery.verifier, digest(verifier))
                 or not secrets.compare_digest(
@@ -2379,6 +2403,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
+                or user.auth_type != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
@@ -2599,7 +2624,12 @@ class AuthService:
         return context, secret
 
     def context(
-        self, db: Session, secret: str | None, *, read_only: bool = False
+        self,
+        db: Session,
+        secret: str | None,
+        *,
+        read_only: bool = False,
+        sso_authority: bool = True,
     ) -> Context:
         # Concurrent page reads share identity protection; lifecycle writes still
         # need an exclusive lock and cannot revoke midway through a response.
@@ -2623,6 +2653,12 @@ class AuthService:
                 )
             ):
                 raise AuthError(401, "session_expired")
+            if user.auth_type == "keycloak" and sso_authority:
+                from app.auth.sso_models import SSOSession
+
+                session = db.get(SSOSession, context.id)
+                if not session or session.valid_until <= now:
+                    raise AuthError(401, "session_expired")
         return context
 
     def principal(
@@ -2658,6 +2694,14 @@ class AuthService:
             pending_user = db.get(User, context.user_id)
             assert pending_user
             result["email"] = masked_email(pending_user.email)
+        if context.state == "anonymous":
+            result["sso"] = (
+                "ready"
+                if self.sso and self.sso.available
+                else "unavailable"
+                if self.sso
+                else "disabled"
+            )
         if context.state == "verified":
             user = db.get(User, context.user_id)
             assert user
@@ -2717,6 +2761,8 @@ class AuthService:
     def prepare_otp(
         self, db: Session, user: User, context: Context, otp: OTP | None
     ) -> tuple[str, str]:
+        if user.auth_type != "standard":
+            raise AuthError(401, "credentials_invalid")
         now = self.now(db)
         code = f"{secrets.randbelow(1000000):06d}"
         generation = str(uuid4())
@@ -2795,7 +2841,7 @@ class AuthService:
                     and account_ok
                     and self.hasher.verify(
                         user.password_hash
-                        if user and user.password_hash
+                        if user and user.auth_type == "standard" and user.password_hash
                         else self.dummy_hash,
                         password,
                     )
@@ -2819,7 +2865,12 @@ class AuthService:
                         )
                     )
                 error = AuthError(429, "authentication_limited", retry_after=max(waits))
-            elif not valid or not user or user.state != "active":
+            elif (
+                not valid
+                or not user
+                or user.state != "active"
+                or user.auth_type != "standard"
+            ):
                 error = AuthError(401, "credentials_invalid")
             else:
                 otp = db.get(OTP, user.id, with_for_update=True)
@@ -2901,7 +2952,12 @@ class AuthService:
             user = db.get(User, context.user_id, with_for_update=True)
             otp = db.get(OTP, context.user_id, with_for_update=True)
             now = self.now(db)
-            if not user or not otp or otp.context_id != context.id:
+            if (
+                not user
+                or user.auth_type != "standard"
+                or not otp
+                or otp.context_id != context.id
+            ):
                 error = AuthError(400, "otp_invalid")
             elif otp.state == "consumed":
                 error = AuthError(409, "otp_consumed")
@@ -2974,8 +3030,25 @@ class AuthService:
             self.deliver_otp(*delivery)
         return result, cookie
 
-    def logout(self, secret: str | None, csrf: str | None) -> None:
+    def logout(self, secret: str | None, csrf: str | None) -> str | None:
+        from app.auth.sso_models import SSORequest, SSOSession
+
         with Session(self.engine) as db, db.begin():
-            context = self.guard(db, secret, csrf)
+            context = self.context(db, secret, sso_authority=False)
+            if not secrets.compare_digest(context.csrf, digest(csrf or "")):
+                raise AuthError(403, "csrf_invalid")
             context.state = "revoked"
+            logout_url = None
+            for model in (SSORequest, SSOSession):
+                row = db.get(model, context.id, with_for_update=True)
+                if row:
+                    if isinstance(row, SSOSession) and self.sso:
+                        try:
+                            logout_url = self.sso.open(row.credentials).get(
+                                "logout_url"
+                            )
+                        except AuthError:
+                            pass  # Rotated key must not prevent local logout.
+                    db.delete(row)
             self.audit(db, "logout", context.user_id or "anonymous", context.id)
+        return logout_url

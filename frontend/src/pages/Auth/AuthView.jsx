@@ -1,3 +1,4 @@
+import { KeycloakLogin } from './components/KeycloakLogin'
 import { AuthFrame, AuthLoading } from './components/AuthFrame'
 import { authTitle } from './auth-title'
 import { Urls } from '@/data/Urls'
@@ -379,6 +380,9 @@ function AuthPage({ path }) {
   const verified =
     !transition && !revalidation && !session.isFetching && state === 'verified'
   const disabled = !online || busy || !session.data?.csrf
+  const ssoOffered = Boolean(
+    displaySession?.sso && displaySession.sso !== 'disabled',
+  )
   const criteria = criteriaFor(password)
   let content
   if (!online)
@@ -727,6 +731,7 @@ function AuthPage({ path }) {
     content = (
       <>
         <h1>{strings.loginHeading}</h1>
+        <KeycloakLogin session={displaySession} disabled={disabled} />
         <form
           noValidate
           onSubmit={(e) =>
@@ -767,7 +772,8 @@ function AuthPage({ path }) {
             {strings.forgotLink}
           </Link>
           <Button
-            variant="auth"
+            variant={ssoOffered ? 'outline' : 'auth'}
+            className={ssoOffered ? 'min-h-11 w-full' : undefined}
             data-ui="auth-primary"
             disabled={disabled}
             loading={

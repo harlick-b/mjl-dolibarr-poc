@@ -25,6 +25,7 @@ export function LogoutProvider({ children }) {
     mutationFn: (csrf) =>
       api.auth('logout', {
         body: {},
+        returnResponse: true,
         csrf,
         signal: AbortSignal.timeout(10_000),
       }),
@@ -41,7 +42,7 @@ export function LogoutProvider({ children }) {
     access.holdLogout(csrf)
     try {
       if (held || !csrf) csrf = await access.prepareLogout()
-      await mutation.mutateAsync(csrf)
+      const result = await mutation.mutateAsync(csrf)
       broadcastAuthenticationChange()
       access.releaseLogout()
       const fresh = await access.verify({
@@ -51,6 +52,13 @@ export function LogoutProvider({ children }) {
       if (fresh?.state !== 'anonymous') {
         access.holdLogout(fresh?.csrf)
         throw new Error('Logout context changed')
+      }
+      const destination = result?.headers?.get('X-MJL-Logout-URL')
+      if (destination) {
+        const url = new URL(destination)
+        if (url.protocol !== 'https:' || url.username || url.password)
+          throw new Error('Invalid logout redirect')
+        window.location.assign(url.href)
       }
     } catch (error) {
       if (

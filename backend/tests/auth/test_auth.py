@@ -56,7 +56,8 @@ def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, capl
         assert "request_id=" in caplog.text
         assert "private diagnostic" not in caplog.text
         schema = client.app.openapi()["components"]["schemas"]["ErrorResponse"]
-        assert set(schema["properties"]) == {"code", "message"}
+        assert set(schema["properties"]) == {"code", "message", "fields"}
+        assert set(schema["required"]) == {"code", "message"}
 
 
 def test_bootstrap_is_one_time_and_delivers_only_a_pending_invitation(auth_env):

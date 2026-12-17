@@ -11,6 +11,7 @@ from app.auth.client_address import client_address
 from app.controllers.authentication import AuthService
 from app.core.vm_runtime import open_vm_runtime
 from app.core.vm_settings import load_vm_settings
+from app.core.vm_vault import load_vm_settings_from_vault
 from app.planning.operations.document_storage import (
     MinioActivityDocumentStore,
     MinioPartnerLogoStore,
@@ -39,6 +40,13 @@ def settings_payload():
             "password": "disposable-smtp-password",
             "sender": "SIGRE <noreply@example.com>",
         },
+        "keycloak": {
+            "client_id": "sigre_backend",
+            "client_secret": "disposable-keycloak-secret",
+            "realm": "Justice",
+            "redirect_uri": "https://app.example.com/api/v1/auth/keycloak/callback",
+            "url": "https://authenticate.justice.bj",
+        },
     }
 
 
@@ -60,6 +68,12 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
     assert policy.mailbox is None and policy.resend_api_key is None
     assert policy.lifecycle_database == "mjl_test_settings"
     assert policy.vm_gateway_address == "192.168.240.254"
+    assert settings.keycloak.client_id == "sigre_backend"
+    assert settings.keycloak.realm == "Justice"
+    assert (
+        settings.keycloak.client_secret.get_secret_value()
+        == "disposable-keycloak-secret"
+    )
     request = Request(
         {
             "type": "http",
@@ -79,6 +93,75 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
         assert auth.mail.sender == "SIGRE <noreply@example.com>"
     finally:
         engine.dispose()
+
+
+def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
+    class FakeVault:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read_kv(self, path):
+            if path.endswith("/database"):
+                return {
+                    "DB_HOST": "postgres.example.com",
+                    "DB_NAME": "mjl",
+                    "DB_PASSWORD": "db-password",
+                    "DB_PORT": 5432,
+                    "DB_SCHEMA": "public",
+                    "DB_SSLMODE": "verify-full",
+                    "DB_USER": "mjl-runtime",
+                }
+            if path.endswith("/mail"):
+                return {
+                    "MAIL_FROM_ADDRESS": "SIGRE <noreply@example.com>",
+                    "MAIL_HOST": "smtp.example.com",
+                    "MAIL_PASSWORD": "mail-password",
+                    "MAIL_PORT": 587,
+                    "MAIL_USERNAME": "mailer",
+                    "MAIL_USE_TLS": "starttls",
+                }
+            if path.endswith("/minio"):
+                return {
+                    "MINIO_ACCESS_KEY": "minio-access",
+                    "MINIO_BUCKET": "mjl-private",
+                    "MINIO_ENDPOINT": "minio.example.com",
+                    "MINIO_SECRET_KEY": "minio-secret",
+                    "MINIO_SECURE": True,
+                }
+            if path.endswith("/application"):
+                return {
+                    "environment": "vm-preprod",
+                    "app_base_url": "https://app.example.com",
+                    "auth_key": "a" * 64,
+                    "gateway_address": "192.168.240.254",
+                }
+            if path.endswith("/keycloak"):
+                return {
+                    "KEYCLOAK_CLIENT_ID": "sigre_backend",
+                    "KEYCLOAK_CLIENT_SECRET": "keycloak-secret",
+                    "KEYCLOAK_REALM": "Justice",
+                    "KEYCLOAK_REDIRECT_URI": "https://app.example.com/api/v1/auth/keycloak/callback",
+                    "KEYCLOAK_URL": "https://authenticate.justice.bj",
+                }
+            raise AssertionError(path)
+
+    monkeypatch.setattr(
+        "app.core.vm_vault.read_bootstrap",
+        lambda *_args: {
+            "VAULT_ADDR": "https://vault.example.com",
+            "VAULT_MOUNT": "secret",
+            "VAULT_SECRET_PATH": "pprod/finex/env",
+            "VAULT_ROLE_ID": "role-id",
+            "VAULT_SECRET_ID": "secret-id",
+        },
+    )
+    settings = load_vm_settings_from_vault(client_factory=lambda **_kwargs: FakeVault())
+    assert settings.keycloak.url == "https://authenticate.justice.bj"
+    assert settings.keycloak.client_id == "sigre_backend"
+    assert "keycloak-secret" not in repr(settings)
 
 
 @pytest.mark.parametrize(
@@ -103,6 +186,17 @@ def test_invalid_values_fail_without_echoing_inputs(field, value):
     with pytest.raises(ValueError, match="^Invalid VM settings from Vault$") as error:
         load_vm_settings(payload)
     assert value not in "".join(traceback.format_exception(error.value))
+
+
+@pytest.mark.parametrize("field", ["url", "redirect_uri"])
+def test_keycloak_rejects_insecure_url_without_echoing_secret(field):
+    payload = settings_payload()
+    payload["keycloak"][field] = "http://insecure.example.com"
+    with pytest.raises(ValueError, match="^Invalid VM settings from Vault$") as error:
+        load_vm_settings(payload)
+    rendered = "".join(traceback.format_exception(error.value))
+    assert "disposable-keycloak-secret" not in rendered
+    assert "http://insecure.example.com" not in rendered
 
 
 def test_missing_vault_values_do_not_fall_back_to_environment(monkeypatch):
@@ -266,6 +360,8 @@ def test_vm_factory_uses_explicit_settings_and_never_environment(monkeypatch):
             assert isinstance(auth.mail, SMTPMailer)
             assert auth.mail.host == "smtp.example.com"
             assert auth.security_log.limit == 120
+            assert app.state.keycloak.client_id == "sigre_backend"
+            assert app.state.keycloak.url == "https://authenticate.justice.bj"
 
     asyncio.run(exercise_lifespan())
     assert PostgresActivityDocumentStore not in app.dependency_overrides

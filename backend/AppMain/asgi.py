@@ -88,6 +88,7 @@ class SecurityHeadersMiddleware:
                 await self.error(scope, receive, send, 503, "service_unavailable")
                 request_id.reset(token)
                 return
+
             if recovery_request and not allowed:
                 request.state.endpoint_limited = True
             elif not allowed:
@@ -99,6 +100,33 @@ class SecurityHeadersMiddleware:
                     "endpoint_limited",
                     retry_after=retry_after,
                 )
+                request_id.reset(token)
+                return
+
+        auth = getattr(request.app.state, "auth", None)
+        if (
+            sensitive
+            and auth
+            and auth.sso
+            and request.url.path != "/api/v1/auth/logout"
+        ):
+            try:
+                await asyncio.to_thread(
+                    auth.sso.renew, request.cookies.get(auth.policy.cookie_name)
+                )
+            except AuthError as error:
+                await self.error(
+                    scope,
+                    receive,
+                    send,
+                    error.status,
+                    error.code,
+                    retry_after=error.retry_after,
+                )
+                request_id.reset(token)
+                return
+            except SQLAlchemyError:
+                await self.error(scope, receive, send, 503, "service_unavailable")
                 request_id.reset(token)
                 return
 
@@ -153,6 +181,15 @@ class SecurityHeadersMiddleware:
             response.headers["Cache-Control"] = "no-store"
         if retry_after is not None:
             response.headers["Retry-After"] = str(retry_after)
+        auth = getattr(scope["app"].state, "auth", None)
+        if code == "session_expired" and auth:
+            response.delete_cookie(
+                auth.policy.cookie_name,
+                httponly=True,
+                secure=auth.policy.secure,
+                samesite="lax",
+                path="/",
+            )
         await response(scope, receive, send)
 
 
@@ -258,6 +295,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = make_engine(url)
+        app.state.keycloak = vm_settings.keycloak if vm_settings is not None else None
         storage_overrides: list[type[object]] = []
         try:
             if storage_settings and storage_settings.backend == "minio":
@@ -281,6 +319,10 @@ def create_app(
                     ]
                 )
             app.state.auth = AuthService(app.state.engine, policy) if policy else None
+            if app.state.auth and vm_settings:
+                from app.controllers.keycloak_login import KeycloakLogin
+
+                app.state.auth.sso = KeycloakLogin(app.state.auth, vm_settings.keycloak)
             yield
         finally:
             for dependency in storage_overrides:

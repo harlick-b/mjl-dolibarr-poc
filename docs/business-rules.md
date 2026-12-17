@@ -15,10 +15,22 @@ persistent `.env` for Vault bootstrap connection details and AppRole credentials
 only; application/service settings still come exclusively from Vault. Use the
 client-prepared PostgreSQL database rather than a local VM database container.
 The client manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
-DSI assigns exactly one business role per governed user in Keycloak; the app
-controls resource access and no-self-validation. Standard login remains, Partners
-are excluded from SSO and Admin SSO is optional. Disablement or role/access removal
-must block both login routes and existing sessions within five minutes.
+Standard login and Keycloak login are independent (user decision 2026-12-17).
+Standard login retains app-managed authentication, account status and roles;
+Keycloak disablement does not block an otherwise enabled standard-login account.
+For Keycloak login, DSI supplies exactly one business role and application access;
+the app retains resource access and no-self-validation. Partners are excluded
+from SSO and Admin SSO is optional. Adapt to the existing ministry configuration,
+without changing Keycloak. Respect its token/session lifetimes for SSO; there is
+no separate five-minute polling requirement or Keycloak check on standard login.
+Keycloak is the primary login and standard login the secondary option. Accounts
+have exactly one authentication type and one business role. A normalized email
+address is unique across both types inside SIGRE; reject collisions without
+linking, merging or converting accounts. Keycloak accounts have no local password
+and cannot use standard login, invitation acceptance or password recovery to gain
+one. Keycloak supplies their roles; standard-account roles remain app-managed.
+The user confirms no existing accounts on the target VM; no account reconciliation
+or migration of client users is needed. Existing staging accounts must be preserved.
 
 Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
 client-connected startup and Keycloak enforcement remain unverified/unfinished.
@@ -118,19 +130,21 @@ frontend from several API pages.
 
 ## Accounts and mail
 
-Access is Admin-invited, email/password followed by email OTP; no public signup,
-remembered devices or LDAP/SSO dependency. Invitations bind normalized identity,
+Standard-account access is Admin-invited, email/password followed by email OTP;
+no public signup, remembered devices or LDAP/SSO dependency for that route.
+Keycloak accounts follow the separate VM enrollment contract above. Invitations bind normalized identity,
 role and security version. Only delivered, current, unexpired single-use proof
 activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
 by recreating the same pending identity. Commit invitation/audit before sending;
 mark only the matching eligible generation delivered. Report failure truthfully.
-An authenticated Admin may invite another Admin. Additional Admin accounts use
+An authenticated Admin may invite another Admin. Additional standard Admin accounts use
 the ordinary invitation, acceptance, login and password-recovery flows. The
-first Admin remains a guarded, one-time operator bootstrap account: its recovery
+standard bootstrap Admin remains a guarded, one-time operator account: its recovery
 and application-level invitation reissue remain disabled. Pending invitations
-for subsequently invited Admins may be resent or revoked. Admin role changes
-and deactivation remain disabled.
+for subsequently invited Admins may be resent or revoked. App-managed Admin role changes
+and deactivation remain disabled; Keycloak controls the SSO role and access of
+Keycloak Admin accounts.
 
 Passwords are 12–128 characters with matching confirmation, an uppercase letter,
 a lowercase letter, a decimal digit and a non-whitespace symbol; Unicode categories
@@ -146,7 +160,7 @@ Ordinary lifecycle changes preserve identity/history and assignment eligibility.
 The bootstrap Admin cannot use account recovery, application-level invitation
 reissue or reactivation. Additional invited Admins can use standard password
 recovery; their pending invitations can be resent or revoked by an Admin.
-Deactivation and role changes remain unavailable for all Admin accounts.
+App-managed deactivation and role changes remain unavailable for all Admin accounts.
 
 Recovery replies remain neutral for unknown, ineligible, throttled and mail-error
 cases. A valid ten-minute proof is preserved without resend/replacement/extension,

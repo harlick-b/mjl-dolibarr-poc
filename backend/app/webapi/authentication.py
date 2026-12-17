@@ -2,6 +2,7 @@ from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.auth.client_address import client_address
@@ -53,6 +54,56 @@ def service(request: Request) -> AuthService:
 
 
 Auth = Annotated[AuthService, Depends(service)]
+
+
+@router.post("/keycloak/start")
+def start_keycloak(body: Input, request: Request, auth: Auth) -> dict[str, str]:
+    if auth.sso is None:
+        raise AuthError(503, "sso_unavailable")
+    return {"authorization_url": auth.sso.start(*evidence(request, auth))}
+
+
+@router.get("/keycloak/callback", response_model=None)
+def keycloak_callback(request: Request, auth: Auth) -> RedirectResponse:
+    try:
+        if auth.sso is None:
+            raise AuthError(503, "sso_unavailable")
+        params = request.query_params
+        if any(len(params.getlist(k)) > 1 for k in ("code", "state", "error")):
+            raise AuthError(400, "sso_invalid")
+        code, state, error = (params.get(k, "") for k in ("code", "state", "error"))
+        if len(code) > 4096 or len(state) > 128 or len(error) > 128:
+            raise AuthError(400, "sso_invalid")
+        cookie = auth.sso.callback(evidence(request, auth)[0], state, code, error)
+    except AuthError as exc:
+        reason = {
+            "sso_denied": "denied",
+            "sso_email_conflict": "conflict",
+            "sso_cancelled": "cancelled",
+            "sso_unavailable": "unavailable",
+        }.get(exc.code, "invalid")
+        auth.security_log.emit(
+            "authentication_failure", "anonymous", reason, request_id.get()
+        )
+        response = RedirectResponse("/login?sso=" + reason, status_code=303)
+        # A consumed flow revokes its anonymous context. Keep a valid session
+        # intact when an old callback is replayed in an already signed-in browser.
+        try:
+            with Session(auth.engine) as db:
+                auth.context(db, evidence(request, auth)[0])
+        except AuthError as expired:
+            if expired.code == "session_expired":
+                response.delete_cookie(
+                    auth.policy.cookie_name,
+                    httponly=True,
+                    secure=auth.policy.secure,
+                    samesite="lax",
+                    path="/",
+                )
+        return response
+    response = RedirectResponse("/", status_code=303)
+    set_cookie(response, auth, cookie)
+    return response
 
 
 def evidence(request: Request, auth: AuthService) -> tuple[str | None, str | None]:
@@ -169,8 +220,10 @@ def resend(body: Input, request: Request, auth: Auth) -> dict[str, object]:
 
 @router.post("/logout", status_code=204)
 def logout(body: Input, request: Request, auth: Auth) -> Response:
-    auth.logout(*evidence(request, auth))
+    logout_url = auth.logout(*evidence(request, auth))
     response = Response(status_code=204)
+    if logout_url:
+        response.headers["X-MJL-Logout-URL"] = logout_url
     response.delete_cookie(
         auth.policy.cookie_name,
         httponly=True,

@@ -347,6 +347,19 @@ export function makeRouter(history, componentOverrides = {}) {
       getParentRoute: () => root,
       path,
       component: componentOverrides.auth || AuthView,
+      validateSearch: (search) => ({
+        sso:
+          path === Urls.login &&
+          [
+            'denied',
+            'conflict',
+            'cancelled',
+            'unavailable',
+            'invalid',
+          ].includes(search.sso)
+            ? search.sso
+            : undefined,
+      }),
       errorComponent: AuthRouteFailure,
       pendingComponent: () => <AuthLoading path={path} />,
       pendingMs: 0,
