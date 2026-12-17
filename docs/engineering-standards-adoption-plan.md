@@ -97,6 +97,10 @@ ten-second deadline. Renewed identity changes reuse the established 401/cache
 purge flow rather than introducing another browser identity notification contract.
 Logout closes local access before opening the provider confirmation page.
 
+The VM `/auth/callback` alias is an exact Nginx internal rewrite to the existing
+versioned API handler. It reuses the API proxy protections; the backend retains
+the externally configured redirect URI and exact same-origin validation.
+
 ## Remaining adoption work
 
 - Apply the accepted API/UI standards to newly modified modules and keep their

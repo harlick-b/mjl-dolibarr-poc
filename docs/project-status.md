@@ -142,9 +142,9 @@ existing verification deadline.
 
 Live SSO remains unavailable: the production claim adapter is deliberately unset
 until the ministry's base role, four business role names, claim location and
-email trust are verified. The supplied callback must match the served same-origin
-`/api/v1/auth/keycloak/callback`; a mismatch disables SSO and needs an application
-routing adjustment, not an assumed ministry configuration change. Local tests use
+email trust are verified. The VM gateway now routes the supplied `/auth/callback`
+to the existing API handler; the legacy `/api/v1/auth/keycloak/callback` remains
+supported. Both require the exact application origin from Vault. Local tests use
 synthetic identities only. No ministry user, VM action, image rebuild or deployment
 was performed. Verification and remaining live checks are recorded in the
 [existing integration plan](production-cicd-plan.md#c-verify-and-deliver).

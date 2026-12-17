@@ -529,7 +529,23 @@ One user's response cannot establish the mapping for all four business roles;
 the remaining names require DSI confirmation or authorized observations.
 App client credentials are not that person's login. Do not use directory
 enumeration or create a ministry user.
-Neither check is executed by this planning task.
+A temporary user-run discovery check is prepared in the ignored
+`.local/vault-check/keycloak_check.py`, with transfer/run commands in that
+folder’s README. It reads only the existing Keycloak Vault record, checks public
+HTTPS discovery and compares the supplied callback with the current app route.
+Four mocked checks passed (matching/different callback, sanitized HTTP failure,
+missing secret). The user subsequently ran it on the VM: discovery returned 200
+for `https://pprod-authenticate.justice.bj`, realm `TESTAD`, client `finex`, with
+callback `https://pprod-finex.justice.bj/auth/callback`. Issuer, code flow, S256
+and HTTPS endpoint checks passed. This does not validate client credentials,
+registered redirects, user roles or email trust. Before startup, verify that
+`application.app_base_url` is `https://pprod-finex.justice.bj`; its actual Vault
+value has not been checked.
+The browser-login inspection is not yet prepared: first verify and serve the
+existing callback securely. Do not enable the app with guessed roles or build a
+parallel login receiver. The existing role contract may instead be supplied by
+DevOps; the guide’s examples do not establish SIGRE’s role names.
+The diagnostic and commands received a separate read-only review before use.
 
 **Implemented local boundary:** one SSO journey,
 covering primary login action → ministry redirect → callback → authorized
@@ -649,10 +665,11 @@ for DSI acceptance; do not claim backend renewal alone proves that acceptance.
 
 The browser routes, UI, enrollment and renewal are implemented locally. Production
 still supplies no identity resolver, so missing role/email evidence cannot grant
-an account or enable ministry login. A callback URL is usable only when it equals
-`app_base_url + /api/v1/auth/keycloak/callback`. Verify the actual supplied value;
-if it differs, adapt application routing in a reviewed follow-up without changing
-Keycloak or silently replacing its value.
+an account or enable ministry login. The callback must equal `app_base_url` plus
+`/auth/callback` or the legacy `/api/v1/auth/keycloak/callback`. The VM gateway
+internally routes the former to the existing API handler, preserving query
+parameters and the external redirect URI for the token exchange. No ministry
+configuration change is required for this route adaptation.
 
 Renewal retains the existing app session ceiling and provider token expiry. A
 role/email change increments the user version and invalidates every existing
@@ -908,3 +925,42 @@ requirements, actual diff, surrounding code and commands/results. The implemente
 fixes accepted findings and returns the candidate to that reviewer. Record skips,
 external dependencies and unresolved gaps; review does not establish production
 acceptance. Update this plan and project status instead of adding closure plans.
+
+
+#### VM callback routing correction — 2026-12-17
+
+The confirmed `/auth/callback` is now an exact Nginx internal rewrite to the
+existing `/api/v1/auth/keycloak/callback` handler. The backend accepts either
+exact path on its configured origin; it sends the original Vault redirect URI in
+both authorization and token exchange. State, cookie binding, replay protection,
+proxy headers and confidential-query logging protections remain shared. No new
+frontend callback page, ministry configuration change or live SSO enablement.
+
+Verification against working-tree changes on `41293b16`:
+
+- New external-callback journey failed with 503 before the fix.
+- From `backend`, using disposable PostgreSQL via `TEST_DATABASE_URL`,
+  `.venv/bin/pytest tests/auth/test_sso_journey.py tests/auth/test_keycloak_oidc.py -q`:
+  **36 passed**. No broad application suite was run for this narrow route change.
+- After formatting, `.venv/bin/pytest tests/auth/test_sso_journey.py -q -k
+  'gateway_callback or incompatible_callback'`: **3 passed, 21 deselected**.
+- `backend/.venv/bin/python /tmp/sigre-callback-review/verify_gateway.py`: **passed**
+  using the changed Nginx config, a temporary certificate and synthetic upstream.
+  Verified exact/legacy routing, unchanged query and cookies, trusted IP,
+  security/no-store headers, SPA fallback, maintenance and upstream failures,
+  and absence of callback codes in both container log streams. Initial harness
+  attempts needed a publishable network, acceptance of either 502/504 and a
+  client timeout longer than Nginx's upstream timeout; final run passed.
+  Containers/network were removed; this temporary harness is not committed.
+- `backend/.venv/bin/ruff check` on the changed controller and test file passed;
+  formatter correction only, with no behavioral change.
+
+Final source SHA-256 values (no schema change):
+
+- `backend/app/controllers/keycloak_login.py`: `07b7309a026027f7f47534b59896500e83af009bcaf55c9a9c5f408634c530bd`
+- `backend/tests/auth/test_sso_journey.py`: `63de675044ead7344ca1afa13dc25364488b5da50bcbb925e65c6da336ad4109`
+- `frontend/nginx.vm.conf`: `02040dca50cb6229dc67cb16cf7ae9ebf4029519b99da1096ad59c25c9b4c260`
+
+Remaining delivery work is separate: rebuild the backend and gateway images,
+then transfer/load through SSH when requested. Live login still requires the
+verified ministry role/email contract and a matching application origin in Vault.

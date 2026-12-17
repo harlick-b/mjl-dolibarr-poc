@@ -210,10 +210,47 @@ def test_callback_binding_and_cancellation(browser, failure):
         assert db.scalar(select(User)) is None
 
 
-def test_incompatible_callback_disables_sso_without_provider_request(browser, provider):
+def test_gateway_callback_keeps_external_uri_through_login(browser, provider):
+    client, auth, claims = browser
+    protocol, _, _, requests, _ = provider
+    settings = protocol.settings.model_copy(
+        update={"redirect_uri": ORIGIN + "/auth/callback"}
+    )
+    protocol.settings = auth.sso.settings = settings
+    session = client.get("/api/v1/auth/session").json()
+    response = client.post(
+        "/api/v1/auth/keycloak/start",
+        json={},
+        headers={"Origin": ORIGIN, "X-CSRF-Token": session["csrf"]},
+    )
+    assert response.status_code == 200
+    query = parse_qs(urlsplit(response.json()["authorization_url"]).query)
+    assert query["redirect_uri"] == [ORIGIN + "/auth/callback"]
+    claims["nonce"] = query["nonce"][0]
+    # Nginx internally routes the external callback to this existing handler.
+    callback = "/api/v1/auth/keycloak/callback?code=test&state=" + query["state"][0]
+    result = client.get(callback, follow_redirects=False)
+    assert result.status_code == 303 and result.headers["location"] == "/"
+    assert client.get("/api/v1/auth/session").json()["state"] == "verified"
+    token_request = next(r for r in requests if r.url.path.endswith("/token"))
+    assert parse_qs(token_request.content.decode())["redirect_uri"] == [
+        ORIGIN + "/auth/callback"
+    ]
+    assert client.get(callback, follow_redirects=False).headers["location"] == (
+        "/login?sso=invalid"
+    )
+
+
+@pytest.mark.parametrize(
+    "redirect_uri",
+    [ORIGIN + "/wrong", "https://other.example.com/auth/callback"],
+)
+def test_incompatible_callback_disables_sso_without_provider_request(
+    browser, provider, redirect_uri
+):
     client, auth, _ = browser
     auth.sso.settings = auth.sso.settings.model_copy(
-        update={"redirect_uri": ORIGIN + "/wrong"}
+        update={"redirect_uri": redirect_uri}
     )
     assert client.get("/api/v1/auth/session").json()["sso"] == "unavailable"
     assert provider[3] == []

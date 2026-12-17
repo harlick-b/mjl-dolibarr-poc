@@ -55,11 +55,10 @@ class KeycloakLogin:
 
     @property
     def available(self) -> bool:
-        return (
-            self.resolve_identity is not None
-            and self.settings.redirect_uri
-            == self.auth.policy.origin + "/api/v1/auth/keycloak/callback"
-        )
+        return self.resolve_identity is not None and self.settings.redirect_uri in {
+            self.auth.policy.origin + "/auth/callback",
+            self.auth.policy.origin + "/api/v1/auth/keycloak/callback",
+        }
 
     def seal(self, values: dict[str, str]) -> str:
         return self.cipher.encrypt(json.dumps(values).encode()).decode()
