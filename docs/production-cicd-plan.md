@@ -1302,3 +1302,40 @@ package-level findings, not unique vulnerability counts. Activation remains
 blocked. Dependency/base-image remediation and assessment require a separate
 corrective slice; no gate exception was introduced. Broad test repairs remain
 deferred. This documentation follow-up does not change the built source candidate.
+
+## Image security correction — 28 December 2026
+
+Authorized slice: correct the failed image security gate before VM upload and
+SSO verification. Update the PDF dependency and VM base/runtime packages; preserve
+SSO, application behavior, ministry mounts and database migration history. Use
+existing PDF/document checks, offline VM/gateway checks and the pinned image scan;
+do not resume deferred broad-suite repairs. The failing scan of candidate
+`b4837553` is the baseline. Independent review-only inspection closes the slice.
+A replacement package must identify its exact source and pass archive checks;
+publication, live configuration and activation are separate operator steps.
+
+Implemented candidate: pypdf 7.4.2 (only dependency changed), Python 3.13 on
+Debian trixie, and Nginx 1.30.9 on Alpine 3.24. Fresh gateway package installation
+upgraded BusyBox/ssl_client to 1.37.0-r35. No application, role, API, database
+migration or ministry configuration changes were needed. Existing engineering
+patterns suffice; no standards adaptation was introduced.
+
+Sources: [pypdf changelog](https://pypdf.readthedocs.io/en/stable/meta/CHANGELOG.html),
+[official Nginx image tags](https://raw.githubusercontent.com/docker-library/official-images/master/library/nginx),
+and [Debian SQLite advisory](https://security-tracker.debian.org/tracker/CVE-2025-7458).
+
+Focused command, from backend (first with a temporary pypdf installation via
+PYTHONPATH; then inside the built backend image with temporary test tools):
+
+```sh
+python -m pytest tests/reports/test_activity_fiche_pdf.py tests/execution/test_documents.py::test_pdf_validation_rejects_encoded_active_actions tests/auth/test_keycloak_contract.py tests/auth/test_keycloak_oidc.py -q
+```
+
+Both runs: **44 passed**, one existing Starlette deprecation warning. The image
+run confirmed pypdf 7.4.2 loaded from `/app/.venv`, imported VM/SSL/psycopg offline
+and read the unchanged `0065_vm_attachment_limit` schema head. The upgraded
+gateway passed `nginx -t` offline with disposable TLS files. Logs:
+`/tmp/mjl-security-focused.log`, `/tmp/mjl-security-image-checks.log` and
+`/tmp/mjl-security-nginx-check.log`. These are focused compatibility checks, not
+ministry integration evidence. Both image builds passed. Final source-labelled
+image export and pinned security scans remain required before activation.

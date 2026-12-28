@@ -192,3 +192,10 @@ backend 20 HIGH and 2 CRITICAL package findings. Activation is blocked pending
 remediation/assessment and a passing gate. No finding was suppressed, and no
 publication or VM operation occurred. The package remains in the original
 checkout's ignored `.local/releases/20261228-b4837553/` directory.
+
+The authorized image-security correction updates pypdf and the two VM base
+images without application behavior changes. Focused PDF/Keycloak checks pass
+44 tests both locally and inside the replacement backend image; offline native
+imports, schema-head inspection and gateway configuration validation pass.
+Final source-labelled image scans/package verification are pending; the previous
+candidate remains blocked. See the image-security section of the production plan.
