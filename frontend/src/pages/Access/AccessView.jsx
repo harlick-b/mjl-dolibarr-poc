@@ -705,7 +705,7 @@ function Pagination({ query, page, change, label }) {
   return (
     <div className="flex justify-end flex-wrap items-center gap-4 mt-3 mr-0 mb-10 ml-0 text-[0.8125rem]">
       <span>
-        Page {page} · {query.data.total} résultat(s)
+        Page {page}. {query.data.total} résultat(s)
       </span>
       <SharedPagination
         label={`Pagination ${label}`}

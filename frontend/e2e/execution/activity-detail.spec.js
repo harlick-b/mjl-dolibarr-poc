@@ -292,7 +292,7 @@ test('Activity realization and finance follow the approved detail composition', 
       })
     if (path === '/api/v1/activities/activity-1/')
       return route.fulfill({ json: activity })
-    if (path === '/api/v1/activities/activity-1/execution')
+    if (path.replace(/\/$/, '') === '/api/v1/activities/activity-1/execution')
       return executionFails
         ? route.fulfill({ status: 503, json: {} })
         : route.fulfill({ json: execution })
@@ -302,7 +302,7 @@ test('Activity realization and finance follow the approved detail composition', 
       return route.fulfill({
         json:
           financeRequests.data.find((request) =>
-            path.endsWith(`/${request.id}`),
+            path.replace(/\/$/, '').endsWith(`/${request.id}`),
           ) || {},
       })
     return route.fulfill({ json: empty })
@@ -386,7 +386,7 @@ test('Activity realization and finance follow the approved detail composition', 
     financialSituation.getByText('Autorisation à obtenir'),
   ).toBeVisible()
   await expect(
-    financialSituation.getByText('650 000 F CFA · partielles'),
+    financialSituation.getByText('650 000 F CFA (dépenses partielles)'),
   ).toBeVisible()
   await expect(
     financialSituation.getByText('Réalisation à soumettre'),
@@ -418,12 +418,14 @@ test('Activity realization and finance follow the approved detail composition', 
     data: [
       {
         id: 'request-1',
+        submitter_name: 'Aïcha HOUNKPATIN',
         amount: '650000',
         state: 'submitted',
         submitted_at: '2026-09-28T10:00:00Z',
         decisions: [
           {
             id: 'decision-1',
+            stage: 'supervisor',
             outcome: 'prevalidated',
             actor_name: 'Clarisse AKPON',
             decided_at: '2026-09-29T11:30:00Z',
@@ -442,19 +444,27 @@ test('Activity realization and finance follow the approved detail composition', 
   await expect(
     page.getByRole('columnheader', { name: 'Demande / date' }),
   ).toBeVisible()
-  await expect(page.getByText(/Prévalidation · Clarisse AKPON/)).toBeVisible()
+  await expect(page.getByText(/Clarisse AKPON/)).toHaveCount(0)
   await page
     .getByRole('region', { name: 'Demandes financières' })
     .getByRole('button', { name: 'Consulter' })
     .click()
   const requestDialog = page.getByRole('dialog', {
-    name: 'Autorisation de décaissement',
+    name: 'Demande de décaissement',
   })
   await expect(requestDialog).toBeVisible()
+  await expect(
+    requestDialog.getByText('Décision prise par: Clarisse AKPON'),
+  ).toBeVisible()
+  await expect(requestDialog.getByText(/Type de demande/)).toHaveCount(0)
   await page.screenshot({
     path: '/tmp/mjl-activity-request-drawer.png',
     fullPage: true,
   })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390)
+  await expect(requestDialog).toBeVisible()
+  await page.screenshot({ path: '/tmp/phase2-financial-mobile.png' })
   await page.getByRole('button', { name: 'Fermer', exact: true }).click()
 
   financeRequests = {
@@ -465,6 +475,7 @@ test('Activity realization and finance follow the approved detail composition', 
     ...execution.virement_context,
     disbursement_request_id: 'request-1',
     disbursement_state: 'approved',
+    authorized_amount: '650000',
     amount: '650000',
   }
   await page.reload()

@@ -1,6 +1,7 @@
 import LocalizedStrings from 'react-localization'
 export const strings = new LocalizedStrings({
   fr: {
+    oneSelected: '{label} (1 sélectionné)',
     filters: 'Filtres',
     reset: 'Réinitialiser',
     apply: 'Appliquer',

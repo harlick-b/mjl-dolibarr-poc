@@ -141,11 +141,13 @@ export function PlanningIndex() {
                       {row.project_name}
                     </Link>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {row.partner_name}
-                      {row.project_state === 'closed'
-                        ? ` · ${metadata.closed}`
-                        : ''}
+                      {strings.partnerLabel}: {row.partner_name}
                     </p>
+                    {row.project_state === 'closed' && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {metadata.closed}
+                      </p>
+                    )}
                   </td>
                   <td className="px-3 py-3">
                     <p className="font-semibold">{row.year}</p>
@@ -166,7 +168,9 @@ export function PlanningIndex() {
                         {strings.approvedCount.toLowerCase()}
                         <p className="mt-1 text-xs text-muted-foreground">
                           {row.summary.review}{' '}
-                          {strings.reviewCount.toLowerCase()} ·{' '}
+                          {strings.reviewCount.toLowerCase()}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {row.summary.correction}{' '}
                           {strings.correctionCount.toLowerCase()}
                         </p>

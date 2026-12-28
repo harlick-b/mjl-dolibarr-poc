@@ -192,9 +192,7 @@ export function ActivityBriefModal({
           </section>
         )}
         <fieldset disabled={uncertain || save.isPending} className="contents">
-          <p className="text-xs text-muted-foreground">
-            PTA {base.year} · {base.pta.name}
-          </p>
+          <p className="text-xs text-muted-foreground">PTA {base.year}</p>
           <label>
             {strings.name} *
             <input

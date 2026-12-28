@@ -51,7 +51,7 @@ export function AdminShell({ as: Component = 'div', className, ...props }) {
       className={cn(
         'grid grid-cols-[256px_minmax(0,_1fr)] min-h-screen',
         '[&_small]:block [&_small]:text-muted-foreground [&_small]:mt-1',
-        'max-[761px]:grid-cols-[minmax(0,_1fr)]',
+        'max-[761px]:grid-cols-[minmax(0,_1fr)] max-[761px]:grid-rows-[auto_1fr]',
         className,
       )}
       {...props}

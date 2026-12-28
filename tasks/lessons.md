@@ -45,6 +45,10 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Design and interaction
 
+- A hidden, force-mounted Radix popover still owns dismissal listeners. Keep draft
+  values in the parent and unmount the closed overlay; verify Escape in another
+  dialog on the same page as well as inside the popover.
+
 - When adopting submit-only errors, check shared input/change handlers as well as
   React state: imperative native-validation cleanup can silently remove
   `aria-invalid` while the visible message remains. Test both after editing and
@@ -312,3 +316,7 @@ implementation boundaries; [README](../README.md) owns setup.
 - A backend milestone does not complete an approved UI feature. Keep remaining
   screens explicit, connect the actual frontend to the new API, and compare the
   rendered role journeys with supplied designs before reporting feature completion.
+- An automatic table still needs browser verification with long text and reachable
+  actions on narrow screens. Max-content minimums defeat wrapping; unconstrained
+  text cells can collapse to a few characters. An absolutely positioned screen-reader
+  label also needs a containing block inside a scrolling table to avoid page overflow.

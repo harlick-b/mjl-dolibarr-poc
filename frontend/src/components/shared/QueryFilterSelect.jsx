@@ -98,14 +98,20 @@ export function QueryFilterSelect({
                     : 'w-full justify-between font-normal'
                 }
                 aria-label={
-                  compact ? `${strings[kind]} · ${value ? 1 : 0}` : undefined
+                  compact
+                    ? value
+                      ? strings.formatString(strings.oneSelected, {
+                          label: strings[kind],
+                        })
+                      : strings[kind]
+                    : undefined
                 }
               >
                 {compact ? (
                   <>
                     <UsersRound size={16} aria-hidden="true" />
                     {strings.agentTrigger}
-                    {value ? ' · 1' : ''}
+                    {value ? ' (1)' : ''}
                   </>
                 ) : (
                   selected?.label ||
@@ -176,7 +182,7 @@ export function QueryFilterSelect({
       </label>
       {query.isError && (
         <Button type="button" variant="outline" onClick={() => query.refetch()}>
-          {strings.unavailable} · {common.retry}
+          {strings.unavailable}. {common.retry}
         </Button>
       )}
       {!searchable && pagination}

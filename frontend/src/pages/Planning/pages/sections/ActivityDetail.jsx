@@ -204,10 +204,20 @@ export function ActivityDetail({
                 ? strings.completeProgramming
                 : strings.reviseProgramming}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {item.project_name} · {item.partner_name} · PTA{' '}
-              {item.placement_year}
-            </p>
+            <dl className="mt-2 grid gap-1 text-sm text-muted-foreground">
+              <div>
+                <dt className="sr-only">{strings.projectLabel}</dt>
+                <dd>{item.project_name}</dd>
+              </div>
+              <div>
+                <dt>{strings.partnerLabel}</dt>
+                <dd>{item.partner_name}</dd>
+              </div>
+              <div>
+                <dt>{strings.ptaYear}</dt>
+                <dd>PTA {item.placement_year}</dd>
+              </div>
+            </dl>
           </div>
         </header>
         {typeChoices.isError && (
@@ -322,10 +332,20 @@ export function ActivityDetail({
           <h1 className="mt-1 max-w-5xl break-words text-2xl font-semibold leading-8 text-navy">
             {item.name}
           </h1>
-          <p className="mb-4 mt-2 break-words text-xs leading-5 text-muted-foreground">
-            {item.project_name} · {item.partner_name} · PTA{' '}
-            {item.placement_year}
-          </p>
+          <dl className="mb-4 mt-2 grid gap-1 break-words text-xs leading-5 text-muted-foreground">
+            <div>
+              <dt className="sr-only">{strings.projectLabel}</dt>
+              <dd>{item.project_name}</dd>
+            </div>
+            <div>
+              <dt>{strings.partnerLabel}</dt>
+              <dd>{item.partner_name}</dd>
+            </div>
+            <div>
+              <dt>{strings.ptaYear}</dt>
+              <dd>PTA {item.placement_year}</dd>
+            </div>
+          </dl>
           {!item.approved_revision_id && (
             <div>
               <StatusBadge className={activityStatusClass(item.state)}>

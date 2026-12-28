@@ -180,7 +180,11 @@ export function ReversementStep({
                 : strings.consultReversement
               : strings.confirmReversement
       }
-      description={`${formatXof(current.reversement.required_amount)} · ${current.reversement.status === 'not_required' ? strings.noReturnRequired : strings.returnRequired}`}
+      description={
+        current.reversement.status === 'not_required'
+          ? strings.noReturnRequired
+          : `${strings.returnRequired} : ${formatXof(current.reversement.required_amount)}`
+      }
       completed={
         Boolean(current.reversement.current_declaration) ||
         current.reversement.status === 'not_required'
@@ -736,8 +740,10 @@ export function ReversementStep({
                         : strings.initialReversement}
                     </strong>
                     <p className="font-medium">
-                      {formatXof(entry.returned_amount)} ·{' '}
-                      {formatDate(entry.return_date)}
+                      {strings.formatString(strings.returnedOn, {
+                        amount: formatXof(entry.returned_amount),
+                        date: formatDate(entry.return_date),
+                      })}
                     </p>
                     {entry.note && <p>{entry.note}</p>}
                     <p>Déclaré par {entry.actor_name}</p>

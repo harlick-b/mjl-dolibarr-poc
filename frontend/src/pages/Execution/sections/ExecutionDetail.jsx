@@ -447,7 +447,7 @@ export function ExecutionDetail({
                   ? strings.notProvided
                   : `${formatXof(String(recordedAmount))}${
                       recordedTasks < taskDetail.task_count
-                        ? ' · partielles'
+                        ? ' (dépenses partielles)'
                         : ''
                     }`}
               </dd>

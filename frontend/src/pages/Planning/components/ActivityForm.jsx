@@ -413,9 +413,7 @@ function TaskEditor({
             ? draft.name || strings.untitledTask
             : strings.addOperation}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {activity.name} · PTA {activity.year}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{activity.name}</p>
       </header>
       <Panel className="gap-0 overflow-hidden p-0">
         <h2 className="border-b border-border px-6 py-5">
@@ -1089,7 +1087,7 @@ export function ActivityForm({
                 }
                 detailFor={(task) =>
                   task.subtasks?.length
-                    ? ` · ${subtaskCountLabel(task.subtasks.length)}`
+                    ? subtaskCountLabel(task.subtasks.length)
                     : ''
                 }
                 renderActions={(task, index) => (

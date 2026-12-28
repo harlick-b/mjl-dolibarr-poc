@@ -16,7 +16,10 @@ Le guide décrit les parcours internes. Le contrat joint `api/openapi.json` est
 l’export intégral généré par l’application : ses identifiants, valeurs codées et
 libellés techniques restent ceux du logiciel. Il ne constitue pas une API publique
 ouverte aux systèmes tiers. Une interconnexion externe et le SSO demandent un
-travail distinct ; le SSO est différé jusqu’à la disponibilité de la VM.
+travail distinct. Le parcours Keycloak développé sur `preprod` n’est pas importé
+dans cette API sur `main` ; le raccordement réel reste différé. La
+[note SSO](sso-keycloak.md) décrit la configuration connue et les prérequis
+encore ouverts. Le présent catalogue n’atteste pas la disponibilité de routes SSO.
 
 Le guide explique les règles d’utilisation ; le contrat joint donne les formes
 exactes des paramètres, des corps JSON et des réponses. Pour comprendre un appel :

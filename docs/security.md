@@ -12,14 +12,14 @@ implementation guidance. This ordering does not authorize overriding law.
 Genuine normative conflicts require client/security/legal resolution. Compatible
 stronger requirements remain; overlapping objectives share one control.
 
-| Source | Authority and verified scope | Verification |
-| --- | --- | --- |
-| CLIENT | [Original client contractual input](#original-client-contractual-input): seven confirmed CLIENT clauses | Confirmed by user; signed original contract was not inspected. Deliverables remain mandatory. |
-| PSSIE | [SGG Décret n° 2021-550 du 27 octobre 2021 and annex](https://sgg.gouv.bj/doc/decret-2021-550/download), 55 PDF pages; annex revision 01.07.2021 | Official text retrieved. Articles 1-2 approve the policy and cover State systems and responsible third parties. Mandatory SIGRE baseline. |
-| RSPSL | [ASIN Référentiel de sécurité pour la protection des services en ligne](https://asin.bj/doc/46/download), 226 PDF pages, currently linked by [ASIN](https://asin.bj/documents/) | Official requirement text retrieved. Section 2.2 covers governmental e-services and suppliers; CONF-PSSIE-01 complements PSSIE. Exact adoption date/version currency beyond current publication: SOURCE_VERIFICATION_REQUIRED. |
-| LEGAL | [SGG Code du numérique publication register](https://sgg.gouv.bj/recherche/?begin=&end=&keywords=Code+du+num%C3%A9rique&type=loi): loi 2017-20 du 20 avril 2018, amended by loi 2020-35 du 6 janvier 2021 | Publication identities verified. Current consolidated personal-data/transfer/retention provisions and SIGRE applicability: SOURCE_VERIFICATION_REQUIRED. No unverified article numbers asserted. |
-| SIGRE | [Business rules](business-rules.md) and latest explicit user instructions | Product/security authority; code is implementation evidence only. |
-| GUIDANCE | [Engineering guide](engineering.md) | Implementation guidance, not additional legislation. OWASP/ISO references in RSPSL do not make every recommendation a legal obligation; no automatic GDPR/PCI applicability. |
+| Source   | Authority and verified scope                                                                                                                                                                              | Verification                                                                                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CLIENT   | [Original client contractual input](#original-client-contractual-input): seven confirmed CLIENT clauses                                                                                                   | Confirmed by user; signed original contract was not inspected. Deliverables remain mandatory.                                                                                                                                  |
+| PSSIE    | [SGG Décret n° 2021-550 du 27 octobre 2021 and annex](https://sgg.gouv.bj/doc/decret-2021-550/download), 55 PDF pages; annex revision 01.07.2021                                                          | Official text retrieved. Articles 1-2 approve the policy and cover State systems and responsible third parties. Mandatory SIGRE baseline.                                                                                      |
+| RSPSL    | [ASIN Référentiel de sécurité pour la protection des services en ligne](https://asin.bj/doc/46/download), 226 PDF pages, currently linked by [ASIN](https://asin.bj/documents/)                           | Official requirement text retrieved. Section 2.2 covers governmental e-services and suppliers; CONF-PSSIE-01 complements PSSIE. Exact adoption date/version currency beyond current publication: SOURCE_VERIFICATION_REQUIRED. |
+| LEGAL    | [SGG Code du numérique publication register](https://sgg.gouv.bj/recherche/?begin=&end=&keywords=Code+du+num%C3%A9rique&type=loi): loi 2017-20 du 20 avril 2018, amended by loi 2020-35 du 6 janvier 2021 | Publication identities verified. Current consolidated personal-data/transfer/retention provisions and SIGRE applicability: SOURCE_VERIFICATION_REQUIRED. No unverified article numbers asserted.                               |
+| SIGRE    | [Business rules](business-rules.md) and latest explicit user instructions                                                                                                                                 | Product/security authority; code is implementation evidence only.                                                                                                                                                              |
+| GUIDANCE | [Engineering guide](engineering.md)                                                                                                                                                                       | Implementation guidance, not additional legislation. OWASP/ISO references in RSPSL do not make every recommendation a legal obligation; no automatic GDPR/PCI applicability.                                                   |
 
 Official PDFs were read through extracted text; screenshot retrieval failed.
 Only legible identifiers are used below. No assertion of exhaustive legal review,
@@ -33,12 +33,21 @@ Trust boundaries are browser to API, API to PostgreSQL/private storage, and
 application to email/hosting operators. The Ministry of Justice and Legislation owns the application; organizational
 and Partner scopes are authorization inputs, not a generic SaaS tenancy model.
 
-Authentication remains Admin invitation, password definition, email/password,
-email OTP, then authenticated session. No public registration, LDAP/SSO, new
-identity provider or remembered device. Maximum idle and absolute session
+Standard authentication on `main` remains Admin invitation, password definition,
+email/password, email OTP, then authenticated session. No public registration or
+remembered device. Standard login does not depend on LDAP/SSO. The separately
+developed `preprod` Keycloak journey and its unresolved live-connection requirements
+are documented in [the SSO handoff](sso-keycloak.md); this documentation update
+neither imports that implementation nor enables ministry login. Maximum idle and absolute session
 lifetimes are both 24 hours; expiry requires password and OTP again. Email OTP
 is the approved mechanism, not a claim that independent evaluators accepted its
 assurance level. Actual delivery and security acceptance remain required.
+
+The [client meeting decisions](business-rules.md#client-meeting-decisions--2026-12-24)
+add application-access control, configurable action permissions and protected
+oversight/Admin boundaries to the target contract. They also disable the external
+Partner role. Server enforcement, session invalidation and verification belong
+to the planned implementation; hiding controls alone cannot enforce these rules.
 
 The FastAPI boundary uses opaque revocable server-side sessions and
 HttpOnly/Secure cookies, with the CSRF/origin and deployment routing contract
@@ -92,28 +101,28 @@ Source columns combine contractual/business objectives with official mappings
 below. Requirements and verification are proposed SIGRE implementations unless
 expressly identified as official wording in the source mapping.
 
-| ID | Sources | SIGRE requirement and implementation boundary | Owner; required evidence and acceptance verification |
-| --- | --- | --- | --- |
-| MJL-SEC-01 | CLIENT-SEC-01; PSSIE; RSPSL | Maintain this security chapter, named risk/acceptance owners and data-specific risk assessment. Do not equate a passing test with acceptance. | Ministry sponsor/RSSI; DOCUMENTATION, GOVERNANCE, CONTRACT: approved scope, risk decisions and release acceptance record. |
-| MJL-SEC-02 | CLIENT-ARCH-01; CLIENT-API-01; application | Browser/PWA client and FastAPI REST only; OpenAPI documents schemas, auth, errors, pagination/filtering and operation inventory. No external integration API is authorized. | Engineering; CODE, TEST, DOCUMENTATION: generated contract checks and direct denied-request cases. |
-| MJL-SEC-03 | CLIENT-SEC-01; SIGRE; RSPSL identity | Admin-only invitation, including additional Admins; unique identity, activation/deactivation, single-use expiring invitation/reset tokens, guarded first Admin. Standard recovery for invited Admins; bootstrap account excluded. Adaptive password hashing and abuse limits; no default credentials. | Backend/security; CODE, TEST, DATABASE: duplicate/replay/expiry/inactive/reset negative tests; controlled bootstrap evidence before auth use. |
-| MJL-SEC-04 | CLIENT-SEC-01; SIGRE; RSPSL identity | Password plus email OTP before session creation; cryptographically random, short-lived, single-use challenges, bounded attempts/resends and no secret logging. Transport failure must not imply delivered OTP. | Backend/email operator; TEST, CONFIG, MANUAL_EVIDENCE: bypass/replay/rate-limit cases and actual mailbox receipt, not merely an SMTP acknowledgment. |
-| MJL-SEC-05 | SIGRE session policy; CLIENT-SEC-01 | Server-owned session rotation/revocation; 24-hour idle and absolute limits; logout, disablement and credential/security-context changes invalidate access. Cookie/CSRF/CORS guards cover auth and mutations; no wildcard credentialed origins. | Backend/frontend; TEST, CONFIG: expiry, fixation, logout, cross-origin forgery, revoked-role and account-switch cases. |
-| MJL-SEC-06 | CLIENT-SEC-01; SIGRE/PTA; RSPSL identity | Deny by default; role, object, organization, Partner, state and contributor checks on reads, exports and mutations. Admin has no business mutation; enforce the current business-rule reviewer exclusions and explicit planning creator exception, including role-change cases. | Backend/domain owner; TEST, DATABASE: guessed IDs, cross-Partner access, direct API bypass, role-change and stale-state negative cases. |
-| MJL-SEC-07 | CLIENT-API-01; CLIENT-SEC-01; application | Validate input and output contracts, parameterize queries, encode output, bound uploads/requests and avoid internal error leakage. Use explicit concurrency/version checks and replay protection where duplicate mutation harms integrity. | Backend/frontend; CODE, TEST: invalid input, injection, duplicate submission and concurrent stale mutation tests. No generic workflow/security framework. |
-| MJL-SEC-08 | CLIENT-INT-01; SIGRE/PTA | Exact integer XOF, missing distinct from zero; immutable approved revisions and definitive financial facts; linked audited corrections preserve originals. Transaction-owned writes and audit, database constraints, no normal direct-DB edits/deletes. | Backend/business owner; DATABASE, TEST: rollback, concurrent approvals, post-validation edit/delete denial, no-self-validation and settlement invariants. Later exceptions need approved rules. |
-| MJL-SEC-09 | CLIENT-SEC-01; SIGRE audit; official logging | Transactional append-only business audit; protected security-event logs, actor/time/reason/revision context, restricted audit exports, synchronized time. Never log passwords, OTPs, tokens or raw confidential payloads. | Backend/operations; TEST, CONFIG, OPERATIONS: mutation/audit rollback, log-access tests and redacted samples; retention decision required. |
-| MJL-SEC-10 | CLIENT-SEC-01; PSSIE cryptography; RSPSL trust | TLS, sensitive-data and backup encryption, controlled certificate/key lifecycle and secret access/rotation. No committed real credentials or production keys. Determine national PKI obligations before deployment. | Operations/security; CONFIG, INFRA, EXTERNAL_EVIDENCE: TLS/key custody review, encrypted backup and rotation/restore evidence. No new cryptographic protocol. |
-| MJL-SEC-11 | CLIENT-SEC-01; LEGAL; RSPSL data | Inventory/classify personal, finance, authentication, audit and uploaded data for confidentiality/integrity/availability. Minimize collection; agree lawful processing, rights, retention/deletion, notices and cross-border conditions. | Ministry data owner/legal/RSSI; GOVERNANCE, DOCUMENTATION: processing inventory, applicable-law assessment and approved retention/transfer decisions before real data. |
-| MJL-SEC-12 | SIGRE evidence policy; CLIENT-SEC-01 | Optional documents stay private; fresh parent/Partner authorization on upload/download, file-type/size checks and safe delivery. No raw storage URL or confidential cache. | Backend/storage owner; TEST, INFRA: guessed path/ID and expired/revoked access denials; upload/content validation and revoked-sharing checks. |
-| MJL-SEC-13 | PWA requirements; CLIENT-SEC-01 | Cache only public static assets. No confidential documents, authenticated API persistence, offline business database, queue or replay. Clear/isolate Query state on logout/account switch; handle expired sessions, stale worker versions and updates truthfully. | Frontend; TEST, CONFIG: inspect Cache Storage/browser cache policy, logout and switch tests, offline mutation rejection with no success claim. |
-| MJL-SEC-14 | CLIENT-DOC-01; CLIENT-SEC-01; official SDLC | Focused review, lint/type/contract/authorization tests and dependency/secret checks. Use disposable isolated test data. Independent security review/tests and load-test reports before relevant delivery; no full suites required on each commit. | Engineering/security reviewer; CODE, TEST, CI_CD, DOCUMENTATION: release-bound reports, negative tests, remediation outcomes; security training evidence. |
-| MJL-SEC-15 | CLIENT-MIG-01; clean-database decision | Deliver the migration assessment and non-regression record even though no production records exist. Do not import sample users/business data. Any future genuine source requires audit, mapping, cleanup, backup, reconciliation, rollback, secure temporary files and acceptance. | Client/product/data owner; DATA, CONTRACT, DOCUMENTATION: written empty-source/no-reprise interpretation and evidence, client confirmation; no migration job now. |
-| MJL-SEC-16 | CLIENT-INFRA-01; PSSIE cloud; RSPSL production/admin | Approve provider/region, jurisdiction, network boundaries, private PostgreSQL/storage, hardened services and restricted secure administrative access. Assess public-service WAF/zoning and fixed administration IP obligations. No Kubernetes or multi-region assumption. | Ministry DSI/RSSI/hosting provider; INFRA, CONFIG, EXTERNAL_EVIDENCE: approved hosting/network/admin design and configuration checks before deployment. |
-| MJL-SEC-17 | CLIENT-SEC-01; official vulnerability controls | Inventory dependencies/assets, evaluate vulnerabilities and track corrective action. Arrange independent security testing and qualified suppliers where required; evidence must match the actual release/environment. | RSSI/security provider/engineering; TEST, OPERATIONS, EXTERNAL_EVIDENCE: scan/pentest scope, qualifications, findings and verified corrections. See verified frequencies below. |
-| MJL-SEC-18 | CLIENT-INFRA-01; CLIENT-MIG-01; official continuity | Backups must restore PostgreSQL and required private files consistently. Define business RTO/RPO, restore procedure, continuity and incident handling, escalation and evidence preservation. | Operations/Ministry; OPERATIONS, INFRA: restore demonstration, impact analysis, exercised plans and contacts; no invented availability target. |
-| MJL-SEC-19 | CLIENT-INFRA-01; official supplier/cloud | Contractually allocate security, incident, audit, confidentiality, data return/destruction and exit responsibilities. Confirm supplier and security-product qualification requirements; document cloud dependency and connectivity decisions. | Ministry procurement/DSI/RSSI; CONTRACT, EXTERNAL_EVIDENCE: accepted provider terms, responsibility matrix and exit/incident arrangements. |
-| MJL-SEC-20 | CLIENT-DOC-01 | Deliver architecture, administration/user guides, security/load reports, deployment scripts/process, data governance/dictionary, MCD, MLD, SPD, training and knowledge transfer. Clarify SPD meaning with client rather than inventing its contents. | Delivery lead/client; DOCUMENTATION, MANUAL_EVIDENCE: versioned deliverables, training/handover records and client receipt; delivery acceptance remains separate from implementation checks. |
+| ID         | Sources                                              | SIGRE requirement and implementation boundary                                                                                                                                                                                                                                                         | Owner; required evidence and acceptance verification                                                                                                                                            |
+| ---------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MJL-SEC-01 | CLIENT-SEC-01; PSSIE; RSPSL                          | Maintain this security chapter, named risk/acceptance owners and data-specific risk assessment. Do not equate a passing test with acceptance.                                                                                                                                                         | Ministry sponsor/RSSI; DOCUMENTATION, GOVERNANCE, CONTRACT: approved scope, risk decisions and release acceptance record.                                                                       |
+| MJL-SEC-02 | CLIENT-ARCH-01; CLIENT-API-01; application           | Browser/PWA client and FastAPI REST only; OpenAPI documents schemas, auth, errors, pagination/filtering and operation inventory. No external integration API is authorized.                                                                                                                           | Engineering; CODE, TEST, DOCUMENTATION: generated contract checks and direct denied-request cases.                                                                                              |
+| MJL-SEC-03 | CLIENT-SEC-01; SIGRE; RSPSL identity                 | Admin-only invitation, including additional Admins; unique identity, activation/deactivation, single-use expiring invitation/reset tokens, guarded first Admin. Standard recovery for invited Admins; bootstrap account excluded. Adaptive password hashing and abuse limits; no default credentials. | Backend/security; CODE, TEST, DATABASE: duplicate/replay/expiry/inactive/reset negative tests; controlled bootstrap evidence before auth use.                                                   |
+| MJL-SEC-04 | CLIENT-SEC-01; SIGRE; RSPSL identity                 | Password plus email OTP before session creation; cryptographically random, short-lived, single-use challenges, bounded attempts/resends and no secret logging. Transport failure must not imply delivered OTP.                                                                                        | Backend/email operator; TEST, CONFIG, MANUAL_EVIDENCE: bypass/replay/rate-limit cases and actual mailbox receipt, not merely an SMTP acknowledgment.                                            |
+| MJL-SEC-05 | SIGRE session policy; CLIENT-SEC-01                  | Server-owned session rotation/revocation; 24-hour idle and absolute limits; logout, disablement and credential/security-context changes invalidate access. Cookie/CSRF/CORS guards cover auth and mutations; no wildcard credentialed origins.                                                        | Backend/frontend; TEST, CONFIG: expiry, fixation, logout, cross-origin forgery, revoked-role and account-switch cases.                                                                          |
+| MJL-SEC-06 | CLIENT-SEC-01; SIGRE/PTA; RSPSL identity             | Deny by default; role, object, organization, Partner, state and contributor checks on reads, exports and mutations. Admin has no business mutation; enforce the current business-rule reviewer exclusions and explicit planning creator exception, including role-change cases.                       | Backend/domain owner; TEST, DATABASE: guessed IDs, cross-Partner access, direct API bypass, role-change and stale-state negative cases.                                                         |
+| MJL-SEC-07 | CLIENT-API-01; CLIENT-SEC-01; application            | Validate input and output contracts, parameterize queries, encode output, bound uploads/requests and avoid internal error leakage. Use explicit concurrency/version checks and replay protection where duplicate mutation harms integrity.                                                            | Backend/frontend; CODE, TEST: invalid input, injection, duplicate submission and concurrent stale mutation tests. No generic workflow/security framework.                                       |
+| MJL-SEC-08 | CLIENT-INT-01; SIGRE/PTA                             | Exact integer XOF, missing distinct from zero; immutable approved revisions and definitive financial facts; linked audited corrections preserve originals. Transaction-owned writes and audit, database constraints, no normal direct-DB edits/deletes.                                               | Backend/business owner; DATABASE, TEST: rollback, concurrent approvals, post-validation edit/delete denial, no-self-validation and settlement invariants. Later exceptions need approved rules. |
+| MJL-SEC-09 | CLIENT-SEC-01; SIGRE audit; official logging         | Transactional append-only business audit; protected security-event logs, actor/time/reason/revision context, restricted audit exports, synchronized time. Never log passwords, OTPs, tokens or raw confidential payloads.                                                                             | Backend/operations; TEST, CONFIG, OPERATIONS: mutation/audit rollback, log-access tests and redacted samples; retention decision required.                                                      |
+| MJL-SEC-10 | CLIENT-SEC-01; PSSIE cryptography; RSPSL trust       | TLS, sensitive-data and backup encryption, controlled certificate/key lifecycle and secret access/rotation. No committed real credentials or production keys. Determine national PKI obligations before deployment.                                                                                   | Operations/security; CONFIG, INFRA, EXTERNAL_EVIDENCE: TLS/key custody review, encrypted backup and rotation/restore evidence. No new cryptographic protocol.                                   |
+| MJL-SEC-11 | CLIENT-SEC-01; LEGAL; RSPSL data                     | Inventory/classify personal, finance, authentication, audit and uploaded data for confidentiality/integrity/availability. Minimize collection; agree lawful processing, rights, retention/deletion, notices and cross-border conditions.                                                              | Ministry data owner/legal/RSSI; GOVERNANCE, DOCUMENTATION: processing inventory, applicable-law assessment and approved retention/transfer decisions before real data.                          |
+| MJL-SEC-12 | SIGRE evidence policy; CLIENT-SEC-01                 | Optional documents stay private; fresh parent/Partner authorization on upload/download, file-type/size checks and safe delivery. No raw storage URL or confidential cache.                                                                                                                            | Backend/storage owner; TEST, INFRA: guessed path/ID and expired/revoked access denials; upload/content validation and revoked-sharing checks.                                                   |
+| MJL-SEC-13 | PWA requirements; CLIENT-SEC-01                      | Cache only public static assets. No confidential documents, authenticated API persistence, offline business database, queue or replay. Clear/isolate Query state on logout/account switch; handle expired sessions, stale worker versions and updates truthfully.                                     | Frontend; TEST, CONFIG: inspect Cache Storage/browser cache policy, logout and switch tests, offline mutation rejection with no success claim.                                                  |
+| MJL-SEC-14 | CLIENT-DOC-01; CLIENT-SEC-01; official SDLC          | Focused review, lint/type/contract/authorization tests and dependency/secret checks. Use disposable isolated test data. Independent security review/tests and load-test reports before relevant delivery; no full suites required on each commit.                                                     | Engineering/security reviewer; CODE, TEST, CI_CD, DOCUMENTATION: release-bound reports, negative tests, remediation outcomes; security training evidence.                                       |
+| MJL-SEC-15 | CLIENT-MIG-01; clean-database decision               | Deliver the migration assessment and non-regression record even though no production records exist. Do not import sample users/business data. Any future genuine source requires audit, mapping, cleanup, backup, reconciliation, rollback, secure temporary files and acceptance.                    | Client/product/data owner; DATA, CONTRACT, DOCUMENTATION: written empty-source/no-reprise interpretation and evidence, client confirmation; no migration job now.                               |
+| MJL-SEC-16 | CLIENT-INFRA-01; PSSIE cloud; RSPSL production/admin | Approve provider/region, jurisdiction, network boundaries, private PostgreSQL/storage, hardened services and restricted secure administrative access. Assess public-service WAF/zoning and fixed administration IP obligations. No Kubernetes or multi-region assumption.                             | Ministry DSI/RSSI/hosting provider; INFRA, CONFIG, EXTERNAL_EVIDENCE: approved hosting/network/admin design and configuration checks before deployment.                                         |
+| MJL-SEC-17 | CLIENT-SEC-01; official vulnerability controls       | Inventory dependencies/assets, evaluate vulnerabilities and track corrective action. Arrange independent security testing and qualified suppliers where required; evidence must match the actual release/environment.                                                                                 | RSSI/security provider/engineering; TEST, OPERATIONS, EXTERNAL_EVIDENCE: scan/pentest scope, qualifications, findings and verified corrections. See verified frequencies below.                 |
+| MJL-SEC-18 | CLIENT-INFRA-01; CLIENT-MIG-01; official continuity  | Backups must restore PostgreSQL and required private files consistently. Define business RTO/RPO, restore procedure, continuity and incident handling, escalation and evidence preservation.                                                                                                          | Operations/Ministry; OPERATIONS, INFRA: restore demonstration, impact analysis, exercised plans and contacts; no invented availability target.                                                  |
+| MJL-SEC-19 | CLIENT-INFRA-01; official supplier/cloud             | Contractually allocate security, incident, audit, confidentiality, data return/destruction and exit responsibilities. Confirm supplier and security-product qualification requirements; document cloud dependency and connectivity decisions.                                                         | Ministry procurement/DSI/RSSI; CONTRACT, EXTERNAL_EVIDENCE: accepted provider terms, responsibility matrix and exit/incident arrangements.                                                      |
+| MJL-SEC-20 | CLIENT-DOC-01                                        | Deliver architecture, administration/user guides, security/load reports, deployment scripts/process, data governance/dictionary, MCD, MLD, SPD, training and knowledge transfer. Clarify SPD meaning with client rather than inventing its contents.                                                  | Delivery lead/client; DOCUMENTATION, MANUAL_EVIDENCE: versioned deliverables, training/handover records and client receipt; delivery acceptance remains separate from implementation checks.    |
 
 ## Contractual coverage
 
@@ -121,27 +130,28 @@ expressly identified as official wording in the source mapping.
 CLIENT clauses**. A topic is not a new contractual identifier. Documentation
 coverage does not establish completion of the underlying deliverable.
 
-| Topic | Original clause | Controls |
-| --- | --- | --- |
-| PSSIE security chapter | CLIENT-SEC-01 | 01, 10, 11, 14, 16-19 |
-| Encryption | CLIENT-SEC-01 | 03, 10 |
-| Role/profile separation | CLIENT-SEC-01 | 05, 06 |
-| MFA | CLIENT-SEC-01 | 04, 05 |
-| Browser client-server application | CLIENT-ARCH-01 | 02, 13 |
-| Documented REST API | CLIENT-API-01 | 02, 07 |
-| Validated accounting immutability | CLIENT-INT-01 | 08 |
-| Traceable reversal/correction | CLIENT-INT-01 | 08, 09 |
-| Infrastructure obligations | CLIENT-INFRA-01 | 16, 18, 19 |
-| Migration and non-regression documentation | CLIENT-MIG-01 | 14, 15 |
-| Architecture and operational deliverables | CLIENT-DOC-01 | 20 |
-| Security testing | CLIENT-DOC-01 | 14, 17 |
-| Load testing | CLIENT-DOC-01 | 14, 20 |
-| Deployment documentation | CLIENT-DOC-01 | 20 |
-| Modeling and dictionary | CLIENT-DOC-01 | 11, 20 (including MCD, MLD, SPD) |
-| Training and knowledge transfer | CLIENT-DOC-01 | 14, 20 |
+| Topic                                      | Original clause | Controls                         |
+| ------------------------------------------ | --------------- | -------------------------------- |
+| PSSIE security chapter                     | CLIENT-SEC-01   | 01, 10, 11, 14, 16-19            |
+| Encryption                                 | CLIENT-SEC-01   | 03, 10                           |
+| Role/profile separation                    | CLIENT-SEC-01   | 05, 06                           |
+| MFA                                        | CLIENT-SEC-01   | 04, 05                           |
+| Browser client-server application          | CLIENT-ARCH-01  | 02, 13                           |
+| Documented REST API                        | CLIENT-API-01   | 02, 07                           |
+| Validated accounting immutability          | CLIENT-INT-01   | 08                               |
+| Traceable reversal/correction              | CLIENT-INT-01   | 08, 09                           |
+| Infrastructure obligations                 | CLIENT-INFRA-01 | 16, 18, 19                       |
+| Migration and non-regression documentation | CLIENT-MIG-01   | 14, 15                           |
+| Architecture and operational deliverables  | CLIENT-DOC-01   | 20                               |
+| Security testing                           | CLIENT-DOC-01   | 14, 17                           |
+| Load testing                               | CLIENT-DOC-01   | 14, 20                           |
+| Deployment documentation                   | CLIENT-DOC-01   | 20                               |
+| Modeling and dictionary                    | CLIENT-DOC-01   | 11, 20 (including MCD, MLD, SPD) |
+| Training and knowledge transfer            | CLIENT-DOC-01   | 14, 20                           |
 
-CLIENT-INFRA-01 retains Ministry constraints, but LDAP/SSO is expressly not a
-current dependency. CLIENT-MIG-01 requires an empty-source/no-reprise assessment and client acceptance
+CLIENT-INFRA-01 retains Ministry constraints. Standard login has no LDAP/SSO
+dependency; the separate Keycloak connection remains deferred under the
+[documented contract](sso-keycloak.md). CLIENT-MIG-01 requires an empty-source/no-reprise assessment and client acceptance
 when no production data exists. Do not create data import tooling or backups of
 nonexistent data. A real future import requires the safeguards listed below.
 
@@ -151,25 +161,25 @@ References below are official identifiers as extracted, with PDF page numbers
 (counting from 1). Descriptions are concise normative objectives; detailed SIGRE
 mechanisms above derive from project requirements and engineering judgment.
 
-| Official source / locator | Verified objective or condition | Controls |
-| --- | --- | --- |
-| PSSIE §§4.3-4.4, PDF 22-25 | Assets and logical access | 03-06, 11 |
-| PSSIE EXP-08/09/10, PDF 35; EXP-11/12, PDF 36 | Backup/restore, logging/time, vulnerability monitoring | 09, 17, 18 |
-| PSSIE ADM-01/02/04/06/07, PDF 37-38 | Secure lifecycle, acceptance, protected test data | 07, 14 |
-| PSSIE §4.14, PDF 40 | Cryptography | 10 |
-| PSSIE SCC-01/02/03, PDF 43 | Cloud risk assessment; prioritize national datacenters; guarantees for foreign providers | 16, 19 |
-| PSSIE INC-01/02/04, PDF 44; §4.18, PDF 45 | Incident response/evidence and continuity | 18 |
-| RSPSL CONF-PSSIE-01, PDF 9; GOUV-ESERV-01/02/03, PDF 10 | PSSIE alignment, governance, annual developer training | 01, 14 |
-| RSPSL DEV-ESERV-01 through 09, PDF 11-13 | Classification, secure lifecycle, independent high-risk review, preproduction tests, test-data protection | 07, 11, 14 |
-| RSPSL IDEN-ESERV-01 through 05, PDF 20 | Identity, least privilege, authorization, password strength, mandatory MFA | 03-06 |
-| RSPSL CONF-ESERV-01/03, PDF 16 | Transaction certificates from national PKI; transit/rest encryption | 10 |
-| RSPSL PROD-ESERV-01/02/03, PDF 17; ADMIN-ESERV-01 through 04, PDF 19 | Segmentation/hardening; public-web WAF/zones; restricted administration, outsourced fixed IP | 16 |
-| RSPSL PROD-ESERV-05/06, PDF 18 | Pentests before service/major change/annually; scans monthly Internet-facing, quarterly otherwise | 17 |
-| RSPSL CONT-ESERV-01/02, PDF 21 | Annual incident/continuity exercises; impact-based RTO/RPO | 18 |
-| RSPSL APPRO-ESERV-01/02/03, PDF 21-22 | Qualified products/providers and contractual security | 19 |
-| RSPSL DCP-ESERV-01 through 06, PDF 22-24 | Privacy applicability, notices, consent, impact assessment, minimization/protection | 11 |
-| RSPSL EVENT-ESERV-01 through 04, PDF 25 | Logging, surveillance, confidentiality and log protection | 09 |
-| RSPSL CLOUD-ESERV-01/02, PDF 26 | Exit clauses and communication redundancy | 18, 19 |
+| Official source / locator                                            | Verified objective or condition                                                                           | Controls   |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------- |
+| PSSIE §§4.3-4.4, PDF 22-25                                           | Assets and logical access                                                                                 | 03-06, 11  |
+| PSSIE EXP-08/09/10, PDF 35; EXP-11/12, PDF 36                        | Backup/restore, logging/time, vulnerability monitoring                                                    | 09, 17, 18 |
+| PSSIE ADM-01/02/04/06/07, PDF 37-38                                  | Secure lifecycle, acceptance, protected test data                                                         | 07, 14     |
+| PSSIE §4.14, PDF 40                                                  | Cryptography                                                                                              | 10         |
+| PSSIE SCC-01/02/03, PDF 43                                           | Cloud risk assessment; prioritize national datacenters; guarantees for foreign providers                  | 16, 19     |
+| PSSIE INC-01/02/04, PDF 44; §4.18, PDF 45                            | Incident response/evidence and continuity                                                                 | 18         |
+| RSPSL CONF-PSSIE-01, PDF 9; GOUV-ESERV-01/02/03, PDF 10              | PSSIE alignment, governance, annual developer training                                                    | 01, 14     |
+| RSPSL DEV-ESERV-01 through 09, PDF 11-13                             | Classification, secure lifecycle, independent high-risk review, preproduction tests, test-data protection | 07, 11, 14 |
+| RSPSL IDEN-ESERV-01 through 05, PDF 20                               | Identity, least privilege, authorization, password strength, mandatory MFA                                | 03-06      |
+| RSPSL CONF-ESERV-01/03, PDF 16                                       | Transaction certificates from national PKI; transit/rest encryption                                       | 10         |
+| RSPSL PROD-ESERV-01/02/03, PDF 17; ADMIN-ESERV-01 through 04, PDF 19 | Segmentation/hardening; public-web WAF/zones; restricted administration, outsourced fixed IP              | 16         |
+| RSPSL PROD-ESERV-05/06, PDF 18                                       | Pentests before service/major change/annually; scans monthly Internet-facing, quarterly otherwise         | 17         |
+| RSPSL CONT-ESERV-01/02, PDF 21                                       | Annual incident/continuity exercises; impact-based RTO/RPO                                                | 18         |
+| RSPSL APPRO-ESERV-01/02/03, PDF 21-22                                | Qualified products/providers and contractual security                                                     | 19         |
+| RSPSL DCP-ESERV-01 through 06, PDF 22-24                             | Privacy applicability, notices, consent, impact assessment, minimization/protection                       | 11         |
+| RSPSL EVENT-ESERV-01 through 04, PDF 25                              | Logging, surveillance, confidentiality and log protection                                                 | 09         |
+| RSPSL CLOUD-ESERV-01/02, PDF 26                                      | Exit clauses and communication redundancy                                                                 | 18, 19     |
 
 PSSIE is mandatory beyond application code. Physical facilities, workstation and
 personnel controls require Ministry/provider evidence at deployment scope; this
@@ -191,14 +201,14 @@ local development blockers. None permits sensitive/public deployment by default.
 The [project status](project-status.md) owns consolidated
 open decisions; this table supplies security acceptance boundaries.
 
-| Dependency | Owner / evidence needed | What it blocks; risk |
-| --- | --- | --- |
-| SEC-E1: source currency and legal applicability | Ministry legal/RSSI with ASIN/APDP: current RSPSL adoption/version, consolidated Code, processing/consent/rights/retention/transfer requirements, mobile-PWA interpretation | Real personal/sensitive data and relevant deployment; high. Source gaps remain SOURCE_VERIFICATION_REQUIRED, applicability remains TO_VERIFY. |
-| SEC-E2: hosting and provider approval | Ministry DSI/RSSI/procurement: provider/region, jurisdiction/residency, national preference analysis, Ministry connectivity/admin restrictions, public-service classification, WAF/zoning, supplier qualifications/terms | Hosted staging with sensitive data and production; high. A popular development provider has no implied production approval. |
-| SEC-E3: cryptography and identity operations | RSSI/DSI/email operator: national PKI/certificate route, keys/secrets ownership, approved mail and actual OTP delivery/assurance | Production and externally accepted sensitive use; high. Local password/OTP and Resend mail are authorized; this is not RSSI/legal approval or live email-client evidence. |
-| SEC-E4: operational security evidence | Ministry/host/security supplier: backup/restore, RTO/RPO, monitoring, incident escalation, recurring testing, access review and responsibilities | Production and any sensitive environment needing those safeguards; high. No speculative service topology required now. |
-| SEC-E5: migration interpretation | Client sponsor/data owner: written acceptance of empty-source/no-reprise deliverable, source inventory and non-regression scope | Contractual migration acceptance or any later import; medium. Does not block local development. |
-| SEC-E6: delivery/acceptance scope | Client delivery lead: SPD meaning, training/handover evidence, security/load acceptance scope and authorized risk acceptor | Relevant deliverable acceptance and production authorization; medium. Does not require load/security campaigns for documentation cleanup. |
+| Dependency                                      | Owner / evidence needed                                                                                                                                                                                                  | What it blocks; risk                                                                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-E1: source currency and legal applicability | Ministry legal/RSSI with ASIN/APDP: current RSPSL adoption/version, consolidated Code, processing/consent/rights/retention/transfer requirements, mobile-PWA interpretation                                              | Real personal/sensitive data and relevant deployment; high. Source gaps remain SOURCE_VERIFICATION_REQUIRED, applicability remains TO_VERIFY.                             |
+| SEC-E2: hosting and provider approval           | Ministry DSI/RSSI/procurement: provider/region, jurisdiction/residency, national preference analysis, Ministry connectivity/admin restrictions, public-service classification, WAF/zoning, supplier qualifications/terms | Hosted staging with sensitive data and production; high. A popular development provider has no implied production approval.                                               |
+| SEC-E3: cryptography and identity operations    | RSSI/DSI/email operator: national PKI/certificate route, keys/secrets ownership, approved mail and actual OTP delivery/assurance                                                                                         | Production and externally accepted sensitive use; high. Local password/OTP and Resend mail are authorized; this is not RSSI/legal approval or live email-client evidence. |
+| SEC-E4: operational security evidence           | Ministry/host/security supplier: backup/restore, RTO/RPO, monitoring, incident escalation, recurring testing, access review and responsibilities                                                                         | Production and any sensitive environment needing those safeguards; high. No speculative service topology required now.                                                    |
+| SEC-E5: migration interpretation                | Client sponsor/data owner: written acceptance of empty-source/no-reprise deliverable, source inventory and non-regression scope                                                                                          | Contractual migration acceptance or any later import; medium. Does not block local development.                                                                           |
+| SEC-E6: delivery/acceptance scope               | Client delivery lead: SPD meaning, training/handover evidence, security/load acceptance scope and authorized risk acceptor                                                                                               | Relevant deliverable acceptance and production authorization; medium. Does not require load/security campaigns for documentation cleanup.                                 |
 
 Current local authentication, finance, Activity evidence and Partner sharing are
 defined by the business rules. External acceptance and operational deliverables
@@ -359,13 +369,17 @@ Client wording:
 
 Confirmed project clarification:
 
-- the Ministry may have LDAP or directory services;
-- current SIGRE account creation DOES NOT depend on Ministry LDAP;
-- account creation remains through the SIGRE in-application invitation process;
-- current SIGRE authentication remains application-managed;
-- do not redesign authentication around LDAP or SSO;
-- do not leave LDAP/SSO as an implicit dependency of current authentication;
-- if the client later formally requires federation, that is a future architecture change and must trigger baseline revision.
+- The Ministry identity service is Keycloak; its known configuration and source
+  evidence are recorded in [the SSO handoff](sso-keycloak.md).
+- Standard SIGRE accounts retain invitation, password and email OTP independently
+  of Keycloak. A Keycloak outage or disablement does not disable an otherwise
+  authorized standard account.
+- The `preprod` branch contains a separate SSO implementation; live connection
+  remains deferred. DSI owns SSO provisioning, access and roles in Keycloak;
+  permission management there remains subject to its configuration. SIGRE Admins
+  manage standard users locally and cannot override SSO rights.
+- No directory import, ministry configuration change, account linking or
+  deployment is authorized by this documentation update.
 
 Infrastructure controls that genuinely depend on unknown target hosting/network parameters may remain `TO_VERIFY`.
 
@@ -392,7 +406,6 @@ The baseline must treat these as project deliverables and, where applicable, com
 Do not manufacture evidence that does not exist yet.
 
 ---
-
 
 ### Business audit / security log boundary
 

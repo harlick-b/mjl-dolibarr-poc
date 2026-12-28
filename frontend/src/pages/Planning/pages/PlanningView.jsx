@@ -18,7 +18,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Navigate,
   Link,
   useLocation,
   useNavigate,
@@ -274,6 +273,16 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
   })
   const projectId = params.projectId
   const year = Number(params.year)
+  const redirectToPta =
+    screen === 'activityNew' && authorization(session).can('ptaManagement')
+  useEffect(() => {
+    if (!redirectToPta) return
+    void navigate({
+      to: Urls.pta,
+      params: { projectId, year: String(year) },
+      replace: true,
+    })
+  }, [navigate, redirectToPta, projectId, year])
   const context = useQuery({
     ...planningQuery(
       api,
@@ -479,14 +488,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       </RetryableError>
     )
   if (primaryPending) return <PageLoading title={labels[screen]} />
-  if (screen === 'activityNew' && authorization(session).can('ptaManagement'))
-    return (
-      <Navigate
-        to={Urls.pta}
-        params={{ projectId, year: String(year) }}
-        replace
-      />
-    )
+  if (redirectToPta) return <PageLoading title={strings.annualPlan} />
 
   if (
     screen === 'activityNew' &&
@@ -626,9 +628,16 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
               <h1 className="text-2xl font-semibold text-navy">
                 {strings.addActivityToPta}
               </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {context.data?.project.name} · PTA {year}
-              </p>
+              <dl className="mt-2 grid gap-1 text-sm text-muted-foreground">
+                <div>
+                  <dt className="sr-only">{strings.projectLabel}</dt>
+                  <dd>{context.data?.project.name}</dd>
+                </div>
+                <div>
+                  <dt className="sr-only">{strings.ptaYear}</dt>
+                  <dd>PTA {year}</dd>
+                </div>
+              </dl>
             </div>
             <Button asChild variant="outline">
               <Link to={Urls.pta} params={{ projectId, year: String(year) }}>

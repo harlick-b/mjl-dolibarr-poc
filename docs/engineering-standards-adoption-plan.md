@@ -1,6 +1,6 @@
 # Engineering standards adoption
 
-Updated 2026-12-07. This page records current project adaptations and remaining
+Updated 2026-12-24. This page records current project adaptations and remaining
 adoption work. Historical implementation logs and test transcripts belong in
 Git history or the relevant review record.
 
@@ -23,6 +23,20 @@ Git history or the relevant review record.
 - Reports and exports keep exact XOF values and human-readable local dates.
   Private API responses and authenticated documents remain network-only in the
   online-only PWA.
+- The shared mobile sidebar subscribes to Router navigation completion to close
+  its disclosure, with keyboard dismissal and focus return. Automatic table
+  sizing wraps descriptive content while preserving atomic dates, amounts and
+  actions; detail task names retain a readable minimum, not a fixed column width.
+  Horizontal overflow belongs to the table container. Existing badge tokens stay
+  unchanged. See the [phase 1 review](client-meeting-plan.md#phase-1--corrections-après-revue)
+  for the browser evidence and remaining client refinements.
+
+The Phase 2 Project/PTA selector shares presentation only: routes retain selection,
+pagination and Query ownership. Financial dialogs omit empty history and redundant
+type labels while preserving amounts, documents and decision evidence. Filter drafts
+remain in their owner; closed popovers unmount so they cannot intercept dialog Escape.
+The reviewer creation shortcut navigates through an effect with stable dependencies,
+avoiding repeated redirects caused by newly allocated navigation props.
 
 ## Remaining adoption work
 

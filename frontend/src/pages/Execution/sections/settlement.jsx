@@ -125,7 +125,10 @@ export function ExternalTransferStep({
       }
       description={
         current.current_confirmation
-          ? `${formatXof(current.current_confirmation.amount)} · ${formatDate(current.current_confirmation.transfer_date)}`
+          ? strings.formatString(strings.transferredOn, {
+              amount: formatXof(current.current_confirmation.amount),
+              date: formatDate(current.current_confirmation.transfer_date),
+            })
           : strings.notRecorded
       }
       completed={Boolean(current.current_confirmation)}

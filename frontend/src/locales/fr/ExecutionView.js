@@ -2,6 +2,10 @@ import LocalizedStrings from 'react-localization'
 
 export const strings = new LocalizedStrings({
   fr: {
+    transferredOn: '{amount} virés le {date}',
+    returnedOn: '{amount} reversés le {date}',
+    taskContext: 'Tâche : {name}',
+    plannedPeriod: 'Du {start} au {end}',
     assignmentRequired:
       'Cette activité ne vous est plus affectée. Vous pouvez toujours la consulter.',
     actualSpent: 'Montant dépensé final (F CFA)',
@@ -324,7 +328,7 @@ export const strings = new LocalizedStrings({
     evidenceAdded: 'Pièce justificative ajoutée.',
     retryEvidence: 'Réessayer l’ajout de la pièce',
     reversementBasis:
-      'Montant autorisé : {authorized} · montant dépensé : {spent}.',
+      'Montant autorisé : {authorized}. Montant dépensé : {spent}.',
     noReversementRequired: 'Aucun reversement requis.',
     reversementWithEvidenceSaved:
       'Reversement et pièce justificative enregistrés.',
@@ -342,6 +346,10 @@ export const strings = new LocalizedStrings({
     plannedBudget: 'Budget prévu',
     registeredSpending: 'Dépenses enregistrées',
     decisions: 'Décisions',
+    submittedOn: 'Date de soumission',
+    decidedBy: 'Décision prise par',
+    decidedOn: 'Date de décision',
+    activityReference: 'Référence de l’activité',
     supervisor: 'Superviseur',
     validator: 'Validateur',
     supervisorTitle: 'Le Superviseur',
@@ -356,6 +364,7 @@ export const strings = new LocalizedStrings({
     },
     noDecision: 'Aucune décision.',
     applicantObservation: 'Observation du demandeur',
+    submittedBy: 'Demandeur : {name}',
     unavailableUser: 'Utilisateur indisponible',
     positiveAmountRequired: 'Saisissez un montant positif en francs CFA.',
     amountMaximum: 'Le montant ne peut pas dépasser {amount}.',
