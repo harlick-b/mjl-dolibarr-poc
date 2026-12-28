@@ -14,7 +14,9 @@ business choices; do not invent exception workflows.
 The following approved target changes supersede the affected baseline rules
 below. Phases 1–3 are committed, including 30 MiB attachments and disabled external
 Partner access. Phase 4 is authorized and in progress: application admission
-is implemented and reviewed; configurable roles, exceptions and GS remain pending. The
+is implemented and reviewed; configurable roles, exceptions, GS, Observateur and
+partner-scoped PTF consultation remain pending. The latest decisions below
+supersede the phase 3 blanket Partner disablement as a target, not as delivered code. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
 - Application access is a separate entitlement, provisionally named
@@ -38,26 +40,48 @@ is implemented and reviewed; configurable roles, exceptions and GS remain pendin
   change records. It receives no business notifications or business emails;
   necessary authentication mail remains possible. Account visibility never
   includes passwords or authentication secrets.
+- **Observateur** is a configurable read-only category. It may consult all
+  submitted business records, documents and business history, but not unsubmitted
+  drafts, accounts or account administration history. It receives no business
+  notifications or business emails; necessary authentication mail remains possible.
+- **Partenaire technique et financier (PTF)** is a configurable read-only
+  category limited to its linked Partner organization. Admins link the account
+  to one Partner using the shared business modal in the established style.
+  An unlinked PTF receives no business data. The linkage is application resource
+  scope, including for SSO users; it cannot grant entry, change a Keycloak role
+  or override Keycloak permissions. PTF retains approved business visibility and
+  definitive financial information after Activity closure, with the existing
+  sanitized projections. All current documents on its Partner's approved
+  Activities are accessible without explicit sharing; withdrawn documents and
+  unsubmitted draft content remain unavailable. Scope applies on the server to
+  lists, searches, details, documents and exports, including guessed identifiers.
+- Role/individual-permission administration screens remain required. Observateur
+  and PTF join the configurable categories, but grants cannot give either write
+  or approval powers. No new PTF-specific portal, page or business action is
+  requested: reuse existing consultation surfaces. The Admin partner-link modal
+  and role/permission administration are the expressly authorized UI additions.
+  Document share/unshare controls remain hidden and disabled; sharing flags do
+  not gate PTF reads for now. Historical sharing evidence must be preserved.
 - Admin retains administration-only authority, without business editing or
   approval powers. Individual grants cannot override the protected Admin or
-  oversight boundaries. Other business roles may be customized. Permissions
+  oversight boundaries, or the read-only/partner-scope boundaries above. Other
+  business roles may be customized. Permissions
   never bypass resource/assignment checks, required distinct approval stages,
   no-self-validation, exact XOF or immutable approval evidence.
-- The external Partner role and all related access/actions must be hidden and
-  disabled for now, including portal access, role assignment/invitation,
-  document sharing and Partner exports. The user confirms no Partner accounts
-  exist. Partner organizations used by Projects remain in the business model.
-  Historical Partner rules below are retained for context, not authorization
-  to expose the portal in this delivery.
 - All attachments have an approved target limit of **30 MiB per file**
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
 - Prepare the access entitlement and modular permissions now; connecting SSO
   remains a later phase. Existing standard login remains independent. The
   [Keycloak handoff](sso-keycloak.md) records the known `preprod` configuration
-  and technical checks for the later integration. Only the actual Keycloak role
-  values, including the application-access role, remain missing external input;
-  the SSO configuration is documented, not an open requirements question.
+  and technical checks for the later integration. The eight actual Keycloak keys
+  and their correspondence were confirmed on December 28; the client reports
+  them enabled. `sigre` is the entry entitlement and `sigre_gs` maps to GS.
+  `sigre_obs` maps to Observateur and `sigre_ptf` to the Partner-scoped PTF
+  category defined above. The client configures detailed permissions later;
+  delivery establishes the permission controls, mapping and enforcement.
+  Finish phase 4 before SSO integration/testing; the role keys do
+  not establish working login or per-user permission policies.
   Standard-user administration remains in SIGRE; SSO-user administration belongs to DSI.
 
 The fixed-role table and role-specific workflows below describe the baseline
@@ -134,10 +158,14 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Admin                              | Invite/manage accounts, including other Admin accounts, and consult/export global audit. No business mutation.                                                                                                                       |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
-Admin role changes are disabled (2026-12-04): the “Modifier le rôle” control
-is hidden and the account mutation API accepts deactivation only. Initial role
-selection when inviting a user remains available. The role-change implementation
-is retained for possible reactivation.
+Admins may assign or change one of the three existing business roles for an
+active standard account, including a waiting account without a role. The account
+must be verified and have no current Activity assignment. Self changes, Admin
+targets, Partner targets and Keycloak-managed accounts remain protected. Changes
+preserve application admission, revoke existing sessions and record the old and
+new role atomically; the first assignment explicitly records an absent old role.
+Initial role selection when inviting a user remains available. Custom role
+definitions and individual exceptions are still pending in phase 4.
 
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
@@ -462,22 +490,20 @@ supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
 
-External Partner access is disabled (phase 3): no Partner invitations, sign-in,
-existing sessions, portal reads/exports or document share/unshare actions.
-Organizations, Projects, stored sharing metadata and history remain intact.
-The following portal behavior is historical context only while disabled.
+Phase 3 disabled external Partner access. Phase 4 must replace that blanket
+refusal with the PTF scope above; it is not yet implemented. Explicit document
+sharing is not required for PTF access for now, and share/unshare controls remain
+disabled. Existing sharing metadata/history is retained, not rewritten into new
+sharing events. Document withdrawal still revokes protected delivery; already
+downloaded copies cannot be recalled.
 
-Every file is private by default. Validator may explicitly share a current file
-on an approved, currently Partner-visible Activity, including ongoing work, and
-stop sharing even after closure. Withdrawal revokes sharing; replacements never
-inherit it. Already downloaded copies cannot be recalled.
-
-Several invited users may belong to one Partner, each permanently bound to it.
-The separate portal shows only that Partner's current/past Projects, approved
+Several PTF users may belong to one Partner, each permanently bound to it after
+Admin linkage. Existing consultation surfaces must show only that Partner's
+current/past Projects, approved
 PTAs/Activities/Tasks, progress, successful final Validator decisions,
 definitive closed finance and sanitized Fiche. Draft/candidate content, internal
 identities/comments/correction reasons, global audit and access administration
-remain hidden. Shared file projection is name/type/size and protected delivery.
+remain hidden. PTF file projection is name/type/size and protected delivery.
 All detail, guessed IDs, files and exports enforce Partner scope server-side.
 
 ## Reminders, metrics and outputs

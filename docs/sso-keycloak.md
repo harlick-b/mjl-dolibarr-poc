@@ -1,6 +1,6 @@
 # Configuration et reprise du SSO Keycloak
 
-Mise à jour : 24 décembre 2026. Cette note transfère dans la documentation de
+Mise à jour : 28 décembre 2026. Cette note transfère dans la documentation de
 `main` les informations SSO de la branche locale `preprod`, au commit
 `566957b293c9c661787f5d64bdae3e3152e0dff0` du 17 décembre 2026. Elle ne transfère
 aucun code, n’active aucune connexion et ne constitue pas une procédure de
@@ -83,8 +83,9 @@ Le contrat du 17 décembre exige un droit d’entrée et exactement un rôle mé
 reconnus dans les informations validées de Keycloak. Il attribue à Keycloak la
 gestion du rôle des comptes SSO et interdit de le modifier localement. Le guide
 client cité donne des exemples de noms (`[appname]`, `[appname]_[code_du_role]`),
-pas les noms réels à utiliser pour SIGRE. Le client `finex` ne permet pas de les
-déduire. Des rôles d’organisation éventuels ne donnent pas automatiquement accès
+pas les noms réels à utiliser pour SIGRE. Ces noms ont depuis été fournis et
+confirmés par le client dans la table ci-dessous ; ils ne sont pas déduits du
+client technique `finex`. Des rôles d’organisation éventuels ne donnent pas automatiquement accès
 aux projets ou activités.
 
 Les [décisions du 24 décembre](business-rules.md#client-meeting-decisions--2026-12-24)
@@ -99,7 +100,9 @@ La répartition des responsabilités est confirmée :
 - **Comptes SSO :** la DSI ajoute les utilisateurs, autorise leur accès et gère
   leurs rôles dans Keycloak. Elle doit aussi pouvoir y gérer les permissions si
   la configuration le permet. Un Admin SIGRE ne peut pas modifier localement
-  ces droits ou contourner un refus de Keycloak.
+  ces droits ou contourner un refus de Keycloak. Le rattachement local d’un
+  compte PTF à son organisme est une portée métier administrée dans SIGRE,
+  y compris pour un compte SSO ; il ne remplace pas ces droits.
 - **Comptes standard :** les Admins SIGRE conservent la gestion des comptes,
   rôles et exceptions dans l’application. L’écran local de gestion reste donc
   prévu pour eux ; il ne devient pas un second centre de gestion des comptes SSO.
@@ -133,17 +136,62 @@ disponible lors du raccordement. Ne pas prétendre qu’une politique est déjà
 active, ni remplacer les droits SSO par des exceptions locales. Aucune
 modification de Keycloak n’est exécutée par ce plan.
 
-## Valeurs de rôles attendues et vérifications du raccordement différé
+## Clés Keycloak confirmées et préparation des essais
 
-La configuration SSO est documentée ; aucune nouvelle question SSO n’est ouverte.
-Seules les valeurs réelles des rôles, dont le droit d’entrée, et leur
-correspondance avec les rôles SIGRE restent attendues. Le libellé métier
-**Garde des Sceaux (GS)**, ministre de la Justice, est arrêté ; les exemples
-du guide ne donnent pas la valeur Keycloak correspondante.
+Le 28 décembre, l’utilisateur a fourni les huit clés ci-dessous, confirmé leur
+correspondance et indiqué qu’elles sont déjà activées par le client. Cette
+confirmation remplace l’attente des valeurs réelles. Leur présence effective
+dans les informations reçues par SIGRE reste à vérifier lors des essais ; aucun
+appel au ministère n’a été effectué pour cette mise à jour.
+
+| Clé Keycloak                 | Correspondance SIGRE                                      | Traitement prévu                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sigre`                      | Accès à SIGRE                                             | Droit d’entrée obligatoire, distinct du rôle. Seul, il ouvre l’attente sans données métier.                                                                            |
+| `sigre_admin`                | Administrateur (`ADMIN_PLATEFORME`)                       | Administration des comptes standard, rôles et permissions ; aucune édition ni approbation métier.                                                                      |
+| `sigre_agent_saisie`         | Agent de saisie (`AGENT_SAISIE`)                          | Actions de saisie et réalisation, avec permissions et affectations requises.                                                                                           |
+| `sigre_agent_verificateur`   | Agent superviseur et prévalidateur (`AGENT_VERIFICATEUR`) | Supervision et première étape de validation.                                                                                                                           |
+| `sigre_validateur_definitif` | Validateur définitif (`VALIDATEUR_DEFINITIF`)             | Validation finale et administration métier autorisée.                                                                                                                  |
+| `sigre_obs`                  | Observateur                                               | Lecture des dossiers soumis, documents et historique métier ; ni brouillons non soumis, ni comptes/historique administratif, ni notifications/emails métier.           |
+| `sigre_gs`                   | Garde des Sceaux                                          | Consultation protégée selon les règles métier, sans brouillons non soumis, écriture ni notification métier.                                                            |
+| `sigre_ptf`                  | Partenaire technique et financier (`PARTENAIRE`)          | Lecture limitée au Partenaire rattaché par un Admin ; aucun dossier sans rattachement. Documents courants des activités approuvées accessibles sans partage explicite. |
+
+Un rôle métier sans `sigre` ne donne pas accès. `sigre` et un seul rôle métier
+utilisable donnent les droits correspondants, soumis aux garde-fous applicatifs.
+Plusieurs rôles métier ne sont ni fusionnés ni départagés automatiquement.
+Observateur et PTF sont inclus dans la phase 4 comme catégories configurables
+à capacités de lecture seule : aucune exception ne peut leur donner d’écriture
+ni étendre PTF à un autre Partenaire. Les écrans de gestion des rôles/exceptions
+restent demandés ; seul le rattachement Admin utilise un modal partagé, sans
+nouvelle page ou action métier PTF ni réactivation des contrôles de partage.
+Leur activation signalée côté Keycloak ne prouve pas encore une connexion dans
+SIGRE. Le client `finex`, le realm et les adresses
+SSO documentés restent inchangés : les clés ne les remplacent pas.
+
+Ordre confirmé : terminer la phase 4 (rôles configurables, exceptions,
+GS/Observateur/PTF et rattachement Partenaire, vérifications et revue indépendante),
+puis reprendre le raccordement SSO
+pour les essais. Avant ces essais, préparer le catalogue des actions, la table
+de correspondance et les cas de refus ; concilier le code et les migrations de
+`preprod` avec les changements de `main`, sans fusion aveugle. Le droit d’entrée
+local est déjà livré dans `da6e27c9`, mais le raccordement n’est pas encore actif
+sur `main`.
+
+Les essais réels nécessiteront le parcours raccordé dans l’environnement de test,
+les paramètres et secrets accessibles par le mécanisme documenté, le callback
+correctement enregistré et des comptes de test mis à disposition par la DSI.
+Ces comptes doivent permettre de vérifier les rôles supportés, l’absence de
+`sigre`, `sigre` seul, les rôles multiples et le retrait d’accès. Inclure PTF
+sans rattachement puis rattaché, l’isolation entre deux Partenaires et le refus
+d’écriture pour GS/Observateur/PTF. Les tests de
+permissions individuelles SSO nécessiteront aussi de vérifier le mécanisme
+Keycloak réellement configuré pour transmettre les droits et les refus ; huit
+clés de rôles ne prouvent pas que ce mécanisme est activé. Il ne s’agit pas de
+nouvelles questions de configuration ni d’une autorisation de modifier le service
+client.
 
 Travail technique à réaliser dans la future phase de raccordement :
 
-- Appliquer les valeurs de rôles réelles au contrat documenté et vérifier leur
+- Appliquer les clés confirmées ci-dessus au contrat documenté et vérifier leur
   réception dans les informations validées, sans rôle implicite ni valeur inventée.
 - Vérifier la gestion des permissions, la priorité du refus individuel et la
   réception des droits effectifs à partir de la documentation disponible. Ne pas
@@ -152,8 +200,10 @@ Travail technique à réaliser dans la future phase de raccordement :
   parcours documenté. L’adaptateur de production reste actuellement non configuré ;
   les vérifications historiques ne constituent pas un essai réel de connexion.
 - Reprendre le code de `preprod` dans une phase distincte, en conciliant les
-  permissions configurables, les comptes sans rôle et les protections Admin/GS.
-  Le rôle externe Partenaire et ses actions sont désormais exclus de la livraison.
+  permissions configurables, les comptes sans rôle, les protections
+  Admin/GS/Observateur/PTF et le rattachement Partenaire. Remplacer le refus
+  global Partenaire par une lecture limitée au Partenaire ; ne pas remettre
+  les actions de partage ni créer de portail PTF.
 - Vérifier le parcours d’un compte existant autorisé, le retour, le refus sans
   droit d’entrée, l’attente avec ce droit mais sans rôle, le retrait d’accès,
   le renouvellement et la déconnexion.

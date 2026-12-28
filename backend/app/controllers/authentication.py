@@ -446,7 +446,7 @@ class AuthService:
         actor: str,
         target: str | None,
         outcome: str = "ok",
-        details: Mapping[str, str | int | list[str]] | None = None,
+        details: Mapping[str, str | int | list[str] | None] | None = None,
     ) -> None:
         if self.security_log.record(
             db, action, actor, target, outcome, request_id.get()
@@ -513,6 +513,11 @@ class AuthService:
                     (
                         key in {"application_access", "before_application_access"}
                         and type(value) is bool
+                    )
+                    or (
+                        action == "account_role_change"
+                        and key == "before_role"
+                        and value is None
                     )
                     or action == "activity.fiche_generated"
                     and key in identifier_keys

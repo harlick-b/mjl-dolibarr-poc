@@ -73,3 +73,13 @@ Le GET historique Utilisateurs conserve son contrat de pagination existant ; le
 nouveau PATCH n’ajoute pas de collection. La future gestion des rôles utilisera
 le contrat curseur du guide. L’attente intercepte l’arbre protégé avant montage,
 sans requête métier et sans nouveau cache de permissions côté navigateur.
+
+### Phase 4 — affectation des rôles existants
+
+Le PATCH de compte réutilise `RoleChange | Deactivation`, le cas d’usage existant,
+son verrou, sa version et son audit atomique. Le formulaire réutilise BusinessModal,
+RestClient/Query, les erreurs de champ et Sonner ; aucune collection ni migration
+n’est ajoutée. L’audit accepte une valeur nulle uniquement pour `before_role` de
+`account_role_change`, afin de représenter honnêtement la première affectation.
+Cette adaptation du contrat JSON ne change pas le schéma SQL. Le catalogue de
+rôles personnalisés et les exceptions restent une étape suivante.

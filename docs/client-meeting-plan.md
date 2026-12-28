@@ -5,7 +5,10 @@ La phase 2 a été complétée après les constats de revue ; vérification et r
 indépendantes terminées le 28 décembre, sans constat bloquant restant.
 La phase 3 est commitée dans `f936eb3b`. La phase 4 a ensuite été autorisée et
 a commencé par le droit d’entrée indépendant. La documentation SSO a été
-transférée et `.local/` est ignoré par Git.
+transférée et `.local/` est ignoré par Git. Mise à jour du 28 décembre :
+Observateur et PTF rejoignent la phase 4 comme catégories configurables en lecture
+seule. Le rattachement PTF et l'accès documentaire remplacent les exclusions
+initiales correspondantes ; les preuves de livraison de phase 3 restent historiques.
 
 ## Contrat et limites
 
@@ -25,7 +28,12 @@ crée pas de nouveaux traitements métier ni un moteur de workflows.
 La préparation du SSO n’autorise pas son raccordement. Ce plan n’autorise aucune
 fusion de branche, modification du ministère, mise en production ou donnée de
 démonstration persistante. Les organismes partenaires restent utilisés par les
-projets ; seul l’accès des utilisateurs externes et ses actions sont désactivés.
+projets. La phase 3 a désactivé les accès externes ; la phase 4 doit désormais
+permettre la consultation PTF limitée au Partenaire rattaché. Aucune nouvelle
+page, aucun portail ni aucune action métier dédiée aux PTF : réutiliser les
+surfaces de consultation existantes. Les écrans de gestion des rôles/exceptions
+et le modal Admin de rattachement Partenaire restent demandés. Le modal réutilise
+[BusinessModal et le style établi](design.md#shared-business-dialogs).
 
 ## Impacts constatés avant implémentation
 
@@ -61,7 +69,7 @@ consolidée avant la clôture de chaque phase.
 | 1. Navigation et mise en page             | Navigation mobile compacte, tables adaptées au contenu, en-têtes lisibles et badges arrondis. Proposition : menu latéral ouvrable sur mobile.                                                           | Pages peuplées/vides, libellés longs, téléphone/tablette/desktop, zoom et clavier ; débordement contenu sans masquer les actions utiles.                                                                                                                        |
 | 2. Sélecteurs et contenu                  | Sélection Projet/PTA cohérente, dialogues financiers utiles à la décision, retrait des assemblages par `·` sans autre séparateur décoratif ; suppression des seuls sous-titres et répétitions inutiles. | Changement Projet/PTA, retour navigation, choix au-delà de la première page, erreurs/chargement ; demandes, examen, retour et consultation avec conservation des montants, pièces et motifs utiles.                                                             |
 | 3. Pièces jointes et accès Partenaire     | 30 MiB par fichier pour toutes les pièces jointes d’activité et de demandes financières, y compris reversement ; rôle Partenaire, accès et actions associés cachés/désactivés.                          | Limite exacte et dépassement, annonce/taille réelle, formats, accès et téléchargement ; migration sans altérer les pièces existantes ; refus des appels directs et routes externes, absence des contrôles de partage/invitation, catalogues internes préservés. |
-| 4. Accès, permissions et Garde des Sceaux | Droit d’entrée distinct, rôles métier configurables, exceptions individuelles et consultation GS ; protections Admin/GS et source des droits standard/SSO conservées.                                   | Parcours complets décrits ci-dessous, contrôles serveur et interface, migrations sur PostgreSQL jetable, sessions/caches, affectations, validations, notifications, documents et exports.                                                                       |
+| 4. Accès, permissions et Garde des Sceaux | Droit d’entrée distinct, rôles métier configurables, exceptions individuelles et consultation GS/Observateur/PTF ; rattachement Partenaire, lecture seule et source des droits standard/SSO conservés.  | Parcours complets décrits ci-dessous, contrôles serveur et interface, migrations sur PostgreSQL jetable, sessions/caches, affectations, validations, notifications, documents et exports.                                                                       |
 
 Le raccordement SSO vient dans un lot ultérieur, à partir du code existant de
 `preprod` et du contrat réconcilié ; il ne fait pas partie des phases applicatives
@@ -94,15 +102,31 @@ les étapes une fois son implémentation autorisée :
    actions autorisées/refusées dans l’interface et par appel direct, les droits
    initiaux, les affectations, les étapes de validation, l’absence
    d’auto-validation et l’intégrité des preuves historiques sur PostgreSQL jetable.
-   Admin reste administratif sans édition ni approbation métier ; GS reste en lecture seule.
+   Inclure Observateur et PTF dans les catégories configurables et conserver les
+   écrans de gestion. Admin reste administratif sans édition ni approbation
+   métier ; GS, Observateur et PTF restent en lecture seule.
 3. **Exceptions individuelles** : Selon le rôle / Autoriser / Refuser ; refus
    explicite prioritaire et retour à l’héritage sans exception résiduelle.
-   Vérifier les changements de rôle, sessions/caches et garde-fous Admin/GS.
+   Vérifier les changements de rôle, sessions/caches et garde-fous
+   Admin/GS/Observateur/PTF. « Selon le rôle » retire l’exception ; « Autoriser »
+   accorde l’action dans les limites protégées ; « Refuser » prévaut sur le rôle.
    Aucun remplacement local des droits SSO ; catalogue préparé pour la DSI.
-4. **Garde des Sceaux** : vérifier consultation, documents et exports, refus
-   serveur des écritures, exclusion des brouillons dans listes/détails/historiques/
-   recherches/exports, absence de notifications et emails métier. Les comptes et
-   l’historique d’administration restent visibles sans secrets.
+4. **Consultation GS, Observateur et PTF** : vérifier les périmètres approuvés
+   dans les règles métier, les refus serveur des écritures et les permissions
+   réellement proposées dans les écrans existants. GS conserve comptes et
+   historique d’administration ; Observateur n’y a pas accès. Tous deux excluent
+   les brouillons non soumis et ne reçoivent ni notification ni email métier.
+   Ajouter le rattachement d’un compte PTF à un Partenaire par un Admin via le
+   modal partagé, sans nouvelle page PTF. Avant rattachement, aucune donnée métier.
+   Vérifier l’isolation entre deux Partenaires dans listes, recherches, détails,
+   documents, téléchargements et exports, y compris les appels directs.
+   PTF consulte seulement les faits approuvés autorisés et la finance définitive
+   après clôture. Les documents courants des activités approuvées de son
+   Partenaire sont accessibles même sans indicateur de partage ; pièces retirées,
+   brouillons et pièces d’un autre Partenaire restent refusés. Les contrôles de
+   partage restent cachés/désactivés et l’historique existant est conservé.
+   Auditer atomiquement le rattachement ; vérifier concurrence et sessions/caches
+   pour qu’un ancien état d’accès ne contourne pas le périmètre courant.
 
 Chaque étape comprend stockage, contrôles serveur et interface correspondant à
 son résultat ; le backend seul ne la termine pas. Les nouvelles
@@ -111,9 +135,17 @@ et les notifications correspondantes, sans changer les règles de destinataires
 et de fréquence. Aucune ancienne preuve d’approbation ne doit être réinterprétée
 à partir d’un rôle modifié aujourd’hui.
 
-L’exclusion des brouillons pour GS couvre les créations et les modifications
+L’exclusion des brouillons pour GS et Observateur couvre les créations et les modifications
 non soumises, y compris leurs pièces jointes et leur contenu dans les historiques,
 recherches et exports. La version approuvée reste consultable lorsqu’elle existe.
+L’ouverture des documents PTF n’autorise pas le contenu d’un brouillon de
+modification non soumis. La suppression du filtre de partage ne supprime aucun
+contrôle sur l’activité parente, le Partenaire, le retrait ou le droit d’entrée.
+
+La clôture de phase 4 exige une revue indépendante, par un agent qui n’a pas
+implémenté les changements, des règles, du diff réel et des preuves finales.
+Corriger les constats bloquants et retourner le candidat au même réviseur avant
+clôture. Cette mise à jour du plan ne démarre aucune implémentation.
 
 ### Conséquences du regroupement
 
@@ -128,18 +160,41 @@ simple après modification des données. Aucune migration globale unique n’est
 Une revue indépendante de fin de phase couvre aussi les interactions entre étapes.
 Le raccordement SSO effectif reste dans un lot ultérieur.
 
-## Seule donnée SSO encore attendue
+## Clés SSO confirmées et suite
 
-Les valeurs réelles des rôles Keycloak, dont le droit d’entrée, et leur
-correspondance avec le catalogue SIGRE restent à renseigner. Le libellé
-**Garde des Sceaux (GS)** est définitif ; il ne permet pas d’inventer la valeur
-technique du rôle. Aucune autre question SSO n’est ouverte : le guide MJL et
-la documentation de `preprod` gouvernent la préparation du raccordement différé.
+Les huit clés Keycloak et leur correspondance sont confirmées le 28 décembre ;
+le client les indique déjà activées. La table de référence appartient à la
+[note SSO](sso-keycloak.md#clés-keycloak-confirmées-et-préparation-des-essais).
+Aucune valeur de rôle ni question de périmètre Observateur/PTF ne reste ouverte.
+Les deux catégories et leurs protections sont définies dans les règles métier ;
+leur implémentation fait désormais partie de la phase 4. L’accès PTF est encore
+bloqué dans le code livré en phase 3, pas dans le nouveau périmètre cible.
 
-Rédaction proposée pour l’écran partagé d’attente : « Accès en attente » puis
+Terminer la phase 4 avant le raccordement et les essais SSO : rôles et actions,
+exceptions individuelles, puis GS/Observateur/PTF et rattachement Partenaire,
+avec les contrôles de clôture ci-dessus.
+Préparer la correspondance et le catalogue des actions pour la DSI. La note SSO
+énumère les prérequis des essais réels (intégration réconciliée avec `main`,
+configuration documentée, comptes de test et transmission effective des droits).
+Cette mise à jour documentaire ne raccorde pas Keycloak et ne modifie pas le
+service du client. La vérification documentaire de ce périmètre actualisé est
+consignée ci-dessous ; les résultats antérieurs ne valent pas revue de ce nouveau
+périmètre. Le document dashboard indépendant reste exclu.
+
+Rédaction livrée pour l’écran partagé d’attente : « Votre accès est en préparation » puis
 « Votre compte est activé. Un administrateur doit encore vous attribuer un rôle. »
 
 ## Avancement et revue
+
+Mise à jour Observateur/PTF du 28 décembre, base `da6e27c9` : plan, règles métier,
+note SSO, statut projet et exigences de sécurité alignés sur les dernières
+décisions. `git diff --stat`, `git diff --check`, Prettier sur ces cinq fichiers
+et contrôle de 30 cibles documentaires locales : succès. Un agent indépendant
+a relu le diff réel et les références, sans modification : aucun constat
+bloquant. Aucun test runtime exécuté, car aucun comportement applicatif n’a
+changé. Les constats historiques ci-dessous restent rattachés à leur candidat.
+Les leçons existantes couvrent la distinction entre cible, code livré et preuve
+de vérification ; aucune nouvelle leçon durable à ajouter.
 
 Regroupement du 28 décembre : seuls ce plan et le statut projet sont modifiés.
 `git diff --check`, Prettier et contrôle des 13 cibles Markdown locales : succès.
@@ -461,9 +516,65 @@ Le document dashboard indépendant reste exclu. Aucun déploiement ni raccordeme
 SSO effectué.
 
 Rôles configurables, catalogue d’actions, exceptions individuelles,
-éligibilité/notifications par permission et GS restent à réaliser : cette étape
+éligibilité/notifications par permission, GS, Observateur et PTF avec rattachement
+Partenaire restent à réaliser : cette étape
 ne clôt pas la phase 4. La prochaine étape doit remplacer les contrôles par noms
 de rôles jusque dans les affectations et notifications, sans réinterpréter les
 preuves d’approbation historiques. Les pièces d’un brouillon de modification
-nécessitent aussi une provenance explicite pour respecter l’exclusion GS ; le
+nécessitent aussi une provenance explicite pour respecter les exclusions
+GS/Observateur/PTF ; le
 modèle actuel ne les distingue pas des pièces déjà publiques en interne.
+
+#### Étape intermédiaire — affecter les trois rôles existants
+
+Candidat de travail sur `da6e27c9`, le 28 décembre. Le contrôle « Modifier le rôle »
+et le PATCH existants sont réactivés pour les comptes standard actifs et éligibles,
+y compris un compte admis sans rôle. Les protections Admin, Keycloak, Partenaire,
+auto-modification, compte non vérifié et affectations métier restent en place.
+Le droit d’entrée est conservé ; la version protège les modifications concurrentes,
+les sessions sont révoquées et l’audit enregistre aussi la première affectation
+avec un ancien rôle absent. Le modal partagé exige un choix explicite, conserve
+la saisie après erreur et annonce le succès par Sonner. Aucun nouveau rôle, droit
+configurable, rattachement PTF ou connexion SSO n’est livré dans ce point d’étape.
+
+Vérification ciblée, sans migration supplémentaire (tête `0061_application_access`
+et manifeste inchangés) :
+
+- Backend PostgreSQL jetable, depuis `backend/` :
+  `.venv/bin/pytest -q tests/auth/test_lifecycle.py::test_role_change_and_deactivation_revoke_contexts tests/auth/test_lifecycle.py::test_each_role_exclusive_and_nonadmin_denied tests/webapi/account_administration/test_contract.py` :
+  **10 réussis**, `/tmp/phase4-role-first.log`.
+- Groupe admission/concurrence/contrat/planning : **21 réussis, 1 échec** dans
+  `/tmp/phase4-role-guards.log`. La fixture de concurrence de revue partageait
+  le cycle de vie applicatif et demandait une année sans PTA ; elle utilise
+  désormais un client indépendant et une période couverte. Les règles métier
+  n’ont pas été assouplies. Le groupe large n’a pas été relancé intégralement.
+- `.venv/bin/pytest -q tests/planning/test_planning.py::test_v16_role_change_and_review_are_serial_in_both_orders tests/auth/test_lifecycle.py::test_late_otp_delivery_never_restores_authority` :
+  **5 réussis**, `/tmp/phase4-role-race-final.log`.
+- Les deux cas `test_admin_assigns_waiting_account_without_changing_admission`
+  vérifient accès maintenu/retiré, session révoquée, historique détaillé et refus
+  Keycloak : **2 réussis** dans `/tmp/phase4-role-fixes.log` (ce même passage
+  contenait encore l’échec de fixture corrigé ci-dessus). L’assertion d’historique
+  a d’abord échoué deux fois, puis a validé la correction du constat de revue.
+- Frontend : `npm run test:unit -- src/pages/Access/access.test.jsx` :
+  **22 réussis**, `/tmp/phase4-role-ui-verified.log`. `npm run build` : succès,
+  `/tmp/phase4-role-build-verified.log`, avertissement de taille conservé.
+  `MJL_PLAYWRIGHT_PORT=4187 npx playwright test e2e/auth/application-access.spec.js` :
+  **3 réussis** sur cette construction, `/tmp/phase4-role-browser-verified.log`.
+  Le modal et son erreur de champ ont été inspectés à 390 px. Cette relance
+  remplace le passage navigateur initial dont le nouveau test cherchait un
+  libellé de bouton erroné.
+- `mypy app` : **82 erreurs dans 20 fichiers**, aucun diagnostic nouveau après
+  comparaison normalisée avec `/tmp/phase4-mypy3.log` ; le contrôle global reste
+  non validé. Aucune suite globale d’authentification n’est annoncée verte.
+
+La suite de la phase reste le catalogue d’actions et les rôles configurables,
+les exceptions et les consultations GS/Observateur/PTF, puis la préparation SSO.
+Ce point d’étape ne clôt pas la phase 4. Les enseignements de fixtures sont déjà
+consignés dans les leçons existantes ; aucune règle générale supplémentaire.
+
+Les revues indépendantes spécification et standards ont réexaminé le candidat
+final sans modifier le code : aucun blocage restant pour cette étape. Ruff
+(contrôle et format des huit fichiers Python), ESLint des quatre fichiers
+JavaScript/JSX, Prettier des guides modifiés et `git diff --check` réussissent.
+Les références locales des guides modifiés sont résolues. Le document dashboard
+indépendant est préservé et `.local/` reste ignoré. Aucun déploiement effectué.

@@ -2,6 +2,14 @@ import LocalizedStrings from 'react-localization'
 
 export const strings = new LocalizedStrings({
   fr: {
+    manageRole: 'Modifier le rôle',
+    newRole: 'Nouveau rôle',
+    chooseRole: 'Choisir un rôle',
+    roleRequired: 'Choisissez un rôle.',
+    roleUnchanged: 'Rôle inchangé.',
+    roleChanged: 'Rôle modifié. Une nouvelle connexion est nécessaire.',
+    roleExplanation:
+      'Un changement de rôle ferme les sessions en cours. Une nouvelle connexion sera nécessaire.',
     applicationAccess: 'Accès à SIGRE',
     accessAllowed: 'Autorisé',
     accessDenied: 'Retiré',

@@ -165,12 +165,13 @@ def change_lifecycle(
         )
         changed = not isinstance(body, RoleChange) or body.role != user.role
         if changed:
-            facts: dict[str, str | int] = {
+            facts: dict[str, str | int | None] = {
                 **({"before_role": user.role} if user.role else {}),
                 "before_user_state": user.state,
                 "before_user_version": user.version,
             }
             if isinstance(body, RoleChange):
+                facts["before_role"] = user.role
                 user.role = body.role
                 action = "account_role_change"
             else:

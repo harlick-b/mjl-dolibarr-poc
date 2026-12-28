@@ -324,3 +324,85 @@ def test_unassigned_account_cannot_have_partner_binding(admin):
             )
         )
         db.flush()
+
+
+@pytest.mark.parametrize("admitted", [True, False])
+def test_admin_assigns_waiting_account_without_changing_admission(
+    admin, auth_env, admitted
+):
+    from sqlalchemy.orm import Session
+
+    from app.auth.models import User
+    from tests.auth.test_access import PASSWORD
+
+    admin.app.state.auth.provision_context("test", "Role assignment")
+    email = "waiting-role@example.test"
+    assert (
+        admin.post(
+            "/api/v1/access/invitations",
+            headers=headers(admin),
+            json={"email": email, "full_name": "Waiting Role", "role": None},
+        ).status_code
+        == 201
+    )
+    with TestClient(create_app(auth_env.url), base_url="http://localhost") as waiting:
+        activate(waiting, auth_env.mailbox, email)
+        item = next(
+            x
+            for x in admin.get("/api/v1/access/users").json()["items"]
+            if x["email"] == email
+        )
+        if not admitted:
+            item = admin.patch(
+                f"/api/v1/access/users/{item['id']}/application-access",
+                headers=headers(admin),
+                json={"expected_version": item["version"], "application_access": False},
+            ).json()
+        response = admin.patch(
+            f"/api/v1/access/users/{item['id']}",
+            headers=headers(admin),
+            json={"expected_version": item["version"], "role": "AGENT_SAISIE"},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["role"] == "AGENT_SAISIE"
+        assert response.json()["application_access"] is admitted
+        assert waiting.get("/api/v1/auth/session").status_code == 401
+        if not admitted:
+            assert (
+                waiting.post(
+                    "/api/v1/auth/login",
+                    headers=headers(waiting),
+                    json={"email": email, "password": PASSWORD},
+                ).status_code
+                == 401
+            )
+        stored = next(
+            x
+            for x in admin.get("/api/v1/access/users").json()["items"]
+            if x["id"] == item["id"]
+        )
+        assert stored["role"] == "AGENT_SAISIE"
+        history = admin.get("/api/v1/audit-events/?action=account_role_change")
+        assert history.status_code == 200
+        assert {
+            "field": "Rôle",
+            "before": None,
+            "after": "Agent de saisie",
+        } in history.json()["data"][0]["changes"]
+        with Session(admin.app.state.auth.engine) as db, db.begin():
+            db.get(User, item["id"]).identity_source = "keycloak"
+        denied = admin.patch(
+            f"/api/v1/access/users/{item['id']}",
+            headers=headers(admin),
+            json={
+                "expected_version": stored["version"],
+                "role": "VALIDATEUR_DEFINITIF",
+            },
+        )
+        assert denied.status_code == 403
+        current = next(
+            x
+            for x in admin.get("/api/v1/access/users").json()["items"]
+            if x["id"] == item["id"]
+        )
+        assert current["role"] == "AGENT_SAISIE"

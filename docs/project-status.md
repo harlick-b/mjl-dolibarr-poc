@@ -18,6 +18,8 @@ product behavior; [engineering](engineering.md), [security](security.md) and
 - External Partner access is disabled (phase 3, `f936eb3b`): invitations,
   sign-in, existing sessions, portal routes and sharing actions are blocked.
   Internal Partner/Project catalogues and historical evidence remain available.
+  This is the delivered state; the updated phase 4 target will replace blanket
+  denial with read-only PTF access scoped to its Admin-linked Partner.
 - Activity and financial attachments accept up to 30 MiB per file with migration
   `0060_attachment_limit`; existing content and access checks remain in force.
 - Internal reports include the Activity fiche in PDF and Excel formats.
@@ -62,8 +64,14 @@ the meeting plan. No deployment was performed. Phase 4 is now authorized and in 
 Its first step separates application admission from the business role: existing
 accounts retain access, Admins can withdraw/restore standard-user admission,
 and admitted accounts without a role see the shared waiting screen. This step
-has passed focused verification and independent review. Configurable roles, individual
-exceptions and GS remain to be implemented within phase 4. The
+has passed focused verification and independent review. The current worktree also
+restores guarded assignment of the three existing business roles to eligible standard
+accounts, including waiting accounts, through the shared modal. Admission remains
+independent; sessions are revoked and the change is audited. Configurable roles, individual
+exceptions, GS and the now-approved Observateur/PTF categories remain to be
+implemented within phase 4, including the shared Admin Partner-linking modal.
+Role/exception management screens stay in scope; no new PTF-specific page,
+portal or business action is requested. The
 oversight role is **Garde des Sceaux (GS)**, the Minister of Justice. DSI owns
 SSO users, access and roles in Keycloak;
 permission management there depends on the ministry configuration. SIGRE Admins
@@ -72,10 +80,15 @@ retain local management for standard accounts only.
 The [SSO handoff](sso-keycloak.md) brings the relevant configuration from local
 `preprod` commit `566957b293c9c661787f5d64bdae3e3152e0dff0` into `main` documentation.
 That branch contains local Keycloak code and migrations absent from `main`.
-Its recorded discovery result does not establish live login; the ministry role
-values for the access and business roles remain to be supplied. Other SSO checks
-are deferred integration work, not open requirements questions. No code merge, connection, deployment
-or fresh runtime test is part of this documentation update.
+Its recorded discovery result does not establish live login. On December 28,
+client role keys and their correspondence were confirmed and recorded in the
+handoff; the client reports them enabled. Observateur now has an approved
+submitted-business-only read scope; PTF has a Partner-scoped approved read scope,
+including current documents without explicit sharing. Both remain protected
+against writes. These are planned changes, not yet delivered access. The next delivery remains completion
+of phase 4, followed by SSO integration and testing with DSI test accounts.
+Existing configuration documentation governs that preparation. No code merge,
+connection, deployment or fresh runtime test is part of this documentation update.
 
 ## Known implementation gap
 

@@ -250,15 +250,16 @@ function Accounts({ session, onDenied = () => {}, checking }) {
           ? strings.accessChanged
           : dialog.kind === 'role'
             ? result.version === dialog.item.version
-              ? 'Rôle inchangé.'
-              : 'Rôle modifié. Une nouvelle connexion est nécessaire.'
+              ? strings.roleUnchanged
+              : strings.roleChanged
             : dialog.kind === 'deactivate'
               ? 'Compte désactivé.'
               : dialog.kind === 'revoke'
                 ? 'Invitation révoquée.'
                 : 'Invitation envoyée.'
       await refreshAccess()
-      if (['invite', 'access'].includes(dialog.kind)) toast.success(message)
+      if (['invite', 'access', 'role'].includes(dialog.kind))
+        toast.success(message)
       else setNotice(message)
       close()
     } catch (error) {
@@ -564,7 +565,6 @@ function AccountActions({
             >
               {strings.manageAccess}
             </Button>
-            {/* Role changes are disabled; keep the control for reactivation.
             {user.role !== 'PARTENAIRE' && (
               <Button
                 variant="outline"
@@ -573,10 +573,9 @@ function AccountActions({
                 disabled={pending}
                 onClick={() => open('role')}
               >
-                Modifier le rôle
+                {strings.manageRole}
               </Button>
             )}
-            */}
             <Button
               variant="outline"
               size="sm"
@@ -699,13 +698,13 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
   const [fieldErrors, setFieldErrors] = useState({})
   useEffect(() => {
     if (dialog.kind === 'role' && draftVersion.current === null)
-      setRoleDraft(dialog.item.role)
+      setRoleDraft(dialog.item.role || '')
   }, [dialog.kind, dialog.item?.role, dialog.item?.version])
   const invite = dialog.kind === 'invite'
   const title = invite
     ? 'Inviter un utilisateur'
     : dialog.kind === 'role'
-      ? 'Modifier le rôle'
+      ? strings.manageRole
       : dialog.kind === 'access'
         ? strings.manageAccess
         : dialog.kind === 'deactivate'
@@ -749,6 +748,8 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
             if (!/^\S+@\S+\.\S+$/.test(String(data.get('email') || '').trim()))
               nextErrors.email = 'Saisissez une adresse e-mail valide.'
           }
+          if (dialog.kind === 'role' && !data.get('role'))
+            nextErrors.role = strings.roleRequired
           setFieldErrors(nextErrors)
           if (Object.keys(nextErrors).length) return false
           return submit(
@@ -891,15 +892,23 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
             <div className="grid gap-6">
               <p>{dialog.item.email}</p>
               <label>
-                Nouveau rôle
+                {strings.newRole} *
                 <Select
                   name="role"
                   value={roleDraft}
+                  required
+                  aria-invalid={Boolean(fieldErrors.role)}
+                  aria-describedby={
+                    fieldErrors.role ? 'account-role-error' : undefined
+                  }
                   onChange={(event) => {
                     draftVersion.current ??= dialog.item.version
                     setRoleDraft(event.target.value)
                   }}
                 >
+                  <option value="" disabled>
+                    {strings.chooseRole}
+                  </option>
                   {Object.entries(roleLabels)
                     .filter(
                       ([role]) =>
@@ -912,10 +921,12 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                     ))}
                 </Select>
               </label>
-              <p>
-                Les sessions actuelles seront invalidées. Une nouvelle connexion
-                sera nécessaire.
-              </p>
+              {fieldErrors.role && (
+                <span id="account-role-error" className="text-sm text-danger">
+                  {fieldErrors.role}
+                </span>
+              )}
+              <p>{strings.roleExplanation}</p>
             </div>
           ) : (
             <p>

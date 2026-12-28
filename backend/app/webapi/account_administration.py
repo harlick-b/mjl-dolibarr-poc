@@ -19,7 +19,7 @@ from app.serializers.account_administration import (
     InvitationItem,
     Invitations,
     Invite,
-    # RoleChange,  # Role-change API disabled; retain its implementation.
+    RoleChange,
     UserFilters,
     UserItem,
     Users,
@@ -133,17 +133,16 @@ def revoke(
     response_model=UserItem,
     openapi_extra=MUTATION_HEADERS,
     description=(
-        "Restricted active accounts only. Account deactivation only; "
-        "role changes are disabled. 409 for stale/ineligible state or "
+        "Restricted active standard accounts only. Business-role assignment or "
+        "deactivation. 409 for stale/ineligible state or "
         "eligibility_unverified. "
         "Requires the exact operator-verified PTA schema and rejects current "
         "assignments."
     ),
 )
 def lifecycle(
-    # Role changes disabled: body: RoleChange | Deactivation
     identifier: str,
-    body: Deactivation,
+    body: RoleChange | Deactivation,
     request: Request,
     auth: Auth,
 ) -> UserItem:
