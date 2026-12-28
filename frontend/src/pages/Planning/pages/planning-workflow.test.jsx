@@ -608,23 +608,20 @@ test('a planning mutation invalidates and visibly refreshes the cached list', as
       )}
     />,
   )
-  const heading = await screen.findByRole('heading', {
+  await screen.findByRole('heading', {
     name: 'Partenaires',
     level: 1,
   })
   expect(requestUrls.join('|')).toContain('/api/v1/partners')
-  const card = heading.closest('[data-ui~="planning-card"]')
-  await user.click(
-    within(card).getByRole('button', { name: 'Créer un partenaire' }),
-  )
-  const dialog = within(card).getByRole('dialog')
+  await user.click(screen.getByRole('button', { name: 'Créer un partenaire' }))
+  const dialog = screen.getByRole('dialog')
   await user.type(
     within(dialog).getByLabelText('Nom *'),
     'Partenaire actualisé',
   )
   await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() => expect(partnerReads).toBeGreaterThanOrEqual(2))
-  expect(await within(card).findByText('Partenaire actualisé')).toBeVisible()
+  expect(await screen.findByText('Partenaire actualisé')).toBeVisible()
 })
 
 test('a 409 planning mutation refetches server state before another action', async () => {
@@ -637,6 +634,7 @@ test('a 409 planning mutation refetches server state before another action', asy
     this.dispatchEvent(new Event('close'))
   }
   let partnerReads = 0
+  let conflict = false
   vi.stubGlobal(
     'fetch',
     vi.fn((url, options = {}) => {
@@ -655,7 +653,8 @@ test('a 409 planning mutation refetches server state before another action', asy
             }),
           ),
         )
-      if (options.method === 'POST')
+      if (options.method === 'POST') {
+        conflict = true
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -665,13 +664,24 @@ test('a 409 planning mutation refetches server state before another action', asy
             { status: 409 },
           ),
         )
+      }
       if (String(url).includes('/api/v1/partners')) partnerReads += 1
+      const data = conflict
+        ? [
+            {
+              id: 'partner-new',
+              name: 'Partenaire créé ailleurs',
+              active: true,
+              allowed_actions: ['read'],
+            },
+          ]
+        : []
       return Promise.resolve(
         new Response(
           JSON.stringify({
             object: 'list',
-            count: 0,
-            data: [],
+            count: data.length,
+            data,
             next: null,
             previous: null,
           }),
@@ -686,19 +696,18 @@ test('a 409 planning mutation refetches server state before another action', asy
       )}
     />,
   )
-  const heading = await screen.findByRole('heading', {
+  await screen.findByRole('heading', {
     name: 'Partenaires',
     level: 1,
   })
-  const card = heading.closest('[data-ui~="planning-card"]')
-  await user.click(
-    within(card).getByRole('button', { name: 'Créer un partenaire' }),
-  )
-  const dialog = within(card).getByRole('dialog')
+  await user.click(screen.getByRole('button', { name: 'Créer un partenaire' }))
+  const dialog = screen.getByRole('dialog')
   await user.type(within(dialog).getByLabelText('Nom *'), 'Conflit')
   await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() => expect(partnerReads).toBeGreaterThanOrEqual(2))
-  expect(screen.getByRole('alert')).toBeVisible()
+  expect(await screen.findByText('Partenaire créé ailleurs')).toBeVisible()
+  expect(within(dialog).getByLabelText('Nom *')).toHaveValue('Conflit')
+  expect(within(dialog).getByRole('alert')).toBeVisible()
 })
 
 test('a delayed planning result cannot repopulate content after access denial', async () => {

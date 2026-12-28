@@ -154,3 +154,9 @@ ministry services and finish combined database/file recovery, Vault-backed
 scheduling and monitoring. No image publication or VM activation was performed.
 Existing lessons were evaluated; shared boundary normalization is already covered
 by the repository guidance, so no additional lesson was added.
+
+
+Release preparation (28 December 2026): Partner creation conflicts now refresh the
+list while preserving the draft and error. Focused checks pass on main and
+preprod (2 passed, 14 excluded by the filter on each). The user deferred inherited
+broad-suite repairs until after deployment; those suites are not green.

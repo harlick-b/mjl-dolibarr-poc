@@ -217,6 +217,9 @@ export function PartnersPage() {
     meta: { localError: true },
     mutationFn: (payload) =>
       api.create(ApiUrls.partners, payload, { csrf: session.csrf }),
+    onError: async (problem) => {
+      if (problem.status === 409) await refresh()
+    },
     onSuccess: async ({ data }) => {
       await refresh()
       toast.success(strings.partnerCreated)
