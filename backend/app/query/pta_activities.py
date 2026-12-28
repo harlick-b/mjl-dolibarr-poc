@@ -2,9 +2,10 @@ from datetime import date, datetime
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, tuple_
+from sqlalchemy import and_, false, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -42,7 +43,7 @@ def list_pta_activities(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -81,30 +82,18 @@ def list_pta_activities(
         elif state:
             base.append(Activity.state == state)
         if review == "mine":
-            if actor.role == "AGENT_VERIFICATEUR":
-                base.extend(
-                    [
-                        Activity.state == "submitted",
-                        ~select(ActivityContributor.id)
-                        .where(
-                            ActivityContributor.activity_id == Activity.id,
-                            ActivityContributor.user_id == actor.id,
-                            ActivityContributor.kind == "content",
-                        )
-                        .exists(),
-                    ]
-                )
-            elif actor.role == "VALIDATEUR_DEFINITIF":
-                base.extend(
-                    [
+            rights = permissions_for(db, actor)
+            stages = []
+            if rights.allows("planning.prevalidate") or rights.allows(
+                "planning.return_first"
+            ):
+                stages.append(Activity.state == "submitted")
+            if rights.allows("planning.approve") or rights.allows(
+                "planning.return_final"
+            ):
+                stages.append(
+                    and_(
                         Activity.state == "prevalidated",
-                        ~select(ActivityContributor.id)
-                        .where(
-                            ActivityContributor.activity_id == Activity.id,
-                            ActivityContributor.user_id == actor.id,
-                            ActivityContributor.kind == "content",
-                        )
-                        .exists(),
                         ~select(ActivityRevisionDecision.id)
                         .where(
                             ActivityRevisionDecision.revision_id
@@ -114,10 +103,20 @@ def list_pta_activities(
                             ActivityRevisionDecision.actor_id == actor.id,
                         )
                         .exists(),
-                    ]
+                    )
                 )
-            else:
-                raise AuthError(403, "role_forbidden")
+            base.extend(
+                [
+                    or_(*stages) if stages else false(),
+                    ~select(ActivityContributor.id)
+                    .where(
+                        ActivityContributor.activity_id == Activity.id,
+                        ActivityContributor.user_id == actor.id,
+                        ActivityContributor.kind == "content",
+                    )
+                    .exists(),
+                ]
+            )
         if agent:
             base.append(
                 select(ActivityAssignment.id)

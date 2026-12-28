@@ -1,8 +1,8 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **S1 autorisée le 28 décembre ; S2–S6 restent à autoriser.**
+24 décembre 2026. **S1–S2 autorisées le 28 décembre ; S3–S6 restent à autoriser dans cette session.**
 La révision A–G du 28 décembre ci-dessous remplace les anciennes étapes restantes.
-Elle a été revue avant la reprise limitée à S1. La phase 1 a été revue et corrigée.
+Elle a été revue avant S1, puis S2 a été autorisée séparément. La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
 indépendantes terminées le 28 décembre, sans constat bloquant restant.
 La phase 3 est commitée dans `f936eb3b`. La phase 4 a ensuite été autorisée et
@@ -529,6 +529,24 @@ un ancien test PTA a été aligné sur sa fixture existante, sans changement pro
 
 #### S2 — Programmation, responsabilités et examen
 
+**Implémentée et revue.** Départ `812018f1`, branche
+`feat/permission-foundation-s1`. SSO/déploiement continuent dans une session
+séparée sur `preprod` ; aucune fusion ni activation fournisseur dans S2.
+Invariants : responsabilité obligatoire pour le contenu, création de fiche seule
+sans contribution, auteur conservé malgré changement de rôle, deux réviseurs
+distincts, étapes et preuves immuables. Le calcul de droits doit alimenter API,
+actions affichées, candidats d’affectation et destinataires avant envoi.
+
+Seams touchés : contrôleurs/query/serializers de catalogue, PTA et programmation,
+projections et session/frontend existants, notifications et résumé d’examen.
+La contrainte SQL de décision de programmation doit séparer rôle historique et
+étape, sans réécrire les décisions. Les contraintes financières restent S3.
+Vérification progressive : grant/refus dans une session, actions et assignations
+entre profils opérationnels, non-auto-validation et revue distincte, suppression
+de notification après retrait, migrations PostgreSQL et UI existante. Revue
+indépendante finale obligatoire. Aucun écran de gestion de droits ni lecteur
+protégé activé ; S3 reste hors de cette autorisation.
+
 - Livrer ensemble Partenaires/Projets/PTA/catégories, création de fiche et plan,
   tâches/sous-tâches, modifications/transferts/retraits, affectations, prévalidation,
   validation et retours. Contrôles serveur, projections `allowed_actions`, commandes
@@ -537,13 +555,104 @@ un ancien test PTA a été aligné sur sa fixture existante, sans changement pro
   programmation, résumés d’examen et affectations. Les chemins communs de mail
   sont corrigés ici ; les cas financiers spécifiques suivent en S3. F09 reste
   un travail séparé, sans nouvelle fréquence ou politique de destinataires.
-- Sortie : un rôle opérationnel personnalisé compatible peut agir seulement sur
-  les dossiers autorisés ; retirer une action bloque UI/API et notification.
+- Sortie : des combinaisons de droits compatibles sont vérifiées sur les profils
+  opérationnels natifs et leurs exceptions sur données jetables ; attribution de
+  rôles personnalisés et nouveaux profils reste S5. Les acteurs agissent seulement
+  sur les dossiers autorisés ; retirer une action bloque UI/API et notification.
   Prouver affectations, auteur après changement de rôle, fiche initiale sans
   contribution et deux réviseurs distincts. Une demande de transfert qui touche
   la finance conserve ses décisions antérieures ; revérifier cette interaction en S3.
 - Exclusions : aucun changement de règles métier, pas d’administration de grants
   publiquement disponible, pas d’ouverture des lecteurs protégés.
+
+##### Bilan S2 — implémentation et vérification
+
+Le catalogue métier, les PTA, le contenu de programmation, les affectations et
+les décisions emploient les actions effectives, sans modifier les règles de dossier.
+Les candidats sont filtrés en SQL avant pagination selon admission, plafonds,
+exceptions et dépendances. Une responsabilité de programmation peut être attribuée
+à quelqu’un capable de soumettre sans modifier ; le droit ne remplace jamais
+l’affectation. Les choix d’examinateurs incluent les actions de retour de leur étape.
+Les contributions de contenu restent exclusives de l’examen, y compris après un
+changement de rôle ; créer seulement une fiche ne devient pas une contribution.
+
+`0063_programming_permissions` conserve les décisions, leur acteur et leur rôle réel,
+mais sépare le rôle historique de l’étape. Elle ajoute `brief_creation` sans convertir
+les anciens marqueurs. Le downgrade refuse la perte de preuves devenues valides.
+Les contrats de réponse et la Fiche utilisent ces faits. Aucun rôle personnalisé ou
+lecteur protégé n’est attribuable publiquement à ce stade.
+
+Les résumés relisent les actions et dossiers avant envoi, avec désignations inchangées ;
+les notifications d’affectation/correction revérifient le destinataire courant.
+Le choix des corrections financières conserve sa règle native plus admission jusqu’à
+S3. La session expose les actions effectives ; après une réponse protégée, le
+coordinateur existant regroupe une lecture de session, actualise les droits et
+invalide les données métier si nécessaire, sans fermer les formulaires pour une
+identité inchangée. Aucun polling, nouveau menu ou écran d’administration.
+
+Vérifications sur le candidat non commité issu de `812018f1`, avec PostgreSQL
+jetable (wrapper `/tmp/s1_run.py`, commandes depuis `backend`) :
+
+- `/tmp/s2-final-backend.log` : **38 réussis, 1 échec** sur permissions, catalogue,
+  migrations, projections et résumés. La fixture du mail supposait un ordre de
+  destinataires ; elle retire maintenant l'accès au destinataire restant.
+- `/tmp/s2-final-workflows.log` : **12 réussis, 1 échec** sur brouillons,
+  amendements, transferts et concurrence. La fixture d'amendement affecte maintenant
+  explicitement le second contributeur, comme l'exige le contrat.
+- `/tmp/s2-final-rerun.log` : **les 2 cas corrigés réussissent**. Ces relances ciblées
+  ferment les échecs ; elles ne transforment pas les deux exécutions précédentes
+  en suites intégralement vertes.
+
+```sh
+python3 /tmp/s1_run.py .venv/bin/pytest tests/webapi/test_programming_permissions.py tests/auth/permissions tests/webapi/projects tests/webapi/task_categories tests/webapi/ptas/test_permissions.py tests/planning/test_activity_list_projection.py tests/tasks/test_reviewer_summary_workflows.py -q
+python3 /tmp/s1_run.py .venv/bin/pytest tests/planning/test_activity_briefs.py::test_agent_saves_reopens_and_submits_a_title_only_draft tests/planning/test_activity_briefs.py::test_initial_drafts_are_visible_only_to_creator_and_assigned_agents tests/planning/test_activity_briefs.py::test_removed_agent_notification_does_not_reveal_current_private_draft tests/planning/test_activity_briefs.py::test_reviewer_brief_completed_by_assigned_agent_then_reviewed_by_creator tests/planning/test_activity_briefs.py::test_reviewer_creator_who_later_edits_cannot_review_after_role_change tests/planning/test_activity_briefs.py::test_brief_assignment_serializes_with_agent_deactivation tests/planning/test_amendments.py::test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically tests/planning/test_amendments.py::test_m09_m10_cancel_and_approval_race_has_one_serial_winner tests/planning/test_transfers.py::test_transfer_preserves_source_until_distinct_two_stage_approval tests/planning/test_transfers.py::test_transfer_request_and_assignment_change_serialize -q
+python3 /tmp/s1_run.py .venv/bin/pytest tests/webapi/test_programming_permissions.py::test_assignment_mail_rechecks_admission_before_each_delivery tests/planning/test_amendments.py::test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically -q
+```
+
+Frontend, commandes depuis `frontend` :
+
+```sh
+npx vitest run src/context/AccessProvider.test.jsx src/helpers/userRoles.page-catalog.test.js src/pages/Planning/pages/planning-assignments.test.jsx src/pages/Planning/pages/planning-projects-ptas.test.jsx src/pages/Partners
+npx vitest run src/pages/Planning/pages/planning-projects-ptas.test.jsx src/pages/Planning/pages/planning-activity-detail.test.jsx
+npx vitest run src/pages/Planning/pages/planning-activity-detail.test.jsx -t 'an assigned Agent completes a start-only brief'
+npm run build
+```
+
+- Groupe principal : **61 réussis, 4 skips existants** (`/tmp/s2-final-ui-tests.log`),
+  notamment grant/refus dans la session, lectures regroupées, résultat tardif après
+  déconnexion et affectation par un Agent autorisé.
+- Groupe programmation élargi : **65 réussis, 4 skips, 1 timeout**
+  (`/tmp/s2-ui-planning-final.log`). Le cas de formulaire isolé réussit avec son
+  timeout normal, sans exécution backend concurrente
+  (`/tmp/s2-ui-detail-default-final.log` : 1 réussi, 47 non sélectionnés).
+- Build final réussi (`/tmp/s2-ui-build-final.log`, avertissement de taille de chunk
+  existant). ESLint : aucune erreur, un avertissement existant de ref dans le
+  coordinateur (`/tmp/s2-final-ui-lint.log`) ; dernière modification de PlanningView
+  contrôlée séparément par `node_modules/.bin/eslint src/pages/Planning/pages/PlanningView.jsx`
+  (`/tmp/s2-ui-file-lint-verified.log`). Prettier et Ruff check/format sur les fichiers
+  touchés réussissent ; `git diff --check` réussi.
+
+Migration testée : head `0063_programming_permissions`, parent `0062` ; SHA-256 du
+fichier `d29f5b17564a3b5e36bb44cd008cc786ca54db6767440f8904386c58d46dda86`.
+Empreinte attendue du schéma :
+`7f9bf3c680d5cf2bb471956acb237c2c1f70640351693333c4c11dcebfa9865b`.
+Les deux revues indépendantes (exigences/sécurité et standards) ne trouvent plus de
+blocage de source après corrections ; elles contrôlent les preuves sans se substituer
+à l'acceptation utilisateur ou à une validation de déploiement.
+
+Limites hors périmètre : trois tests UI historiques de `planning-workflow`
+ont également échoué sur `812018f1` intact (soumission avec fixture incomplète et deux
+sélecteurs `planning-card` périmés). Quatre cas d’anciennes migrations dans
+`test_activity_briefs` échouent aussi sur ce même commit : leurs descentes sont
+bloquées par la conservation de l’historique Reversement. Ils restent hors du gate
+migration S2, qui couvre création fraîche, upgrade depuis 0062 et refus de perte de
+preuves 0063. Le test historique de changement de rôle a été adapté pour utiliser
+un responsable autorisé sur le brouillon privé ; les fixtures de deux parcours
+brouillon utilisent une période couverte par leur PTA.
+
+Suite attendue : S3 sur autorisation distincte. Commit S2 autorisé après revue ; aucun déploiement. Garder en S3 les contrats
+SQL de décisions financières, l’éligibilité spécifique de chaque correction et les
+interactions transfert/gel/clôture. SSO/déploiement continuent séparément sur `preprod`.
 
 #### S3 — Exécution, finance et clôture
 
@@ -711,12 +820,12 @@ au guide SSO MJL et l’acceptation du parcours backend confidentiel avec cookie
 sans exposer jetons/secret au navigateur. Aucun accès réel ni changement DSI
 n’a lieu pendant cette révision. Les Authorization Services ne sont pas un blocage.
 
-Prochain travail après clôture de S1 et autorisation : **S2**, programmation,
-responsabilités et examen. Le bilan S1 ci-dessus distingue le socle des parcours restants. Les visuels peuvent être préparés séparément avant
+Prochain travail après S2 et autorisation distincte : **S3**, exécution, finance
+et clôture. Les bilans S1–S2 ci-dessus distinguent les capacités livrées des parcours restants. Les visuels peuvent être préparés séparément avant
 S4/S5. Aucun choix métier supplémentaire n’est nécessaire ; seules les preuves
 techniques/visuelles et les entrées DSI décrites restent attendues. Le raccordement
-réel est S6 dans le même cycle complet. La révision documentaire n’autorisait pas l’exécution ; l’autorisation suivante
-a lancé S1 seulement.
+réel est S6 dans le même cycle complet. La révision documentaire n’autorisait pas l’exécution ; S1 puis S2 ont été
+autorisées séparément. La session SSO/déploiement sur `preprod` reste indépendante.
 
 ### Vérification du découpage en slices
 

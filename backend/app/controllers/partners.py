@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Partner
 from app.planning.core.service import (
@@ -23,7 +24,7 @@ def create_partner(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="partner.manage",
             mutation=True,
         )
         now = auth.now(db)
@@ -38,7 +39,7 @@ def create_partner(
         )
         db.add(item)
         db.flush()
-        payload = partner_item(item, actor.role)
+        payload = partner_item(item, actor.role, permissions=permissions_for(db, actor))
         auth.business_audit(
             db,
             "partner.create",
@@ -62,7 +63,7 @@ def update_partner(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="partner.manage",
             mutation=True,
         )
         item = db.get(Partner, identifier, with_for_update=True)
@@ -74,10 +75,14 @@ def update_partner(
         ):
             raise AuthError(409, "partner_stale")
         if (item.name, item.description) != (body.name, body.description):
-            before = partner_item(item, actor.role)
+            before = partner_item(
+                item, actor.role, permissions=permissions_for(db, actor)
+            )
             item.name, item.description = body.name, body.description
             item.updated_at = auth.now(db)
-            after = partner_item(item, actor.role)
+            after = partner_item(
+                item, actor.role, permissions=permissions_for(db, actor)
+            )
             auth.business_audit(
                 db,
                 "partner.update",
@@ -85,4 +90,4 @@ def update_partner(
                 item.id,
                 {"context_id": CONTEXT, "before": before, "after": after},
             )
-        return partner_item(item, actor.role)
+        return partner_item(item, actor.role, permissions=permissions_for(db, actor))

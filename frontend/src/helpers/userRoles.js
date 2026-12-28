@@ -123,11 +123,44 @@ export function authorization(session) {
     user && user.application_access !== false && isKnownRole(user.role)
       ? roles[user.role]
       : null
-  const can = (capability) =>
-    Boolean(
-      policy &&
-      (capability === 'identity' || policy.capabilities.includes(capability)),
+  const actionCapabilities = {
+    business: ['business.read'],
+    catalog: ['partner.manage', 'project.manage', 'project.close'],
+    ptaManagement: ['pta.manage'],
+    projectManagement: ['project.manage'],
+    partnerManagement: ['partner.manage'],
+    planningEdit: ['planning.edit'],
+    activityCreate: ['activity.create'],
+    categoryCreate: ['category.create'],
+    reviewFirst: ['planning.prevalidate', 'planning.return_first'],
+    reviewFinal: ['planning.approve', 'planning.return_final'],
+  }
+  const legacyCapabilities = {
+    projectManagement: ['VALIDATEUR_DEFINITIF'],
+    partnerManagement: ['VALIDATEUR_DEFINITIF'],
+    planningEdit: ['AGENT_SAISIE'],
+    activityCreate: [
+      'AGENT_SAISIE',
+      'AGENT_VERIFICATEUR',
+      'VALIDATEUR_DEFINITIF',
+    ],
+    categoryCreate: ['AGENT_SAISIE', 'VALIDATEUR_DEFINITIF'],
+    reviewFirst: ['AGENT_VERIFICATEUR'],
+    reviewFinal: ['VALIDATEUR_DEFINITIF'],
+  }
+  const can = (capability) => {
+    if (!policy) return false
+    if (actionCapabilities[capability] && Array.isArray(user.permissions))
+      return actionCapabilities[capability].some((key) =>
+        user.permissions.includes(key),
+      )
+    return (
+      capability === 'identity' ||
+      policy.capabilities.includes(capability) ||
+      Boolean(legacyCapabilities[capability]?.includes(user.role))
     )
+  }
+
   return {
     user: policy || waiting ? user : null,
     role: policy ? user.role : null,

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Urls } from '@/data/Urls'
 import { activityLocation } from '@/helpers/activity-navigation'
+import { authorization } from '@/helpers/userRoles'
 import { formatDate, formatXof } from '@/helpers/format'
 import { cursorFrom } from '@/helpers/pagination'
 import useAPI from '@/hooks/useAPI'
@@ -111,9 +112,7 @@ export function ActivityDetail({
     setAssignmentOpen(false)
     setTimeout(() => assignmentOpener.current?.focus(), 0)
   }
-  const canAssign =
-    ['AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'].includes(user.role) &&
-    item.allowed_actions.includes('assign_agents')
+  const canAssign = item.allowed_actions.includes('assign_agents')
   const { api } = useAPI()
   const executionSummary = useQuery({
     queryKey: ['execution', user.id, 'activity', item.id],
@@ -226,7 +225,11 @@ export function ActivityDetail({
           </RetryableError>
         )}
         <ActivityForm
-          onCreateType={taskCategories.create}
+          onCreateType={
+            authorization({ state: 'verified', user }).can('categoryCreate')
+              ? taskCategories.create
+              : undefined
+          }
           types={types}
           typeResult={typeResult}
           onTypePage={(link) =>

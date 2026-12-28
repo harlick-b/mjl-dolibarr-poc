@@ -3,9 +3,10 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import func, select, text, tuple_
+from sqlalchemy import and_, false, func, or_, select, text, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -18,6 +19,10 @@ from app.planning.core.models import (
     FinancialWorkflowNotification,
     Project,
 )
+from app.planning.core.permission_eligibility import (
+    RESPONSIBILITY_ACTIONS,
+    REVIEW_ACTIONS,
+)
 from app.planning.core.service import Cursor, principal, visible_activity_condition
 from app.planning.notifications.financial_notifications import REQUEST_MODELS
 
@@ -27,6 +32,26 @@ Notification = (
     | ActivityWorkflowNotification
     | FinancialWorkflowNotification
 )
+
+
+def notification_permission_condition(model, rights):
+    if not rights.allows("business.read"):
+        return false()
+    responsible = any(rights.allows(action) for action in RESPONSIBILITY_ACTIONS)
+    if model is ActivityAssignmentNotification:
+        return responsible
+    if model is ActivityWorkflowNotification:
+        return or_(
+            and_(model.stage == "agent", responsible),
+            *(
+                and_(
+                    model.stage == stage,
+                    any(rights.allows(action) for action in actions),
+                )
+                for stage, actions in REVIEW_ACTIONS.items()
+            ),
+        )
+    return True  # Financial action eligibility migrates in S3; F09 is separate.
 
 
 def _reminder_outputs(
@@ -226,7 +251,8 @@ def list_notifications(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
+        rights = permissions_for(db, actor)
         cursor = Cursor(auth, "notifications", f"{actor.id}:{state}", limit)
         marker, direction = cursor.decode(token)
         marker_time: datetime | None = None
@@ -262,7 +288,11 @@ def list_notifications(
                 )
                 .exists()
             )
-            base_conditions = [recipient_column == actor.id, visible_source]
+            base_conditions = [
+                recipient_column == actor.id,
+                visible_source,
+                notification_permission_condition(model, rights),
+            ]
             if state == "unread":
                 base_conditions.append(model.read_at.is_(None))
             conditions = list(base_conditions)

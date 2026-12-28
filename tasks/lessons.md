@@ -324,3 +324,7 @@ implementation boundaries; [README](../README.md) owns setup.
   actions on narrow screens. Max-content minimums defeat wrapping; unconstrained
   text cells can collapse to a few characters. An absolutely positioned screen-reader
   label also needs a containing block inside a scrolling table to avoid page overflow.
+
+- Seed predecessor-migration fixtures with columns that existed at that revision,
+  not the current ORM model. Keep historical setup separate from current runtime
+  verification so newly added columns do not turn migration checks into setup errors.

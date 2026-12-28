@@ -138,7 +138,11 @@ def record_review_notifications(
     excluded = excluded_reviewer_ids(request)
     if exclude_user_id:
         excluded.add(exclude_user_id)
-    conditions = [User.role == role, User.state == "active"]
+    conditions = [
+        User.role == role,
+        User.state == "active",
+        User.application_access.is_(True),
+    ]
     if excluded:
         conditions.append(User.id.not_in(excluded))
     recipient_ids = list(
@@ -184,6 +188,7 @@ def record_agent_notifications(
                     assignment_end,
                     User.role == "AGENT_SAISIE",
                     User.state == "active",
+                    User.application_access.is_(True),
                 )
                 .order_by(ActivityAssignment.agent_id)
             )
@@ -198,6 +203,7 @@ def record_agent_notifications(
                     ActivityAssignment.ended_at.is_(None),
                     User.role == "AGENT_SAISIE",
                     User.state == "active",
+                    User.application_access.is_(True),
                 )
                 .order_by(ActivityAssignment.agent_id)
             )
@@ -333,7 +339,13 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
                 item.email_status = "skipped"
                 item.email_completed_at = auth.now(db)
                 return "skipped"
-        if recipient and recipient.state == "active" and activity and source:
+        if (
+            recipient
+            and recipient.state == "active"
+            and recipient.application_access
+            and activity
+            and source
+        ):
             mail_kind = (
                 "financial_correction"
                 if item.kind == "financial_correction"

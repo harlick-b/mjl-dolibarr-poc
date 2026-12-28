@@ -60,7 +60,7 @@ and limits are recorded in the meeting plan. Phase 3 (attachments and Partner
 controls) is committed in `f936eb3b`, with both independent reviews
 complete and no remaining blockers in the slice. Focused checks passed; broader
 backend and type-check failures reproduced on the baseline remain documented in
-the meeting plan. No deployment was performed. Phase 4 resumed for the authorized S1 foundation only.
+the meeting plan. No deployment was performed. Phase 4 resumed with S1, followed by the separately authorized S2 programming slice.
 Its first step separates application admission from the business role: existing
 accounts retain access, Admins can withdraw/restore standard-user admission,
 and admitted accounts without a role see the shared waiting screen. This step
@@ -101,7 +101,11 @@ exceptions, and the shared evaluator on PTA list/detail reads. New role assignme
 and permission administration remain closed until S5. Same-session denial/recovery
 and migration checks passed on disposable data; the meeting plan records the exact
 checks and the independently reproduced preexisting global ORM discrepancy.
-S2 (programming, assignments and review) is next, subject to authorization.
+S2 (programming, assignments and review) is implemented and independently reviewed.
+Focused verification is complete; the meeting plan records mixed broader runs,
+passing corrected-case reruns and independently reproduced baseline failures. It adds current action checks to catalogue, planning,
+assignment/review candidates, commands, UI actions and related notifications. S3
+(execution/finance/closure) remains subject to separate authorization.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

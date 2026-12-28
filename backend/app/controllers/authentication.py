@@ -183,7 +183,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0062_permission_foundation"]:
+        if revisions != ["0063_programming_permissions"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -370,7 +370,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "17b286894b7bc4139b57be4cb222cd77da2a81bc2abccc510981e6b229f5932d"
+            "7f9bf3c680d5cf2bb471956acb237c2c1f70640351693333c4c11dcebfa9865b"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -2644,7 +2644,11 @@ class AuthService:
         if context.state == "verified":
             user = db.get(User, context.user_id)
             assert user
+            from app.auth.authorization import permissions_for
+
+            rights = permissions_for(db, user)
             result["user"] = {
+                "permissions": [key for key in rights.decisions if rights.allows(key)],
                 "id": user.id,
                 "email": user.email,
                 "full_name": user.full_name,

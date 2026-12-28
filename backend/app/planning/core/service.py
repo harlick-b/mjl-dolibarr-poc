@@ -12,7 +12,9 @@ from sqlalchemy import Date, and_, func, or_, select, text, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import AuthorizedUser, User
+from app.auth.permissions import CATALOGUE, EffectivePermissions, evaluate_permissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -132,11 +134,19 @@ def principal(
     roles: set[str] = BUSINESS_ROLES,
     mutation: bool = False,
     read_only: bool = True,
+    permission: str | None = None,
 ) -> AuthorizedUser:
     actor = auth.principal(
-        db, secret, csrf=csrf, mutation=mutation, read_only=read_only, roles=roles
+        db,
+        secret,
+        csrf=csrf,
+        mutation=mutation,
+        read_only=read_only,
+        roles=BUSINESS_ROLES if permission else roles,
     )
     auth.environment_verified(db)
+    if permission and not permissions_for(db, actor).allows(permission):
+        raise AuthError(403, "business_forbidden")
     return actor
 
 
@@ -181,7 +191,9 @@ def get_activity(
     return item
 
 
-def get_activity_for_command(db: Session, identifier: str, actor: User) -> Activity:
+def get_activity_for_command(
+    db: Session, identifier: str, actor: User, *, assigned: bool = False
+) -> Activity:
     item = get_activity(db, identifier, actor=actor)
     project = db.scalar(
         select(Project)
@@ -192,7 +204,7 @@ def get_activity_for_command(db: Session, identifier: str, actor: User) -> Activ
     if not project:
         raise AuthError(404, "activity_not_found")
     db.refresh(item, with_for_update=True)
-    require_agent_assignment(db, item.id, actor)
+    require_agent_assignment(db, item.id, actor, required=assigned)
     return item
 
 
@@ -269,9 +281,11 @@ def require_activity_visible(db: Session, item: Activity, actor: User) -> None:
         raise AuthError(404, "activity_not_found")
 
 
-def require_agent_assignment(db: Session, activity_id: str, actor: User) -> None:
+def require_agent_assignment(
+    db: Session, activity_id: str, actor: User, *, required: bool = False
+) -> None:
     # Command callers hold the mutation lock until commit, including reassignment.
-    if actor.role == "AGENT_SAISIE" and not is_assigned_agent(
+    if (required or actor.role == "AGENT_SAISIE") and not is_assigned_agent(
         db, activity_id, actor.id
     ):
         raise AuthError(403, "activity_assignment_required")
@@ -313,70 +327,87 @@ def allowed(
     amendment: bool = False,
     withdrawal: bool = False,
     transfer: bool = False,
+    permissions: EffectivePermissions | None = None,
 ) -> list[str]:
+    # Untouched consumers retain native defaults until their slice is migrated.
+    rights = permissions or evaluate_permissions(
+        profile=role,
+        grants={key for key, item in CATALOGUE.items() if role in item.defaults},
+        exceptions={},
+    )
     actions = ["read"]
-    if role == "VALIDATEUR_DEFINITIF" and resource in {"partner", "type", "project"}:
-        actions.append("create")
-    if role == "VALIDATEUR_DEFINITIF" and resource in {"partner", "project"}:
-        actions.append("edit")
-    if role == "AGENT_SAISIE" and resource == "type":
-        actions.append("create")
-    if role == "VALIDATEUR_DEFINITIF" and resource == "project" and state == "active":
-        actions.append("close")
-    if role == "AGENT_SAISIE" and resource == "pta" and state == "active":
-        actions.append("create_activity")
+    if resource in {"partner", "project", "type"}:
+        manage = {
+            "partner": "partner.manage",
+            "project": "project.manage",
+            "type": "category.create",
+        }[resource]
+        if rights.allows(manage):
+            actions.append("create")
+            if resource != "type":
+                actions.append("edit")
+        if (
+            resource == "project"
+            and state == "active"
+            and rights.allows("project.close")
+        ):
+            actions.append("close")
+        return actions
     if (
-        role == "AGENT_SAISIE"
-        and resource == "activity"
-        and not withdrawal
+        resource == "pta"
+        and state == "active"
+        and rights.allows("activity.create")
+        and (rights.allows("planning.edit") or rights.allows("activity.assign"))
+    ):
+        actions.append("create_activity")
+    if resource != "activity":
+        return actions
+    if (
+        not withdrawal
         and not transfer
         and state
-        in {
-            "draft",
-            "amendment_draft",
-            "returned_supervisor",
-            "returned_validator",
-        }
+        in {"draft", "amendment_draft", "returned_supervisor", "returned_validator"}
     ):
-        actions.extend(["edit", "submit"])
-    if role == "AGENT_SAISIE" and resource == "activity" and state == "approved":
-        actions.extend(["open_amendment", "request_withdrawal", "request_transfer"])
-    if role == "AGENT_SAISIE" and resource == "activity" and amendment:
+        if rights.allows("planning.edit"):
+            actions.append("edit")
+        if rights.allows("planning.submit"):
+            actions.append("submit")
+    if state == "approved":
+        for action, permission in (
+            ("open_amendment", "planning.amend"),
+            ("request_withdrawal", "planning.withdraw"),
+            ("request_transfer", "planning.transfer"),
+        ):
+            if rights.allows(permission):
+                actions.append(action)
+    if amendment and rights.allows("planning.cancel_request"):
         actions.append("cancel_amendment")
-    if (
-        role == "AGENT_SAISIE"
-        and resource == "activity"
-        and withdrawal
-        and state not in {"withdrawn", "closed"}
-    ):
-        actions.append("cancel_withdrawal")
-        if state in {"returned_supervisor", "returned_validator"}:
+    if withdrawal and state not in {"withdrawn", "closed"}:
+        if rights.allows("planning.cancel_request"):
+            actions.append("cancel_withdrawal")
+        if state in {"returned_supervisor", "returned_validator"} and rights.allows(
+            "planning.withdraw"
+        ):
             actions.append("request_withdrawal")
-    if role == "AGENT_SAISIE" and resource == "activity" and transfer:
-        actions.append("cancel_transfer")
-        if state in {"returned_supervisor", "returned_validator"}:
+    if transfer:
+        if rights.allows("planning.cancel_request"):
+            actions.append("cancel_transfer")
+        if state in {"returned_supervisor", "returned_validator"} and rights.allows(
+            "planning.transfer"
+        ):
             actions.append("request_transfer")
-    if (
-        role in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
-        and resource == "activity"
-        and state not in {"withdrawn", "closed"}
-    ):
+    if state not in {"withdrawn", "closed"} and rights.allows("activity.assign"):
         actions.append("assign_agents")
-    if (
-        role == "AGENT_VERIFICATEUR"
-        and resource == "activity"
-        and state == "submitted"
-        and not contributor
-    ):
-        actions.extend(["prevalidate", "return"])
-    if (
-        role == "VALIDATEUR_DEFINITIF"
-        and resource == "activity"
-        and state == "prevalidated"
-        and not contributor
-        and not prevalidator
-    ):
-        actions.extend(["approve", "return"])
+    if not contributor and state == "submitted":
+        if rights.allows("planning.prevalidate"):
+            actions.append("prevalidate")
+        if rights.allows("planning.return_first"):
+            actions.append("return")
+    if not contributor and not prevalidator and state == "prevalidated":
+        if rights.allows("planning.approve"):
+            actions.append("approve")
+        if rights.allows("planning.return_final"):
+            actions.append("return")
     return actions
 
 
@@ -418,6 +449,7 @@ def activity_item(
     actor_id: str | None = None,
     *,
     presentation: bool = False,
+    permissions: EffectivePermissions | None = None,
 ) -> dict[str, Any]:
     operations = list(
         db.scalars(
@@ -580,6 +612,10 @@ def activity_item(
         ):
             facts = cast(dict[str, Any], request_revision.snapshot["transfer"])
             transfer = {**facts, "current_revision_id": request_revision.id}
+    if permissions is None and actor_id is not None:
+        actor = db.get(User, actor_id)
+        if actor is not None:
+            permissions = permissions_for(db, actor)
     actions = allowed(
         role,
         resource="activity",
@@ -589,6 +625,7 @@ def activity_item(
         amendment=item.amendment_id is not None,
         withdrawal=item.withdrawal_id is not None,
         transfer=item.transfer_id is not None,
+        permissions=permissions,
     )
     if "submit" in actions:
         try:
@@ -601,8 +638,18 @@ def activity_item(
             assert_types(db, normalized)
         except AuthError:
             actions = [action for action in actions if action != "submit"]
-    if role == "AGENT_SAISIE" and actor_id not in agent_ids:
-        actions = ["read"]
+    if actor_id not in agent_ids:
+        assigned_actions = {
+            "edit",
+            "submit",
+            "open_amendment",
+            "cancel_amendment",
+            "request_withdrawal",
+            "cancel_withdrawal",
+            "request_transfer",
+            "cancel_transfer",
+        }
+        actions = [action for action in actions if action not in assigned_actions]
     if has_execution:
         # A withdrawal abandons an activity that has not started. A transfer
         # may still move the whole activity while preserving recorded work.

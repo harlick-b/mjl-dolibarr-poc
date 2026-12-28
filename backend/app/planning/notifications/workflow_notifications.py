@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthService
 from app.planning.core.models import (
@@ -16,6 +17,10 @@ from app.planning.core.models import (
     ActivityWorkflowNotification,
     AnnualPTA,
     Project,
+)
+from app.planning.core.permission_eligibility import (
+    responsibility_condition,
+    review_condition,
 )
 from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
@@ -39,7 +44,9 @@ def _record(
     now = auth.now(db)
     identifiers: list[str] = []
     email_recipient = (
-        correction_email_recipient(db, activity, revision.submitter_id)
+        correction_email_recipient(
+            db, activity, revision.submitter_id, programming=True
+        )
         if kind == "activity_correction"
         else None
     )
@@ -83,8 +90,7 @@ def record_review_notifications(
     exclude_user_id: str | None = None,
     exclude_user_ids: set[str] | None = None,
 ) -> list[str]:
-    role = "AGENT_VERIFICATEUR" if stage == "supervisor" else "VALIDATEUR_DEFINITIF"
-    conditions = [User.role == role, User.state == "active"]
+    conditions = [review_condition(stage)]
     if exclude_user_id:
         conditions.append(User.id != exclude_user_id)
     if exclude_user_ids:
@@ -130,8 +136,7 @@ def record_agent_notifications(
                 .where(
                     ActivityAssignment.activity_id == activity.id,
                     ActivityAssignment.ended_at.is_(None),
-                    User.role == "AGENT_SAISIE",
-                    User.state == "active",
+                    responsibility_condition(),
                 )
                 .order_by(ActivityAssignment.agent_id)
             )
@@ -142,8 +147,7 @@ def record_agent_notifications(
                 select(User.id)
                 .where(
                     User.id.in_(recipient_ids),
-                    User.role == "AGENT_SAISIE",
-                    User.state == "active",
+                    responsibility_condition(),
                 )
                 .order_by(User.id)
             )
@@ -271,7 +275,9 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
         activity = db.get(Activity, item.activity_id)
         revision = db.get(ActivityRevision, item.revision_id)
         if activity and revision and item.kind == "activity_correction":
-            selected = correction_email_recipient(db, activity, revision.submitter_id)
+            selected = correction_email_recipient(
+                db, activity, revision.submitter_id, programming=True
+            )
             attempted = db.scalar(
                 select(ActivityWorkflowNotification.id)
                 .where(
@@ -287,7 +293,12 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
                 item.email_status = "skipped"
                 item.email_completed_at = auth.now(db)
                 return "skipped"
-        if recipient and recipient.state == "active" and activity and revision:
+        if (
+            recipient
+            and permissions_for(db, recipient).allows("business.read")
+            and activity
+            and revision
+        ):
             mail_kind = (
                 "activity_correction"
                 if item.kind == "activity_correction"

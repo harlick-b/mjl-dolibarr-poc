@@ -48,7 +48,8 @@ def list_ptas(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id)
-        if not permissions_for(db, actor).allows("business.read"):
+        permissions = permissions_for(db, actor)
+        if not permissions.allows("business.read"):
             raise AuthError(
                 403, "permission_denied", "Vous n’avez pas accès à ces PTA."
             )
@@ -124,7 +125,7 @@ def list_ptas(
             "count": total,
             "data": [
                 {
-                    **pta_list_item(row, actor.role),
+                    **pta_list_item(row, actor.role, permissions=permissions),
                     "project_name": project_rows[row.project_id].name,
                     "project_state": project_rows[row.project_id].state,
                     "partner_name": partner_names.get(
@@ -157,7 +158,8 @@ def retrieve_pta_context(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id)
-        if not permissions_for(db, actor).allows("business.read"):
+        permissions = permissions_for(db, actor)
+        if not permissions.allows("business.read"):
             raise AuthError(
                 403, "permission_denied", "Vous n’avez pas accès à ces PTA."
             )
@@ -183,13 +185,18 @@ def retrieve_pta_context(
                 ),
             },
             "year": year,
-            "pta": None if not pta else pta_item(pta, actor.role),
+            "pta": None
+            if not pta
+            else pta_item(pta, actor.role, permissions=permissions),
             "allowed_actions": ["read"]
             + (
                 ["create_activity"]
                 if pta
-                and actor.role
-                in {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
+                and permissions.allows("activity.create")
+                and (
+                    permissions.allows("planning.edit")
+                    or permissions.allows("activity.assign")
+                )
                 and project.state == "active"
                 else []
             ),

@@ -97,7 +97,7 @@ def amendment_detail(
     except ValueError:
         raise AuthError(404, "amendment_not_found") from None
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, secret)
+        actor = principal(db, auth, secret, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         opened, cancelled = amendment_audits(db, item, amendment_id)
         opened_business = cast(dict[str, Any], opened.business)
@@ -160,7 +160,7 @@ def activity_revisions(
     args: tuple[int, str | None],
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, secret)
+        actor = principal(db, auth, secret, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         limit, token = args
         cursor = Cursor(auth, "activity-revisions", item.id, limit)
@@ -359,7 +359,7 @@ def activity_revision_detail(
     revision_id: str,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, secret)
+        actor = principal(db, auth, secret, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         revision = db.scalar(
             select(ActivityRevision).where(

@@ -3,6 +3,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Partner, Project, ProjectSupervisor
 from app.planning.core.service import CONTEXT, list_rows, principal
@@ -24,7 +25,8 @@ def list_projects(
     state: Literal["active", "closed"] | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
+        permissions = permissions_for(db, actor)
         result = list_rows(
             db,
             auth,
@@ -34,7 +36,7 @@ def list_projects(
             actor.role,
             limit,
             cursor,
-            project_item,
+            lambda row, role: project_item(row, role, permissions=permissions),
             where=(
                 Project.context_id == CONTEXT,
                 *((Project.state == state,) if state else ()),
@@ -87,9 +89,10 @@ def retrieve_project(
     auth: AuthService, session_id: str | None, identifier: str
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
+        permissions = permissions_for(db, actor)
         item = get_project(db, identifier)
-        payload = project_item(item, actor.role)
+        payload = project_item(item, actor.role, permissions=permissions)
         payload["supervisor_id"] = item.supervisor_id
         payload["supervisor_ids"] = list(
             db.scalars(

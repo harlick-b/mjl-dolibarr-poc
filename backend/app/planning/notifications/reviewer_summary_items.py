@@ -7,6 +7,7 @@ from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -15,10 +16,12 @@ from app.planning.core.models import (
     ActivityRevision,
     ActivityRevisionDecision,
     AnnualPTA,
+    OwnershipContext,
     Project,
     ProjectSupervisor,
     VirementRequest,
 )
+from app.planning.core.permission_eligibility import REVIEW_ACTIONS
 from app.planning.core.service import CONTEXT, allowed
 from app.planning.finance import (
     disbursement,
@@ -51,10 +54,30 @@ FINANCIAL_ACTIONS: dict[str, Callable[..., list[str]]] = {
 def candidate_rows(
     db: Session, auth: AuthService, recipient: User
 ) -> list[dict[str, object]]:
-    if recipient.role not in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}:
+    rights = permissions_for(db, recipient)
+    if not rights.allows("business.read"):
         return []
-    supervisor = recipient.role == "AGENT_VERIFICATEUR"
-    stage = "supervisor" if supervisor else "validator"
+    context = db.get(OwnershipContext, CONTEXT)
+    rows = []
+    for stage in ("supervisor", "validator"):
+        if stage == "validator" and (
+            not context or context.validator_recipient_id != recipient.id
+        ):
+            continue
+        programming = any(rights.allows(key) for key in REVIEW_ACTIONS[stage])
+        # Financial review actions migrate in S3; preserve their native behavior.
+        finance = recipient.role == (
+            "AGENT_VERIFICATEUR" if stage == "supervisor" else "VALIDATEUR_DEFINITIF"
+        )
+        if programming or finance:
+            rows.extend(
+                _stage_rows(db, auth, recipient, stage, rights, programming, finance)
+            )
+    return rows
+
+
+def _stage_rows(db, auth, recipient, stage, rights, programming, finance):
+    supervisor = stage == "supervisor"
     target_state = "submitted" if supervisor else "prevalidated"
     action = "prevalidate" if supervisor else "approve"
     statement = (
@@ -113,12 +136,15 @@ def candidate_rows(
     for activity, pta, project, revision, contributed, prevalidated in db.execute(
         revisions
     ):
-        if action not in allowed(
-            recipient.role,
-            resource="activity",
-            state=activity.state,
-            contributor=contributed,
-            prevalidator=prevalidated,
+        if not programming or not {action, "return"}.intersection(
+            allowed(
+                recipient.role,
+                resource="activity",
+                state=activity.state,
+                contributor=contributed,
+                prevalidator=prevalidated,
+                permissions=rights,
+            )
         ):
             continue
         if revision is None:
@@ -132,6 +158,8 @@ def candidate_rows(
                 "request_label": _activity_action(revision).capitalize(),
             }
         )
+    if not finance:
+        return rows
     for kind, model in REQUEST_MODELS.items():
         pending = list(
             db.execute(

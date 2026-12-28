@@ -599,6 +599,7 @@ def test_m13_cancellation_restores_approved_content_and_preserves_evidence(plann
 
 def test_m06_m08_amendment_requires_fresh_chain_and_activates_atomically(planning):
     approved, operation_type = approved_activity(planning)
+    approved = assign_agents(planning, approved, planning["agent"], planning["agent2"])
     opened = post(
         planning["agent"],
         f"/api/v1/activities/{approved['id']}/amendments/",

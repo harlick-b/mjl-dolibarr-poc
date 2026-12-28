@@ -554,13 +554,13 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
     )
     creator_was_agent = creator_contribution is not None and not any(
         row.user_id == activity.creator_id
-        and row.kind in {"supervisor_creation", "validator_creation"}
+        and row.kind in {"supervisor_creation", "validator_creation", "brief_creation"}
         for row in data["contributors"]
     )
     submitter_snapshot = snapshot.get("submitter")
-    submitter_was_agent = (
-        isinstance(submitter_snapshot, dict)
-        and submitter_snapshot.get("role") == "AGENT_SAISIE"
+    submitter_was_agent = isinstance(submitter_snapshot, dict) and any(
+        row.user_id == submitter_snapshot.get("id") and row.kind == "content"
+        for row in data["contributors"]
     )
     submitter_id = (
         submitter_snapshot.get("id") if isinstance(submitter_snapshot, dict) else None

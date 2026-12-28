@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import AnnualPTA
 from app.planning.core.service import CONTEXT, locked_mutation, principal
@@ -21,7 +22,7 @@ def create_pta(
             auth,
             credentials[0],
             credentials[1],
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="pta.manage",
             mutation=True,
         )
         project = get_project(db, project_id, lock=True)
@@ -49,7 +50,7 @@ def create_pta(
         )
         db.add(item)
         db.flush()
-        payload = pta_item(item, actor.role)
+        payload = pta_item(item, actor.role, permissions=permissions_for(db, actor))
         auth.business_audit(
             db,
             "pta.create",
@@ -73,7 +74,7 @@ def update_pta(
             auth,
             credentials[0],
             credentials[1],
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="pta.manage",
             mutation=True,
         )
         item = db.get(AnnualPTA, identifier, with_for_update=True)
@@ -85,13 +86,13 @@ def update_pta(
                 "pta_stale",
                 "Ce PTA a été modifié. Fermez le formulaire puis ouvrez-le à nouveau.",
             )
-        before = pta_item(item, actor.role)
+        before = pta_item(item, actor.role, permissions=permissions_for(db, actor))
         if item.name == body.name and item.description == body.description:
             return before
         item.name, item.description = body.name, body.description
         item.version += 1
         db.flush()
-        payload = pta_item(item, actor.role)
+        payload = pta_item(item, actor.role, permissions=permissions_for(db, actor))
         auth.business_audit(
             db,
             "pta.update",

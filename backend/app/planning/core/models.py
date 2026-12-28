@@ -783,7 +783,8 @@ class ActivityContributor(Base):
             "activity_id", "user_id", "kind", name="activity_contributor_once"
         ),
         CheckConstraint(
-            "kind IN ('content','supervisor_creation','validator_creation')",
+            "kind IN ('content','supervisor_creation','validator_creation',"
+            "'brief_creation')",
             name="contribution_kind_allowed",
         ),
     )
@@ -853,10 +854,9 @@ class ActivityRevisionDecision(Base):
             name="decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage = 'supervisor' AND outcome IN ('prevalidated','returned') "
-            "AND actor_role = 'AGENT_VERIFICATEUR') OR "
-            "(stage = 'validator' AND outcome IN ('approved','returned') "
-            "AND actor_role = 'VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND ((stage = 'supervisor' "
+            "AND outcome IN ('prevalidated','returned')) OR "
+            "(stage = 'validator' AND outcome IN ('approved','returned')))",
             name="decision_stage_role_outcome",
         ),
         CheckConstraint(

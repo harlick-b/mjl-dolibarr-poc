@@ -187,7 +187,7 @@ const PartnerEditAction = ({
 
 export function PartnersPage() {
   const { api } = useAPI()
-  const { user, session } = useAccess()
+  const { user, session, can } = useAccess()
   const client = useQueryClient()
   const [cursor, setCursor] = useState('')
   const [creating, setCreating] = useState(false)
@@ -296,7 +296,7 @@ export function PartnersPage() {
         >
           {strings.partners}
         </h1>
-        {user.role === 'VALIDATEUR_DEFINITIF' && (
+        {can('partnerManagement') && (
           <Button
             ref={opener}
             type="button"

@@ -8,6 +8,7 @@ from typing import Any, Literal, cast
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -34,7 +35,6 @@ from app.planning.core.service import (
     build_revision_snapshot,
     fingerprint,
     get_activity,
-    get_activity_for_command,
     has_approved_transfer_history,
     locked_mutation,
     principal,
@@ -85,11 +85,11 @@ def submit_activity(
             auth,
             secret,
             csrf,
-            roles={"AGENT_SAISIE"},
+            permission="planning.submit",
             mutation=True,
         )
         item = get_activity(db, identifier, actor=actor, lock=True)
-        require_agent_assignment(db, item.id, actor)
+        require_agent_assignment(db, item.id, actor, required=True)
         if item.version != expected_version:
             raise AuthError(409, "activity_stale")
         if item.withdrawal_id:
@@ -319,7 +319,7 @@ def decide_activity(
             auth,
             secret,
             csrf,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="business.read",
             mutation=True,
         )
         preview = get_activity(db, identifier, actor=actor)
@@ -354,7 +354,7 @@ def decide_activity(
             db.refresh(preview, with_for_update=True)
             item = preview
         else:
-            item = get_activity_for_command(db, identifier, actor)
+            item = get_activity(db, identifier, actor=actor, lock=True)
         revision = db.scalar(
             select(ActivityRevision)
             .where(
@@ -369,6 +369,15 @@ def decide_activity(
             raise AuthError(409, "activity_stale")
         if item.current_revision_id != revision.id:
             raise AuthError(409, "revision_obsolete")
+        permission = {
+            "prevalidate": "planning.prevalidate",
+            "approve": "planning.approve",
+            "return": "planning.return_first"
+            if item.state == "submitted"
+            else "planning.return_final",
+        }[decision_value]
+        if not permissions_for(db, actor).allows(permission):
+            raise AuthError(403, "business_forbidden")
         snapshot = cast(dict[str, Any], revision.snapshot)
         withdrawal_request = cast(dict[str, str] | None, snapshot.get("withdrawal"))
         transfer_request = cast(dict[str, Any] | None, snapshot.get("transfer"))
@@ -418,7 +427,7 @@ def decide_activity(
         prevalidation_id = None
         ended_assignment_ids: list[str] | None = None
         withdrawal_recipient_ids: list[str] | None = None
-        if actor.role == "AGENT_VERIFICATEUR":
+        if item.state == "submitted":
             if item.state != "submitted" or decision_value not in {
                 "prevalidate",
                 "return",
@@ -745,7 +754,7 @@ def decide_activity(
                 )
         requested = xof(requested_amount) if requested_amount else None
         if requested is not None and not (
-            actor.role == "VALIDATEUR_DEFINITIF" and decision_value == "return"
+            stage == "validator" and decision_value == "return"
         ):
             raise AuthError(422, "input_invalid")
         decision = ActivityRevisionDecision(

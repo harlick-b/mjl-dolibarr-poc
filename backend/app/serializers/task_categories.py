@@ -2,17 +2,24 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import OperationType
 from app.planning.core.service import allowed
 
 
-def task_category_item(item: OperationType, role: str) -> dict[str, object]:
+def task_category_item(
+    item: OperationType, role: str, *, permissions: EffectivePermissions | None = None
+) -> dict[str, object]:
     return {
         "id": item.id,
         "label": item.label,
         "description": item.description,
         "active": item.active,
-        "allowed_actions": allowed(role, resource="type"),
+        "allowed_actions": (
+            ["read", "create"] if permissions.allows("category.create") else ["read"]
+        )
+        if permissions is not None
+        else allowed(role, resource="type"),
     }
 
 

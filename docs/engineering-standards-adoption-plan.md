@@ -100,3 +100,22 @@ result rather than a permanent local flag. RestClient, localization, Router and
 existing mutation ownership remain unchanged. See the S1 bilan in the meeting
 plan for migration, runtime and independent-review evidence and the known baseline
 schema discrepancy.
+
+
+### Phase 4 — S2 programming and responsibilities
+
+Action checks reuse existing controllers and transaction/audit ownership. A finite
+SQL predicate shares the catalogue's profiles, exceptions and dependencies with
+the pure evaluator; candidate lists apply it before count and pagination. Business
+state, visibility, responsibility and contribution safeguards remain in their use
+cases. There is no generic workflow engine. Review-stage constraints and strict
+response models preserve the actual historical actor role across profiles.
+
+Session projection carries current effective actions. The existing access coordinator
+coalesces session reads following protected responses, fences late results by access
+generation and invalidates business queries only when actions change. This extends
+the existing session owner rather than adding a permissions store; resource actions
+still determine record commands. No visual redesign or new administrative UI.
+Financial correction recipients retain their native rule plus admission until S3.
+Final evidence and remaining baseline failures belong to the S2 bilan in the meeting
+plan; public configurable roles remain closed until the coverage gate in S5.

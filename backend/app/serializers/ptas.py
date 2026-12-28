@@ -2,11 +2,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import AnnualPTA
 from app.serializers.projects import ProjectContextRead
 
 
-def pta_item(item: AnnualPTA, role: str) -> dict[str, object]:
+def pta_item(
+    item: AnnualPTA, role: str, *, permissions: EffectivePermissions | None = None
+) -> dict[str, object]:
     return {
         "id": item.id,
         "project_id": item.project_id,
@@ -15,13 +18,19 @@ def pta_item(item: AnnualPTA, role: str) -> dict[str, object]:
         "description": item.description,
         "version": item.version,
         "allowed_actions": ["read", "edit"]
-        if role in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
+        if (
+            permissions.allows("pta.manage")
+            if permissions is not None
+            else role in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
+        )
         else ["read"],
     }
 
 
-def pta_list_item(item: AnnualPTA, role: str) -> dict[str, object]:
-    value = pta_item(item, role)
+def pta_list_item(
+    item: AnnualPTA, role: str, *, permissions: EffectivePermissions | None = None
+) -> dict[str, object]:
+    value = pta_item(item, role, permissions=permissions)
     value.pop("version")
     return value
 

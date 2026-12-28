@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -10,6 +11,7 @@ from app.planning.core.models import (
     Project,
     ProjectSupervisor,
 )
+from app.planning.core.permission_eligibility import review_condition
 from app.planning.core.service import (
     CONTEXT,
     clean,
@@ -41,12 +43,13 @@ def _eligible_supervisors(
     db: Session, ids: set[str], existing: set[str]
 ) -> dict[str, User]:
     users = {user.id: user for user in db.scalars(select(User).where(User.id.in_(ids)))}
-    for user_id in ids:
-        user = users.get(user_id)
-        if user_id in existing:
-            continue
-        if not user or user.state != "active" or user.role != "AGENT_VERIFICATEUR":
-            raise AuthError(409, "reviewer_ineligible")
+    eligible = set(
+        db.scalars(
+            select(User.id).where(User.id.in_(ids), review_condition("supervisor"))
+        )
+    )
+    if ids - existing - eligible:
+        raise AuthError(409, "reviewer_ineligible")
     return users
 
 
@@ -60,15 +63,14 @@ def _set_project_supervisors(
     now,
 ) -> tuple[set[str], set[str]]:
     existing = _project_supervisor_ids(db, project.id)
-    users = _eligible_supervisors(db, supervisor_ids, existing)
+    _eligible_supervisors(db, supervisor_ids, existing)
     if recipient_id is not None and recipient_id not in supervisor_ids:
         raise AuthError(409, "reviewer_recipient_not_assigned")
     if recipient_id is not None and recipient_id != project.supervisor_id:
-        recipient = users.get(recipient_id) or db.get(User, recipient_id)
-        if (
-            not recipient
-            or recipient.state != "active"
-            or recipient.role != "AGENT_VERIFICATEUR"
+        if not db.scalar(
+            select(User.id).where(
+                User.id == recipient_id, review_condition("supervisor")
+            )
         ):
             raise AuthError(409, "reviewer_ineligible")
     added = supervisor_ids - existing
@@ -102,7 +104,7 @@ def create_project(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="project.manage",
             mutation=True,
         )
         partner = db.get(Partner, body.partner_id, with_for_update=True)
@@ -140,7 +142,9 @@ def create_project(
                 body.supervisor_recipient_id,
                 now,
             )
-        audit_payload = project_item(item, actor.role)
+        audit_payload = project_item(
+            item, actor.role, permissions=permissions_for(db, actor)
+        )
         payload = dict(audit_payload)
         payload["supervisor_id"] = item.supervisor_id
         payload["supervisor_ids"] = sorted(_project_supervisor_ids(db, item.id))
@@ -183,7 +187,9 @@ def update_project(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="project.close"
+            if isinstance(body, ProjectClose)
+            else "project.manage",
             mutation=True,
         )
         item = get_project(db, identifier, lock=True)
@@ -199,11 +205,11 @@ def update_project(
                     raise AuthError(409, "reviewer_settings_stale")
                 if body.validator_recipient_id != context.validator_recipient_id:
                     if body.validator_recipient_id is not None:
-                        validator = db.get(User, body.validator_recipient_id)
-                        if (
-                            not validator
-                            or validator.state != "active"
-                            or validator.role != "VALIDATEUR_DEFINITIF"
+                        if not db.scalar(
+                            select(User.id).where(
+                                User.id == body.validator_recipient_id,
+                                review_condition("validator"),
+                            )
                         ):
                             raise AuthError(409, "reviewer_ineligible")
                     previous_validator = context.validator_recipient_id
@@ -266,7 +272,9 @@ def update_project(
                 item.supervisor_id = recipient_id
             changed = item.name != body.name or assignment_changed
             if changed:
-                before = project_item(item, actor.role)
+                before = project_item(
+                    item, actor.role, permissions=permissions_for(db, actor)
+                )
                 item.name = body.name
                 item.version += 1
                 item.updated_at = auth.now(db)
@@ -278,7 +286,9 @@ def update_project(
                     {
                         "context_id": CONTEXT,
                         "before": before,
-                        "after": project_item(item, actor.role),
+                        "after": project_item(
+                            item, actor.role, permissions=permissions_for(db, actor)
+                        ),
                     },
                 )
                 if assignment_changed:
@@ -296,7 +306,9 @@ def update_project(
                             "supervisor_recipient_id": item.supervisor_id,
                         },
                     )
-            payload = project_item(item, actor.role)
+            payload = project_item(
+                item, actor.role, permissions=permissions_for(db, actor)
+            )
             payload["supervisor_id"] = item.supervisor_id
             payload["supervisor_ids"] = sorted(_project_supervisor_ids(db, item.id))
             payload["supervisor_recipient_id"] = item.supervisor_id
@@ -312,7 +324,7 @@ def update_project(
             .limit(1)
         ):
             raise AuthError(409, "project_not_empty")
-        before = project_item(item, actor.role)
+        before = project_item(item, actor.role, permissions=permissions_for(db, actor))
         item.state = "closed"
         item.version += 1
         item.updated_at = auth.now(db)
@@ -324,10 +336,12 @@ def update_project(
             {
                 "context_id": CONTEXT,
                 "before": before,
-                "after": project_item(item, actor.role),
+                "after": project_item(
+                    item, actor.role, permissions=permissions_for(db, actor)
+                ),
             },
         )
-        payload = project_item(item, actor.role)
+        payload = project_item(item, actor.role, permissions=permissions_for(db, actor))
         payload["supervisor_id"] = item.supervisor_id
         payload["supervisor_ids"] = sorted(_project_supervisor_ids(db, item.id))
         payload["supervisor_recipient_id"] = item.supervisor_id

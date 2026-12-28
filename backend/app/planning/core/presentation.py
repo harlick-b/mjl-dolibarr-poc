@@ -7,7 +7,9 @@ from sqlalchemy import Date, and_, bindparam, func, or_, select, text
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -166,7 +168,7 @@ def planning_summary(
 
 def activity_review_action(
     *,
-    role: str,
+    rights: EffectivePermissions,
     state: str,
     activity_id: str,
     revision_id: str | None,
@@ -175,14 +177,22 @@ def activity_review_action(
 ) -> str | None:
     if activity_id in contributor_ids:
         return None
-    if role == "AGENT_VERIFICATEUR" and state == "submitted":
-        return "prevalidate"
-    if (
-        role == "VALIDATEUR_DEFINITIF"
-        and state == "prevalidated"
-        and revision_id not in prevalidated_revision_ids
-    ):
-        return "approve"
+    if state == "submitted":
+        return (
+            "prevalidate"
+            if rights.allows("planning.prevalidate")
+            else "return"
+            if rights.allows("planning.return_first")
+            else None
+        )
+    if state == "prevalidated" and revision_id not in prevalidated_revision_ids:
+        return (
+            "approve"
+            if rights.allows("planning.approve")
+            else "return"
+            if rights.allows("planning.return_final")
+            else None
+        )
     return None
 
 
@@ -193,6 +203,7 @@ def activity_rows(
     actor_id: str,
     actor_role: str,
 ) -> list[dict[str, Any]]:
+    rights = permissions_for(db, db.get(User, actor_id))
     ids = [row.id for row in rows]
     operations = dict(
         db.execute(
@@ -276,7 +287,7 @@ def activity_rows(
             "operation_count": operations.get(row.id, 0),
             "agents": names.get(row.id, []),
             "review_action": activity_review_action(
-                role=actor_role,
+                rights=rights,
                 state=row.state,
                 activity_id=row.id,
                 revision_id=row.current_revision_id,

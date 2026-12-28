@@ -31,6 +31,7 @@ class ErrorResponse(BaseModel):
 
 
 class SessionIdentity(BaseModel):
+    permissions: list[str] = Field(default_factory=list)
     full_name: str | None = None
     id: str
     email: str

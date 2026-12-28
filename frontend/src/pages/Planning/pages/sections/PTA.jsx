@@ -39,7 +39,7 @@ export function PTA({
   const [switchingProject, setSwitchingProject] = useState('')
   const editPtaOpener = useRef(null)
   const briefOpener = useRef(null)
-  const reviewer = authorization(useGetUser().data).can('ptaManagement')
+  const reviewer = !authorization(useGetUser().data).can('planningEdit')
   const user = useGetUser().data
   const years = usePTAYears({
     userId: user?.user?.id,

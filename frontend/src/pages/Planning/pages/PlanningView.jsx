@@ -269,12 +269,15 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     queryKey: [ApiUrls.projectReviewerOptions, user.id],
     queryFn: () => api.request(ApiUrls.projectReviewerOptions),
     retry: false,
-    enabled: screen === 'projects' && user.role === 'VALIDATEUR_DEFINITIF',
+    enabled:
+      screen === 'projects' && authorization(session).can('projectManagement'),
   })
   const projectId = params.projectId
   const year = Number(params.year)
   const redirectToPta =
-    screen === 'activityNew' && authorization(session).can('ptaManagement')
+    screen === 'activityNew' &&
+    (!authorization(session).can('planningEdit') ||
+      !authorization(session).can('activityCreate'))
   useEffect(() => {
     if (!redirectToPta) return
     void navigate({
@@ -391,14 +394,16 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     })
   }, [activity.data, activityRouteMismatch, canonicalSection, navigate])
   const calendarView = search.view === 'calendar'
+  const reviewFirst = authorization(session).can('reviewFirst')
+  const reviewFinal = authorization(session).can('reviewFinal')
   const reviewerState =
-    user.role === 'AGENT_VERIFICATEUR'
+    reviewFirst && !reviewFinal
       ? 'submitted'
-      : user.role === 'VALIDATEUR_DEFINITIF'
+      : reviewFinal && !reviewFirst
         ? 'prevalidated'
         : ''
   const reviewMine = Boolean(
-    reviewerState && search.review === 'mine' && !search.state,
+    (reviewFirst || reviewFinal) && search.review === 'mine' && !search.state,
   )
   const effectiveState = reviewMine ? reviewerState : search.state
   const effectiveAgent = search.agent
@@ -439,8 +444,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     userId: user.id,
     csrf: session.csrf,
     cursor: cursors.type,
-    enabled:
-      screen === 'activityNew' && !authorization(session).can('ptaManagement'),
+    enabled: screen === 'activityNew' && !redirectToPta,
     onDenied,
   })
   const types = taskCategories.query
@@ -548,7 +552,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       {screen === 'projects' && (
         <Projects
           result={projects.data}
-          canCreate={user.role === 'VALIDATEUR_DEFINITIF'}
+          canCreate={authorization(session).can('projectManagement')}
           onSubmit={submitProject}
           onProjectPage={(link) => setCursor('project', link, '/projects/')}
           onEdit={(
@@ -610,9 +614,11 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
           activityFilters={displayedActivityFilters}
           reviewLabel={
             reviewMine
-              ? user.role === 'AGENT_VERIFICATEUR'
-                ? strings.awaitingPrevalidation
-                : strings.awaitingFinalValidation
+              ? !reviewerState
+                ? strings.reviewCount
+                : reviewerState === 'submitted'
+                  ? strings.awaitingPrevalidation
+                  : strings.awaitingFinalValidation
               : ''
           }
           onDenied={denyWorkspace}
@@ -672,7 +678,11 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
           <ActivityForm
             year={context.data?.year}
             projectId={projectId}
-            onCreateType={taskCategories.create}
+            onCreateType={
+              authorization(session).can('categoryCreate')
+                ? taskCategories.create
+                : undefined
+            }
             types={types.data || []}
             typeResult={types.data}
             onTypePage={(link) => setCursor('type', link, '/task-categories/')}
