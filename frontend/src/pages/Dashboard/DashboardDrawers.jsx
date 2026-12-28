@@ -12,6 +12,7 @@ import { formatDate } from '@/helpers/format'
 import { strings } from '@/locales/fr/ConsolidatedDashboard'
 import { attentionReason, attentionAction } from './attention-labels'
 import { metricText } from './dashboard-metrics'
+import { DashboardMetricValue } from './DashboardReportSections'
 
 function ListState({ query, children }) {
   if (query.isError)
@@ -38,7 +39,7 @@ function ListPages({ query, path, setCursor }) {
 }
 function ActionRows({ rows }) {
   return (
-    <ul className="divide-y divide-border">
+    <ul className="divide-y divide-disabled">
       {rows.map((row) => {
         const target = activityLocationForModule(
           row.activity_id,
@@ -52,20 +53,24 @@ function ActionRows({ rows }) {
         return (
           <li
             key={row.activity_id}
-            className="flex flex-wrap items-center justify-between gap-3 py-3"
+            className="flex items-center justify-between gap-4 px-5 py-2.5"
           >
-            <div>
+            <div className="min-w-0">
               <Link
                 {...target}
-                className="text-sm font-medium text-primary hover:underline"
+                className="text-sm font-semibold text-navy hover:underline min-[1051px]:text-[0.9375rem]"
               >
                 {row.name}
               </Link>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground min-[1051px]:text-sm">
                 {attentionReason(row.reason)}
               </p>
             </div>
-            <Button asChild variant="outline" size="sm">
+            <Button
+              asChild
+              variant="link"
+              className="shrink-0 text-[0.8125rem] font-normal"
+            >
               <Link {...target}>{attentionAction(row.reason, row.action)}</Link>
             </Button>
           </li>
@@ -110,28 +115,29 @@ export function DashboardAttention({ userId }) {
     params: { limit: 3 },
   })
   return (
-    <section className="rounded-panel border border-border bg-white p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="overflow-hidden rounded-panel border border-border bg-white">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-disabled px-5 py-3">
         <h2 className="text-base font-semibold text-navy">
           {strings.attention}
-          {query.isSuccess && query.data ? ` (${query.data.count})` : ''}
         </h2>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           {strings.allScope}
         </span>
-      </div>
+        {query.data?.count > 3 && (
+          <Button
+            variant="link"
+            className="ml-auto text-[0.8125rem] font-normal"
+            onClick={() => setOpen(true)}
+          >
+            {strings.allActions} ({query.data.count})
+          </Button>
+        )}
+      </header>
       <ListState query={query}>
         {query.data?.count ? (
-          <>
-            <ActionRows rows={query.data.data} />
-            {query.data.count > 3 && (
-              <Button variant="ghost" onClick={() => setOpen(true)}>
-                {strings.allActions}
-              </Button>
-            )}
-          </>
+          <ActionRows rows={query.data.data} />
         ) : (
-          <p className="mt-3 text-sm text-muted-foreground">
+          <p className="px-5 py-3 text-sm text-muted-foreground">
             {strings.noActions}
           </p>
         )}
@@ -163,7 +169,10 @@ export function DashboardDetail({ userId, params, detail, onClose }) {
         <ListState query={query}>
           {summary && (
             <p className="text-lg font-semibold">
-              {metricText(detail.metric, summary)}
+              <DashboardMetricValue
+                metricKey={detail.metric}
+                metric={summary}
+              />
             </p>
           )}
           {historical ? (

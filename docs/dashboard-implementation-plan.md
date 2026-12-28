@@ -812,3 +812,63 @@ locaux `/tmp/dashboard-*.log` ; seules les preuves finales et reprises ciblées
 ci-dessus qualifient ce candidat. Aucun test exhaustif, benchmark global,
 acceptation métier ou validation de production n'est revendiqué. La revue
 indépendante ne vaut pas autorisation de fusion ni d'implémenter la phase suivante.
+
+
+## 15. Corrections après revue utilisateur
+
+Demande du 28 décembre 2026 : corriger les deux constats P2, rapprocher le rendu
+réel des inspirations et retirer les contrôles « ? ». Le candidat reste dans
+`/tmp/mjl-consolidated-dashboard`, sur `feature/consolidated-dashboard`, au-dessus
+de `83841ac4`. L’utilisateur a autorisé le commit et la mise à jour de la PR #2
+le 28 décembre 2026. Livraison sur la branche dédiée, sans fusion ni déploiement.
+Aucun changement dans le worktree concurrent.
+
+- Année : après changement de projet/partenaire, vérifier la sélection via les
+  options autorisées ; conserver une année disponible, revenir à l'année courante
+  sinon. Attendre la résolution des anciens liens PTA avant de réconcilier.
+- Disponibilité : le résumé du tiroir utilise le même rendu que les cartes et
+  cellules, avec avertissement et couverture des montants partiels, indépendamment
+  de la page de contributeurs visible.
+- Visuel : onglets soulignés, filtres dimensionnés selon la référence, largeur
+  Dashboard 1600 px sans modifier les autres pages, actions textuelles, en-tête
+  et lignes d'attention compacts, légende physique avec nombres/pourcentages,
+  séparateurs financiers et tableaux empilés aux petites largeurs selon le HTML.
+  Aide accessible depuis le libellé, via le Popover existant ; aucun bouton « ? ».
+  Typographie en rem et palette approuvée. Les faits métier restent prioritaires
+  sur les chiffres de démonstration : pas d'attention en période et dépenses
+  historiques toujours indisponibles.
+- Références inspectées : captures Agent/Superviseur/Validateur dans
+  `docs/inspiration/dashboard/` et règles finales `rd-*` du HTML
+  `docs/inspiration/mjl-prototype.html`. Comparaison directe à 1848 px, puis
+  captures à 768/390 px ; les fixtures navigateur restent isolées dans les tests.
+- Régressions : ajout de deux cas de changement de projet (année valide/invalide)
+  et d'un cas de résumé partiel avec contributeurs sur plusieurs pages. Les
+  échecs attendus ont précédé les corrections. Une première tentative de test du
+  tiroir manquait l'adaptation `showModal` de jsdom ; corrigée avant le vrai RED.
+- Vérifications : `npx vitest run src/pages/Dashboard/consolidated-dashboard.test.jsx
+  src/pages/Dashboard/dashboard.test.jsx src/pages/Dashboard/dashboard-metrics.test.js
+  src/pages/Dashboard/pta-selection.test.jsx` : **20 tests réussis / 4 fichiers**.
+  Une revue indépendante a reproduit ces 20 succès. `npm run build`, ESLint et
+  Prettier sur les fichiers touchés passent. Le premier navigateur a échoué sur
+  un nom de rôle erroné dans la nouvelle fixture ; le rôle réel
+  `AGENT_VERIFICATEUR` est maintenant utilisé.
+- `MJL_PLAYWRIGHT_PORT=54882 npx playwright test
+  e2e/auth/dashboard-layout.spec.js e2e/auth/dashboard-profile.spec.js` :
+  six scénarios Agent/Superviseur/Validateur, retour Planning, profil et Admin ;
+  vérification du clavier, retour du focus, absence de « ? », ordre des sections,
+  montants indisponibles et absence de débordement. **6 tests réussis en 11,6 s**
+  après la correction rem (`/tmp/dashboard-corrections-rem-browser.log`).
+  Build final : `/tmp/dashboard-corrections-rem-build.log` ; artifact
+  `frontend/dist/assets/index-B8LTkzBX.js`, SHA-256
+  `214363f873ae21c286321567b2b7b212a39f027e84a9de48ef532995762385c3`.
+  Les 20 tests unitaires précèdent uniquement cette dernière conversion CSS ;
+  ESLint/Prettier et les six tests navigateur ont été repris après celle-ci.
+- Aucun backend, API, modèle ou migration modifié ; pas de nouvelle exécution
+  backend ni de connexion à PostgreSQL pour cette correction frontend. Les limites
+  de typage et d'intégration de la section 14 demeurent. La revue indépendante
+  `fresh_spec_review` a levé les constats fonctionnels ; `fresh_standards_review`
+  a confirmé la correction rem et les preuves finales. Aucun constat bloquant
+  restant dans leurs périmètres. Documentation relue, liens locaux vérifiés et
+  `git diff --check` réussi. Ces corrections sont livrées dans la PR #2 après
+  autorisation explicite de l’utilisateur ; les vérifications runtime ci-dessus
+  ne sont pas présentées comme de nouvelles exécutions lors du commit.

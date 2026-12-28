@@ -38,6 +38,9 @@ Partner disablement and future GS/custom permissions retain their separate
 integration boundaries. Focused runtime checks and independent review are recorded
 in the plan; repository-wide mypy still has pre-existing failures (no new
 diagnostics compared with the isolated base). Delivery is by PR only.
+PR #2 includes user-review corrections to year selection, partial drawer totals
+and reference visual alignment, including removal of the question-mark controls.
+The user authorized commit and PR update; merging and deployment remain excluded.
 
 ## Delivery boundary
 

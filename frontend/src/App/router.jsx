@@ -80,7 +80,13 @@ function WorkspaceShell() {
     <WorkspaceFrame>
       <ApplicationSidebar user={identity?.user} />
       <div className="min-w-0">
-        <WorkspaceMain>
+        <WorkspaceMain
+          className={
+            path === Urls.dashboard && policy.can('business')
+              ? 'max-w-400'
+              : undefined
+          }
+        >
           {page && !policy.canVisit(path) ? (
             <AccessDeniedState role={policy.role} />
           ) : (

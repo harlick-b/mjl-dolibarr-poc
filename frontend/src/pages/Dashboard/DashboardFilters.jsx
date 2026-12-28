@@ -8,7 +8,15 @@ import { useDashboardRead } from '@/hooks/useDashboardReport'
 import { cursorFrom } from '@/helpers/pagination'
 import { strings } from '@/locales/fr/ConsolidatedDashboard'
 
-function ScopeChoice({ userId, kind, value, params, onChange, onSingle }) {
+function ScopeChoice({
+  userId,
+  kind,
+  value,
+  params,
+  onChange,
+  onSingle,
+  onUnavailable,
+}) {
   const [cursor, setCursor] = useScopedPagination(JSON.stringify(params))
   const query = useDashboardRead({
     userId,
@@ -28,6 +36,10 @@ function ScopeChoice({ userId, kind, value, params, onChange, onSingle }) {
   useEffect(() => {
     if (onlyId) onSingle?.(onlyId)
   }, [onlyId, onSingle])
+  useEffect(() => {
+    if (value && count > 0 && selected.isSuccess && !selectedRow)
+      onUnavailable?.()
+  }, [value, count, selected.isSuccess, selectedRow, onUnavailable])
   if (query.isError)
     return (
       <div className="text-sm">
@@ -40,13 +52,15 @@ function ScopeChoice({ userId, kind, value, params, onChange, onSingle }) {
   if (count === 0 && kind !== 'year') return null
   if (count === 1 && (!value || rows[0]?.id === value))
     return (
-      <div className="grid gap-1 text-sm">
+      <div className="grid w-full gap-1 text-[0.8125rem] sm:w-[180px]">
         <span className="text-muted-foreground">{strings[kind]}</span>
         <span>{rows[0]?.label}</span>
       </div>
     )
   return (
-    <div className="grid min-w-40 gap-1 text-sm">
+    <div
+      className={`grid w-full min-w-0 gap-1 text-[0.8125rem] sm:w-48 ${kind === 'project' ? 'sm:w-[355px]' : kind === 'year' ? 'sm:w-[180px]' : 'sm:w-[204px]'}`}
+    >
       <label htmlFor={`dashboard-${kind}`}>{strings[kind]}</label>
       <Select
         id={`dashboard-${kind}`}
@@ -56,6 +70,7 @@ function ScopeChoice({ userId, kind, value, params, onChange, onSingle }) {
           setCursor('')
           onChange(event.target.value)
         }}
+        className="text-[0.8125rem] font-normal"
         disabled={query.isPending}
       >
         {kind !== 'year' && (
@@ -94,6 +109,15 @@ export function DashboardFilters({ userId, scope, update, defaults }) {
     view: scope.view,
     ...(scope.partner ? { partner: scope.partner } : {}),
   }
+  const changed = Boolean(
+    scope.partner ||
+    scope.project ||
+    scope.group_by === 'partner' ||
+    (scope.view === 'pta'
+      ? scope.year && scope.year !== defaults.year
+      : (scope.from && scope.from !== defaults.from) ||
+        (scope.to && scope.to !== defaults.to)),
+  )
   return (
     <div className="flex flex-wrap items-end gap-3">
       {scope.view === 'pta' ? (
@@ -103,22 +127,28 @@ export function DashboardFilters({ userId, scope, update, defaults }) {
           value={scope.year || defaults.year}
           params={{ ...organization, project: scope.project }}
           onChange={(year) => update({ year, pta: '' })}
+          onUnavailable={() => {
+            if (!scope.pta && scope.year !== defaults.year)
+              update({ year: defaults.year })
+          }}
         />
       ) : (
         <>
-          <label className="grid gap-1 text-sm">
+          <label className="grid w-full gap-1 text-[0.8125rem] sm:w-[204px]">
             {strings.from}
             <DatePicker
               value={scope.from || defaults.from}
               onChange={(from) => update({ from })}
+              className="px-3 text-[0.8125rem] whitespace-nowrap"
               label={strings.from}
             />
           </label>
-          <label className="grid gap-1 text-sm">
+          <label className="grid w-full gap-1 text-[0.8125rem] sm:w-[204px]">
             {strings.to}
             <DatePicker
               value={scope.to || defaults.to}
               onChange={(to) => update({ to })}
+              className="px-3 text-[0.8125rem] whitespace-nowrap"
               label={strings.to}
             />
           </label>
@@ -141,23 +171,26 @@ export function DashboardFilters({ userId, scope, update, defaults }) {
           if (scope.partner && !scope.project) update({ project, pta: '' })
         }}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() =>
-          update({
-            partner: '',
-            project: '',
-            pta: '',
-            group_by: 'project',
-            ...(scope.view === 'pta'
-              ? { year: defaults.year }
-              : { from: defaults.from, to: defaults.to }),
-          })
-        }
-      >
-        {strings.reset}
-      </Button>
+      {changed && (
+        <Button
+          type="button"
+          variant="link"
+          className="min-h-10 text-[0.8125rem] font-normal"
+          onClick={() =>
+            update({
+              partner: '',
+              project: '',
+              pta: '',
+              group_by: 'project',
+              ...(scope.view === 'pta'
+                ? { year: defaults.year }
+                : { from: defaults.from, to: defaults.to }),
+            })
+          }
+        >
+          {strings.reset}
+        </Button>
+      )}
     </div>
   )
 }

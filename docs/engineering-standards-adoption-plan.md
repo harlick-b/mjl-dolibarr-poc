@@ -46,6 +46,10 @@ UI formatting performs only the final exact physical rounding. The shared
 execution evidence loader now belongs to `planning/operations` for use by History
 and batched settlement projections. Approved historical evidence is loaded only
 where existing integrity checks require it; no reporting schema is added.
+Dashboard follow-up reuses Radix Popover for label help and one availability-aware
+metric renderer for cards, tables and drawer totals. Authorized selected-option
+lookup reconciles incompatible years without discarding valid or unresolved
+legacy PTA selections. Desktop and stacked narrow tables share one renderer.
 
 ## Remaining adoption work
 

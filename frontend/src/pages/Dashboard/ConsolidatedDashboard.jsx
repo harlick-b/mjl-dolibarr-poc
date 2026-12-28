@@ -84,16 +84,17 @@ export function ConsolidatedDashboard({ user }) {
   const ready = !report.isError && !report.isPending && data
   const showAttention = !period && ![403, 404].includes(report.error?.status)
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 gap-[18px]">
       <div
-        className="flex flex-wrap gap-2"
+        className="flex gap-5 border-b border-border"
         role="group"
         aria-label={strings.views}
       >
         {['pta', 'period'].map((view) => (
           <Button
             key={view}
-            variant={scope.view === view ? 'default' : 'outline'}
+            variant="unstyled"
+            className={`rounded-none border-b-2 px-0 pb-3 pt-2 text-left text-sm ${scope.view === view ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
             aria-pressed={scope.view === view}
             onClick={() => update({ view, pta: '' })}
           >
@@ -107,9 +108,6 @@ export function ConsolidatedDashboard({ user }) {
         defaults={defaults}
         update={update}
       />
-      {period && (
-        <p className="text-sm text-muted-foreground">{strings.periodHelp}</p>
-      )}
       {report.isError ? (
         <RetryableError onRetry={() => report.refetch()}>
           {strings.error}
@@ -121,6 +119,11 @@ export function ConsolidatedDashboard({ user }) {
         <>
           <RefreshIndicator active={report.isFetching} />
           <DashboardKPIs metrics={data.metrics} onDetail={onDetail} />
+          {period && (
+            <p className="text-[0.8125rem] leading-5 text-muted-foreground">
+              {strings.periodHelp}
+            </p>
+          )}
         </>
       )}
       {showAttention && !validator && attention}

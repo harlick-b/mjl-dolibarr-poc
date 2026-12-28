@@ -19,6 +19,8 @@ export const strings = {
   groupProject: 'Projet',
   groupPartner: 'Partenaire',
   physical: 'Exécution des activités',
+  approvedActivity: 'activité approuvée',
+  approvedActivities: 'activités approuvées',
   physicalGroup: 'Avancement physique',
   administrative: 'Suivi administratif',
   attention: 'À votre attention',
