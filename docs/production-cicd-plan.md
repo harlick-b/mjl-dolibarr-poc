@@ -1216,3 +1216,45 @@ Final hygiene: `git diff --check` and staged whitespace checks passed; local
 document links resolve except the existing Git-ignored ministry PDF, available
 in the original checkout. Task-owned test containers, credentials and dependency
 symlinks were removed. The original permissions worktree remains untouched.
+
+
+## Saved Activity percentage correction — 28 December 2026
+
+Authorized scope: fix saved whole-percentage values blocking Activity submission
+on both local `main` and `preprod`; no API, database, role or deployment changes.
+A saved `100.00` must mean the same whole percentage as `100`, while fractional
+Task or Subtask values remain invalid. Reuse the existing form conversion at the
+saved Activity completeness boundary, without changing integer-only form input.
+
+The existing `editableWholePercentage` helper moved unchanged from ActivityForm
+to its shared validation module. ActivityDetail now normalizes saved task and
+subtask weights before its completeness check. Values are copied, not mutated;
+server authorization and current-version submission remain authoritative.
+
+The existing routed submission regression now covers integer and decimal-formatted
+whole values, fractional parent and fractional child rejection, successful POST,
+current version and refreshed submitted state. Before correction: 1 failed,
+3 passed, 12 excluded by the test-name filter. After correction, on each branch:
+
+```sh
+npm run test:unit -- src/pages/Planning/lib/activity-submission-validation.test.js src/pages/Planning/pages/planning-workflow.test.jsx -t 'saved Activity weights|Activity submission validation|a saved draft stays editable'
+```
+
+**11 passed, 11 excluded by the filter** on each branch. These focused results do
+not replace the older broad failing run. Logs: `/tmp/mjl-percentage-red.log`,
+`/tmp/mjl-percentage-main-green.log`, `/tmp/mjl-percentage-preprod-green.log`.
+Both `npm run build` runs pass (existing bundle-size warning retained); targeted
+ESLint and Prettier checks pass. Backend suites were not rerun because backend
+and API contracts are unchanged. Source files and test are byte-identical on both
+branches; the four-file source manifest `/tmp/mjl-percentage-source-manifest.json`
+has SHA-256 `a1eee9f6fc3060654ea0651722925d559e91f62b18309f99441fec2222881cbe`.
+Independent review-only inspection cleared both source diffs and the workflow
+regression evidence. Final independent documentation/evidence review also
+passed with no blocking findings; configured staged checks passed on each branch.
+
+The percentage defect is resolved locally. Remaining release work is separate:
+complete candidate verification, build/deliver versioned images, check live
+ministry services and finish combined database/file recovery, Vault-backed
+scheduling and monitoring. No image publication or VM activation was performed.
+Existing lessons were evaluated; shared boundary normalization is already covered
+by the repository guidance, so no additional lesson was added.

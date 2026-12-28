@@ -171,6 +171,7 @@ was interrupted to correct obsolete lifecycle expectations. Browser checks passe
 22 tests plus two focused checks after UI review corrections.
 The broader UI suite is not green: baseline comparison identified an inherited
 saved-percentage validation problem that can hide Activity submission, alongside
-stale document fixtures/selectors and non-reproduced timing failures. Repair that
-submission issue before treating this candidate as ready for release. No image
+stale document fixtures/selectors and non-reproduced timing failures. The percentage issue is now corrected on main and preprod (see the final
+percentage-correction section of the production plan); the other broad-suite
+failures and operational release gates remain. No image
 publication or ministry deployment has occurred.

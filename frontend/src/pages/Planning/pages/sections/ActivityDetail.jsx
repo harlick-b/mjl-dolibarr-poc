@@ -29,7 +29,10 @@ import { CompactAllocationTable } from '../../components/CompactAllocationTable'
 import { activityStatusClass } from '../../lib/activity-status'
 import { activityDetailPeriodSpansYears } from '../../lib/periods'
 import { administrativeReminderSchedule } from '../../lib/administrative-reminder'
-import { activitySubmissionProblems } from '../../lib/activity-submission-validation'
+import {
+  activitySubmissionProblems,
+  editableWholePercentage,
+} from '../../lib/activity-submission-validation'
 import { physicalExecutionLabel } from '../../lib/physical-execution'
 import { ActivityDocuments } from './ActivityDocuments'
 import { ActivityFicheDownload } from './ActivityFicheDownload'
@@ -145,7 +148,14 @@ export function ActivityDetail({
           start: item.planned_start,
           end: item.planned_end,
           amount: item.allocation,
-          tasks: item.tasks || [],
+          tasks: (item.tasks || []).map((task) => ({
+            ...task,
+            weight: editableWholePercentage(task.weight),
+            subtasks: (task.subtasks || []).map((child) => ({
+              ...child,
+              weight: editableWholePercentage(child.weight),
+            })),
+          })),
         })
       : []
   const programmingIncomplete = programmingProblems.length > 0

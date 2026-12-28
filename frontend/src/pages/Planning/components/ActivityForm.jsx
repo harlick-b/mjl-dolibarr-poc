@@ -28,6 +28,7 @@ import { missingRequiredFieldProps } from '@/components/ui/required-field-feedba
 import {
   activitySubmissionProblems,
   draftProblems,
+  editableWholePercentage,
   percentagePoints,
   nonnegativeAmount,
   rowFieldErrors,
@@ -47,12 +48,6 @@ function subtaskCountLabel(count) {
     count > 1 ? strings.subtaskCountPlural : strings.subtaskCount,
     count,
   )
-}
-
-function editableWholePercentage(value) {
-  const source = String(value ?? '')
-  const match = /^(\d+)\.0{1,2}$/.exec(source)
-  return match ? match[1] : source
 }
 
 function emptyTask() {

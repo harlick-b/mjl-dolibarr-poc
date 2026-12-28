@@ -153,3 +153,12 @@ without changing storage backend/reference completeness or immutability. Gateway
 request allowance becomes 31 MiB so the 30 MiB file limit can pass with request
 metadata; actual file validation remains 30 MiB. Account lists retain the existing
 legacy pagination contract from both source branches; no unrelated rewrite.
+
+
+### Saved percentage normalization — 28 December 2026
+
+Reuse the existing whole-percentage conversion at the saved Activity validation
+boundary and in the editor. Preserve the API's decimal string contract and strict
+integer form validation; fractional values must not be rounded into valid input.
+Routed regression checks cover task and subtask weights and the actual
+submission/version-refresh flow. No new standard exception is needed.
