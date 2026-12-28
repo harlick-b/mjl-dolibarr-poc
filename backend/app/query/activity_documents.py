@@ -11,9 +11,6 @@ from app.planning.core.models import (
     Activity,
     ActivityDocument,
     ActivityDocumentWithdrawal,
-    AnnualPTA,
-    Partner,
-    Project,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -33,25 +30,6 @@ def activity_parent(db: Session, identifier: str, actor: Any) -> Activity:
     return item
 
 
-def sharing_eligible(db: Session, parent: Activity) -> bool:
-    if not parent.approved_revision_id or parent.state == "withdrawn":
-        return False
-    return bool(
-        db.scalar(
-            select(Partner.id)
-            .join(Project, Project.partner_id == Partner.id)
-            .join(AnnualPTA, AnnualPTA.project_id == Project.id)
-            .where(
-                AnnualPTA.id == parent.pta_id,
-                Partner.active,
-                Partner.context_id == CONTEXT,
-                Project.context_id == CONTEXT,
-                AnnualPTA.context_id == CONTEXT,
-            )
-        )
-    )
-
-
 def document_output(
     item: ActivityDocument,
     withdrawal: ActivityDocumentWithdrawal | None = None,
@@ -60,7 +38,6 @@ def document_output(
     role: str | None = None,
     actor_id: str | None = None,
     activity_state: str | None = None,
-    share_eligible: bool = False,
     assigned: bool = False,
 ) -> dict[str, Any]:
     actions: list[str] = []
@@ -74,9 +51,6 @@ def document_output(
         )
     ):
         actions.append("withdraw")
-    if role == "VALIDATEUR_DEFINITIF" and withdrawal is None:
-        if item.partner_shared or share_eligible:
-            actions.append("unshare" if item.partner_shared else "share")
     return {
         "partner_shared": item.partner_shared and withdrawal is None,
         "sharing_version": item.sharing_version,
@@ -153,7 +127,6 @@ def _project(
 ) -> list[dict[str, Any]]:
     withdrawals, replacements = _related_documents(db, rows)
     assigned = is_assigned_agent(db, parent.id, actor.id)
-    can_share = sharing_eligible(db, parent)
     return [
         document_output(
             row,
@@ -167,7 +140,6 @@ def _project(
             assigned=assigned,
             actor_id=actor.id,
             activity_state=parent.state,
-            share_eligible=can_share,
         )
         for row in rows
     ]

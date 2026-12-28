@@ -50,6 +50,10 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Design and interaction
 
+- A hidden, force-mounted Radix popover still owns dismissal listeners. Keep draft
+  values in the parent and unmount the closed overlay; verify Escape in another
+  dialog on the same page as well as inside the popover.
+
 - When adopting submit-only errors, check shared input/change handlers as well as
   React state: imperative native-validation cleanup can silently remove
   `aria-invalid` while the visible message remains. Test both after editing and
@@ -295,6 +299,10 @@ implementation boundaries; [README](../README.md) owns setup.
   transfer → closure → repayment, including a pending request during transfer.
   Check the strict response and audit contracts as well as the command handler;
   a successful mutation can still leave the next detail page unusable.
+- In authentication tests, independent `TestClient` instances need independent
+  application instances: overlapping lifespans on the same app replace shared
+  auth state. Select newly written mailbox files by the before/after file set;
+  UUID filenames do not establish delivery order when several OTPs exist.
 - Freeze migration source before measuring its schema fingerprint and running
   final integration checks. Even SQL formatting changes function definitions.
   Verify both fresh upgrade and predecessor upgrade against that same candidate;
@@ -336,3 +344,7 @@ implementation boundaries; [README](../README.md) owns setup.
   that accepts explicit settings can still read environment values through a
   logger or another helper. Mocks at that boundary can conceal the dependency.
   Missing local test infrastructure is setup work, not a client-information gate.
+- An automatic table still needs browser verification with long text and reachable
+  actions on narrow screens. Max-content minimums defeat wrapping; unconstrained
+  text cells can collapse to a few characters. An absolutely positioned screen-reader
+  label also needs a containing block inside a scrolling table to avoid page overflow.

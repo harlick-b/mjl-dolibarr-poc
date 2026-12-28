@@ -54,7 +54,9 @@ test('the annual plan stays in page loading until its Activity list is ready', a
   })
   expect(heading).toBeVisible()
   const header = heading.closest('header')
-  expect(header).toHaveTextContent('PTA 2027 · Programme annuel de protection')
+  expect(header).toHaveTextContent('PTA 2027')
+  expect(header).toHaveTextContent('Description du PTA')
+  expect(header).toHaveTextContent('Programme annuel de protection')
   expect(screen.queryByRole('heading', { name: 'PTA Justice 2027' })).toBeNull()
 })
 
@@ -282,9 +284,7 @@ test('a Supervisor starts with the full Activity list and two review shortcuts',
   renderAnnualPage()
 
   await screen.findByRole('region', { name: 'Synthèse du PTA' })
-  expect(
-    screen.getByRole('button', { name: /Agent affecté · 0/ }),
-  ).toBeVisible()
+  expect(screen.getByRole('button', { name: /Agent affecté/ })).toBeVisible()
   expect(
     screen.getByRole('button', { name: 'Soumise pour prévalidation' }),
   ).toHaveAttribute('aria-pressed', 'false')
@@ -455,7 +455,7 @@ test('an Agent filter from the URL resolves its label beside Filters', async () 
   })
   expect(chip).toHaveTextContent('Aïcha Agent ×')
   expect(
-    screen.getByRole('button', { name: 'Agent affecté · 1' }),
+    screen.getByRole('button', { name: 'Agent affecté (1 sélectionné)' }),
   ).toBeVisible()
 })
 
@@ -551,21 +551,23 @@ test('Validator creation uses a modal dialog and returns focus on Escape', async
       )}
     />,
   )
-  const heading = await screen.findByRole('heading', {
+  await screen.findByRole('heading', {
     name: 'Partenaires',
     level: 1,
   })
-  const opener = within(
-    heading.closest('[data-ui~="planning-card"]'),
-  ).getByRole('button', {
+  const opener = screen.getByRole('button', {
     name: 'Créer un partenaire',
   })
   await user.click(opener)
   const dialog = screen.getByRole('dialog', { name: 'Créer un partenaire' })
   expect(dialog).toHaveAttribute('open')
   fireEvent(dialog, new Event('cancel', { cancelable: true }))
-  expect(dialog).not.toHaveAttribute('open')
-  expect(opener).toHaveFocus()
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('dialog', { name: 'Créer un partenaire' }),
+    ).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
+  })
 })
 
 test('projects check Partner availability before enabling creation', async () => {

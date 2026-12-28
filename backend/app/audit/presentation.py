@@ -16,6 +16,7 @@ from app.planning.core.models import (
 
 # Explicit public field projection: never return raw audit details or proof data.
 CHANGE_FIELDS = {
+    "application_access": "Accès à SIGRE",
     "user_state": "État du compte",
     "name": "Nom",
     "description": "Description",
@@ -68,6 +69,7 @@ def public_changes(
         ("state", "before_state", "after_state"),
         ("user_state", "before_user_state", "user_state"),
         ("role", "before_role", "role"),
+        ("application_access", "before_application_access", "application_access"),
         ("full_name", "before_full_name", "full_name"),
         ("first_name", "before_first_name", "first_name"),
         ("last_name", "before_last_name", "last_name"),

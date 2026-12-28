@@ -569,8 +569,11 @@ test('historical zero-spending page points to the active declaration', async () 
     screen.queryByRole('button', { name: 'Soumettre la déclaration' }),
   ).toBeNull()
   await user.click(screen.getByText('Déclarations retournées ou annulées'))
+  const historicalEntry = screen
+    .getByText('Ancienne déclaration.')
+    .closest('li')
   expect(
-    screen.getByText('Retournée pour correction · Ancienne déclaration.'),
+    within(historicalEntry).getByText('Retournée pour correction'),
   ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Précédent' }))
   await openFinancialDrawer(user, 'Reprendre')
@@ -1169,11 +1172,14 @@ test('virement review uses the shared decision composition and submits its obser
   const dialog = await openFinancialDrawer(user, 'Examiner')
   expect(dialog).toHaveAccessibleName('Demande de virement')
   expect(within(dialog).getByText('À prévalider')).toBeVisible()
-  expect(within(dialog).getByText('virement · 29 octobre 2026')).toBeVisible()
+  expect(within(dialog).queryByText(/Type de demande/)).toBeNull()
   expect(
-    within(dialog).getByRole('heading', { name: 'Décisions' }),
+    within(dialog).getByText('Date de soumission: 29 octobre 2026'),
   ).toBeVisible()
-  expect(within(dialog).getByText('Aucune décision.')).toBeVisible()
+  expect(
+    within(dialog).queryByRole('heading', { name: 'Décisions' }),
+  ).toBeNull()
+  expect(within(dialog).queryByText('Aucune décision.')).toBeNull()
   expect(within(dialog).queryByText(/Historique des demandes/)).toBeNull()
   await user.type(
     within(dialog).getByLabelText('Observation / motif du retour'),
@@ -2776,10 +2782,7 @@ test.each([
       }),
     )
     render(<App router={router} />)
-    await openFinancialDrawer(
-      user,
-      decision === 'return' ? 'Consulter' : 'Examiner',
-    )
+    await openFinancialDrawer(user, 'Examiner')
     if (decision === 'prevalidate') {
       expect(await screen.findByLabelText('Motif du retour *')).toBeVisible()
     }
@@ -2932,5 +2935,47 @@ test.each([
     expect(
       within(requestDialog).getByText('Motif : Les moyens propres ont suffi.'),
     ).toBeVisible()
+  },
+)
+
+test.each([31457280, 31457281])(
+  'financial attachment boundary: %s bytes',
+  async (size) => {
+    const { FinancialRequestCreateForm } =
+      await import('./FinancialRequestDetails')
+    const submit = vi.fn().mockResolvedValue(true)
+    const file = new File(['image'], 'preuve.png', { type: 'image/png' })
+    Object.defineProperty(file, 'size', { value: size })
+    render(
+      <FinancialRequestCreateForm
+        maximumAmount="1000"
+        pending={false}
+        onCancel={() => {}}
+        onSubmit={submit}
+      />,
+    )
+    await userEvent.upload(screen.getByLabelText('Pièce justificative'), file)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Faire la demande' }),
+    )
+    if (size === 31457280) {
+      await waitFor(() =>
+        expect(submit).toHaveBeenCalledWith(
+          { amount: '1000', observation: '' },
+          file,
+        ),
+      )
+    } else {
+      expect(
+        await screen.findByText('Le fichier ne doit pas dépasser 30 MiB.', {
+          selector: 'span',
+        }),
+      ).toBeVisible()
+      expect(submit).not.toHaveBeenCalled()
+      expect(screen.getByLabelText('Pièce justificative')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      )
+    }
   },
 )

@@ -4,7 +4,6 @@ import { Select } from '@/components/ui/select'
 import { ListFilters } from '@/components/shared/ListFilters'
 import { EmptyTable } from '@/components/shared/EmptyContent'
 import { AdminShell, AdminMain } from '@/components/shared/layout'
-import { cursorFrom } from '@/helpers/pagination'
 import useGetUser from '@/hooks/useGetUser'
 import { authorization, roleLabels } from '@/helpers/userRoles'
 import { useEffect, useRef, useState } from 'react'
@@ -116,28 +115,6 @@ function listQuery(api, principal, kind, filters, onDenied) {
   }
 }
 
-async function partnerOptions(api, signal, requiredIds) {
-  const data = []
-  let cursor = ''
-  const seen = new Set()
-  while (true) {
-    if (seen.has(cursor))
-      throw new Error('Pagination des Partenaires invalide.')
-    seen.add(cursor)
-    const page = await api.list(ApiUrls.partners, {
-      limit: 100,
-      ...(cursor ? { cursor } : {}),
-    })({ signal })
-    data.push(...page.filter((partner) => requiredIds.includes(partner.id)))
-    if (requiredIds.every((id) => data.some((partner) => partner.id === id)))
-      break
-    if (!page.next) break
-    cursor = cursorFrom(page.next, '/partners/')
-    if (!cursor) throw new Error('Pagination des Partenaires invalide.')
-  }
-  return data
-}
-
 function Accounts({ session, onDenied = () => {}, checking }) {
   const { api } = useAPI()
   const client = useQueryClient()
@@ -191,27 +168,6 @@ function Accounts({ session, onDenied = () => {}, checking }) {
   const users = useQuery(
     listQuery(api, session.user.id, 'users', userFilters, denied),
   )
-  const partnerIds = [
-    ...new Set(
-      (users.data?.items || [])
-        .filter((user) => user.role === 'PARTENAIRE')
-        .map((user) => user.partner_id),
-    ),
-  ].sort()
-  const partners = useQuery({
-    queryKey: ['access', session.user.id, 'partners', partnerIds],
-    retry: false,
-    networkMode: 'always',
-    enabled: partnerIds.length > 0,
-    queryFn: async ({ signal }) => {
-      try {
-        return await partnerOptions(api, signal, partnerIds)
-      } catch (error) {
-        if (error.status === 401) denied(error.status)
-        throw error
-      }
-    },
-  })
   const changeSearch = ({ page: nextPage, ...values }) => {
     if (nextPage) setPage(nextPage)
     return navigate({ to: Urls.accessUsers, search: { ...search, ...values } })
@@ -249,9 +205,9 @@ function Accounts({ session, onDenied = () => {}, checking }) {
         return
       }
     }
-    const lifecycle = ['role', 'deactivate'].includes(dialog.kind)
+    const lifecycle = ['role', 'deactivate', 'access'].includes(dialog.kind)
     const path = lifecycle
-      ? ApiUrls.accountUser(dialog.item.id)
+      ? `${ApiUrls.accountUser(dialog.item.id)}${dialog.kind === 'access' ? '/application-access' : ''}`
       : dialog.kind === 'invite'
         ? ApiUrls.accountInvitations
         : dialog.kind === 'resend'
@@ -265,7 +221,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
             full_name: `${data.get('first_name').trim()} ${data.get('last_name').trim()}`,
             first_name: data.get('first_name').trim(),
             last_name: data.get('last_name').trim(),
-            role,
+            role: role || null,
             ...(role === 'PARTENAIRE'
               ? { partner_id: data.get('partner_id') }
               : {}),
@@ -274,6 +230,9 @@ function Accounts({ session, onDenied = () => {}, checking }) {
             expected_version: dialog.item.version,
             ...(dialog.kind === 'role' ? { role: data.get('role') } : {}),
             ...(dialog.kind === 'deactivate' ? { deactivate: true } : {}),
+            ...(dialog.kind === 'access'
+              ? { application_access: data.get('application_access') === 'on' }
+              : {}),
           }
     setDialogError('')
     setSubmitting(true)
@@ -287,17 +246,20 @@ function Accounts({ session, onDenied = () => {}, checking }) {
       })
       if (!alive.current) return
       const message =
-        dialog.kind === 'role'
-          ? result.version === dialog.item.version
-            ? 'Rôle inchangé.'
-            : 'Rôle modifié. Une nouvelle connexion est nécessaire.'
-          : dialog.kind === 'deactivate'
-            ? 'Compte désactivé.'
-            : dialog.kind === 'revoke'
-              ? 'Invitation révoquée.'
-              : 'Invitation envoyée.'
+        dialog.kind === 'access'
+          ? strings.accessChanged
+          : dialog.kind === 'role'
+            ? result.version === dialog.item.version
+              ? strings.roleUnchanged
+              : strings.roleChanged
+            : dialog.kind === 'deactivate'
+              ? 'Compte désactivé.'
+              : dialog.kind === 'revoke'
+                ? 'Invitation révoquée.'
+                : 'Invitation envoyée.'
       await refreshAccess()
-      if (dialog.kind === 'invite') toast.success(message)
+      if (['invite', 'access', 'role'].includes(dialog.kind))
+        toast.success(message)
       else setNotice(message)
       close()
     } catch (error) {
@@ -482,7 +444,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                     <tr>
                       <th>{strings.userName}</th>
                       <th>Rôle</th>
-                      <th>{strings.userScope}</th>
+                      <th>{strings.applicationAccess}</th>
                       <th>État</th>
                       <th>
                         <span className="sr-only">Actions</span>
@@ -502,11 +464,14 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                         </td>
                         <td>{roleLabels[u.role] || strings.noRole}</td>
                         <td>
-                          {u.role === 'PARTENAIRE'
-                            ? partners.data?.find(
-                                (partner) => partner.id === u.partner_id,
-                              )?.name || strings.partnerScope
-                            : 'MJL'}
+                          {u.application_access === false
+                            ? strings.accessDenied
+                            : strings.accessAllowed}
+                          {u.identity_source === 'keycloak' && (
+                            <small className="block text-muted-foreground">
+                              {strings.keycloakManaged}
+                            </small>
+                          )}
                         </td>
                         <td>
                           <StatusBadge
@@ -587,11 +552,19 @@ function AccountActions({
   return (
     <div className="flex flex-wrap gap-3 text-primary">
       {user.state === 'active' &&
-        user.identity_source !== 'keycloak' &&
         user.role !== 'ADMIN_PLATEFORME' &&
-        user.id !== actorId && (
+        user.id !== actorId &&
+        user.identity_source !== 'keycloak' && (
           <>
-            {/* Role changes are disabled; keep the control for reactivation.
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              disabled={pending}
+              onClick={() => open('access')}
+            >
+              {strings.manageAccess}
+            </Button>
             {user.role !== 'PARTENAIRE' && (
               <Button
                 variant="outline"
@@ -600,10 +573,9 @@ function AccountActions({
                 disabled={pending}
                 onClick={() => open('role')}
               >
-                Modifier le rôle
+                {strings.manageRole}
               </Button>
             )}
-            */}
             <Button
               variant="outline"
               size="sm"
@@ -706,7 +678,7 @@ function Pagination({ query, page, change, label }) {
   return (
     <div className="flex justify-end flex-wrap items-center gap-4 mt-3 mr-0 mb-10 ml-0 text-[0.8125rem]">
       <span>
-        Page {page} · {query.data.total} résultat(s)
+        Page {page}. {query.data.total} résultat(s)
       </span>
       <SharedPagination
         label={`Pagination ${label}`}
@@ -726,18 +698,20 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
   const [fieldErrors, setFieldErrors] = useState({})
   useEffect(() => {
     if (dialog.kind === 'role' && draftVersion.current === null)
-      setRoleDraft(dialog.item.role)
+      setRoleDraft(dialog.item.role || '')
   }, [dialog.kind, dialog.item?.role, dialog.item?.version])
   const invite = dialog.kind === 'invite'
   const title = invite
     ? 'Inviter un utilisateur'
     : dialog.kind === 'role'
-      ? 'Modifier le rôle'
-      : dialog.kind === 'deactivate'
-        ? 'Désactiver ce compte ?'
-        : dialog.kind === 'revoke'
-          ? 'Révoquer cette invitation ?'
-          : 'Renvoyer cette invitation ?'
+      ? strings.manageRole
+      : dialog.kind === 'access'
+        ? strings.manageAccess
+        : dialog.kind === 'deactivate'
+          ? 'Désactiver ce compte ?'
+          : dialog.kind === 'revoke'
+            ? 'Révoquer cette invitation ?'
+            : 'Renvoyer cette invitation ?'
   return (
     <Modal
       open
@@ -774,6 +748,8 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
             if (!/^\S+@\S+\.\S+$/.test(String(data.get('email') || '').trim()))
               nextErrors.email = 'Saisissez une adresse e-mail valide.'
           }
+          if (dialog.kind === 'role' && !data.get('role'))
+            nextErrors.role = strings.roleRequired
           setFieldErrors(nextErrors)
           if (Object.keys(nextErrors).length) return false
           return submit(
@@ -888,6 +864,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                   value={inviteRole}
                   onChange={(event) => setInviteRole(event.target.value)}
                 >
+                  <option value="">{strings.noRole}</option>
                   {Object.entries(roleLabels)
                     .filter(([role]) => role !== 'PARTENAIRE')
                     .map(([r, l]) => (
@@ -898,19 +875,40 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                 </Select>
               </label>
             </div>
+          ) : dialog.kind === 'access' ? (
+            <div className="grid gap-4">
+              <p>{dialog.item.email}</p>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="application_access"
+                  defaultChecked={dialog.item.application_access !== false}
+                />
+                {strings.allowAccess}
+              </label>
+              <p>{strings.accessExplanation}</p>
+            </div>
           ) : dialog.kind === 'role' ? (
             <div className="grid gap-6">
               <p>{dialog.item.email}</p>
               <label>
-                Nouveau rôle
+                {strings.newRole} *
                 <Select
                   name="role"
                   value={roleDraft}
+                  required
+                  aria-invalid={Boolean(fieldErrors.role)}
+                  aria-describedby={
+                    fieldErrors.role ? 'account-role-error' : undefined
+                  }
                   onChange={(event) => {
                     draftVersion.current ??= dialog.item.version
                     setRoleDraft(event.target.value)
                   }}
                 >
+                  <option value="" disabled>
+                    {strings.chooseRole}
+                  </option>
                   {Object.entries(roleLabels)
                     .filter(
                       ([role]) =>
@@ -923,10 +921,12 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                     ))}
                 </Select>
               </label>
-              <p>
-                Les sessions actuelles seront invalidées. Une nouvelle connexion
-                sera nécessaire.
-              </p>
+              {fieldErrors.role && (
+                <span id="account-role-error" className="text-sm text-danger">
+                  {fieldErrors.role}
+                </span>
+              )}
+              <p>{strings.roleExplanation}</p>
             </div>
           ) : (
             <p>
@@ -958,13 +958,15 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
             )}
             {invite
               ? 'Envoyer l’invitation'
-              : dialog.kind === 'role'
-                ? 'Confirmer le rôle'
-                : dialog.kind === 'deactivate'
-                  ? 'Confirmer la désactivation'
-                  : dialog.kind === 'revoke'
-                    ? 'Confirmer la révocation'
-                    : 'Confirmer le renvoi'}
+              : dialog.kind === 'access'
+                ? 'Enregistrer'
+                : dialog.kind === 'role'
+                  ? 'Confirmer le rôle'
+                  : dialog.kind === 'deactivate'
+                    ? 'Confirmer la désactivation'
+                    : dialog.kind === 'revoke'
+                      ? 'Confirmer la révocation'
+                      : 'Confirmer le renvoi'}
           </Button>
         </footer>
       </form>

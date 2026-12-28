@@ -135,7 +135,7 @@ class Audit(Base):
             name="audit_details_bounded",
         ),
     )
-    details: Mapped[dict[str, str | int] | None] = mapped_column(
+    details: Mapped[dict[str, str | int | None] | None] = mapped_column(
         JSONB(none_as_null=True)
     )
     business: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

@@ -1011,10 +1011,15 @@ test.each(['ADMIN_PLATEFORME', 'PARTENAIRE'])(
         )}
       />,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('Accès refusé')
-    expect(
-      screen.getByRole('link', { name: 'Retour à mon espace' }),
-    ).toBeVisible()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      role === 'PARTENAIRE'
+        ? 'Impossible de vérifier votre accès'
+        : 'Accès refusé',
+    )
+    if (role === 'ADMIN_PLATEFORME')
+      expect(
+        screen.getByRole('link', { name: 'Retour à mon espace' }),
+      ).toBeVisible()
     expect(fetch.mock.calls.every(([url]) => url.includes('/auth/'))).toBe(true)
   },
 )

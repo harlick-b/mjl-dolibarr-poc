@@ -4096,9 +4096,6 @@ def test_p18_assigned_account_recovery_uses_schema_guard_not_eligibility(plannin
     assert planning["agent"].get("/api/v1/projects/").status_code == 401
 
 
-@pytest.mark.skip(
-    reason="Admin role-change API is disabled; retained for reactivation."
-)
 def test_p19_role_change_and_planning_are_serial_in_both_orders(planning):
     _, operation_type, _, activity, _ = create_activity(planning)
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
@@ -4187,36 +4184,48 @@ def test_p19_password_reset_and_planning_are_serial_in_both_orders(planning):
     assert planning_denied.status_code == 401
 
 
-@pytest.mark.skip(
-    reason="Admin role-change API is disabled; retained for reactivation."
-)
 def test_v16_role_change_and_review_are_serial_in_both_orders(planning, auth_env):
+    from AppMain.asgi import create_app
+
     with ExitStack() as stack:
-        second = invite(
-            planning["admin"],
-            auth_env,
-            stack,
-            "v16-role-supervisor@example.test",
-            "AGENT_VERIFICATEUR",
+        # An extra identity must not restart the shared planning app's lifespan.
+        email = "v16-role-supervisor@example.test"
+        assert (
+            planning["admin"]
+            .post(
+                "/api/v1/access/invitations",
+                headers=headers(planning["admin"]),
+                json={
+                    "email": email,
+                    "full_name": "Second Reviewer",
+                    "role": "AGENT_VERIFICATEUR",
+                },
+            )
+            .status_code
+            == 201
         )
-        planning["auth"] = planning["admin"].app.state.auth
-        planning["auth"].policy = planning["auth"].policy.model_copy(
-            update={"lifecycle_database": planning["auth"].engine.url.database}
+        second = stack.enter_context(
+            TestClient(create_app(auth_env.url), base_url="http://localhost")
         )
+        activate(second, auth_env.mailbox, email)
         _partner, operation_type, project = references(planning)
 
         def submitted(name):
             activity = post(
                 planning["agent"],
                 f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
-                {**plan(operation_type, name=name), "request_key": str(uuid4())},
+                {
+                    **plan(operation_type, name=name, planned_end="2027-12-31"),
+                    "request_key": str(uuid4()),
+                },
             ).json()
-            revision = post(
+            response = post(
                 planning["agent"],
                 f"/api/v1/activities/{activity['id']}/submissions/",
                 {"expected_version": activity["version"]},
-            ).json()
-            return activity, revision
+            )
+            assert response.status_code == 201, response.text
+            return activity, response.json()
 
         users = planning["admin"].get("/api/v1/access/users").json()["items"]
         by_email = {row["email"]: row for row in users}

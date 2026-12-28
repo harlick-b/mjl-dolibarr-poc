@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, defer, load_only
+from sqlalchemy.orm import Session, defer
 
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -29,7 +28,6 @@ from app.planning.operations.execution import reversement_status
 from app.query.activity_documents import (
     activity_parent,
     document_output,
-    sharing_eligible,
 )
 from app.serializers.activity_documents import (
     ActivityDocumentSharing,
@@ -352,49 +350,5 @@ def share_activity_document(
     body: ActivityDocumentSharing,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        locked_mutation(db)
-        actor = principal(
-            db,
-            auth,
-            *credentials,
-            roles={"VALIDATEUR_DEFINITIF"},
-            mutation=True,
-        )
-        parent = activity_parent(db, activity_id, actor)
-        item = db.scalar(
-            select(ActivityDocument)
-            .options(
-                load_only(
-                    ActivityDocument.id,
-                    ActivityDocument.activity_id,
-                    ActivityDocument.context_id,
-                    ActivityDocument.partner_shared,
-                    ActivityDocument.sharing_version,
-                    raiseload=True,
-                )
-            )
-            .where(ActivityDocument.id == document_id)
-            .with_for_update()
-        )
-        if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
-            raise AuthError(404, "document_not_found")
-        if item.sharing_version != body.expected_version:
-            raise AuthError(409, "version_conflict")
-        if body.shared and (
-            not sharing_eligible(db, parent)
-            or db.get(ActivityDocumentWithdrawal, item.id) is not None
-        ):
-            raise AuthError(409, "document_sharing_ineligible")
-        if item.partner_shared == body.shared:
-            raise AuthError(409, "version_conflict")
-        item.partner_shared = body.shared
-        item.sharing_version += 1
-        db.flush()
-        auth.audit(
-            db,
-            "document.share" if body.shared else "document.unshare",
-            actor.id,
-            item.id,
-            details={"activity_id": activity_id, "version": item.sharing_version},
-        )
-        return {"shared": item.partner_shared, "version": item.sharing_version}
+        principal(db, auth, *credentials, roles={"VALIDATEUR_DEFINITIF"}, mutation=True)
+        raise AuthError(403, "business_forbidden")

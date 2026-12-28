@@ -727,7 +727,7 @@ class ActivityDocument(Base):
             ["pta_activity.context_id", "pta_activity.id"],
         ),
         CheckConstraint(
-            "byte_size > 0 AND byte_size <= 20971520", name="document_size"
+            "byte_size > 0 AND byte_size <= 31457280", name="document_size"
         ),
         CheckConstraint(
             "media_type IN ('application/pdf','image/jpeg','image/png')",
@@ -931,7 +931,7 @@ class DisbursementRequest(Base):
             "attachment_storage_version IS NULL) OR (attachment_name IS NOT NULL AND "
             "attachment_media_type IS NOT NULL AND attachment_size IS NOT "
             "NULL AND attachment_size > 0 "
-            "AND attachment_size <= 20971520 AND attachment_sha256 IS NOT NULL AND "
+            "AND attachment_size <= 31457280 AND attachment_sha256 IS NOT NULL AND "
             "((attachment_storage_backend = 'postgres' AND "
             "attachment_content IS NOT NULL AND "
             "attachment_storage_key IS NULL AND attachment_storage_version IS NULL) OR "
@@ -1188,7 +1188,7 @@ class VirementRequest(Base):
             "attachment_storage_version IS NULL) OR (attachment_name IS NOT NULL AND "
             "attachment_media_type IS NOT NULL AND attachment_size IS NOT "
             "NULL AND attachment_size > 0 "
-            "AND attachment_size <= 20971520 AND attachment_sha256 IS NOT NULL AND "
+            "AND attachment_size <= 31457280 AND attachment_sha256 IS NOT NULL AND "
             "((attachment_storage_backend = 'postgres' AND "
             "attachment_content IS NOT NULL AND "
             "attachment_storage_key IS NULL AND attachment_storage_version IS NULL) OR "
@@ -1412,7 +1412,7 @@ class ReversementRequest(Base):
             "attachment_storage_version IS NULL) OR (attachment_name IS NOT NULL AND "
             "attachment_media_type IS NOT NULL AND attachment_size IS NOT "
             "NULL AND attachment_size > 0 "
-            "AND attachment_size <= 20971520 AND attachment_sha256 IS NOT NULL AND "
+            "AND attachment_size <= 31457280 AND attachment_sha256 IS NOT NULL AND "
             "((attachment_storage_backend = 'postgres' AND "
             "attachment_content IS NOT NULL AND "
             "attachment_storage_key IS NULL AND attachment_storage_version IS NULL) OR "

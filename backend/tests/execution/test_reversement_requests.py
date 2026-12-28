@@ -213,3 +213,35 @@ def test_reversement_database_preserves_approval_and_requires_reviewed_declarati
     assert (
         planning["agent"].get(f"{path}{request['id']}/").json()["state"] == "approved"
     )
+
+
+def test_reversement_attachment_accepts_30_mib_and_rejects_oversize(planning):
+    import json
+
+    from tests.auth.test_access import headers
+    from tests.execution.test_documents import png
+
+    activity, _, _, confirmation, _ = confirmed_virement(planning)
+    path = f"/api/v1/activities/{activity['id']}/reversement-requests/"
+    metadata = json.dumps({"name": "preuve.png", "observation": "Reversement"}).encode()
+    content = png().ljust(31_457_280, b"\0")
+    upload_headers = {
+        **headers(planning["agent"]),
+        "Content-Type": "image/png",
+        "X-Request-Metadata-Length": str(len(metadata)),
+        "X-Expected-Version": str(confirmation["activity_version"]),
+        "X-Expected-Approved-Revision-Id": activity["approved_revision_id"],
+    }
+    oversized = planning["agent"].post(
+        path + "with-attachment/",
+        headers=upload_headers,
+        content=metadata + content + b"x",
+    )
+    assert oversized.status_code == 422
+    accepted = planning["agent"].post(
+        path + "with-attachment/", headers=upload_headers, content=metadata + content
+    )
+    assert accepted.status_code == 201, accepted.text
+    document = planning["validator"].get(f"{path}{accepted.json()['id']}/attachment/")
+    assert document.status_code == 200
+    assert document.content == content

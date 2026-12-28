@@ -11,6 +11,16 @@ demo content, duplicated labels without a user purpose, or facts the application
 does not hold. Explanations must come from the actual workflow state and identify
 the person or decision expected when that helps the reader act.
 
+Client meeting refinement (2026-12-24; phases 1 and 2 implemented, verification in the meeting plan): do not combine
+context labels or sentences with `·`. Omit context already clear from the page;
+where needed, use a meaningful label or sentence. Remove redundant subtitles,
+repeated financial facts and empty/decorative dialog sections without hiding
+required reasons or useful decision evidence. Tables use content-driven column
+widths by default; fixed widths need a concrete purpose. Narrow layouts must
+preserve rounded badges and keep navigation from occupying the page above its
+content. Planning and Execution project/PTA selectors need one consistent
+presentation. The [meeting plan](client-meeting-plan.md) owns the proposed phases.
+
 ## Identity and tokens
 
 The approved SIGRE logo assets live in `frontend/public` as `logo.svg`,

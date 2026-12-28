@@ -7,6 +7,7 @@ from app.auth.models import AuthorizedUser, Invitation, User
 from app.controllers.authentication import AuthError, AuthService
 from app.query.account_administration import invitation_item
 from app.serializers.account_administration import (
+    ApplicationAccess,
     Deactivation,
     InvitationItem,
     Invite,
@@ -56,14 +57,6 @@ def create_invitation(
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
         actor = require_admin(db, auth, secret, csrf, mutation=True)
-        if body.partner_id:
-            from app.planning.core.models import Partner
-
-            partner = db.get(Partner, body.partner_id, with_for_update=True)
-            if not partner or partner.context_id != "MJL":
-                raise AuthError(404, "partner_not_found")
-            if not partner.active:
-                raise AuthError(409, "partner_inactive")
         if db.scalar(select(User.id).where(User.email == body.email)):
             raise AuthError(409, "account_exists")
         user = User(
@@ -105,6 +98,8 @@ def change_invitation(
         invitation = db.get(Invitation, identifier, with_for_update=True)
         if not user or not invitation:
             raise AuthError(404, "invitation_not_found")
+        if user.auth_type != "standard":
+            raise AuthError(403, "admin_target_forbidden")
         if user.role == "ADMIN_PLATEFORME" and (
             user.state != "pending" or auth.is_bootstrap_admin(db, user.id)
         ):
@@ -168,12 +163,13 @@ def change_lifecycle(
         )
         changed = not isinstance(body, RoleChange) or body.role != user.role
         if changed:
-            facts: dict[str, str | int] = {
-                "before_role": user.role or "",
+            facts: dict[str, str | int | None] = {
+                **({"before_role": user.role} if user.role else {}),
                 "before_user_state": user.state,
                 "before_user_version": user.version,
             }
             if isinstance(body, RoleChange):
+                facts["before_role"] = user.role
                 user.role = body.role
                 action = "account_role_change"
             else:
@@ -196,7 +192,7 @@ def change_lifecycle(
             user.version += 1
             facts.update(
                 {
-                    "role": user.role or "",
+                    **({"role": user.role} if user.role else {}),
                     "user_state": user.state,
                     "user_version": user.version,
                 }
@@ -204,10 +200,62 @@ def change_lifecycle(
             auth.audit(db, action, actor.id, user.id, details=facts)
         return UserItem(
             partner_id=user.partner_id,
+            application_access=user.application_access,
+            identity_source=cast(Literal["standard", "keycloak"], user.auth_type),
             id=user.id,
             email=user.email,
             full_name=user.full_name,
             role=cast(Role, user.role),
             state=cast(Literal["pending", "active", "inactive"], user.state),
             version=user.version,
+        )
+
+
+def change_application_access(
+    identifier: str,
+    body: ApplicationAccess,
+    auth: AuthService,
+    secret: str | None,
+    csrf: str | None,
+) -> UserItem:
+    with Session(auth.engine) as db, db.begin():
+        db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+        actor = require_admin(db, auth, secret, csrf, mutation=True)
+        user = db.get(User, identifier, with_for_update=True)
+        if not user:
+            raise AuthError(404, "account_not_found")
+        if (
+            user.auth_type != "standard"
+            or user.role in {"ADMIN_PLATEFORME", "PARTENAIRE"}
+            or user.id == actor.id
+        ):
+            raise AuthError(403, "admin_target_forbidden")
+        if user.state != "active":
+            raise AuthError(409, "account_ineligible")
+        if user.version != body.expected_version:
+            raise AuthError(409, "account_stale")
+        if user.application_access != body.application_access:
+            previous = user.application_access
+            user.application_access = body.application_access
+            user.version += 1
+            auth.audit(
+                db,
+                "account_access_change",
+                actor.id,
+                user.id,
+                details={
+                    "before_application_access": previous,
+                    "application_access": user.application_access,
+                    "user_version": user.version,
+                },
+            )
+        return UserItem(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=cast(Role, user.role),
+            state=cast(Literal["pending", "active", "inactive"], user.state),
+            version=user.version,
+            application_access=user.application_access,
+            identity_source=cast(Literal["standard", "keycloak"], user.auth_type),
         )

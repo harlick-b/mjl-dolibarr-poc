@@ -11,7 +11,7 @@ from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject, NameObj
 
 from app.controllers.authentication import AuthError
 
-MAX_BYTES = 20 * 1024 * 1024
+MAX_BYTES = 30 * 1024 * 1024
 MAX_PDF_OBJECTS = 10_000
 FORBIDDEN_PDF_NAMES = {
     "/EmbeddedFile",

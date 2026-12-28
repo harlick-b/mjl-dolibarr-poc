@@ -86,7 +86,7 @@ test('execution explorer searches assigned Agents and shows readable active filt
     }),
   ).toBeVisible()
 
-  const agent = await screen.findByLabelText('Agent affecté · 0')
+  const agent = await screen.findByLabelText('Agent affecté')
   await user.click(screen.getByRole('button', { name: 'Filtres' }))
   expect(screen.getByText('Période de l’activité')).toBeVisible()
   expect(

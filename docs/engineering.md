@@ -518,20 +518,20 @@ is coordinated by `LogoutProvider`, outside the protected tree: one page loader
 covers the request and fresh anonymous-session check. Failure keeps access masked
 and offers deliberate retry; it does not silently restore the previous workspace.
 
-Current sidebar page matrix (2026-11-05):
+Current sidebar page matrix (phase 3):
 
 | Role                 | Pages                                                                            |
 | -------------------- | -------------------------------------------------------------------------------- |
 | Agent / Superviseur  | Tableau de bord, Prévisions (PTA), Réalisation                                   |
 | Validateur définitif | Tableau de bord, Prévisions (PTA), Réalisation, Partenaires, Projets, Historique |
 | Admin                | Tableau de bord, Utilisateurs, Historique                                        |
-| Partenaire           | Tableau de bord, Mes projets, Exports                                            |
+| Partenaire           | Disabled: no authorized workspace                                                |
 
 Internal notifications open in a modal from the sidebar; they are not an extra page.
 Prévisions owns PTA navigation and creation; Agents add Activities to an existing
 PTA without needing catalog-management access. See project status for the staged
-explicit-creation cutover while its supplied screens are being integrated. Partner Exports uses the existing scoped
-annual CSV endpoint; it loads profile/projects/PTAs, not activity detail lists.
+explicit-creation cutover while its supplied screens are being integrated. Partner portal routes and exports remain in the source but are inaccessible
+while the role is disabled; internal Partner/Project catalogues remain available.
 
 ## Business History and security output
 

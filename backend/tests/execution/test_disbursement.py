@@ -231,7 +231,7 @@ def test_agent_enters_bounded_disbursement_details_and_optional_attachment(plann
         },
     )
     assert rejected.status_code == 422, rejected.text
-    content = png()
+    content = png().ljust(31_457_280, b"\0")
     metadata = json.dumps(
         {
             "name": "preuve-équipe.png",

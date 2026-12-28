@@ -63,7 +63,7 @@ test('Realization loads all PTA years and preserves the year when switching Proj
   )
   render(<App router={router} />)
   const user = userEvent.setup()
-  const select = await screen.findByRole('combobox', { name: 'PTA annuel' })
+  const select = await screen.findByRole('combobox', { name: 'Année du PTA' })
   await waitFor(() => expect(select).toHaveTextContent(String(year)))
   await waitFor(() =>
     expect(

@@ -352,14 +352,9 @@ def test_saved_changes_noops_and_rollback_preserve_business_evidence(
 def test_representative_history_journey_finance_reasons_exports_and_partner_denial(
     planning, auth_env
 ):
-    from contextlib import ExitStack
 
     from tests.execution.test_disbursement import collection, finish_activity
     from tests.execution.test_financial_returns import decide
-    from tests.partner_portal.test_partner_portal import (
-        activity_partner,
-        invite_partner,
-    )
 
     activity = finish_activity(planning)
     path = f"/api/v1/activities/{activity['id']}/history/"
@@ -416,19 +411,6 @@ def test_representative_history_journey_finance_reasons_exports_and_partner_deni
     second = planning["agent"].get(first["next"]).json()
     assert first["data"][0]["id"] != second["data"][0]["id"]
     assert planning["agent"].get(second["previous"]).json()["data"] == first["data"]
-    partner_id = activity_partner(planning["auth"], activity["id"])
-    with ExitStack() as stack:
-        partner, _, _ = invite_partner(
-            planning, auth_env, stack, partner_id, "history-partner@example.test"
-        )
-        assert partner.get(path).status_code == 403
-        assert partner.get("/api/v1/audit-events/").status_code == 403
-        assert (
-            post(
-                partner, "/api/v1/reports/audit/exports/", {"format": "csv"}
-            ).status_code
-            == 403
-        )
 
 
 def test_settlement_date_only_corrections_are_visible(planning, monkeypatch):

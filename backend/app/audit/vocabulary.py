@@ -1,6 +1,7 @@
 ACTION_LABELS = {
     "abuse_limit": "Limite de sécurité atteinte",
     "access_denied": "Accès refusé",
+    "account_access_change": "Accès à SIGRE modifié",
     "account_deactivate": "Compte désactivé",
     "account_role_change": "Rôle du compte modifié",
     "audit.export": "Historique exporté",
@@ -127,6 +128,7 @@ BUSINESS_ACTIONS = tuple(
     and action not in {"activity.fiche_generated", "pta.export"}
 ) + (
     "bootstrap",
+    "account_access_change",
     "account_deactivate",
     "account_role_change",
     "invitation_create",

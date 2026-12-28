@@ -216,7 +216,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0064_sso_admission"]:
+        if revisions != ["0065_vm_attachment_limit"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -408,14 +408,14 @@ class AuthService:
         ]
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
-        # Whole-schema variants for 0064_sso_admission, independently reviewed.
+        # Whole-schema variants for 0065_vm_attachment_limit, independently reviewed.
         # PostgreSQL 17 dump/restore re-renders equivalent CHECK/index expressions.
         # Revalidate both after migrations; never learn hashes from a live database.
         if manifest_hash not in {
             # Fresh migration.
-            "7595a87923bb8b8bfb3c3b7b18ceee686e82a76496c96ec4b4ad7ba0f05fb2d5",
+            "9483efecd9ef85f644aca2ade8e0fca8dcd16066cbcc6489da3618eed0de54ac",
             # PostgreSQL 17 restore.
-            "40b6697f6b37806a9a3a55d59085bc0619e155d1b6514f1710e4ca7c30ffa0e2",
+            "0da9080f6ce9a11c1d10d49979bd106e2c46856ff4a30aed8414b8f5dfbf05ce",
         }:
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -494,7 +494,7 @@ class AuthService:
         actor: str,
         target: str | None,
         outcome: str = "ok",
-        details: Mapping[str, str | int | list[str]] | None = None,
+        details: Mapping[str, str | int | list[str] | None] | None = None,
     ) -> None:
         if self.security_log.record(
             db, action, actor, target, outcome, request_id.get()
@@ -512,6 +512,8 @@ class AuthService:
                 "generation",
                 "role",
                 "before_role",
+                "application_access",
+                "before_application_access",
                 "user_state",
                 "user_version",
                 "before_state",
@@ -556,7 +558,16 @@ class AuthService:
             }
             if set(details) - allowed or any(
                 not (
-                    action == "activity.fiche_generated"
+                    (
+                        key in {"application_access", "before_application_access"}
+                        and type(value) is bool
+                    )
+                    or (
+                        action == "account_role_change"
+                        and key == "before_role"
+                        and value is None
+                    )
+                    or action == "activity.fiche_generated"
                     and key in identifier_keys
                     and type(value) is list
                     and all(type(item) is str and 0 < len(item) <= 36 for item in value)
@@ -2070,7 +2081,7 @@ class AuthService:
         return {
             "invitation_id": invitation.id,
             "generation": invitation.generation,
-            "role": user.role or "",
+            **({"role": user.role} if user.role else {}),
             **({"partner_id": user.partner_id} if user.partner_id else {}),
             "user_state": user.state,
             "user_version": user.version,
@@ -2134,7 +2145,7 @@ class AuthService:
                     "VALIDATEUR_DEFINITIF": "Validateur définitif",
                     "ADMIN_PLATEFORME": "Admin technique",
                     "PARTENAIRE": "Partenaire",
-                }[invitee.role],
+                }.get(invitee.role, "Accès à SIGRE"),
                 action_url=link,
                 expiration_text=duration_label(self.policy.invitation_seconds),
             )
@@ -2883,6 +2894,8 @@ class AuthService:
                 or not user
                 or user.state != "active"
                 or user.auth_type != "standard"
+                or user.role == "PARTENAIRE"
+                or not user.application_access
             ):
                 error = AuthError(401, "credentials_invalid")
             else:

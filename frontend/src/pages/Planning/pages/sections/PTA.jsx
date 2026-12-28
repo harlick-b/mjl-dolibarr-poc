@@ -1,8 +1,7 @@
 import { PageLoading } from '@/components/shared/PageLoading'
-import { Panel } from '@/components/shared/layout'
 import { RetryableError } from '@/components/shared/RetryableError'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/select'
+import { ProjectPTASelector } from '@/components/shared/ProjectPTASelector'
 import { Urls } from '@/data/Urls'
 import { authorization } from '@/helpers/userRoles'
 import useGetUser from '@/hooks/useGetUser'
@@ -99,10 +98,18 @@ export function PTA({
           <h1 className="mt-3 text-2xl font-semibold text-navy">
             {context.project.name}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            PTA {context.year}
-            {context.pta?.description ? ` · ${context.pta.description}` : ''}
-          </p>
+          <dl className="mt-2 grid gap-1 text-sm text-muted-foreground">
+            <div>
+              <dt className="sr-only">{strings.ptaYear}</dt>
+              <dd>PTA {context.year}</dd>
+            </div>
+            {context.pta?.description && (
+              <div>
+                <dt className="sr-only">{strings.ptaDescription}</dt>
+                <dd>{context.pta.description}</dd>
+              </div>
+            )}
+          </dl>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {context.pta?.allowed_actions?.includes('edit') && (
@@ -174,24 +181,36 @@ export function PTA({
           />
         )}
       </header>
-      <Panel className="flex flex-wrap items-end gap-4 border-0 bg-transparent p-0">
-        <label className="w-full max-w-120">
-          {strings.project}
-          <Select
-            value={context.project.id}
-            onChange={(event) => setSwitchingProject(event.target.value)}
-            disabled={Boolean(switchingProject)}
-          >
-            {!projects.data?.some((row) => row.id === context.project.id) && (
-              <option value={context.project.id}>{context.project.name}</option>
-            )}
-            {projects.data?.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </Select>
-        </label>
+      <ProjectPTASelector
+        project={context.project}
+        projects={projects.data}
+        projectDisabled={Boolean(switchingProject)}
+        onProjectChange={setSwitchingProject}
+        yearValue={String(context.year)}
+        yearDisabled={
+          years.isPending || years.isError || Boolean(switchingProject)
+        }
+        onYearChange={(year) =>
+          navigate({
+            to: Urls.pta,
+            params: { projectId: context.project.id, year },
+            search: { ...search, agent: '' },
+          })
+        }
+        yearOptions={[
+          !availableYears.includes(Number(context.year)) && context.year && (
+            <option key={context.year} value={String(context.year)}>
+              {context.year}
+            </option>
+          ),
+          ...availableYears.map((year) => (
+            <option key={year} value={String(year)}>
+              {year}
+            </option>
+          )),
+        ]}
+        pagination={<Pager result={projects.data} onPage={onProjectPage} />}
+      >
         {switchingProject && destinationYears.isPending && (
           <p role="status" className="pb-2 text-sm text-muted-foreground">
             Chargement des PTA du projet…
@@ -207,34 +226,6 @@ export function PTA({
             </Button>
           </div>
         )}
-        <label className="max-w-40">
-          {strings.year}
-          <Select
-            value={String(context.year)}
-            disabled={years.isPending || years.isError}
-            onChange={(event) =>
-              navigate({
-                to: Urls.pta,
-                params: {
-                  projectId: context.project.id,
-                  year: event.target.value,
-                },
-                search: { ...search, agent: '' },
-              })
-            }
-          >
-            {!availableYears.includes(Number(context.year)) && context.year && (
-              <option value={String(context.year)} key={context.year}>
-                {context.year}
-              </option>
-            )}
-            {availableYears.map((year) => (
-              <option key={year} value={String(year)}>
-                {year}
-              </option>
-            ))}
-          </Select>
-        </label>
         {years.isPending && (
           <p role="status" className="pb-2 text-sm text-muted-foreground">
             Chargement des PTA…
@@ -245,16 +236,12 @@ export function PTA({
             {strings.unavailablePlanning}
           </RetryableError>
         )}
-        <p className="pb-2 text-[0.8125rem] text-primary">
-          {context.project.partner_name}
-        </p>
-        <Pager result={projects.data} onPage={onProjectPage} />
         {projects.isError && (
           <RetryableError onRetry={() => projects.refetch()}>
             {strings.unavailablePlanning}
           </RetryableError>
         )}
-      </Panel>
+      </ProjectPTASelector>
       {!context.pta && (
         <p
           role="status"

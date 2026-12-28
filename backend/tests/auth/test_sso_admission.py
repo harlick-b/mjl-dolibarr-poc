@@ -58,7 +58,7 @@ def test_predecessor_upgrade_preserves_accounts_and_guards_waiting_state(auth_en
             ).one() == (None, None)
             assert (
                 db.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0064_sso_admission"
+                == "0065_vm_attachment_limit"
             )
     finally:
         engine.dispose()

@@ -339,6 +339,8 @@ test('invitation links open the Users page without opening a dialog', async () =
   mount('/access/users?invite=true')
   await screen.findByRole('heading', { name: 'Utilisateurs', exact: true })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  delete HTMLDialogElement.prototype.showModal
+  delete HTMLDialogElement.prototype.close
 })
 
 test('non-Admin sees denial and never requests the account lists', async () => {
@@ -523,14 +525,6 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
       state: 'inactive',
       version: 3,
     },
-    {
-      id: 'partner-user',
-      email: 'partner@example.test',
-      role: 'PARTENAIRE',
-      state: 'active',
-      version: 1,
-      partner_id: 'partner-1',
-    },
   ]
   vi.stubGlobal(
     'fetch',
@@ -542,7 +536,7 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
               ? session()
               : {
                   items: url.includes('/users?') ? items : [],
-                  total: url.includes('/users?') ? 5 : 0,
+                  total: url.includes('/users?') ? 4 : 0,
                 },
           ),
         ),
@@ -552,21 +546,20 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
   mount()
   expect(
     await screen.findAllByRole('button', { name: 'Désactiver' }),
-  ).toHaveLength(2)
+  ).toHaveLength(1)
   expect(
-    screen.queryByRole('button', { name: 'Modifier le rôle' }),
-  ).not.toBeInTheDocument()
+    screen.getAllByRole('button', { name: 'Modifier le rôle' }),
+  ).toHaveLength(1)
   expect(screen.getByRole('button', { name: 'Renvoyer' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Révoquer' })).toBeVisible()
-  expect(screen.getAllByText('Actif')).toHaveLength(3)
+  expect(screen.getAllByText('Actif')).toHaveLength(2)
   expect(screen.getByText('Inactif')).toBeVisible()
   expect(
     screen.queryByRole('button', { name: /réactiver|réinviter/i }),
   ).not.toBeInTheDocument()
 })
 
-// Retained for reactivation of the disabled role-change control.
-test.skip('an open role-change dialog follows the current query record', async () => {
+test('an open role-change dialog follows the current query record', async () => {
   let submittedBody
   let account = {
     id: 'ordinary',
@@ -626,7 +619,7 @@ test.skip('an open role-change dialog follows the current query record', async (
       await within(dialog).findByText('updated@example.test'),
     ).toBeVisible()
     await selectOption(
-      within(dialog).getByLabelText('Nouveau rôle'),
+      within(dialog).getByLabelText(/^Nouveau rôle/),
       'Agent superviseur et prévalidateur',
     )
     account = { ...account, email: 'latest@example.test', version: 4 }
@@ -881,4 +874,134 @@ test('an admitted account without a role sees only the waiting message and logou
   expect(
     fetch.mock.calls.every(([url]) => String(url).includes('/auth/session')),
   ).toBe(true)
+})
+
+test('Admin withdraws application access and sees the persisted access state after refresh', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+  }
+  let user = {
+    id: 'agent-access',
+    email: 'agent@example.test',
+    full_name: 'Access Agent',
+    role: 'AGENT_SAISIE',
+    state: 'active',
+    version: 2,
+    application_access: true,
+    identity_source: 'standard',
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, options = {}) => {
+      if (String(url).includes('/auth/session'))
+        return new Response(JSON.stringify(session()))
+      if (options.method === 'PATCH') {
+        const body = JSON.parse(options.body)
+        expect(body).toEqual({ expected_version: 2, application_access: false })
+        user = { ...user, application_access: false, version: 3 }
+        return new Response(JSON.stringify(user))
+      }
+      return new Response(
+        JSON.stringify({ items: [user], total: 1, page: 1, size: 20 }),
+      )
+    }),
+  )
+  mount()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Modifier l’accès' }),
+  )
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Autoriser l’accès à SIGRE' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(await screen.findByRole('cell', { name: 'Retiré' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  delete HTMLDialogElement.prototype.showModal
+  delete HTMLDialogElement.prototype.close
+})
+
+test('Admin assigns a waiting account only after choosing a role and cannot edit SSO roles', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+  }
+  const success = vi.spyOn(toast, 'success').mockImplementation(() => '')
+  let account = {
+    id: 'waiting-role',
+    email: 'waiting@example.test',
+    full_name: 'Waiting Role',
+    role: null,
+    state: 'active',
+    version: 2,
+    application_access: true,
+    identity_source: 'standard',
+  }
+  const sso = {
+    ...account,
+    id: 'sso',
+    email: 'sso@example.test',
+    full_name: 'SSO User',
+    role: 'AGENT_SAISIE',
+    identity_source: 'keycloak',
+  }
+  const writes = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, options = {}) => {
+      if (String(url).includes('/auth/session'))
+        return new Response(JSON.stringify(session()))
+      if (options.method === 'PATCH') {
+        const body = JSON.parse(options.body)
+        writes.push(body)
+        account = { ...account, role: body.role, version: 3 }
+        return new Response(JSON.stringify(account))
+      }
+      return new Response(
+        JSON.stringify({ items: [account, sso], total: 2, page: 1, size: 20 }),
+      )
+    }),
+  )
+  try {
+    mount()
+    const buttons = await screen.findAllByRole('button', {
+      name: 'Modifier le rôle',
+    })
+    expect(buttons).toHaveLength(1)
+    expect(
+      within(screen.getByText('SSO User').closest('tr')).queryByRole('button', {
+        name: 'Modifier le rôle',
+      }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(buttons[0])
+    const dialog = screen.getByRole('dialog', { name: 'Modifier le rôle' })
+    fireEvent.submit(dialog.querySelector('form'))
+    expect(await within(dialog).findByText('Choisissez un rôle.')).toBeVisible()
+    expect(writes).toHaveLength(0)
+    await selectOption(
+      within(dialog).getByLabelText(/^Nouveau rôle/),
+      'Agent superviseur et prévalidateur',
+    )
+    fireEvent.submit(dialog.querySelector('form'))
+    expect(
+      await screen.findByRole('cell', {
+        name: 'Agent superviseur et prévalidateur',
+      }),
+    ).toBeVisible()
+    expect(writes).toEqual([
+      { expected_version: 2, role: 'AGENT_VERIFICATEUR' },
+    ])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(success).toHaveBeenCalledWith(
+      'Rôle modifié. Une nouvelle connexion est nécessaire.',
+    )
+  } finally {
+    success.mockRestore()
+    delete HTMLDialogElement.prototype.showModal
+    delete HTMLDialogElement.prototype.close
+  }
 })

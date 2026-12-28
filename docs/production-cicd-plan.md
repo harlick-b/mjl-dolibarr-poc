@@ -1075,3 +1075,144 @@ Next release work remains controlled live verification of ministry claims and
 session lifecycle, reconciliation of newer business changes before selecting a
 complete release candidate, then separately authorized image/VM work. No new
 permission-module work or migration merge is implied by this slice.
+
+
+## Integrate non-modular main improvements — 28 December 2026
+
+Authorized source: local `main` at `a894f65e`, into `preprod` at `c88cf172`.
+Bring mobile/navigation and planning/execution presentation, 30 MiB attachments,
+Partner-control cleanup and standard-account admission/role administration.
+Exclude permission foundation/action grants and the consolidated dashboard branch.
+Preserve fixed business-role checks, exact XOF, immutable approvals and files,
+no-self-validation, verified SSO identity ownership, MinIO and Vault VM composition.
+
+Integration seams: reconcile auth controllers/projections/UI using existing
+`auth_type` storage, never duplicate `identity_source`; preserve preprod's applied
+migration lineage and add a forward 30 MiB migration retaining both storage modes.
+Keep the stricter VM PDF checks and gateway protections. Carry current product
+rules and UI guidance from main while retaining VM/security evidence and boundaries.
+The user confirms the application Vault record now exists; account-testing and
+first-Admin arrangements do not block local preparation. No live service check is
+implied by that confirmation.
+
+Verification: existing main account/attachment/UI regressions plus SSO callback,
+renewal and identity restrictions; PostgreSQL predecessor upgrade and dump/restore
+fingerprints; MinIO attachment workflows; focused responsive/navigation browser
+checks; type/lint/build gates. Finish with independent review-only agents, fix
+concrete findings, record exact source and results. No image publication or VM
+activation is authorized by this integration slice. Reconciliation is complete;
+final backend checks and both independent integration review gates have passed.
+
+
+Integration decisions and verification (28 December 2026):
+
+- Existing VM revisions `0060_object_storage_references` through `0064_sso_admission` stay
+  unchanged. Main's independent `0060_attachment_limit` / `0061_application_access`
+  are not replayed. New `0065_vm_attachment_limit` raises the four attachment
+  constraints to 30 MiB, retaining PostgreSQL/MinIO reference integrity and refusing
+  a downgrade if larger immutable files exist. VM Nginx permits 31 MiB requests
+  to accommodate file metadata; application validation still limits each file.
+- Fixed-role administration uses the existing immutable `auth_type` ownership;
+  `identity_source` is its response projection, not another database column.
+  Waiting invitations omit absent roles from invitation-binding facts. Restored
+  role changes reach the existing eligibility checks (409/503), so stale tests
+  expecting disabled-route validation (422) were corrected.
+- Review corrections: remove a duplicated SSO ownership condition, render one
+  detailed attachment error beside its field with the shared generic summary,
+  and reconcile historical SSO sequencing with the approved early release.
+- PostgreSQL 17 fresh and `0064` predecessor-upgrade schema fingerprints both
+  measured `9483efecd9ef85f644aca2ade8e0fca8dcd16066cbcc6489da3618eed0de54ac`.
+  Actual dump/restore measured
+  `0da9080f6ce9a11c1d10d49979bd106e2c46856ff4a30aed8414b8f5dfbf05ce`.
+  The runtime eligibility guard accepts these measured variants at revision 0065.
+- Actual VM Nginx configuration, isolated local containers and a disposable
+  upstream: 30 MiB upload returned 204, 32 MiB request returned 413
+  (`/tmp/mjl-main-gateway.log`). No ministry server was contacted.
+- `pytest tests/core/test_vm_settings.py tests/auth/test_keycloak_oidc.py
+  tests/auth/test_ministry_identity.py tests/auth/test_keycloak_contract.py -q
+  --tb=short`: **78 passed** (`/tmp/mjl-main-protocol-final.log`). An earlier
+  sandboxed attempt stalled after 27 checks and was terminated; it was not a pass.
+- `npm run test:unit -- src/pages/Access src/pages/Profile`: **26 passed**.
+  The broader touched-area run over Access, Profile, Planning, Execution,
+  Dashboard, App and context completed **306 passed, 13 failed, 4 skipped**
+  (`/tmp/mjl-main-ui-initial.log`); this remains a failing broad run.
+- Unchanged local main baseline reproduced the saved-percentage submission
+  failure, old planning-card selectors, and document fixtures using `agent_ids`
+  where the page reads `agents`. Baseline first group: 37 passed / 9 failed;
+  remaining five files: 12 passed / 1 failed. Candidate focused rerun of
+  execution-closure, document-denial, planning-assignments and Projects:
+  **12 passed**, matching main; their initial failures did not reproduce.
+- `MJL_PLAYWRIGHT_PORT=4289 npm run test:e2e --
+  e2e/auth/sso-waiting.spec.js e2e/auth/application-access.spec.js
+  e2e/auth/mobile-navigation.spec.js e2e/planning/project-selection.spec.js
+  e2e/planning/planning-design.spec.js e2e/execution/activity-detail.spec.js`:
+  **22 passed**. After the two review UI corrections, rebuilt and reran the
+  affected role-modal and failed-editor-attachment journeys: **2 passed**.
+- Final `npm run build`, configured `lint-staged` (47 JavaScript/JSX files),
+  targeted Ruff, and mypy (225 source files): passed. The build retains the
+  existing bundle-size warning; pytest retains the Starlette/httpx deprecation.
+
+Known release concern outside this integration: persisted percentage values such
+as `"100.00"` can hide submission of an otherwise complete Activity. Backend
+`task_hierarchy.format_percentage` emits decimal strings while the frontend
+submission validator expects integer strings. This reproduces on unchanged main
+and is also present in preprod before this merge; it needs a separate bounded
+repair before release readiness is claimed. Stale UI fixture/selector failures
+also remain recorded. Focused passes do not erase the broader failing run.
+
+Candidate identities (SHA-256):
+
+- Source/test manifest `/tmp/mjl-main-source-manifest.json` (83 files):
+  `79d3670c837eb462980ed4b7d037c9ccdd917007655d8a4b581def1c1581309a`.
+- Migration `0065_vm_attachment_limit.py`:
+  `392028a9518743fe33960ff66e512898fa3ab894b6220b810a096ab5604c3f63`.
+- Final frontend build manifest `/tmp/mjl-main-frontend-artifact-manifest.json`
+  (18 files): `c5d2edf94b449f9db390a8e512af96bca8fc46fdf9e493519e29e82354b43cba`.
+
+Independent UI/standards review directly inspected requirements, actual diff,
+source and logs and reran the focused candidate/baseline comparison: corrections
+resolved, no new integration blocker. The separate backend/specification reviewer
+verified final 111/50/78-test logs, all source/artifact hashes and the single
+immutable login-source contract: no blocking integration finding remains. Both
+review gates are closed; release limitations below remain. No image was published
+or VM activated.
+
+
+Backend run accounting: the combined authentication run (`test_application_access`,
+`test_sso_journey`, `test_sso_admission`, `test_account_types`, `test_lifecycle`,
+`test_access`) was interrupted after **83 passed / 9 failed** to inspect failures.
+Its first four complete files contain 46 tests and passed; all nine failures were
+obsolete 422 expectations for enabled role changes. The affected lifecycle and
+access files were rerun in full after correcting those expectations: **111 passed**.
+The original interrupted run is not described as a completed suite.
+
+The initial broader storage/financial run was interrupted after an error marker;
+pytest then raised a teardown `KeyError` and did not emit a final result summary.
+Its last-failed test, `test_upload_audit_failure_rolls_back_document`, passed an
+isolated rerun (**1 passed**, `/tmp/mjl-main-storage-error.log`). The final focused
+run covers the complete documents/storage files, three financial upload workflows,
+partner logos and disabled Partner access; the interrupted broad run is not green.
+Repository lessons were evaluated; existing migration-fingerprint and storage
+workflow guidance covers the findings, so no extra lesson was added.
+
+
+Final focused backend verification:
+
+```sh
+pytest tests/auth/test_lifecycle.py tests/auth/test_access.py -x -q --tb=short
+pytest tests/execution/test_documents.py tests/execution/test_document_storage.py tests/execution/test_disbursement.py::test_agent_enters_bounded_disbursement_details_and_optional_attachment tests/execution/test_reversement_requests.py::test_reversement_attachment_accepts_30_mib_and_rejects_oversize tests/execution/test_virement.py::test_agent_enters_virement_no_greater_than_approved_disbursement tests/planning/test_partner_logo.py tests/partner_portal/test_disabled_access.py -x -q --tb=short
+```
+
+These ran from `backend/` with the existing virtualenv and `TEST_DATABASE_URL`
+pointing only at the task-owned disposable PostgreSQL 17 container. Results:
+**111 passed** (`/tmp/mjl-main-auth-final.log`) and **50 passed**
+(`/tmp/mjl-main-storage-final.log`), with no skips. The latter includes PostgreSQL
+and MinIO-reference upload/download across the predecessor upgrade, 30 MiB limits,
+refused destructive downgrade, active-PDF rejection, storage failure rollback,
+financial attachment workflows and disabled Partner access. Existing
+Starlette/httpx and OpenAPI validator deprecation warnings remain.
+
+Final hygiene: `git diff --check` and staged whitespace checks passed; local
+document links resolve except the existing Git-ignored ministry PDF, available
+in the original checkout. Task-owned test containers, credentials and dependency
+symlinks were removed. The original permissions worktree remains untouched.

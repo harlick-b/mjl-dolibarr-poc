@@ -553,34 +553,10 @@ def test_partner_and_changed_contributor_role_cannot_review(planning, auth_env):
     from sqlalchemy.orm import Session
 
     from app.auth.models import User
-    from tests.partner_portal.test_partner_portal import (
-        activity_partner,
-        invite_partner,
-    )
     from tests.planning.test_planning import login_existing
 
     activity = increase(planning, approved_execution_activity(planning))
     request = submit(planning, activity)
-    with ExitStack() as stack:
-        partner, _, _ = invite_partner(
-            planning,
-            auth_env,
-            stack,
-            activity_partner(planning["auth"], activity["id"]),
-            "fundingpartner@example.test",
-        )
-        assert partner.get(path(activity)).status_code == 403
-        assert (
-            post(
-                partner,
-                path(activity),
-                {
-                    "expected_version": request["activity_version"],
-                    "expected_approved_revision_id": activity["approved_revision_id"],
-                },
-            ).status_code
-            == 403
-        )
     agent_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
     with Session(planning["auth"].engine) as db, db.begin():
         db.get(User, agent_id).role = "AGENT_VERIFICATEUR"

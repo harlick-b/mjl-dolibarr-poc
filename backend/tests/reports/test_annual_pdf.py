@@ -83,10 +83,6 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
 
     from app.auth.models import Audit
     from app.planning.reports import annual_export
-    from tests.partner_portal.test_partner_portal import (
-        activity_partner,
-        invite_partner,
-    )
 
     activity = approve_named(planning, "Rapport PDF")
     path = f"/api/v1/ptas/{activity['pta_id']}/exports/"
@@ -102,32 +98,6 @@ def test_pdf_scope_bound_and_audit_failure(planning, auth_env, monkeypatch):
             "200"
         ]["content"]
     )
-    with ExitStack() as stack:
-        portal, _, _ = invite_partner(
-            planning,
-            auth_env,
-            stack,
-            activity_partner(planning["auth"], activity["id"]),
-            "pdf-denied@example.test",
-        )
-        assert pdf(portal, activity["pta_id"]).status_code == 403
-        assert (
-            portal.post(
-                f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports/",
-                headers=headers(portal),
-                json={"format": "pdf"},
-            ).status_code
-            == 422
-        )
-        portal.cookies.clear()
-        assert (
-            portal.post(
-                path,
-                headers={"Origin": "http://localhost", "X-CSRF-Token": "missing"},
-                json={"format": "pdf"},
-            ).status_code
-            == 401
-        )
 
     def audit_count():
         with Session(planning["auth"].engine) as db:
