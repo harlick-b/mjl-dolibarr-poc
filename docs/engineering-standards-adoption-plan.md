@@ -60,3 +60,16 @@ feedback seam for associated submit-time errors. Partner denial is centralized
 in authentication context resolution and login, with invitation validation and
 direct document-sharing rejection; no new permission framework is introduced.
 Existing pagination and immutable response contracts are preserved.
+
+### Phase 4 — première étape : admission indépendante
+
+L’entrée dans SIGRE reste contrôlée par `AuthService.context` et `principal` dans
+la transaction existante. Un rôle absent est autorisé pour la session d’attente,
+jamais pour un principal métier. `AuthorizedUser` est uniquement un raffinement
+de type après ce contrôle ; à l’exécution il reste le même objet ORM `User`.
+Aucun nouveau modèle de persistance ni copie de l’utilisateur n’est créé par ce
+type. La mutation d’accès garde le verrou/version et l’audit atomique existants.
+Le GET historique Utilisateurs conserve son contrat de pagination existant ; le
+nouveau PATCH n’ajoute pas de collection. La future gestion des rôles utilisera
+le contrat curseur du guide. L’attente intercepte l’arbre protégé avant montage,
+sans requête métier et sans nouveau cache de permissions côté navigateur.

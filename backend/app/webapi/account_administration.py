@@ -5,6 +5,7 @@ from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
 from app.controllers.account_administration import (
+    change_application_access,
     change_invitation,
     change_lifecycle,
     create_invitation,
@@ -12,6 +13,7 @@ from app.controllers.account_administration import (
 )
 from app.query import account_administration as account_query
 from app.serializers.account_administration import (
+    ApplicationAccess,
     Deactivation,
     InvitationFilters,
     InvitationItem,
@@ -146,3 +148,14 @@ def lifecycle(
     auth: Auth,
 ) -> UserItem:
     return change_lifecycle(identifier, body, auth, *evidence(request, auth))
+
+
+@router.patch(
+    "/users/{identifier}/application-access",
+    response_model=UserItem,
+    openapi_extra=MUTATION_HEADERS,
+)
+def application_access(
+    identifier: str, body: ApplicationAccess, request: Request, auth: Auth
+) -> UserItem:
+    return change_application_access(identifier, body, auth, *evidence(request, auth))

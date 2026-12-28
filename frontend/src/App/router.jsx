@@ -67,6 +67,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
+import { AccessWaiting } from '@/pages/Access/AccessWaiting'
 import { FallbackState } from '@/components/shared/FallbackState'
 import { PartnersPage } from '@/pages/Partners'
 
@@ -111,6 +112,7 @@ function ProtectedGate({ children }) {
         onRetry={() => void access.verify({ manual: true }).catch(() => null)}
       />
     )
+  if (access.session.user.role === null) return <AccessWaiting />
   return <div data-access-protected="true">{children}</div>
 }
 

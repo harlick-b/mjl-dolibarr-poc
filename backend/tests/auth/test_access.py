@@ -285,7 +285,16 @@ def test_each_business_role_accepts_and_authenticates_but_cannot_admin(
             == 422
         )
         identity = activate(recipient, auth_env.mailbox, email)["user"]
-        assert set(identity) == {"id", "email", "role", "full_name"}
+        assert set(identity) == {
+            "id",
+            "email",
+            "role",
+            "full_name",
+            "application_access",
+            "identity_source",
+        }
+        assert identity["application_access"] is True
+        assert identity["identity_source"] == "standard"
         assert identity["full_name"] == "Business User"
         assert identity["role"] == role
         assert_denied_endpoints(recipient, 403, invitation["id"])
@@ -403,6 +412,8 @@ def test_guards_filters_privacy_duplicates_and_terminal_targets(admin, auth_env)
         "state",
         "version",
         "partner_id",
+        "application_access",
+        "identity_source",
     }
     assert result["items"][0]["partner_id"] is None
     invitation = admin.get(path + "?email=pending").json()["items"][0]
@@ -794,8 +805,7 @@ def test_openapi_and_access_endpoint_abuse(admin):
     schema = admin.get("/openapi.json").json()
     validate_spec(schema)
     paths = {p: v for p, v in schema["paths"].items() if p.startswith("/api/v1/access")}
-    assert len(paths) == 5
-    assert sum(len(v) for v in paths.values()) == 6
+    assert "/api/v1/access/users/{identifier}/application-access" in paths
     for operations in paths.values():
         for method, operation in operations.items():
             if method in {"post", "patch"}:

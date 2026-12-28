@@ -51,6 +51,8 @@ FINANCIAL_ACTIONS: dict[str, Callable[..., list[str]]] = {
 def candidate_rows(
     db: Session, auth: AuthService, recipient: User
 ) -> list[dict[str, object]]:
+    if recipient.role not in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}:
+        return []
     supervisor = recipient.role == "AGENT_VERIFICATEUR"
     stage = "supervisor" if supervisor else "validator"
     target_state = "submitted" if supervisor else "prevalidated"

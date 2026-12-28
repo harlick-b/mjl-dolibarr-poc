@@ -1,9 +1,10 @@
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -35,9 +36,13 @@ class User(Base):
             name="auth_user_role_check",
         ),
         CheckConstraint(
-            "(role='PARTENAIRE' AND partner_id IS NOT NULL) OR "
-            "(role<>'PARTENAIRE' AND partner_id IS NULL)",
+            "(role IS NOT DISTINCT FROM 'PARTENAIRE' AND partner_id IS NOT NULL) OR "
+            "(role IS DISTINCT FROM 'PARTENAIRE' AND partner_id IS NULL)",
             name="auth_user_partner_binding",
+        ),
+        CheckConstraint(
+            "identity_source IN ('standard','keycloak')",
+            name="auth_user_identity_source",
         ),
         CheckConstraint("state IN ('pending','active','inactive')"),
         CheckConstraint("state = 'pending' OR password_hash IS NOT NULL"),
@@ -54,11 +59,27 @@ class User(Base):
     full_name: Mapped[str | None] = mapped_column(String(200))
     first_name: Mapped[str | None] = mapped_column(String(100))
     last_name: Mapped[str | None] = mapped_column(String(100))
-    role: Mapped[str] = mapped_column(String(32), default="ADMIN_PLATEFORME")
+    role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    application_access: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true")
+    )
+    identity_source: Mapped[Literal["standard", "keycloak"]] = mapped_column(
+        String(16), default="standard", server_default="standard"
+    )
     state: Mapped[str] = mapped_column(String(16), default="pending")
     password_hash: Mapped[str | None] = mapped_column(String(255))
     version: Mapped[int] = mapped_column(default=1)
     partner_id: Mapped[str | None] = mapped_column(ForeignKey("pta_partner.id"))
+
+
+# AuthService.principal checks role assignment before returning the same ORM user.
+# The narrowed type is static only; it must not create another SQLAlchemy mapping.
+if TYPE_CHECKING:
+
+    class AuthorizedUser(User):
+        role: Mapped[str]
+else:
+    AuthorizedUser = User
 
 
 class Invitation(Base):

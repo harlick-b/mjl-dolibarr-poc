@@ -73,3 +73,14 @@ test('catalog management is Validator only and Partner access is disabled', () =
     authorization(session('AGENT_SAISIE')).canVisit('/partner/exports'),
   ).toBe(false)
 })
+
+test('an admitted user without a role has no application pages and reaches the waiting screen', () => {
+  const policy = authorization({
+    state: 'verified',
+    user: { id: 'waiting', role: null, application_access: true },
+  })
+  expect(policy.user.id).toBe('waiting')
+  expect(policy.navigation).toEqual([])
+  expect(policy.can('business')).toBe(false)
+  expect(policy.workspace).toBe('/profile')
+})

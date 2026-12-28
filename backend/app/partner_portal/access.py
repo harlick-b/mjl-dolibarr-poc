@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.models import AuthorizedUser
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Partner
 from app.planning.core.service import CONTEXT
@@ -8,7 +8,7 @@ from app.planning.core.service import CONTEXT
 
 def partner_principal(
     db: Session, auth: AuthService, secret: str | None
-) -> tuple[User, Partner]:
+) -> tuple[AuthorizedUser, Partner]:
     actor = auth.principal(
         db,
         secret,

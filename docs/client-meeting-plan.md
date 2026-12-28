@@ -1,9 +1,10 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **Phases 1 à 3 autorisées.** La phase 1 a été revue et corrigée.
+24 décembre 2026. **Phases 1 à 4 autorisées.** La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
 indépendantes terminées le 28 décembre, sans constat bloquant restant.
-La phase 3 est implémentée et revue, non commitée ; la phase 4 ne commence pas dans ce lot. La documentation SSO a été
+La phase 3 est commitée dans `f936eb3b`. La phase 4 a ensuite été autorisée et
+a commencé par le droit d’entrée indépendant. La documentation SSO a été
 transférée et `.local/` est ignoré par Git.
 
 ## Contrat et limites
@@ -46,7 +47,7 @@ navigateur de la phase 1 et leurs limites sont consignées ci-dessous.
 
 Plan regroupé le 28 décembre 2026 : **5 phases au total (0 à 4), dont 0 à 2
 terminées dans `d1fa4efd`**. La phase 3 est désormais implémentée et revue dans
-le répertoire de travail ; seule la phase 4 reste à implémenter. La phase 3 regroupe les anciennes
+le commit `f936eb3b` ; la phase 4 est en cours. La phase 3 regroupe les anciennes
 phases 3 et 4 ; la phase 4 regroupe les anciennes 5a, 5b, 5c et 6. Ce regroupement
 ne modifie aucune exigence et ne démarre pas l’implémentation. Chaque phase
 s’arrête à son périmètre ; sa clôture n’autorise pas automatiquement la suivante.
@@ -392,3 +393,77 @@ Les limites de vérification ci-dessus restent ouvertes hors de cette phase ;
 aucune recette utilisateur ni mise en production n’est déclarée. Les leçons existantes couvrent ce lot : vérifier les
 refus côté serveur autant que l’absence de boutons et rattacher les erreurs de
 pièce au champ sans perdre la saisie. Aucun nouveau mécanisme général n’est ajouté.
+
+### Phase 4 — accès, permissions et Garde des Sceaux
+
+Autorisée le 28 décembre après revue et commit de la phase 3 (`f936eb3b`).
+L’étape d’entrée ajoute un droit `application_access` indépendant du rôle nullable
+et une source d’identité `standard`/`keycloak`, sans raccorder le SSO. La migration
+`0061_application_access` conserve l’accès et le rôle des comptes existants ; elle
+refuse un retour arrière qui supprimerait une décision d’accès ou un compte sans
+rôle. Le manifeste de schéma est recalculé sur PostgreSQL jetable.
+
+Un compte admis sans rôle peut terminer la connexion et se déconnecter, mais
+aucune page métier ni requête de profil ne s’ouvre. Le composant partagé affiche
+« Votre accès est en préparation » et explique qu’un administrateur doit encore
+attribuer un rôle. La page Utilisateurs distingue l’accès autorisé/retiré et
+permet sa modification pour les comptes standard actifs. Le retrait garde le
+compte actif et son historique, mais invalide ses sessions et ses OTP en cours ;
+une restauration demande une nouvelle connexion. La concurrence utilise la
+version du compte et chaque changement est audité atomiquement. Les comptes
+Admin protégés et les droits Keycloak ne sont pas modifiables par ce contrôle.
+
+Trois constats corrigés : la désactivation d’un compte sans rôle n’émet plus de
+valeur de rôle absente dans l’audit scalaire ; la réponse de cycle de vie renvoie
+les vrais droit d’entrée et source du compte ; la contrainte SQL interdit aussi
+un rattachement Partenaire lorsque le rôle est absent. Le succès du nouveau
+contrôle d’accès utilise le toast partagé.
+
+Vérification du 28 décembre, candidat sur la base `f936eb3b`, migration
+`0061_application_access`, manifeste
+`598916317bd516b63761731ecbe8b74fd2e452679c9002259cf741257806bd00` :
+
+- Depuis `backend/`, `TEST_DATABASE_URL` vers PostgreSQL jetable uniquement :
+  `.venv/bin/pytest -q tests/auth/test_application_access.py` : **6 réussis**
+  (20,78 s), `/tmp/phase4-admission-final.log`. Connexion sans rôle, refus métier,
+  retrait/restauration, session révoquée, conflit de version, audit, désactivation,
+  protection Admin/Keycloak, conservation des comptes à la migration, refus de
+  retour arrière destructif et contrainte de rattachement sont couverts.
+  Les premiers essais du nouveau cas de contrainte ont révélé des fixtures
+  incomplètes et un manifeste chargé avant sa mise à jour ; le groupe final
+  complet ci-dessus remplace ces essais, sans modifier les contrôles applicatifs.
+- Régression adjacente `tests/auth/test_auth.py tests/auth/test_access.py`, hors
+  les deux échecs préexistants documentés en phase 3 : **22 réussis, 5 échecs,
+  2 désélectionnés** (116,69 s), `/tmp/phase4-auth-regression.log`. Les cinq
+  attentes de contrat devenues obsolètes (champs d’identité et nouveau chemin)
+  ont été corrigées ; leur relance ciblée donne **5 réussis, 20 désélectionnés**
+  (21,87 s), `/tmp/phase4-auth-contract-rerun.log`. Le groupe large n’a pas été
+  relancé intégralement et n’est pas présenté comme vert.
+- Frontend : groupe ciblé initial **54 réussis, 1 échec de fixture de dialogue,
+  1 ignoré préexistant**. Après correction de la fixture et ajout du toast,
+  `npm run test:unit -- src/pages/Access/access.test.jsx` : **20 réussis,
+  1 ignoré préexistant** (12,66 s), `/tmp/phase4-access-ui-final.log`.
+- `npm run build` : succès, artefact `index-D8NquoNy.js`,
+  `/tmp/phase4-admission-build.log`. Avertissement de taille conservé.
+  `MJL_PLAYWRIGHT_PORT=4187 npx playwright test e2e/auth/application-access.spec.js --reporter=line` :
+  **2 réussis**, `/tmp/phase4-admission-browser.log`, sur cette construction.
+  Le passage précédent avec `e2e/auth/mobile-navigation.spec.js` avait **3 réussis**.
+  Écran d’attente et contrôle d’accès inspectés à 390 px.
+- Ruff contrôle/format et Prettier sur les fichiers du lot : succès.
+  ESLint : aucune erreur, un avertissement préexistant de nettoyage de référence
+  dans `AccessProvider`. `mypy app` : **82 erreurs dans 20 fichiers** ; aucun
+  diagnostic nouveau par rapport au lot précédent après normalisation des lignes
+  (`/tmp/phase4-mypy3.log`). Ce contrôle global reste non validé.
+
+Les deux revues indépendantes ont inspecté le code réel et les preuves de cette
+étape sans modifier l’implémentation. Aucun blocage restant pour le droit d’entrée.
+Le document dashboard indépendant reste exclu. Aucun déploiement ni raccordement
+SSO effectué.
+
+Rôles configurables, catalogue d’actions, exceptions individuelles,
+éligibilité/notifications par permission et GS restent à réaliser : cette étape
+ne clôt pas la phase 4. La prochaine étape doit remplacer les contrôles par noms
+de rôles jusque dans les affectations et notifications, sans réinterpréter les
+preuves d’approbation historiques. Les pièces d’un brouillon de modification
+nécessitent aussi une provenance explicite pour respecter l’exclusion GS ; le
+modèle actuel ne les distingue pas des pièces déjà publiques en interne.

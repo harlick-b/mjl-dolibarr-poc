@@ -33,7 +33,7 @@ class InvitationItem(Input):
     id: str
     email: str
     full_name: str | None
-    role: Role
+    role: Role | None
     state: Literal["prepared", "delivered", "consumed", "revoked"]
     delivery_status: Literal["delivered", "failed", "unconfirmed"]
     expires_at: datetime
@@ -60,7 +60,7 @@ class Invite(Input):
     full_name: str = Field(max_length=200)
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
-    role: InvitableRole
+    role: InvitableRole | None
     partner_id: str | None = Field(default=None, max_length=36)
 
     @field_validator("email")
@@ -120,3 +120,7 @@ class InvitationFilters(Input):
     size: int = Field(default=20, ge=1, le=50)
     email: str = Field(default="", max_length=254)
     state: Literal["prepared", "delivered", "consumed", "revoked"] | None = None
+
+
+class ApplicationAccess(Version):
+    application_access: bool = Field(strict=True)

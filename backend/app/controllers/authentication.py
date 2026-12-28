@@ -5,12 +5,22 @@ import secrets
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
+from typing import cast
 from uuid import uuid4
 
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
-from app.auth.models import OTP, Abuse, Audit, Context, Invitation, Recovery, User
+from app.auth.models import (
+    OTP,
+    Abuse,
+    Audit,
+    AuthorizedUser,
+    Context,
+    Invitation,
+    Recovery,
+    User,
+)
 from app.auth.policy import Policy, normalize_email, normalize_full_name
 from app.xlib.mail import MailRenderer, ResendMailer, TestMailbox
 
@@ -170,7 +180,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0060_attachment_limit"]:
+        if revisions != ["0061_application_access"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -357,7 +367,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "a9357019f1f4bcfa5cdb93b2a3808d1bce6330759913f0d9a242cf4745b04c8a"
+            "598916317bd516b63761731ecbe8b74fd2e452679c9002259cf741257806bd00"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -454,6 +464,8 @@ class AuthService:
                 "generation",
                 "role",
                 "before_role",
+                "application_access",
+                "before_application_access",
                 "user_state",
                 "user_version",
                 "before_state",
@@ -498,7 +510,11 @@ class AuthService:
             }
             if set(details) - allowed or any(
                 not (
-                    action == "activity.fiche_generated"
+                    (
+                        key in {"application_access", "before_application_access"}
+                        and type(value) is bool
+                    )
+                    or action == "activity.fiche_generated"
                     and key in identifier_keys
                     and type(value) is list
                     and all(type(item) is str and 0 < len(item) <= 36 for item in value)
@@ -2007,7 +2023,7 @@ class AuthService:
         return {
             "invitation_id": invitation.id,
             "generation": invitation.generation,
-            "role": user.role,
+            **({"role": user.role} if user.role else {}),
             **({"partner_id": user.partner_id} if user.partner_id else {}),
             "user_state": user.state,
             "user_version": user.version,
@@ -2063,7 +2079,7 @@ class AuthService:
                     "VALIDATEUR_DEFINITIF": "Validateur définitif",
                     "ADMIN_PLATEFORME": "Admin technique",
                     "PARTENAIRE": "Partenaire",
-                }[invitee.role],
+                }.get(invitee.role, "Accès à SIGRE"),
                 action_url=link,
                 expiration_text=duration_label(self.policy.invitation_seconds),
             )
@@ -2151,6 +2167,7 @@ class AuthService:
             if (
                 not user
                 or user.state != "active"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
             ):
                 return None
@@ -2209,6 +2226,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
@@ -2244,6 +2262,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
@@ -2296,6 +2315,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(recovery.verifier, digest(verifier))
                 or not secrets.compare_digest(
@@ -2331,6 +2351,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
@@ -2571,6 +2592,7 @@ class AuthService:
                 not user
                 or user.state != "active"
                 or user.role == "PARTENAIRE"
+                or not user.application_access
                 or not secrets.compare_digest(
                     context.proof or "", self.user_proof(user)
                 )
@@ -2588,7 +2610,7 @@ class AuthService:
         csrf: str | None = None,
         roles: set[str] | None = None,
         forbidden: str = "business_forbidden",
-    ) -> User:
+    ) -> AuthorizedUser:
         # Resolve the current actor once, within the caller's transaction.
         # Never reuse this result across transactions or external I/O.
         context = self.context(db, secret, read_only=read_only and not mutation)
@@ -2596,11 +2618,11 @@ class AuthService:
             raise AuthError(401, "otp_required")
         user = db.get(User, context.user_id)
         assert user
-        if roles is not None and user.role not in roles:
+        if user.role is None or (roles is not None and user.role not in roles):
             raise AuthError(403, forbidden)
         if mutation and not secrets.compare_digest(context.csrf, digest(csrf or "")):
             raise AuthError(403, "csrf_invalid")
-        return user
+        return cast(AuthorizedUser, user)
 
     def projection(self, db: Session, context: Context) -> dict[str, object]:
         result: dict[str, object] = {
@@ -2619,6 +2641,8 @@ class AuthService:
                 "email": user.email,
                 "full_name": user.full_name,
                 "role": user.role,
+                "application_access": user.application_access,
+                "identity_source": user.identity_source,
             }
             result["expires_at"] = min(
                 context.expires_at, context.last_activity + timedelta(seconds=86400)
@@ -2754,6 +2778,8 @@ class AuthService:
                 or not user
                 or user.state != "active"
                 or user.role == "PARTENAIRE"
+                or not user.application_access
+                or user.identity_source != "standard"
             ):
                 error = AuthError(401, "credentials_invalid")
             else:

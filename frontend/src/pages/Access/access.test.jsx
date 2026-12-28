@@ -339,6 +339,8 @@ test('invitation links open the Users page without opening a dialog', async () =
   mount('/access/users?invite=true')
   await screen.findByRole('heading', { name: 'Utilisateurs', exact: true })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  delete HTMLDialogElement.prototype.showModal
+  delete HTMLDialogElement.prototype.close
 })
 
 test('non-Admin sees denial and never requests the account lists', async () => {
@@ -841,4 +843,83 @@ test('users page session failure clears the stale session and opens login withou
     screen.queryByRole('button', { name: 'Inviter un utilisateur' }),
   ).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+test('an admitted account without a role sees only the waiting message and logout on a direct business URL', async () => {
+  const waiting = {
+    ...session(),
+    user: {
+      id: 'waiting',
+      email: 'waiting@example.test',
+      role: null,
+      application_access: true,
+    },
+  }
+  const fetch = vi.fn(async (url) => {
+    if (String(url).includes('/auth/session'))
+      return new Response(JSON.stringify(waiting))
+    throw new Error(`Unexpected protected request: ${url}`)
+  })
+  vi.stubGlobal('fetch', fetch)
+  mount('/planning')
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Votre accès est en préparation',
+    }),
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Se déconnecter' })).toHaveAttribute(
+    'href',
+    '/logout',
+  )
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(
+    fetch.mock.calls.every(([url]) => String(url).includes('/auth/session')),
+  ).toBe(true)
+})
+
+test('Admin withdraws application access and sees the persisted access state after refresh', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+  }
+  let user = {
+    id: 'agent-access',
+    email: 'agent@example.test',
+    full_name: 'Access Agent',
+    role: 'AGENT_SAISIE',
+    state: 'active',
+    version: 2,
+    application_access: true,
+    identity_source: 'standard',
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, options = {}) => {
+      if (String(url).includes('/auth/session'))
+        return new Response(JSON.stringify(session()))
+      if (options.method === 'PATCH') {
+        const body = JSON.parse(options.body)
+        expect(body).toEqual({ expected_version: 2, application_access: false })
+        user = { ...user, application_access: false, version: 3 }
+        return new Response(JSON.stringify(user))
+      }
+      return new Response(
+        JSON.stringify({ items: [user], total: 1, page: 1, size: 20 }),
+      )
+    }),
+  )
+  mount()
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Modifier l’accès' }),
+  )
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Autoriser l’accès à SIGRE' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(await screen.findByRole('cell', { name: 'Retiré' })).toBeVisible()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  delete HTMLDialogElement.prototype.showModal
+  delete HTMLDialogElement.prototype.close
 })

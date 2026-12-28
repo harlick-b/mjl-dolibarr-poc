@@ -15,7 +15,7 @@ product behavior; [engineering](engineering.md), [security](security.md) and
 - Admins can invite additional Admins, who use standard password recovery;
   the one-time bootstrap Admin remains protected from application recovery and
   invitation reissue. Admin role changes and deactivation remain disabled.
-- External Partner access is disabled in the phase 3 working tree: invitations,
+- External Partner access is disabled (phase 3, `f936eb3b`): invitations,
   sign-in, existing sessions, portal routes and sharing actions are blocked.
   Internal Partner/Project catalogues and historical evidence remain available.
 - Activity and financial attachments accept up to 30 MiB per file with migration
@@ -55,11 +55,15 @@ dialog sections and internal dotted context, and fixes hidden filters intercepti
 Escape and the reviewer creation-link redirect loop. Final verification and both
 independent reviews completed on December 28 with no remaining blockers; evidence
 and limits are recorded in the meeting plan. Phase 3 (attachments and Partner
-controls) is implemented in the working tree, with both independent reviews
+controls) is committed in `f936eb3b`, with both independent reviews
 complete and no remaining blockers in the slice. Focused checks passed; broader
 backend and type-check failures reproduced on the baseline remain documented in
-the meeting plan. Changes are not committed or deployed. Phase 4 (application access, roles, individual exceptions and GS)
-remains pending. The
+the meeting plan. No deployment was performed. Phase 4 is now authorized and in progress.
+Its first step separates application admission from the business role: existing
+accounts retain access, Admins can withdraw/restore standard-user admission,
+and admitted accounts without a role see the shared waiting screen. This step
+has passed focused verification and independent review. Configurable roles, individual
+exceptions and GS remain to be implemented within phase 4. The
 oversight role is **Garde des Sceaux (GS)**, the Minister of Justice. DSI owns
 SSO users, access and roles in Keycloak;
 permission management there depends on the ministry configuration. SIGRE Admins

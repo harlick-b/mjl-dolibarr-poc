@@ -290,6 +290,10 @@ implementation boundaries; [README](../README.md) owns setup.
   transfer → closure → repayment, including a pending request during transfer.
   Check the strict response and audit contracts as well as the command handler;
   a successful mutation can still leave the next detail page unusable.
+- In authentication tests, independent `TestClient` instances need independent
+  application instances: overlapping lifespans on the same app replace shared
+  auth state. Select newly written mailbox files by the before/after file set;
+  UUID filenames do not establish delivery order when several OTPs exist.
 - Freeze migration source before measuring its schema fingerprint and running
   final integration checks. Even SQL formatting changes function definitions.
   Verify both fresh upgrade and predecessor upgrade against that same candidate;

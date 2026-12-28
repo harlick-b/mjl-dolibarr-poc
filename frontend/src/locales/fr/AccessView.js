@@ -2,6 +2,20 @@ import LocalizedStrings from 'react-localization'
 
 export const strings = new LocalizedStrings({
   fr: {
+    applicationAccess: 'Accès à SIGRE',
+    accessAllowed: 'Autorisé',
+    accessDenied: 'Retiré',
+    manageAccess: 'Modifier l’accès',
+    accessChanged: 'Accès à SIGRE modifié.',
+    waitingTitle: 'Votre accès est en préparation',
+    waitingMessage:
+      'Votre compte est activé. Un administrateur doit encore vous attribuer un rôle.',
+    noRole: 'Aucun rôle attribué',
+    allowAccess: 'Autoriser l’accès à SIGRE',
+    accessExplanation:
+      'Un retrait d’accès ferme les sessions en cours. Le compte et son historique sont conservés.',
+    keycloakManaged: 'Géré par la DSI',
+
     noMatches: 'Aucun élément ne correspond à votre recherche.',
     selectPartner: 'Sélectionner un Partenaire',
     usersLoading: 'Chargement des utilisateurs',

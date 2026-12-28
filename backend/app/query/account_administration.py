@@ -136,6 +136,8 @@ def users(db: Session, filters: UserFilters) -> Users:
                 email=user.email,
                 full_name=user.full_name,
                 role=cast(Role, user.role),
+                application_access=user.application_access,
+                identity_source=user.identity_source,
                 partner_id=user.partner_id,
                 state=cast(Literal["pending", "active", "inactive"], user.state),
                 version=user.version,

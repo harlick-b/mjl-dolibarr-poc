@@ -5,7 +5,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.models import AuthorizedUser
 from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
@@ -137,7 +137,7 @@ def dashboard_finance_data(
 
 
 def dashboard_attention_data(
-    db: Session, pta: AnnualPTA, actor: User
+    db: Session, pta: AnnualPTA, actor: AuthorizedUser
 ) -> dict[str, Any]:
     activity_conditions = [
         activity_in_pta(pta),
@@ -255,7 +255,7 @@ def dashboard_attention_data(
 def _add_planning_reviews(
     db: Session,
     activities: dict[str, Activity],
-    actor: User,
+    actor: AuthorizedUser,
     add: Any,
 ) -> None:
     target_state = "submitted" if actor.role == "AGENT_VERIFICATEUR" else "prevalidated"
@@ -313,7 +313,7 @@ def _add_planning_reviews(
 def _add_financial_reviews(
     db: Session,
     activities: dict[str, Activity],
-    actor: User,
+    actor: AuthorizedUser,
     add: Any,
 ) -> None:
     target_state = "submitted" if actor.role == "AGENT_VERIFICATEUR" else "prevalidated"

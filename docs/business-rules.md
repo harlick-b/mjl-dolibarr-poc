@@ -12,9 +12,9 @@ business choices; do not invent exception workflows.
 ### Client meeting decisions — 2026-12-24
 
 The following approved target changes supersede the affected baseline rules
-below. Phases 1 and 2 are committed; phase 3 implements 30 MiB attachments
-and disables external Partner access in the working tree. Configurable access,
-roles and GS remain pending in phase 4. The
+below. Phases 1–3 are committed, including 30 MiB attachments and disabled external
+Partner access. Phase 4 is authorized and in progress: application admission
+is implemented and reviewed; configurable roles, exceptions and GS remain pending. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
 - Application access is a separate entitlement, provisionally named
