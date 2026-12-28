@@ -15,8 +15,9 @@ The following approved target changes supersede the affected baseline rules
 below. Phases 1–3 are committed, including 30 MiB attachments and disabled external
 Partner access. Phase 4 application admission is implemented and reviewed. S1 adds the permission
 catalogue, storage and evaluator. S2 extends action enforcement to the business
-catalogue, PTA, programming, assignments, reviews and their notifications. Execution,
-finance and remaining cross-cutting reads follow in S3–S4; public role/exception
+catalogue, PTA, programming, assignments, reviews and their notifications. S3
+extends action enforcement to execution and finance and is independently reviewed;
+remaining cross-cutting reads follow in S4. Public role/exception
 management, GS, Observateur and partner-scoped PTF consultation remain pending. The latest decisions below
 supersede the phase 3 blanket Partner disablement as a target, not as delivered code. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
@@ -90,8 +91,9 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
 - All attachments have an approved target limit of **30 MiB per file**
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
-- S1–S2 of the modular permission work are complete; S3 onward await separate
-  authorization. SSO integration and deployment proceed independently on `preprod`
+- S1–S3 of the modular permission work are implemented and reviewed.
+  S4 onward await separate authorization. SSO integration and
+  deployment proceed independently on `preprod`
   in another session, under the latest approved sequencing. The
   [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.
   The eight client-confirmed keys remain authoritative: `sigre` is admission,
@@ -112,7 +114,7 @@ These are approved targets, not delivered configurable permissions.
 
 The fixed-role table and role-specific workflows below describe the baseline
 from which permissions must be derived; they do not prohibit this approved
-customization. Current code still uses fixed internal roles; phase 4 will update that baseline.
+customization. Public role assignment remains limited to the existing internal profiles until S5.
 
 ### Baseline hierarchy and responsibilities
 

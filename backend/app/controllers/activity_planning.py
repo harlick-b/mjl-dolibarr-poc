@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers import activity_review
 from app.controllers.authentication import AuthError, AuthService
@@ -737,7 +738,14 @@ def open_amendment(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, secret, csrf, permission="planning.amend", mutation=True
+            db,
+            auth,
+            secret,
+            csrf,
+            permission="expense.correction_propose"
+            if body.expense_changes is not None
+            else "planning.amend",
+            mutation=True,
         )
         item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
@@ -948,10 +956,17 @@ def cancel_amendment(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, secret, csrf, permission="planning.cancel_request", mutation=True
+            db, auth, secret, csrf, permission="business.read", mutation=True
         )
         item = get_activity(db, identifier, actor=actor, lock=True)
         require_agent_assignment(db, item.id, actor, required=True)
+        permission = (
+            "finance.cancel_request"
+            if item.amendment_expense_facts
+            else "planning.cancel_request"
+        )
+        if not permissions_for(db, actor).allows(permission):
+            raise AuthError(403, "business_forbidden")
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if (

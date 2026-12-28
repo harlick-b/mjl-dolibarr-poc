@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.authorization import permissions_for
 from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -21,7 +22,11 @@ from app.planning.core.models import (
     ProjectSupervisor,
     VirementRequest,
 )
-from app.planning.core.permission_eligibility import REVIEW_ACTIONS
+from app.planning.core.permission_eligibility import (
+    FINANCIAL_KINDS,
+    REVIEW_ACTIONS,
+    financial_review_actions,
+)
 from app.planning.core.service import CONTEXT, allowed
 from app.planning.finance import (
     disbursement,
@@ -55,7 +60,7 @@ def candidate_rows(
     db: Session, auth: AuthService, recipient: User
 ) -> list[dict[str, object]]:
     rights = permissions_for(db, recipient)
-    if not rights.allows("business.read"):
+    if recipient.role is None or not rights.allows("business.read"):
         return []
     context = db.get(OwnershipContext, CONTEXT)
     rows = []
@@ -65,9 +70,14 @@ def candidate_rows(
         ):
             continue
         programming = any(rights.allows(key) for key in REVIEW_ACTIONS[stage])
-        # Financial review actions migrate in S3; preserve their native behavior.
-        finance = recipient.role == (
-            "AGENT_VERIFICATEUR" if stage == "supervisor" else "VALIDATEUR_DEFINITIF"
+        finance = any(
+            rights.allows(key)
+            for kind in FINANCIAL_KINDS
+            for key in financial_review_actions(kind, stage)
+        )
+        programming = programming or any(
+            rights.allows(key)
+            for key in financial_review_actions("expense_correction", stage)
         )
         if programming or finance:
             rows.extend(
@@ -76,7 +86,15 @@ def candidate_rows(
     return rows
 
 
-def _stage_rows(db, auth, recipient, stage, rights, programming, finance):
+def _stage_rows(
+    db: Session,
+    auth: AuthService,
+    recipient: User,
+    stage: str,
+    rights: EffectivePermissions,
+    programming: bool,
+    finance: bool,
+) -> list[dict[str, object]]:
     supervisor = stage == "supervisor"
     target_state = "submitted" if supervisor else "prevalidated"
     action = "prevalidate" if supervisor else "approve"
@@ -138,12 +156,15 @@ def _stage_rows(db, auth, recipient, stage, rights, programming, finance):
     ):
         if not programming or not {action, "return"}.intersection(
             allowed(
-                recipient.role,
+                cast(str, recipient.role),
                 resource="activity",
                 state=activity.state,
                 contributor=contributed,
                 prevalidator=prevalidated,
                 permissions=rights,
+                expense_correction=bool(
+                    revision and revision.snapshot.get("expense_correction")
+                ),
             )
         ):
             continue
@@ -210,8 +231,10 @@ def _stage_rows(db, auth, recipient, stage, rights, programming, finance):
                     if error.status not in {404, 409}:
                         raise
                     continue
-            if action not in FINANCIAL_ACTIONS[kind](
-                recipient.role, recipient.id, request, decisions[request.id]
+            if not {action, "return"}.intersection(
+                FINANCIAL_ACTIONS[kind](
+                    rights, recipient.id, request, decisions[request.id]
+                )
             ):
                 continue
             amount = _request_amount(db, request)

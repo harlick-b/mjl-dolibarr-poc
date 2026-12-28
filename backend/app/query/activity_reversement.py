@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError
 from app.planning.core.models import ReversementDeclaration, ReversementRequest
 from app.planning.core.service import (
@@ -23,7 +24,7 @@ from app.planning.finance.virement import settlement_ready_for_reversement
 
 def retrieve(auth, session_id, identifier, request_id):
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
             select(ReversementRequest).where(
@@ -47,7 +48,7 @@ def retrieve(auth, session_id, identifier, request_id):
 
 def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
             select(ReversementRequest).where(
@@ -62,7 +63,7 @@ def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentD
 
 def listing(auth, session_id, identifier, limit, token):
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
         cursor = Cursor(auth, "reversement-requests", item.id, limit)
         marker, direction = cursor.decode(token)
@@ -118,6 +119,7 @@ def listing(auth, session_id, identifier, limit, token):
         )
         if (
             can_manage
+            and permissions_for(db, actor).allows("repayment.request")
             and processing_allowed(item)
             and item.allocation is not None
             and not has_declaration

@@ -1319,3 +1319,51 @@ test('Agent records an Operation and its start in one submission', async () => {
     ),
   )
 })
+
+test.each([
+  [
+    'execution.progress',
+    'Avancement physique (%)',
+    'Dépense enregistrée (F CFA)',
+  ],
+  ['expense.record', 'Dépense enregistrée (F CFA)', 'Avancement physique (%)'],
+])('the editor limits changes to %s', async (permission, editable, locked) => {
+  const user = userEvent.setup()
+  const mutate = vi.fn().mockResolvedValue({})
+  const activity = { ...detail({ started: true }), permissions: [permission] }
+  const task = {
+    ...activity.tasks[0],
+    weight: '100',
+    progress: '50.00',
+    actual_spent: '1000',
+    execution_completed: false,
+  }
+  render(
+    <TaskEditor
+      activity={activity}
+      task={task}
+      target={task}
+      isSubtask={false}
+      pending={false}
+      mutate={mutate}
+    />,
+  )
+  expect(screen.getByLabelText(locked)).toBeDisabled()
+  const input = screen.getByLabelText(editable)
+  expect(input).toBeEnabled()
+  await user.clear(input)
+  await user.type(input, permission === 'expense.record' ? '2000' : '60')
+  await user.type(
+    screen.getByLabelText('Motif de la correction *'),
+    'Valeur mise à jour',
+  )
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(mutate).toHaveBeenCalledWith(
+    task.id,
+    null,
+    expect.objectContaining({
+      progress: permission === 'execution.progress' ? '60' : '50',
+      actual_spent: permission === 'expense.record' ? '2000' : '1000',
+    }),
+  )
+})

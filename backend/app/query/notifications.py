@@ -3,11 +3,13 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import and_, false, func, or_, select, text, tuple_
+from sqlalchemy import and_, false, func, literal, or_, select, text, tuple_
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.authorization import permissions_for
 from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -20,8 +22,11 @@ from app.planning.core.models import (
     Project,
 )
 from app.planning.core.permission_eligibility import (
+    FINANCIAL_PERMISSION_KINDS,
+    FINANCIAL_REQUEST_ACTIONS,
     RESPONSIBILITY_ACTIONS,
     REVIEW_ACTIONS,
+    financial_review_actions,
 )
 from app.planning.core.service import Cursor, principal, visible_activity_condition
 from app.planning.notifications.financial_notifications import REQUEST_MODELS
@@ -34,24 +39,87 @@ Notification = (
 )
 
 
-def notification_permission_condition(model, rights):
+def notification_permission_condition(
+    model: type[Notification], rights: EffectivePermissions
+) -> ColumnElement[bool]:
     if not rights.allows("business.read"):
         return false()
     responsible = any(rights.allows(action) for action in RESPONSIBILITY_ACTIONS)
     if model is ActivityAssignmentNotification:
-        return responsible
+        return literal(responsible)
     if model is ActivityWorkflowNotification:
+        correction = (
+            select(ActivityRevision.id)
+            .where(
+                ActivityRevision.id == model.revision_id,
+                ActivityRevision.snapshot.has_key("expense_correction"),
+            )
+            .exists()
+        )
         return or_(
-            and_(model.stage == "agent", responsible),
+            and_(
+                model.stage == "agent",
+                or_(
+                    and_(
+                        correction, literal(rights.allows("expense.correction_propose"))
+                    ),
+                    and_(~correction, literal(responsible)),
+                ),
+            ),
             *(
                 and_(
                     model.stage == stage,
-                    any(rights.allows(action) for action in actions),
+                    or_(
+                        and_(
+                            ~correction,
+                            literal(any(rights.allows(action) for action in actions)),
+                        ),
+                        and_(
+                            correction,
+                            literal(
+                                any(
+                                    rights.allows(action)
+                                    for action in financial_review_actions(
+                                        "expense_correction", stage
+                                    )
+                                )
+                            ),
+                        ),
+                    ),
                 )
                 for stage, actions in REVIEW_ACTIONS.items()
             ),
         )
-    return True  # Financial action eligibility migrates in S3; F09 is separate.
+    if model is FinancialWorkflowNotification:
+        return or_(
+            *(
+                and_(
+                    model.request_kind == kind,
+                    or_(
+                        and_(
+                            model.stage == "agent",
+                            literal(rights.allows(FINANCIAL_REQUEST_ACTIONS[kind])),
+                        ),
+                        *(
+                            and_(
+                                model.stage == stage,
+                                literal(
+                                    any(
+                                        rights.allows(key)
+                                        for key in financial_review_actions(
+                                            permission_kind, stage
+                                        )
+                                    )
+                                ),
+                            )
+                            for stage in ("supervisor", "validator")
+                        ),
+                    ),
+                )
+                for kind, permission_kind in FINANCIAL_PERMISSION_KINDS.items()
+            )
+        )
+    return literal(True)  # F09 deadline reminders remain separate.
 
 
 def _reminder_outputs(

@@ -45,7 +45,12 @@ def _record(
     identifiers: list[str] = []
     email_recipient = (
         correction_email_recipient(
-            db, activity, revision.submitter_id, programming=True
+            db,
+            activity,
+            revision.submitter_id,
+            permission="expense.correction_propose"
+            if revision.snapshot.get("expense_correction")
+            else "planning.submit",
         )
         if kind == "activity_correction"
         else None
@@ -90,7 +95,14 @@ def record_review_notifications(
     exclude_user_id: str | None = None,
     exclude_user_ids: set[str] | None = None,
 ) -> list[str]:
-    conditions = [review_condition(stage)]
+    conditions = [
+        review_condition(
+            stage,
+            "expense_correction"
+            if revision.snapshot.get("expense_correction")
+            else "planning",
+        )
+    ]
     if exclude_user_id:
         conditions.append(User.id != exclude_user_id)
     if exclude_user_ids:
@@ -276,7 +288,12 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
         revision = db.get(ActivityRevision, item.revision_id)
         if activity and revision and item.kind == "activity_correction":
             selected = correction_email_recipient(
-                db, activity, revision.submitter_id, programming=True
+                db,
+                activity,
+                revision.submitter_id,
+                permission="expense.correction_propose"
+                if revision.snapshot.get("expense_correction")
+                else "planning.submit",
             )
             attempted = db.scalar(
                 select(ActivityWorkflowNotification.id)

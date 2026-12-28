@@ -84,27 +84,43 @@ def list_pta_activities(
         if review == "mine":
             rights = permissions_for(db, actor)
             stages = []
-            if rights.allows("planning.prevalidate") or rights.allows(
-                "planning.return_first"
+            correction = func.coalesce(
+                Activity.amendment_expense_facts.has_key("excluded_reviewer_ids"), False
+            )
+            for kind, correction_scope in (
+                ("planning", ~correction),
+                ("expense_correction", correction),
             ):
-                stages.append(Activity.state == "submitted")
-            if rights.allows("planning.approve") or rights.allows(
-                "planning.return_final"
-            ):
-                stages.append(
-                    and_(
-                        Activity.state == "prevalidated",
-                        ~select(ActivityRevisionDecision.id)
-                        .where(
-                            ActivityRevisionDecision.revision_id
-                            == Activity.current_revision_id,
-                            ActivityRevisionDecision.stage == "supervisor",
-                            ActivityRevisionDecision.outcome == "prevalidated",
-                            ActivityRevisionDecision.actor_id == actor.id,
+                if rights.allows(f"{kind}.prevalidate") or rights.allows(
+                    f"{kind}.return_first"
+                ):
+                    stages.append(and_(correction_scope, Activity.state == "submitted"))
+                if rights.allows(f"{kind}.approve") or rights.allows(
+                    f"{kind}.return_final"
+                ):
+                    stages.append(
+                        and_(
+                            correction_scope,
+                            Activity.state == "prevalidated",
+                            ~select(ActivityRevisionDecision.id)
+                            .where(
+                                ActivityRevisionDecision.revision_id
+                                == Activity.current_revision_id,
+                                ActivityRevisionDecision.stage == "supervisor",
+                                ActivityRevisionDecision.outcome == "prevalidated",
+                                ActivityRevisionDecision.actor_id == actor.id,
+                            )
+                            .exists(),
                         )
-                        .exists(),
                     )
+            base.append(
+                ~func.coalesce(
+                    Activity.amendment_expense_facts["excluded_reviewer_ids"].contains(
+                        [actor.id]
+                    ),
+                    False,
                 )
+            )
             base.extend(
                 [
                     or_(*stages) if stages else false(),

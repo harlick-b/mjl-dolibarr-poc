@@ -14,7 +14,7 @@ def retrieve_activity_execution(
     auth: AuthService, session_id: str | None, identifier: str
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         return execution_detail(db, item, actor.role, actor.id)
 
@@ -27,7 +27,7 @@ def list_activity_execution_history(
     token: str | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "execution-history", identifier, limit)
         marker, direction = cursor.decode(token)

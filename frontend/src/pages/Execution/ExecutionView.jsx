@@ -532,6 +532,7 @@ function ExecutionWorkspace({
         reversementHistory={reversementHistory.data}
         reversementRequests={reversementRequests.data}
         role={session.user.role}
+        permissions={session.user.permissions}
         financeHistoryPage={Boolean(cursors.finance)}
         virementHistoryPage={Boolean(cursors.virement)}
         error={error}

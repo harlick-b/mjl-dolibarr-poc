@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
 from app.planning.core.service import (
@@ -46,14 +47,17 @@ def _require_upload_access(
 ) -> None:
     if purpose not in {None, "reversement"}:
         raise AuthError(422, "document_purpose_invalid")
+    if purpose == "reversement":
+        if not permissions_for(db, actor).allows("document.upload"):
+            raise AuthError(403, "business_forbidden")
+        if not can_manage_reversement(db, parent, actor.role, actor.id, lock=True):
+            raise AuthError(403, "activity_assignment_required")
+        if reversement_status(db, parent, lock=True) != "declared":
+            raise AuthError(409, "reversement_required")
+        return
     if actor.role != "AGENT_SAISIE" or is_assigned_agent(db, parent.id, actor.id):
         return
-    if purpose != "reversement" or not can_manage_reversement(
-        db, parent, actor.role, actor.id, lock=True
-    ):
-        raise AuthError(403, "activity_assignment_required")
-    if reversement_status(db, parent, lock=True) != "declared":
-        raise AuthError(409, "reversement_required")
+    raise AuthError(403, "activity_assignment_required")
 
 
 def authorize_activity_document_upload(

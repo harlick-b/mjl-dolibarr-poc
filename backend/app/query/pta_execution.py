@@ -52,7 +52,7 @@ def list_pta_execution(
     period_to: date | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -335,7 +335,7 @@ def list_pta_execution_agents(
     selected: UUID | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        principal(db, auth, session_id)
+        principal(db, auth, session_id, permission="business.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -351,7 +351,7 @@ def list_pta_execution_agents(
             select(ActivityAssignment.id)
             .join(Activity, Activity.id == ActivityAssignment.activity_id)
             .where(
-            activity_in_pta(pta),
+                activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
                 ActivityAssignment.agent_id == User.id,

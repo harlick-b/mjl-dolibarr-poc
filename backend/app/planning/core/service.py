@@ -192,7 +192,7 @@ def get_activity(
 
 
 def get_activity_for_command(
-    db: Session, identifier: str, actor: User, *, assigned: bool = False
+    db: Session, identifier: str, actor: User, *, assigned: bool | None = None
 ) -> Activity:
     item = get_activity(db, identifier, actor=actor)
     project = db.scalar(
@@ -204,7 +204,8 @@ def get_activity_for_command(
     if not project:
         raise AuthError(404, "activity_not_found")
     db.refresh(item, with_for_update=True)
-    require_agent_assignment(db, item.id, actor, required=assigned)
+    if assigned is not False:
+        require_agent_assignment(db, item.id, actor, required=bool(assigned))
     return item
 
 
@@ -250,8 +251,6 @@ def is_closure_agent(
 def can_manage_reversement(
     db: Session, item: Activity, role: str, actor_id: str | None, *, lock: bool = False
 ) -> bool:
-    if role != "AGENT_SAISIE":
-        return False
     return is_assigned_agent(db, item.id, actor_id) or is_closure_agent(
         db, item, actor_id, lock=lock
     )
@@ -328,6 +327,7 @@ def allowed(
     withdrawal: bool = False,
     transfer: bool = False,
     permissions: EffectivePermissions | None = None,
+    expense_correction: bool = False,
 ) -> list[str]:
     # Untouched consumers retain native defaults until their slice is migrated.
     rights = permissions or evaluate_permissions(
@@ -335,6 +335,7 @@ def allowed(
         grants={key for key, item in CATALOGUE.items() if role in item.defaults},
         exceptions={},
     )
+    review_kind = "expense_correction" if expense_correction else "planning"
     actions = ["read"]
     if resource in {"partner", "project", "type"}:
         manage = {
@@ -368,9 +369,11 @@ def allowed(
         and state
         in {"draft", "amendment_draft", "returned_supervisor", "returned_validator"}
     ):
-        if rights.allows("planning.edit"):
+        if not expense_correction and rights.allows("planning.edit"):
             actions.append("edit")
-        if rights.allows("planning.submit"):
+        if rights.allows(
+            "expense.correction_propose" if expense_correction else "planning.submit"
+        ):
             actions.append("submit")
     if state == "approved":
         for action, permission in (
@@ -378,9 +381,14 @@ def allowed(
             ("request_withdrawal", "planning.withdraw"),
             ("request_transfer", "planning.transfer"),
         ):
-            if rights.allows(permission):
+            if rights.allows(permission) or (
+                action == "open_amendment"
+                and rights.allows("expense.correction_propose")
+            ):
                 actions.append(action)
-    if amendment and rights.allows("planning.cancel_request"):
+    if amendment and rights.allows(
+        "finance.cancel_request" if expense_correction else "planning.cancel_request"
+    ):
         actions.append("cancel_amendment")
     if withdrawal and state not in {"withdrawn", "closed"}:
         if rights.allows("planning.cancel_request"):
@@ -399,14 +407,14 @@ def allowed(
     if state not in {"withdrawn", "closed"} and rights.allows("activity.assign"):
         actions.append("assign_agents")
     if not contributor and state == "submitted":
-        if rights.allows("planning.prevalidate"):
+        if rights.allows(f"{review_kind}.prevalidate"):
             actions.append("prevalidate")
-        if rights.allows("planning.return_first"):
+        if rights.allows(f"{review_kind}.return_first"):
             actions.append("return")
     if not contributor and not prevalidator and state == "prevalidated":
-        if rights.allows("planning.approve"):
+        if rights.allows(f"{review_kind}.approve"):
             actions.append("approve")
-        if rights.allows("planning.return_final"):
+        if rights.allows(f"{review_kind}.return_final"):
             actions.append("return")
     return actions
 
@@ -626,6 +634,7 @@ def activity_item(
         withdrawal=item.withdrawal_id is not None,
         transfer=item.transfer_id is not None,
         permissions=permissions,
+        expense_correction=bool(item.amendment_expense_facts),
     )
     if "submit" in actions:
         try:
@@ -661,8 +670,18 @@ def activity_item(
         financial_freeze_reason,
     )
 
+    if (
+        not expense_correction_available(db, item)
+        and permissions
+        and not permissions.allows("planning.amend")
+    ):
+        actions = [action for action in actions if action != "open_amendment"]
     if financial_freeze_reason(db, item.id):
-        if not expense_correction_available(db, item):
+        if (
+            not expense_correction_available(db, item)
+            or not permissions
+            or not permissions.allows("expense.correction_propose")
+        ):
             actions = [action for action in actions if action != "open_amendment"]
     if item.amendment_expense_facts:
         actions = [action for action in actions if action != "edit"]
@@ -773,7 +792,13 @@ def activity_item(
     if presentation:
         from app.planning.finance.expense_correction import correction_context
 
-        result["expense_correction_context"] = correction_context(db, item)
+        result["expense_correction_context"] = (
+            correction_context(db, item)
+            if permissions
+            and permissions.allows("expense.correction_propose")
+            and actor_id in agent_ids
+            else None
+        )
         agents = list(
             db.execute(
                 select(User.id, User.email, User.full_name)

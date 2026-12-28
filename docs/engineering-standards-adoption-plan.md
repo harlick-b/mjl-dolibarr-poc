@@ -116,6 +116,27 @@ coalesces session reads following protected responses, fences late results by ac
 generation and invalidates business queries only when actions change. This extends
 the existing session owner rather than adding a permissions store; resource actions
 still determine record commands. No visual redesign or new administrative UI.
-Financial correction recipients retain their native rule plus admission until S3.
+S3 replaces financial correction recipient rules with current action checks.
 Final evidence and remaining baseline failures belong to the S2 bilan in the meeting
 plan; public configurable roles remain closed until the coverage gate in S5.
+
+### Phase 4 — S3 execution and financial actions
+
+Execution keeps its combined form and API, but authorizes progress/completion/
+observation separately from spending. Unchanged fields preserve their stored
+values; an actor with neither action cannot create a normalization-only write.
+Financial controllers retain transactions, frozen author exclusions and review
+stages. One finite action selector shares stage/action checks between projections
+and commands; each workflow still owns its financial guards and audit.
+Migration 0064 separates the historical actor role from the review stage without
+rewriting decisions or weakening immutable evidence guards.
+
+Assignment/reviewer candidate SQL groups catalogue actions only when their profile
+ceilings, prerequisites and Admin defaults match. This avoids the observed request
+timeout from repeating the entire correlated expression for every action, while
+filtering before count/pagination and retaining per-action denial. SQL/evaluator
+parity is checked with grouped grants, exceptions, dependencies and inactive roles.
+Financial notices and delivery recheck the specific request action; review queues
+include expense-correction permissions. Existing UI forms, Router/Query ownership,
+French feedback and modal layouts remain. Protected reads/documents and new
+reader profiles remain S4; role administration remains S5.

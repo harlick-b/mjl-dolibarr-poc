@@ -85,11 +85,18 @@ def submit_activity(
             auth,
             secret,
             csrf,
-            permission="planning.submit",
+            permission="business.read",
             mutation=True,
         )
         item = get_activity(db, identifier, actor=actor, lock=True)
         require_agent_assignment(db, item.id, actor, required=True)
+        submit_permission = (
+            "expense.correction_propose"
+            if item.amendment_expense_facts
+            else "planning.submit"
+        )
+        if not permissions_for(db, actor).allows(submit_permission):
+            raise AuthError(403, "business_forbidden")
         if item.version != expected_version:
             raise AuthError(409, "activity_stale")
         if item.withdrawal_id:
@@ -376,6 +383,8 @@ def decide_activity(
             if item.state == "submitted"
             else "planning.return_final",
         }[decision_value]
+        if revision.snapshot.get("expense_correction"):
+            permission = permission.replace("planning.", "expense_correction.")
         if not permissions_for(db, actor).allows(permission):
             raise AuthError(403, "business_forbidden")
         snapshot = cast(dict[str, Any], revision.snapshot)

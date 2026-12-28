@@ -4,8 +4,11 @@ No cache or session grants: a committed permission change affects the next read.
 Resource isolation and workflow eligibility stay with the business use case.
 """
 
-from sqlalchemy import select
+from collections.abc import Iterable
+
+from sqlalchemy import literal, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.models import PermissionException, RoleDefinition, RolePermission, User
 from app.auth.permissions import EffectivePermissions, evaluate_permissions
@@ -44,65 +47,86 @@ def permissions_for(db: Session, user: User) -> EffectivePermissions:
     )
 
 
-def permission_condition(action: str):
-    """SQL predicate for the same current rights, before count/pagination.
+def permission_condition(action: str) -> ColumnElement[bool]:
+    return any_permission_condition((action,))
 
-    Correlates to User, so candidate lists and notification recipients share the
-    evaluator's admission, ceiling, exception and dependency rules.
+
+def any_permission_condition(actions: Iterable[str]) -> ColumnElement[bool]:
+    """Filter candidates before pagination using current rights.
+
+    Actions sharing ceilings and prerequisites use one grant/exception query.
+    Repeating a complete correlated predicate for every action makes PostgreSQL's
+    candidate-count plan exceed the request timeout as the catalogue grows.
     """
     from sqlalchemy import and_, false, or_
+    from sqlalchemy.orm import aliased
 
     from app.auth.permissions import CATALOGUE
 
-    permission = CATALOGUE.get(action)
-    if permission is None:
-        return false()
-    role = (
-        select(RoleDefinition.id)
-        .where(
-            RoleDefinition.id == User.role,
-            RoleDefinition.active.is_(True),
-            RoleDefinition.profile.in_(permission.profiles),
-        )
-        .correlate(User)
-        .exists()
-    )
-    admin = (
-        select(RoleDefinition.id)
-        .where(
-            RoleDefinition.id == User.role, RoleDefinition.profile == "ADMIN_PLATEFORME"
-        )
-        .correlate(User)
-        .exists()
-    )
-    grant = (
-        select(RolePermission.role_id)
-        .where(RolePermission.role_id == User.role, RolePermission.permission == action)
-        .correlate(User)
-        .exists()
-    )
-
-    def exception(effect):
-        return (
-            select(PermissionException.user_id)
+    groups: dict[tuple[frozenset[str], tuple[str, ...], bool], list[str]] = {}
+    for action in actions:
+        permission = CATALOGUE.get(action)
+        if permission:
+            group = (
+                permission.profiles,
+                permission.dependencies,
+                "ADMIN_PLATEFORME" in permission.defaults,
+            )
+            groups.setdefault(group, []).append(action)
+    choices = []
+    for (profiles, dependencies, admin_default), keys in groups.items():
+        denied = aliased(PermissionException)
+        grant = (
+            select(RolePermission.permission)
             .where(
-                PermissionException.user_id == User.id,
-                PermissionException.permission == action,
-                PermissionException.effect == effect,
+                RolePermission.role_id == User.role,
+                RolePermission.permission.in_(keys),
+                ~select(denied.user_id)
+                .where(
+                    denied.user_id == User.id,
+                    denied.permission == RolePermission.permission,
+                    denied.effect == "deny",
+                )
+                .correlate(User, RolePermission)
+                .exists(),
             )
             .correlate(User)
             .exists()
         )
-
-    inherited = and_(
-        ~admin,
-        ~exception("deny"),
-        or_(grant, exception("allow")),
-        *(permission_condition(dep) for dep in permission.dependencies),
-    )
+        override = (
+            select(PermissionException.user_id)
+            .where(
+                PermissionException.user_id == User.id,
+                PermissionException.permission.in_(keys),
+                PermissionException.effect == "allow",
+            )
+            .correlate(User)
+            .exists()
+        )
+        eligible_role = (
+            select(RoleDefinition.id)
+            .where(
+                RoleDefinition.id == User.role,
+                RoleDefinition.active.is_(True),
+                RoleDefinition.profile.in_(profiles),
+                or_(
+                    and_(
+                        RoleDefinition.profile == "ADMIN_PLATEFORME",
+                        literal(admin_default),
+                    ),
+                    and_(
+                        RoleDefinition.profile != "ADMIN_PLATEFORME",
+                        or_(grant, override),
+                        *(permission_condition(dep) for dep in dependencies),
+                    ),
+                ),
+            )
+            .correlate(User)
+            .exists()
+        )
+        choices.append(eligible_role)
     return and_(
         User.state == "active",
         User.application_access.is_(True),
-        role,
-        or_(and_(admin, "ADMIN_PLATEFORME" in permission.defaults), inherited),
+        or_(*choices) if choices else false(),
     )

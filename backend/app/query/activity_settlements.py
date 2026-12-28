@@ -22,7 +22,7 @@ def list_virement_confirmation_history(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         financial = exact_request(db, item.id, request_id)
         cursor = Cursor(auth, "virement-confirmations", financial.id, limit)
@@ -112,7 +112,7 @@ def list_reversement_history(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         financial = exact_request(db, item.id, request_id)
         cursor = Cursor(auth, "reversement-declarations", financial.id, limit)

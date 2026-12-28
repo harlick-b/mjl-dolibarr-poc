@@ -132,8 +132,18 @@ export function authorization(session) {
     planningEdit: ['planning.edit'],
     activityCreate: ['activity.create'],
     categoryCreate: ['category.create'],
-    reviewFirst: ['planning.prevalidate', 'planning.return_first'],
-    reviewFinal: ['planning.approve', 'planning.return_final'],
+    reviewFirst: [
+      'planning.prevalidate',
+      'planning.return_first',
+      'expense_correction.prevalidate',
+      'expense_correction.return_first',
+    ],
+    reviewFinal: [
+      'planning.approve',
+      'planning.return_final',
+      'expense_correction.approve',
+      'expense_correction.return_final',
+    ],
   }
   const legacyCapabilities = {
     projectManagement: ['VALIDATEUR_DEFINITIF'],

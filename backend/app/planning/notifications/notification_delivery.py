@@ -3,9 +3,10 @@
 from typing import Literal
 
 from jinja2 import UndefinedError
-from sqlalchemy import and_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permission_condition
 from app.auth.models import User
 from app.controllers.authentication import AuthService
 from app.planning.core.models import Activity, ActivityAssignment
@@ -21,7 +22,7 @@ def correction_email_recipient(
     submitter_id: str,
     *,
     after_closure: bool = False,
-    programming: bool = False,
+    permission: str | None = None,
 ) -> str | None:
     """Prefer the submitter, otherwise the longest-standing responsible Agent."""
     assignment_end = (
@@ -35,13 +36,9 @@ def correction_email_recipient(
         .where(
             ActivityAssignment.activity_id == activity.id,
             assignment_end,
-            responsibility_condition()
-            if programming
-            else and_(
-                User.role == "AGENT_SAISIE",
-                User.state == "active",
-                User.application_access.is_(True),
-            ),
+            permission_condition(permission)
+            if permission
+            else responsibility_condition(),
         )
         .order_by(
             (ActivityAssignment.agent_id == submitter_id).desc(),

@@ -51,6 +51,7 @@ export function ExecutionDetail({
   selectedVirement,
   reversementHistory,
   role,
+  permissions,
   financeHistoryPage,
   virementHistoryPage,
   error,
@@ -69,6 +70,7 @@ export function ExecutionDetail({
   const tasks = detail.tasks ?? []
   const taskDetail = {
     ...detail,
+    permissions,
     tasks,
     task_count: detail.task_count ?? tasks.length,
     completed_tasks: detail.completed_tasks ?? 0,
@@ -99,7 +101,9 @@ export function ExecutionDetail({
       ? recordedAmount - plannedAmount
       : null
   const needsBudgetRevision =
-    role === 'AGENT_SAISIE' &&
+    (permissions
+      ? permissions.includes('planning.amend')
+      : role === 'AGENT_SAISIE') &&
     detail.pause_reason === 'funding_required' &&
     !funding?.pending?.length
   const unusedBalance =
@@ -194,20 +198,23 @@ export function ExecutionDetail({
     },
   ].filter(({ result }) => result?.previous || result?.next)
   const newFinancialRequest =
-    role === 'AGENT_SAISIE' &&
+    (permissions
+      ? permissions.includes('zero_spending.declare')
+      : role === 'AGENT_SAISIE') &&
+    detail.mutation_unavailable_reason !== 'activity_assignment_required' &&
     detail.works_completed &&
     detail.spending_total === '0' &&
     !zeroSpending?.data?.some(
       (request) => !['returned', 'cancelled'].includes(request.state),
     )
       ? 'zero'
-      : role === 'AGENT_SAISIE' && detail.virement_context?.can_submit
+      : detail.virement_context?.can_submit
         ? 'virement'
         : reversementRequests?.allowed_actions?.includes('submit')
           ? 'reversement'
           : funding?.allowed_actions?.includes('submit')
             ? 'funding'
-            : role === 'AGENT_SAISIE' && detail.disbursement_can_submit
+            : detail.disbursement_can_submit
               ? 'disbursement'
               : null
   const financialModalLabels = {
@@ -539,7 +546,7 @@ export function ExecutionDetail({
                       <FinancialRequestTableRow
                         key={`${request.kind}:${request.id}`}
                         request={request}
-                        detail={detail}
+                        detail={{ ...detail, permissions }}
                         result={
                           request.drawer === 'funding'
                             ? funding
@@ -690,7 +697,7 @@ export function ExecutionDetail({
               {financialModal === 'zero' && (
                 <ZeroSpendingSection
                   fallback={sectionFallbacks.zeroSpending}
-                  detail={detail}
+                  detail={{ ...detail, permissions }}
                   result={zeroSpending}
                   current={null}
                   role={role}
@@ -703,7 +710,7 @@ export function ExecutionDetail({
                 (detail.works_completed ? (
                   <DisbursementSection
                     fallback={sectionFallbacks.finance}
-                    detail={detail}
+                    detail={{ ...detail, permissions }}
                     result={finance}
                     selected={null}
                     role={role}
@@ -720,7 +727,7 @@ export function ExecutionDetail({
                 (detail.works_completed ? (
                   <VirementSection
                     fallback={sectionFallbacks.virements}
-                    detail={detail}
+                    detail={{ ...detail, permissions }}
                     result={virements}
                     current={null}
                     role={role}
@@ -736,7 +743,7 @@ export function ExecutionDetail({
               {financialModal === 'funding' && (
                 <FundingSection
                   fallback={sectionFallbacks.funding}
-                  detail={detail}
+                  detail={{ ...detail, permissions }}
                   result={funding}
                   pending={pending}
                   mutate={mutateFinance}
@@ -745,7 +752,7 @@ export function ExecutionDetail({
               )}
               {financialModal === 'reversement' && (
                 <ReversementStep
-                  detail={detail}
+                  detail={{ ...detail, permissions }}
                   current={selectedVirement}
                   requests={reversementRequests}
                   history={reversementHistory}
@@ -792,7 +799,7 @@ export function ExecutionDetail({
                   />
                   {currentVirement.reversement && (
                     <ReversementStep
-                      detail={detail}
+                      detail={{ ...detail, permissions }}
                       current={currentVirement}
                       history={reversementHistory}
                       requests={reversementRequests}
@@ -843,7 +850,7 @@ export function ExecutionDetail({
               {(close) =>
                 detail.works_completed ? (
                   <ClosureSection
-                    detail={detail}
+                    detail={{ ...detail, permissions }}
                     pending={pending}
                     mutate={mutateFinance}
                     onCancel={close}

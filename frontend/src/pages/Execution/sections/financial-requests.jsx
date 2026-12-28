@@ -201,11 +201,21 @@ export function FinancialRequestTableRow({
     setOpen(false)
   }
   const actions = request.allowed_actions || []
+  const requestPermission = {
+    funding: 'funding.request',
+    disbursement: 'disbursement.request',
+    virement: 'transfer.request',
+    zero: 'zero_spending.declare',
+    reversement: 'repayment.request',
+  }[request.drawer]
+  const mayRequest = detail.permissions
+    ? detail.permissions.includes(requestPermission)
+    : role === 'AGENT_SAISIE'
   const actionLabel = actions.some((action) =>
     ['prevalidate', 'approve', 'return'].includes(action),
   )
     ? 'Examiner'
-    : request.state === 'returned' && role === 'AGENT_SAISIE'
+    : request.state === 'returned' && mayRequest
       ? 'Reprendre'
       : 'Consulter'
   const modalLabel =
@@ -637,7 +647,9 @@ export function ZeroSpendingSection({
             </BusinessForm>
           )}
         </>
-      ) : role === 'AGENT_SAISIE' &&
+      ) : (detail.permissions
+          ? detail.permissions.includes('zero_spending.declare')
+          : role === 'AGENT_SAISIE') &&
         detail.mutation_unavailable_reason !==
           'activity_assignment_required' ? (
         <BusinessForm
@@ -725,7 +737,6 @@ export function DisbursementSection({
   detail,
   result,
   selected,
-  role,
   authorizedAmount,
   historicalPage,
   pending,
@@ -750,7 +761,6 @@ export function DisbursementSection({
     cancelled: 'Annulée',
   }
   const canSubmit =
-    role === 'AGENT_SAISIE' &&
     !historicalPage &&
     !active &&
     (!selected || ['returned', 'cancelled'].includes(selected.state)) &&
@@ -828,9 +838,7 @@ export function DisbursementSection({
         />
       )}
       {(!current || ['returned', 'cancelled'].includes(current.state)) &&
-        (role === 'AGENT_SAISIE' &&
-        !historicalPage &&
-        detail.disbursement_remaining_amount !== '0' ? (
+        (canSubmit && detail.disbursement_remaining_amount !== '0' ? (
           <FinancialRequestCreateForm
             maximumAmount={detail.disbursement_remaining_amount}
             pending={!canSubmit || pending}
@@ -863,7 +871,6 @@ export function VirementSection({
   detail,
   result,
   current,
-  role,
   authorizedAmount,
   historicalPage,
   pending,
@@ -958,7 +965,7 @@ export function VirementSection({
         </>
       ) : null}
       {(!current || ['returned', 'cancelled'].includes(current.state)) &&
-        (role === 'AGENT_SAISIE' && !historicalPage ? (
+        (context.can_submit && !historicalPage ? (
           <FinancialRequestCreateForm
             maximumAmount={context.amount}
             pending={!context.can_submit || pending}

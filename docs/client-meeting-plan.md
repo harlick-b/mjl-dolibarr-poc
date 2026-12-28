@@ -1,6 +1,6 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **S1–S2 autorisées le 28 décembre ; S3–S6 restent à autoriser dans cette session.**
+24 décembre 2026. **S1–S3 autorisées ; S4–S6 restent à autoriser dans cette session.**
 La révision A–G du 28 décembre ci-dessous remplace les anciennes étapes restantes.
 Elle a été revue avant S1, puis S2 a été autorisée séparément. La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
@@ -650,11 +650,24 @@ preuves 0063. Le test historique de changement de rôle a été adapté pour uti
 un responsable autorisé sur le brouillon privé ; les fixtures de deux parcours
 brouillon utilisent une période couverte par leur PTA.
 
-Suite attendue : S3 sur autorisation distincte. Commit S2 autorisé après revue ; aucun déploiement. Garder en S3 les contrats
+S2 est commitée dans `39bceefe` après revue ; S3 est ensuite autorisée. Aucun
+déploiement. Garder en S3 les contrats
 SQL de décisions financières, l’éligibilité spécifique de chaque correction et les
 interactions transfert/gel/clôture. SSO/déploiement continuent séparément sur `preprod`.
 
 #### S3 — Exécution, finance et clôture
+
+**Implémentée et revue**, après commit S2 `39bceefe` sur
+`feat/permission-foundation-s1`. Les montants exacts, affectations (ou responsabilité
+à la clôture pour Reversement), auteurs figés, deux étapes distinctes, gels et
+preuves immuables restent obligatoires. Migrer les contrôleurs et projections
+existants vers les actions du catalogue ; la saisie combinée d'exécution vérifie
+séparément les champs de progression et de dépense réellement modifiés.
+Les décisions gardent le rôle réel de leur acteur, sans le confondre avec l'étape.
+Notifications et résumés revérifient l'action propre au type de demande avant envoi.
+Aucun écran de configuration, nouveau lecteur, SSO ou déploiement dans cette slice.
+Contrôles ciblés API/UI, migrations PostgreSQL, parcours de clôture et correction,
+puis revue indépendante sans modification par le réviseur.
 
 - Livrer ensemble progression/dépenses/corrections, financement complémentaire,
   décaissement, virement/déclaration, zéro dépense, Reversement, clôtures et
@@ -669,6 +682,76 @@ interactions transfert/gel/clôture. SSO/déploiement continuent séparément su
 - Ne pas scinder chaque type financier en livraison séparée : ils partagent
   solde, gel, contributeurs et décisions. Garder des commits/contrôles ciblés
   par parcours à l’intérieur de la slice. Aucun nouveau traitement bancaire.
+
+##### Bilan S3 — candidat et vérification
+
+Candidat sur `39bceefe`, non commité ; vérification ciblée et revues indépendantes terminées. Les changements
+restent dans les contrôleurs, projections et composants existants. Le helper de
+finance remplace les règles de décision répétées des cinq demandes ; le regroupement
+SQL des permissions corrige un dépassement constaté du délai de recherche des
+responsables. Aucun moteur de workflow, cache de droits ou écran supplémentaire.
+
+Migration `0064_financial_permissions` : SHA-256
+`2fd33b268c918ac7b1ee0268785cecb70af214eb2938eda19f00fc153703532e`.
+Elle conserve les décisions historiques et leurs acteurs, sépare rôle et étape,
+et refuse un retour à 0063 si une décision utilise un profil auparavant interdit.
+Les tests couvrent base neuve et montée depuis 0063 avec preuve financière native.
+Le contrôle global Alembic conserve l'écart ORM préexistant documenté en S1.
+
+Vérification sur PostgreSQL 14 jetable, via `python3 /tmp/s1_run.py .venv/bin/pytest`
+depuis `backend` (chaque cas crée et détruit sa base) :
+
+- `tests/webapi/test_execution_permissions.py tests/auth/permissions/test_sql_selection.py
+  tests/auth/permissions/test_financial_migration.py -q` : **10 réussis**
+  (`/tmp/s3-permissions-final.log`). Actions distinctes, refus immédiats, auteurs,
+  rôles réels, pièces et Reversement après clôture, retrait d'admission/action avant
+  envoi et parité SQL/évaluateur sont couverts.
+- Run élargi incluant notifications/résumés et contrats financiers : **32 réussis,
+  1 erreur de préparation** (`/tmp/s3-backend-final.log`), création de table au-delà
+  du délai existant de 3 secondes. Le cas concerné réussit dans le run de 10 ci-dessus.
+- Risques financiers et concurrence : **16 réussis, 4 échecs**
+  (`/tmp/s3-financial-risks.log`). Un test attendait 403 au lieu du contrat 401 après
+  retrait d'accès (corrigé et passé ci-dessus) ; deux variantes omettaient la demande
+  de Reversement approuvée (échec reproduit sur S2) ; une modification de valeur
+  par défaut masquait les actions sans affectation précalculée (lookup restauré).
+  Ces résultats mixtes ne sont pas présentés comme une suite intégralement verte.
+- Relance post-correction ciblant paiement partiel, correction des dépenses et
+  projections financement/décaissement/zéro dépense : **5 réussis, 2 échecs de
+  fixture** (`/tmp/s3-post-restoration.log`). Les deux variantes avaient une date de
+  Reversement antérieure à l’approbation ajoutée ; après correction de cette date,
+  `tests/execution/test_expense_correction.py::test_reviewed_itemized_correction_updates_current_spending_not_old_approval -q`
+  donne **2 réussis** (`/tmp/s3-correction-final.log`). Les cinq autres cas sont
+  `test_execution_advances_external_confirmation_across_partial_virements`,
+  `test_agent_submits_and_distinct_reviewers_authorize_disbursement`,
+  `test_agent_cancels_pending_zero_declaration_and_can_submit_fresh` et les deux
+  variantes de `test_return_cancel_retains_pause_and_requires_fresh_decisions`,
+  dans les fichiers `tests/execution/test_{virement,disbursement,zero_spending,funding}.py`.
+
+Frontend : `npx vitest run --config /tmp/s3-vitest.config.mjs` sur
+`execution-realization.test.jsx`, `execution-finance.test.jsx`,
+`execution-reversement.test.jsx` et `planning-projects-ptas.test.jsx` :
+**79 réussis, 4 skips préexistants** (exports annuels masqués),
+`/tmp/s3-ui-relaxed-waits.log`. Configuration temporaire : attente asynchrone 5 s,
+test 20 s, sans changement des délais applicatifs. Les runs antérieurs comportaient
+des échecs de libellés corrigés et de délai ; un run intermédiaire est incomplet.
+Build, ESLint et Prettier passent. Mypy : **86 diagnostics dans 23 fichiers**, aucun
+nouveau diagnostic par comparaison à S2 (112 dans 33), donc pas de réussite globale
+revendiquée. Ruff check et format passent sur les 42 fichiers Python modifiés/ajoutés ;
+`git diff --check` passe. Le manifeste `/tmp/s3-candidate.sha256` lie les sources
+backend/frontend et tests au candidat : SHA-256
+`61c93893cf965aea52be30a5ecf7bd27396241819e0bbdd213c2b3df24479d14`.
+Les preuves ci-dessus concernent ce candidat ; seules la restauration du lookup
+et la fixture ont changé après les premiers runs, avec les relances ciblées décrites.
+
+Les deux réviseurs indépendants (spécification/sécurité et standards) ont examiné
+exigences, diff, code adjacent, périmètre et preuves finales : aucun constat bloquant
+restant. Ils ont vérifié les logs et manifeste sans modifier le code ni réexécuter
+les suites. La revue technique ne constitue ni recette client ni aptitude production.
+Leçon pour la suite : préserver la recherche d'affectation quand elle n'est pas
+précalculée ; grouper les droits uniquement à plafond et dépendances identiques.
+Les leçons existantes de `tasks/lessons.md` suffisent, sans nouvelle entrée générique.
+S4 (consultation protégée/documents), S5 (configuration) et S6 (recette) restent
+hors autorisation ; SSO/déploiement restent sur `preprod` dans l'autre session.
 
 #### S4 — Projections protégées, pièces et portée Partenaire
 
@@ -820,8 +903,8 @@ au guide SSO MJL et l’acceptation du parcours backend confidentiel avec cookie
 sans exposer jetons/secret au navigateur. Aucun accès réel ni changement DSI
 n’a lieu pendant cette révision. Les Authorization Services ne sont pas un blocage.
 
-Prochain travail après S2 et autorisation distincte : **S3**, exécution, finance
-et clôture. Les bilans S1–S2 ci-dessus distinguent les capacités livrées des parcours restants. Les visuels peuvent être préparés séparément avant
+Après clôture de S3, prochain travail sous autorisation distincte : **S4**,
+consultation protégée et documents. Les bilans S1–S3 ci-dessus distinguent les capacités livrées des parcours restants. Les visuels peuvent être préparés séparément avant
 S4/S5. Aucun choix métier supplémentaire n’est nécessaire ; seules les preuves
 techniques/visuelles et les entrées DSI décrites restent attendues. Le raccordement
 réel est S6 dans le même cycle complet. La révision documentaire n’autorisait pas l’exécution ; S1 puis S2 ont été

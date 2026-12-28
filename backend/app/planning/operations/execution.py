@@ -5,6 +5,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError
 from app.planning.core.models import (
@@ -458,7 +459,8 @@ def execution_detail(
     precomputed_reversement_status: Literal["not_required", "required", "declared"]
     | None = None,
 ) -> dict[str, Any]:
-    can_work = role == "AGENT_SAISIE" and (
+    rights = permissions_for(db, db.get_one(User, actor_id))
+    can_work = (
         is_assigned_agent(db, item.id, actor_id) if assigned is None else assigned
     )
     revision, operations = approved_operations(db, item)
@@ -605,14 +607,13 @@ def execution_detail(
     today = db.scalar(
         select(text("(clock_timestamp() AT TIME ZONE 'Africa/Porto-Novo')::date"))
     )
-    can_mutate = can_work and reason is None
-    can_start = today is not None and today >= approved_planned_start(revision)
-    unavailable_reason = (
-        "activity_assignment_required"
-        if role == "AGENT_SAISIE" and not can_work
-        else reason
+    can_record = can_work and (
+        rights.allows("execution.progress") or rights.allows("expense.record")
     )
-    if unavailable_reason is None and role != "AGENT_SAISIE":
+    can_mutate = can_record and reason is None
+    can_start = today is not None and today >= approved_planned_start(revision)
+    unavailable_reason = "activity_assignment_required" if not can_work else reason
+    if unavailable_reason is None and not can_record:
         unavailable_reason = "reviewer_read_only"
     elif (
         unavailable_reason is None
@@ -681,6 +682,7 @@ def execution_detail(
                     child_actions.append("record")
                 if (
                     can_work
+                    and rights.allows("expense.record")
                     and reason == "funding_required"
                     and financial is None
                     and zero_declaration is None
@@ -717,6 +719,7 @@ def execution_detail(
             actions.append("record")
         if (
             can_work
+            and rights.allows("expense.record")
             and reason == "funding_required"
             and financial is None
             and zero_declaration is None
@@ -817,7 +820,12 @@ def execution_detail(
             "closed_at": item.closed_at.isoformat(),
         }
     actions = ["read"]
-    if can_work and item.state == "approved" and not blockers:
+    if (
+        can_work
+        and rights.allows("activity.close")
+        and item.state == "approved"
+        and not blockers
+    ):
         actions.append("close")
     return {
         "id": item.id,
@@ -848,6 +856,7 @@ def execution_detail(
             else None
         ),
         "disbursement_can_submit": can_work
+        and rights.allows("disbursement.request")
         and all_known
         and known_total > approved_disbursement_total
         and not any(
@@ -879,6 +888,7 @@ def execution_detail(
             "current_request_id": current_virement.id if current_virement else None,
             "current_state": current_virement.state if current_virement else None,
             "can_submit": can_work
+            and rights.allows("transfer.request")
             and available_source is not None
             and pending_virement is None
             and financial_reason is None,
@@ -890,7 +900,7 @@ def execution_detail(
                 else financial_reason
                 if financial_reason is not None
                 else "reviewer_read_only"
-                if role != "AGENT_SAISIE"
+                if not can_work or not rights.allows("transfer.request")
                 else None
             ),
             "confirmation_revision": current_confirmation.revision

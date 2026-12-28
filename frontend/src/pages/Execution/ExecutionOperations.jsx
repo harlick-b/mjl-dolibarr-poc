@@ -279,6 +279,9 @@ export function TaskEditor({
   error,
   clearError,
 }) {
+  const canProgress =
+    activity.permissions?.includes('execution.progress') ?? true
+  const canExpense = activity.permissions?.includes('expense.record') ?? true
   const draftBasis = useRef(null)
   const [feedback, setFeedback] = useState({ form: '', fields: {} })
   const [amount, setAmount] = useState(target.actual_spent ?? '')
@@ -429,6 +432,7 @@ export function TaskEditor({
             <label>
               {strings.physicalProgress}
               <ExactNumberInput
+                disabled={!canProgress}
                 value={progress}
                 onChange={setProgress}
                 min="0"
@@ -447,6 +451,7 @@ export function TaskEditor({
           {!numericProgress && (
             <label className="grid grid-cols-[auto_1fr] items-center self-end min-h-10 [&_input]:size-5">
               <input
+                disabled={!canProgress}
                 name="execution_completed"
                 type="checkbox"
                 checked={completed}
@@ -465,6 +470,7 @@ export function TaskEditor({
           <label>
             {strings.recordedExpense}
             <ExactNumberInput
+              disabled={!canExpense}
               name="actual_spent"
               value={amount}
               onChange={(value) => {
@@ -513,6 +519,7 @@ export function TaskEditor({
           <label className="col-span-full">
             Observation
             <textarea
+              disabled={!canProgress}
               name="execution_observation"
               maxLength="4000"
               value={observation}

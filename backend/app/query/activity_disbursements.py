@@ -23,7 +23,7 @@ def retrieve_activity_disbursement(
     request_id: str,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         result = output(
             db, exact_request(db, item.id, request_id), actor.role, actor.id
@@ -39,7 +39,7 @@ def retrieve_activity_disbursement_attachment(
     request_id: str,
 ) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         return attachment_download(exact_request(db, item.id, request_id))
 
@@ -52,7 +52,7 @@ def list_activity_disbursements(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "disbursement-requests", item.id, limit)
         marker, direction = cursor.decode(token)
@@ -108,9 +108,7 @@ def list_activity_disbursements(
             )
             return f"{base}?{query}"
 
-        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
-            db, item.id, actor.id
-        )
+        assigned = is_assigned_agent(db, item.id, actor.id)
         return {
             "object": "list",
             "count": total,

@@ -1,7 +1,7 @@
 """Bounded read projections for internal planning tables; no workflow mutations."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import Date, and_, bindparam, func, or_, select, text
 from sqlalchemy import cast as sql_cast
@@ -174,23 +174,25 @@ def activity_review_action(
     revision_id: str | None,
     contributor_ids: set[str],
     prevalidated_revision_ids: set[str],
+    expense_correction: bool = False,
 ) -> str | None:
+    kind = "expense_correction" if expense_correction else "planning"
     if activity_id in contributor_ids:
         return None
     if state == "submitted":
         return (
             "prevalidate"
-            if rights.allows("planning.prevalidate")
+            if rights.allows(f"{kind}.prevalidate")
             else "return"
-            if rights.allows("planning.return_first")
+            if rights.allows(f"{kind}.return_first")
             else None
         )
     if state == "prevalidated" and revision_id not in prevalidated_revision_ids:
         return (
             "approve"
-            if rights.allows("planning.approve")
+            if rights.allows(f"{kind}.approve")
             else "return"
-            if rights.allows("planning.return_final")
+            if rights.allows(f"{kind}.return_final")
             else None
         )
     return None
@@ -203,7 +205,7 @@ def activity_rows(
     actor_id: str,
     actor_role: str,
 ) -> list[dict[str, Any]]:
-    rights = permissions_for(db, db.get(User, actor_id))
+    rights = permissions_for(db, db.get_one(User, actor_id))
     ids = [row.id for row in rows]
     operations = dict(
         db.execute(
@@ -251,6 +253,15 @@ def activity_rows(
             )
         )
     )
+    contributor_ids.update(
+        row.id
+        for row in rows
+        if actor_id
+        in cast(
+            list[str],
+            (row.amendment_expense_facts or {}).get("excluded_reviewer_ids", []),
+        )
+    )
     prevalidated_revision_ids = set(
         db.scalars(
             select(ActivityRevisionDecision.revision_id).where(
@@ -293,6 +304,7 @@ def activity_rows(
                 revision_id=row.current_revision_id,
                 contributor_ids=contributor_ids,
                 prevalidated_revision_ids=prevalidated_revision_ids,
+                expense_correction=bool(row.amendment_expense_facts),
             ),
         }
         for row in rows

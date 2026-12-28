@@ -104,8 +104,13 @@ checks and the independently reproduced preexisting global ORM discrepancy.
 S2 (programming, assignments and review) is implemented and independently reviewed.
 Focused verification is complete; the meeting plan records mixed broader runs,
 passing corrected-case reruns and independently reproduced baseline failures. It adds current action checks to catalogue, planning,
-assignment/review candidates, commands, UI actions and related notifications. S3
-(execution/finance/closure) remains subject to separate authorization.
+assignment/review candidates, commands, UI actions and related notifications.
+S2 is committed as `39bceefe`. S3 (execution/finance/closure) is implemented and independently reviewed,
+with no remaining blocking findings; its changes are not yet committed. Focused
+verification and disclosed broader-run limitations are recorded in the meeting plan. It
+separates progress and expense actions, applies current rights to financial
+commands/reviews and notifications, and preserves actual historical actor roles
+with migration `0064_financial_permissions`. S4–S6 are not authorized here.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

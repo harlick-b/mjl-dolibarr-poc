@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import FundingRequest, Project
 from app.planning.core.service import Cursor, get_activity, is_assigned_agent, principal
@@ -19,7 +20,7 @@ def retrieve_activity_funding(
     auth: AuthService, session_id: str | None, identifier: str, request_id: str
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         result = output(
             db, exact_request(db, item.id, request_id), actor.role, actor.id
@@ -36,7 +37,7 @@ def list_activity_funding(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "funding-requests", item.id, limit)
         marker, direction = cursor.decode(token)
@@ -90,11 +91,10 @@ def list_activity_funding(
             return f"{base}?{query}"
 
         pending, _shortfall = funding_basis(db, item)
-        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
-            db, item.id, actor.id
-        )
+        assigned = is_assigned_agent(db, item.id, actor.id)
         can_submit = (
             assigned
+            and permissions_for(db, actor).allows("funding.request")
             and bool(pending)
             and pause_reason(
                 db, item, db.get(Project, item.request_project_id), funding=False

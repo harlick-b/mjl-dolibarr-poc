@@ -6,6 +6,7 @@ from typing import Any, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permission_condition, permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthService
 from app.planning.core.models import (
@@ -22,6 +23,11 @@ from app.planning.core.models import (
     VirementRequest,
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
+)
+from app.planning.core.permission_eligibility import (
+    FINANCIAL_PERMISSION_KINDS,
+    FINANCIAL_REQUEST_ACTIONS,
+    review_condition,
 )
 from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
@@ -89,6 +95,7 @@ def _record(
             activity,
             request.submitter_id,
             after_closure=request_kind == "reversement",
+            permission=FINANCIAL_REQUEST_ACTIONS[request_kind],
         )
         if kind == "financial_correction"
         else None
@@ -134,12 +141,11 @@ def record_review_notifications(
     *,
     exclude_user_id: str | None = None,
 ) -> list[str]:
-    role = "AGENT_VERIFICATEUR" if stage == "supervisor" else "VALIDATEUR_DEFINITIF"
     excluded = excluded_reviewer_ids(request)
     if exclude_user_id:
         excluded.add(exclude_user_id)
     conditions = [
-        User.role == role,
+        review_condition(stage, FINANCIAL_PERMISSION_KINDS[request_kind]),
         User.state == "active",
         User.application_access.is_(True),
     ]
@@ -186,7 +192,7 @@ def record_agent_notifications(
                 .where(
                     ActivityAssignment.activity_id == activity.id,
                     assignment_end,
-                    User.role == "AGENT_SAISIE",
+                    permission_condition(FINANCIAL_REQUEST_ACTIONS[request_kind]),
                     User.state == "active",
                     User.application_access.is_(True),
                 )
@@ -201,7 +207,7 @@ def record_agent_notifications(
                 .where(
                     ActivityAssignment.activity_id == activity.id,
                     ActivityAssignment.ended_at.is_(None),
-                    User.role == "AGENT_SAISIE",
+                    permission_condition(FINANCIAL_REQUEST_ACTIONS[request_kind]),
                     User.state == "active",
                     User.application_access.is_(True),
                 )
@@ -322,6 +328,7 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
                 activity,
                 source.submitter_id,
                 after_closure=item.request_kind == "reversement",
+                permission=FINANCIAL_REQUEST_ACTIONS[item.request_kind],
             )
             attempted = db.scalar(
                 select(FinancialWorkflowNotification.id)
@@ -343,6 +350,9 @@ def deliver_financial_notification(auth: AuthService, identifier: str) -> str | 
             recipient
             and recipient.state == "active"
             and recipient.application_access
+            and permissions_for(db, recipient).allows(
+                FINANCIAL_REQUEST_ACTIONS[item.request_kind]
+            )
             and activity
             and source
         ):

@@ -19,12 +19,10 @@ def get_activity_zero_spending(
     declaration_id: str,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         declaration = exact_declaration(db, item.id, declaration_id)
-        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
-            db, item.id, actor.id
-        )
+        assigned = is_assigned_agent(db, item.id, actor.id)
         return output(db, declaration, actor.role, actor.id, assigned=assigned)
 
 
@@ -36,11 +34,9 @@ def list_activity_zero_spending(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
-        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
-            db, item.id, actor.id
-        )
+        assigned = is_assigned_agent(db, item.id, actor.id)
         cursor = Cursor(auth, "zero-spending-declarations", item.id, limit)
         marker, direction = cursor.decode(token)
         conditions = [ZeroSpendingDeclaration.activity_id == item.id]
