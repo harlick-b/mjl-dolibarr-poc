@@ -1356,3 +1356,18 @@ required by URL validation and stopped before connecting; the corrected test
 URL is used for the final result in `/tmp/mjl-security-alpine-db.log`.
 Final disposable database result: upgrade to `0065_vm_attachment_limit`, current
 revision inspection and SQL round trip all passed on the Alpine image.
+
+Final replacement artifact: source `a014a1a253e9e4e2cd1e0ba2cde88d48a22d2ee5`,
+release `20261228-a014a1a2`. Both exact exported archives passed the unchanged
+pinned HIGH/CRITICAL security scan (exit 0 each, no findings at those severities),
+without exclusions. Final labels preserve the tested image filesystems/runtime
+configuration; Compose validation and all package checksums pass. Independent
+artifact inspection verified archive hashes/identities, platform and source labels.
+The package and complete commands/evidence are in the original checkout's
+`.local/releases/20261228-a014a1a2/` directory. The intermediate `061c3150`
+package is marked superseded/blocked and must not be activated. This closes the
+local image-security correction; inherited broad-suite repairs stay deferred.
+No upload, ministry operation or live SSO test was performed. Next is operator
+transfer/load, current VM inventory and controlled ministry-service/SSO checks.
+Existing lessons were evaluated; no new durable lesson beyond the existing
+candidate-bound verification guidance was needed.

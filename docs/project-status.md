@@ -199,3 +199,11 @@ images without application behavior changes. Focused PDF/Keycloak checks pass
 imports, schema-head inspection and gateway configuration validation pass.
 Final source-labelled image scans/package verification are pending; the previous
 candidate remains blocked. See the image-security section of the production plan.
+
+Final image-security correction: candidate `20261228-a014a1a2` passes the pinned
+HIGH/CRITICAL scan for both exported images, with no suppressions. The backend
+uses Python 3.13 on Alpine 3.24; in-image PDF/Keycloak tests pass 44 checks,
+timezone lookup and disposable PostgreSQL migration/round-trip checks pass.
+The checksummed replacement package is prepared locally. Preceding blocked
+candidates are superseded. Live VM configuration, actual database compatibility
+and ministry SSO verification remain pending; no upload or activation occurred.
