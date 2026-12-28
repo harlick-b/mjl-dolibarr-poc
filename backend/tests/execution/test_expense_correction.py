@@ -101,6 +101,19 @@ def test_correction_submission_cancels_approved_untransferred_payment(planning):
     after = planning["agent"].get(virement_collection(activity)).json()["data"]
     assert after[0]["state"] == "cancelled"
     assert len(after[0]["decisions"]) == 2
+    current = planning["agent"].get("/api/v1/dashboard/").json()
+    historical = planning["agent"].get("/api/v1/dashboard/?view=period").json()
+    assert current["total"]["authorized_transfers"]["value"] == "0"
+    assert historical["total"]["authorized_transfers"]["value"] == payment["amount"]
+    assert historical["total"]["recorded_spending"]["value"] is None
+    details = (
+        planning["agent"]
+        .get("/api/v1/dashboard/contributions/?view=period&metric=authorized_transfers")
+        .json()
+    )
+    assert details["data"][0]["state"] == "cancelled"
+    assert details["data"][0]["metric"]["value"] == payment["amount"]
+
     assert after[0]["cancellation"]["correction_revision_id"] == submitted.json()["id"]
     returned = post(
         planning["supervisor"],

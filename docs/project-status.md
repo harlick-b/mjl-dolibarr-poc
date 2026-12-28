@@ -26,6 +26,19 @@ product behavior; [engineering](engineering.md), [security](security.md) and
   inline in French and preserves the editor after a failed save. Authentication
   errors remain deliberately generic.
 
+## Consolidated Dashboard feature branch
+
+`feature/consolidated-dashboard` adds cumulative PTA monitoring and independent
+dated financial reporting, with actor-authorized totals/options/contributions and
+global personal attention. Historical spending remains unavailable; no ledger,
+migration, dedicated presentation mode or Dashboard export is introduced. See
+[the plan and verification record](dashboard-implementation-plan.md). The branch
+is isolated from ongoing access/attachment work and is not merged or deployed.
+Partner disablement and future GS/custom permissions retain their separate
+integration boundaries. Focused runtime checks and independent review are recorded
+in the plan; repository-wide mypy still has pre-existing failures (no new
+diagnostics compared with the isolated base). Delivery is by PR only.
+
 ## Delivery boundary
 
 Staging uses the Render-based image and non-sensitive demonstration data. The

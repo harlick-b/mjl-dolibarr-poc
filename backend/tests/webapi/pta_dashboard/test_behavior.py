@@ -1,4 +1,6 @@
+from datetime import datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from tests.auth.test_access import headers
 from tests.execution.test_closure import close_path
@@ -60,12 +62,25 @@ def test_dashboard_finance_uses_current_pta_execution_and_settlement_facts(plann
     assert after_closure.status_code == 200, after_closure.text
     assert after_closure.json()["attention"] == before_return.json()["attention"]
 
+    from tests.execution.test_reversement_requests import review, submit_request
+
+    request_path, return_request = submit_request(
+        planning, activity, closed.json()["version"]
+    )
+    return_request = review(
+        planning, request_path, return_request, "supervisor", "prevalidate"
+    )
+    return_request = review(
+        planning, request_path, return_request, "validator", "approve"
+    )
     declared = post(
         planning["agent"],
         reversement_path(activity, request),
         {
-            "expected_version": closed.json()["version"],
-            "return_date": "2026-10-28",
+            "expected_version": return_request["activity_version"],
+            "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+            .date()
+            .isoformat(),
             "note": "REVERSEMENT-TABLEAU-BORD",
         },
     )
@@ -106,6 +121,14 @@ def test_dashboard_finance_preserves_a_known_zero_reversement(planning):
 
 def test_dashboard_attention_follows_existing_planning_review_roles(planning):
     _partner, operation_type, project = references(planning)
+    assert (
+        post(
+            planning["validator"],
+            f"/api/v1/projects/{project['id']}/ptas/",
+            {"year": 2028, "name": "PTA 2028"},
+        ).status_code
+        == 201
+    )
     created = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -124,7 +147,9 @@ def test_dashboard_attention_follows_existing_planning_review_roles(planning):
         planning["agent"],
         f"/api/v1/activities/{created['id']}/submissions/",
         {"expected_version": created["version"]},
-    ).json()
+    )
+    assert submitted.status_code == 201, submitted.text
+    submitted = submitted.json()
     supervisor = planning["supervisor"].get(path)
     assert supervisor.status_code == 200, supervisor.text
     assert supervisor.json()["attention"]["items"][0]["reason"] == (

@@ -517,10 +517,34 @@ Whole-current-PTA metrics use approved baselines, independent of screen filters
 or pagination. Physical rate = closed Activities / approved planned Activities.
 Financial rate = final spending of closed Activities / approved PTA allocation.
 Expose exact supporting facts; zero denominator is mathematically non-calculable,
-with no silent 100% cap. Dashboard presentation displays `0 %` for an empty
-denominator and `-` for missing/unconfirmed finance, per the user’s explicit
-display instruction; underlying facts and export semantics remain unchanged.
+with no silent 100% cap. These legacy annual/report metrics remain unchanged;
+the consolidated Dashboard uses the distinct rules below.
 Effective withdrawal is excluded; approved transfer uses its destination.
+
+The consolidated Dashboard has two independent views. **Suivi des PTA** includes
+approved, non-withdrawn Activities belonging to the selected PTA year; each
+Activity counts once. Its financial rate is recorded spending / approved budget,
+without waiting for authorization or payment. Spending can exceed authorizations
+or confirmed transfers while the workflow remains unfinished. Accepted spending
+uses the existing validated-realization rule, not closure or partial approval.
+Physical progress is the simple mean of Activity progress, retaining each
+Activity's internal Task/Subtask weights; round only the final mean and never
+show 100% before the exact mean reaches 100%. Physical completion, administrative
+closure and overdue unfinished work remain distinct.
+
+**Bilan financier par période** uses final approval timestamps and latest corrected
+external transfer/return dates in Africa/Porto-Novo, independently of PTA year.
+A later cancellation does not erase the historical authorization; its state is
+explained in the contribution detail. Current stored spending cannot establish
+historical spending flows: recorded and accepted period spending stay explicitly
+unavailable. A known zero is not missing information. Known incomplete amounts
+form a labeled partial subtotal; incomplete inputs suppress calculated ratios.
+A zero budget makes the ratio non-calculable; its Dashboard display convention
+is `0 %` with an explanation. Empty physical populations remain unavailable.
+Ordinary server authorization applies before totals, choices and drilldowns.
+Personal attention is global across analytic filters and appears only in the PTA
+view. No dedicated presentation mode or Dashboard export is included. See the
+[Dashboard contract and evidence](dashboard-implementation-plan.md).
 
 Internal Fiche PDF and Excel regenerate approved planning, Tasks, execution,
 settlement, chronology, document references and generation date; they remain

@@ -27,6 +27,43 @@ async function fixture(page, role = 'AGENT_SAISIE') {
         user: { id: 'actor', ...profile },
         expires_at: new Date(Date.now() + 86400000).toISOString(),
       }
+    if (url.pathname === '/api/v1/dashboard/')
+      body = {
+        scope: { view: 'pta' },
+        metrics: {
+          approved_budget: {
+            value: '0',
+            availability: 'complete',
+            reason: null,
+          },
+          recorded_spending: {
+            value: '0',
+            availability: 'complete',
+            reason: null,
+          },
+          financial_rate: {
+            value: null,
+            availability: 'not_calculable',
+            reason: 'zero_budget',
+          },
+          mean_physical_progress: {
+            value: null,
+            availability: 'not_calculable',
+            reason: 'empty_population',
+          },
+        },
+        total: {},
+        comparison: body,
+        can_group_by_partner: false,
+        physical: {
+          not_started: 0,
+          in_progress: 0,
+          completed: 0,
+          closed: 0,
+          overdue: 0,
+          total: 0,
+        },
+      }
     if (url.pathname === '/api/v1/auth/profile/') {
       if (request.method() === 'PATCH') {
         const input = request.postDataJSON()
@@ -54,18 +91,18 @@ async function fixture(page, role = 'AGENT_SAISIE') {
   return calls
 }
 
-test('Dashboard and planning share cached projects, and tab changes preserve the workspace', async ({
+test('Dashboard and planning retain their independent scope and preserve the workspace', async ({
   page,
 }) => {
   const calls = await fixture(page)
   await page.goto('/dashboard')
-  await expect(page.getByText('0 %', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('0 %', { exact: true })).toHaveCount(1)
   await page
     .getByRole('link', { name: 'Prévisions (PTA)', exact: true })
     .click()
   await expect(page.getByRole('heading', { name: 'Aucun PTA' })).toBeVisible()
   await page.getByRole('link', { name: 'Tableau de bord', exact: true }).click()
-  await expect(page.getByText('0 %', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('0 %', { exact: true })).toHaveCount(1)
   const before = calls.length
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {
@@ -81,9 +118,12 @@ test('Dashboard and planning share cached projects, and tab changes preserve the
     document.dispatchEvent(new Event('visibilitychange'))
     window.dispatchEvent(new Event('pageshow'))
   })
-  await expect(page.getByText('0 %', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('0 %', { exact: true })).toHaveCount(1)
   expect(calls.length).toBe(before)
-  expect(calls.filter((path) => path === '/api/v1/projects/')).toHaveLength(1)
+  expect(
+    calls.filter((path) => path.replace(/\/$/, '') === '/api/v1/ptas'),
+  ).toHaveLength(1)
+  expect(calls).toContain('/api/v1/dashboard/')
 })
 
 test('legacy identity redirects to the editable profile and saves exact names', async ({
@@ -118,7 +158,7 @@ test('legacy identity redirects to the editable profile and saves exact names', 
   await page.screenshot({ path: '/tmp/mjl-profile-mobile.png', fullPage: true })
 })
 
-test('Admin overview loads only account summaries and invitation action opens the form', async ({
+test('Admin overview loads only account summaries and links to user invitations', async ({
   page,
 }) => {
   const calls = await fixture(page, 'ADMIN_PLATEFORME')
@@ -134,6 +174,11 @@ test('Admin overview loads only account summaries and invitation action opens th
     fullPage: true,
   })
   await page.getByRole('link', { name: 'Inviter un utilisateur' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Utilisateurs', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Inviter un utilisateur' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Fermer', exact: true }).click()
   await expect(

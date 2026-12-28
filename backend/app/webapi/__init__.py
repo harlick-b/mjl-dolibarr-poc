@@ -26,6 +26,7 @@ from app.webapi.audit_filter_options import router as audit_filter_options_route
 from app.webapi.audit_groups import router as audit_groups_router
 from app.webapi.audit_history import router as audit_history_router
 from app.webapi.authentication import router as authentication_router
+from app.webapi.dashboard import router as dashboard_router
 from app.webapi.notifications import router as notifications_router
 from app.webapi.partner_activities import router as partner_activities_router
 from app.webapi.partner_activity_detail import router as partner_activity_detail_router
@@ -46,6 +47,7 @@ from app.webapi.ptas import router as ptas_router
 from app.webapi.task_categories import router as task_categories_router
 
 router = APIRouter()
+router.include_router(dashboard_router)
 router.include_router(authentication_router)
 router.include_router(account_administration_router)
 router.include_router(activity_creation_router)

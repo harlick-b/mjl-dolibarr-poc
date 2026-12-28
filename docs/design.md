@@ -184,8 +184,15 @@ borders except Execution, whose empty reference shows only the count and message
 Center both the empty title and explanation within the content block
 (the explicit user correction overrides left-aligned reference copy). Keep empty,
 filtered-no-results, failed-load and unshared Partner data states distinct. Never
-replace failed reads with zero metrics. The Dashboard displays `0 %` for empty
-denominators and `-` for missing/unconfirmed finance; API facts remain exact.
+replace failed reads with zero metrics. The consolidated Dashboard follows
+[its approved scope](dashboard-implementation-plan.md): four KPI cards per view,
+a transposed financial comparison, and separate physical/administrative counts.
+Display `0 %` with an explanation for a zero budget; show `Indisponible` for
+unavailable historical or incomplete calculated values, and label partial totals.
+Physical means with no Activities are unavailable. Help must work at keyboard
+focus and touch, and tables scroll within their container at narrow widths.
+Attention is global and restricted to the PTA view; no presentation mode/export.
+API facts remain exact.
 
 `/profile` replaces `/identity` (legacy links redirect). Center the 720px personal
 information form within the workspace content, with initials/name/role above it,

@@ -38,6 +38,15 @@ remain in their owner; closed popovers unmount so they cannot intercept dialog E
 The reviewer creation shortcut navigates through an effect with stable dependencies,
 avoiding repeated redirects caused by newly allocated navigation props.
 
+The consolidated Dashboard reuses the existing authenticated read transaction,
+shared cursor signing, RestClient/useAPI, Router/Query and dialog/filter primitives.
+Ordering tuples keep pagination usable after an action leaves a queue. Exact XOF
+strings, availability/coverage and mean numerator/count are server-owned facts;
+UI formatting performs only the final exact physical rounding. The shared
+execution evidence loader now belongs to `planning/operations` for use by History
+and batched settlement projections. Approved historical evidence is loaded only
+where existing integrity checks require it; no reporting schema is added.
+
 ## Remaining adoption work
 
 - Apply the accepted API/UI standards to newly modified modules and keep their
