@@ -19,7 +19,6 @@ import { readPTASelection } from '@/helpers/pta-selection'
 
 export function PlanningIndex() {
   const client = useQueryClient()
-  const [denied, setDenied] = useState(false)
   const { user, can } = useAccess()
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
@@ -44,14 +43,13 @@ export function PlanningIndex() {
     userId: user.id,
     projectId: search.project || '',
     cursor,
-    enabled: !denied,
     onDenied: () => {
-      setDenied(true)
       setOpen(false)
       void client.cancelQueries({ queryKey: ['planning', user.id] })
       client.removeQueries({ queryKey: ['planning', user.id] })
     },
   })
+  const denied = ptas.isError && [403, 404].includes(ptas.error?.status)
   const path = search.project ? `/projects/${search.project}/ptas/` : '/ptas/'
   const move = (link) =>
     setCursorState({
@@ -216,7 +214,10 @@ export function PlanningIndex() {
       {open && (
         <PTAModal
           opener={ptaOpener}
-          onDenied={() => setDenied(true)}
+          onDenied={() => {
+            setOpen(false)
+            void ptas.refetch()
+          }}
           onClose={() => {
             setOpen(false)
             setTimeout(() => ptaOpener.current?.focus(), 0)

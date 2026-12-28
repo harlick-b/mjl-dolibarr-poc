@@ -6,6 +6,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -47,6 +48,10 @@ def list_ptas(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id)
+        if not permissions_for(db, actor).allows("business.read"):
+            raise AuthError(
+                403, "permission_denied", "Vous n’avez pas accès à ces PTA."
+            )
         if project_id:
             get_project(db, project_id)
         cursor = Cursor(auth, "project-ptas", project_id or CONTEXT, limit)
@@ -152,6 +157,10 @@ def retrieve_pta_context(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id)
+        if not permissions_for(db, actor).allows("business.read"):
+            raise AuthError(
+                403, "permission_denied", "Vous n’avez pas accès à ces PTA."
+            )
         project = get_project(db, project_id)
         if not 2000 <= year <= 2200:
             raise AuthError(422, "input_invalid")

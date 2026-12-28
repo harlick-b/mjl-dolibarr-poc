@@ -60,11 +60,11 @@ and limits are recorded in the meeting plan. Phase 3 (attachments and Partner
 controls) is committed in `f936eb3b`, with both independent reviews
 complete and no remaining blockers in the slice. Focused checks passed; broader
 backend and type-check failures reproduced on the baseline remain documented in
-the meeting plan. No deployment was performed. Phase 4 is now authorized and in progress.
+the meeting plan. No deployment was performed. Phase 4 resumed for the authorized S1 foundation only.
 Its first step separates application admission from the business role: existing
 accounts retain access, Admins can withdraw/restore standard-user admission,
 and admitted accounts without a role see the shared waiting screen. This step
-has passed focused verification and independent review. The current worktree also
+has passed focused verification and independent review. Commit `cfb1977c` also
 restores guarded assignment of the three existing business roles to eligible standard
 accounts, including waiting accounts, through the shared modal. Admission remains
 independent; sessions are revoked and the change is audited. Configurable roles, individual
@@ -74,8 +74,12 @@ Role/exception management screens stay in scope; no new PTF-specific page,
 portal or business action is requested. The
 oversight role is **Garde des Sceaux (GS)**, the Minister of Justice. DSI owns
 SSO users, access and roles in Keycloak;
-permission management there depends on the ministry configuration. SIGRE Admins
-retain local management for standard accounts only.
+the revised target gives SIGRE a shared role catalogue, role permissions and
+individual exceptions for both standard and SSO accounts. SIGRE Admins cannot
+override external identity, admission, role assignment or lifecycle. Admin is
+immutable; other protected profiles retain their ceilings. No standard-to-SSO
+conversion is needed. Operational reference profiles may receive any existing
+business action, subject to assignment, authorship and workflow safeguards.
 
 The [SSO handoff](sso-keycloak.md) brings the relevant configuration from local
 `preprod` commit `566957b293c9c661787f5d64bdae3e3152e0dff0` into `main` documentation.
@@ -85,10 +89,21 @@ client role keys and their correspondence were confirmed and recorded in the
 handoff; the client reports them enabled. Observateur now has an approved
 submitted-business-only read scope; PTF has a Partner-scoped approved read scope,
 including current documents without explicit sharing. Both remain protected
-against writes. These are planned changes, not yet delivered access. The next delivery remains completion
-of phase 4, followed by SSO integration and testing with DSI test accounts.
-Existing configuration documentation governs that preparation. No code merge,
-connection, deployment or fresh runtime test is part of this documentation update.
+against writes. These are planned changes, not yet delivered access. The remaining roadmap has six slices: shared foundation with a real read
+journey; programming/assignment/review enforcement; execution/finance enforcement;
+protected consultation and document scope; role/exception administration after
+all enforcement is verified; then SSO and integrated acceptance. New configurable
+rights and reader assignments stay unavailable publicly until the administration
+slice. Visual validation precedes its screens and the Partner-link modal. Each
+slice carries its tests, documentation and independent review. The revised
+[meeting plan](client-meeting-plan.md) owns the details. S1 now provides the code-owned catalogue, persisted native grants and individual
+exceptions, and the shared evaluator on PTA list/detail reads. New role assignment
+and permission administration remain closed until S5. Same-session denial/recovery
+and migration checks passed on disposable data; the meeting plan records the exact
+checks and the independently reproduced preexisting global ORM discrepancy.
+S2 (programming, assignments and review) is next, subject to authorization.
+Existing configuration documentation governs SSO preparation; no connection or
+deployment occurred.
 
 ## Known implementation gap
 

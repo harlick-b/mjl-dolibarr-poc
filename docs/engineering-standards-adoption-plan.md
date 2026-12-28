@@ -83,3 +83,20 @@ n’est ajoutée. L’audit accepte une valeur nulle uniquement pour `before_rol
 `account_role_change`, afin de représenter honnêtement la première affectation.
 Cette adaptation du contrat JSON ne change pas le schéma SQL. Le catalogue de
 rôles personnalisés et les exceptions restent une étape suivante.
+
+### Phase 4 — S1 permission foundation
+
+The pure catalogue/evaluator owns action defaults, ceilings and dependencies;
+`permissions_for` loads current actor rights once per protected read, without
+committing or caching across requests. Existing PTA queries retain principal and
+resource checks, cursor contracts and response shapes. Three minimal tables and a
+frozen migration seed precede public administration; the user-role constraint
+continues to prevent assignment of new profiles. Role lifecycle metadata and write
+APIs belong to S5, provider identities to S6. No generic policy engine is added.
+
+PTA list/detail denial reuses the shared fallback and clears protected Query data
+while preserving the active observer. Recovery derives from the current query
+result rather than a permanent local flag. RestClient, localization, Router and
+existing mutation ownership remain unchanged. See the S1 bilan in the meeting
+plan for migration, runtime and independent-review evidence and the known baseline
+schema discrepancy.

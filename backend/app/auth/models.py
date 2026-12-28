@@ -20,6 +20,36 @@ class Base(DeclarativeBase):
     pass
 
 
+class RoleDefinition(Base):
+    __tablename__ = "auth_role"
+    __table_args__ = (
+        CheckConstraint(
+            "profile IN ('ADMIN_PLATEFORME','AGENT_SAISIE','AGENT_VERIFICATEUR',"
+            "'VALIDATEUR_DEFINITIF','GARDE_DES_SCEAUX','OBSERVATEUR','PARTENAIRE')",
+            name="auth_role_profile",
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    profile: Mapped[str] = mapped_column(String(32))
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+
+class RolePermission(Base):
+    __tablename__ = "auth_role_permission"
+    role_id: Mapped[str] = mapped_column(ForeignKey("auth_role.id"), primary_key=True)
+    permission: Mapped[str] = mapped_column(String(80), primary_key=True)
+
+
+class PermissionException(Base):
+    __tablename__ = "auth_permission_exception"
+    __table_args__ = (
+        CheckConstraint("effect IN ('allow','deny')", name="auth_permission_effect"),
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"), primary_key=True)
+    permission: Mapped[str] = mapped_column(String(80), primary_key=True)
+    effect: Mapped[str] = mapped_column(String(5))
+
+
 class User(Base):
     __tablename__ = "auth_user"
     __table_args__ = (
@@ -59,7 +89,11 @@ class User(Base):
     full_name: Mapped[str | None] = mapped_column(String(200))
     first_name: Mapped[str | None] = mapped_column(String(100))
     last_name: Mapped[str | None] = mapped_column(String(100))
-    role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    role: Mapped[str | None] = mapped_column(
+        String(32),
+        ForeignKey("auth_role.id", name="auth_user_role_definition"),
+        nullable=True,
+    )
     application_access: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true")
     )

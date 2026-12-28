@@ -19,7 +19,7 @@ test('a denied PTA list removes every cached page for that user', async () => {
   client.setQueryData(retainedPage, [{ id: 'pta-private' }])
   const onDenied = vi.fn()
 
-  renderHook(
+  const { result } = renderHook(
     () =>
       usePTAList({
         userId: 'agent',
@@ -37,7 +37,16 @@ test('a denied PTA list removes every cached page for that user', async () => {
 
   await waitFor(() => expect(onDenied).toHaveBeenCalledWith(403))
   expect(client.getQueryData(retainedPage)).toBeUndefined()
-  expect(client.getQueriesData({ queryKey: [ApiUrls.ptas, 'agent'] })).toEqual(
-    [],
-  )
+  await waitFor(() => expect(result.current.isError).toBe(true))
+  expect(result.current.error.status).toBe(403)
+  expect(client.getQueriesData({ queryKey: [ApiUrls.ptas, 'agent'] })).toEqual([
+    [
+      [
+        ApiUrls.ptas,
+        'agent',
+        { projectId: 'project-denied', cursor: '', all: false },
+      ],
+      null,
+    ],
+  ])
 })

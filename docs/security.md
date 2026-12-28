@@ -380,8 +380,12 @@ Confirmed project clarification:
   authorized standard account.
 - The `preprod` branch contains a separate SSO implementation; live connection
   remains deferred. DSI owns SSO provisioning, access and roles in Keycloak;
-  permission management there remains subject to its configuration. SIGRE Admins
-  manage standard users locally and cannot override SSO rights.
+  SIGRE owns the shared role definitions and detailed permissions, including local
+  individual exceptions for both standard and SSO users. SIGRE Admins cannot
+  override SSO identity, admission, assigned role or professional lifecycle.
+  Authorization Services is not required. S1 is complete; remaining slices await
+  separate authorization;
+  see the revised meeting plan for protected profiles and verification gates.
 - No directory import, ministry configuration change, account linking or
   deployment is authorized by this documentation update.
 

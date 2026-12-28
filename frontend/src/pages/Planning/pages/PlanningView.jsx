@@ -283,14 +283,32 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       replace: true,
     })
   }, [navigate, redirectToPta, projectId, year])
+  const denyPtaContext = useCallback(() => {
+    denyWorkspace()
+    // Keep the failing observer alive to publish the denied state.
+    const otherPlanning = {
+      queryKey: ['planning', user.id],
+      predicate: (query) =>
+        JSON.stringify(query.queryKey) !==
+        JSON.stringify(['planning', user.id, 'pta', projectId, year]),
+    }
+    void client.cancelQueries(otherPlanning)
+    client.removeQueries(otherPlanning)
+    void client.cancelQueries({ queryKey: [ApiUrls.ptas, user.id] })
+    client.removeQueries({ queryKey: [ApiUrls.ptas, user.id] })
+    onContextDenied()
+  }, [denyWorkspace, client, user.id, projectId, year, onContextDenied])
   const context = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['pta', projectId, year],
-      `/projects/${projectId}/ptas/${year}/`,
-      screen === 'pta' ? onContextDenied : onDenied,
-    ),
+    queryKey: ['planning', user.id, 'pta', projectId, year],
+    queryFn: (queryContext) =>
+      planningQuery(
+        api,
+        user.id,
+        ['pta', projectId, year],
+        `/projects/${projectId}/ptas/${year}/`,
+        screen === 'pta' ? denyPtaContext : onDenied,
+      ).queryFn(queryContext),
+    retry: false,
     enabled:
       ['pta', 'activityNew'].includes(screen) && Boolean(projectId && year),
   })
@@ -475,6 +493,12 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
         : screen === 'activityNew'
           ? [context]
           : [activity, ...(historyActive ? [revisions] : [])]
+  if (
+    screen === 'pta' &&
+    context.isError &&
+    [403, 404].includes(context.error?.status)
+  )
+    return <AccessDeniedState role={user.role} />
   if (
     primaryQueries.some(
       (query) =>

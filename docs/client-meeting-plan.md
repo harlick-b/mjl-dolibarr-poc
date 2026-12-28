@@ -1,6 +1,8 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **Phases 1 à 4 autorisées.** La phase 1 a été revue et corrigée.
+24 décembre 2026. **S1 autorisée le 28 décembre ; S2–S6 restent à autoriser.**
+La révision A–G du 28 décembre ci-dessous remplace les anciennes étapes restantes.
+Elle a été revue avant la reprise limitée à S1. La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
 indépendantes terminées le 28 décembre, sans constat bloquant restant.
 La phase 3 est commitée dans `f936eb3b`. La phase 4 a ensuite été autorisée et
@@ -39,7 +41,7 @@ et le modal Admin de rattachement Partenaire restent demandés. Le modal réutil
 
 | Domaine                 | Points à faire évoluer dans la phase correspondante                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accès et permissions    | `backend/app/auth/models.py`, contrats d’identité/invitation, `AuthService.principal`, contrôles métier, projections `allowed_actions`, `frontend/src/helpers/userRoles.js` et coordinateur d’accès. Le rôle fixe est aussi présent dans les contraintes et preuves historiques ; modifier seulement les boutons serait insuffisant. Les droits standard sont administrés dans SIGRE, les droits SSO par la DSI dans Keycloak, sans cumul des deux sources. |
+| Accès et permissions    | `backend/app/auth/models.py`, contrats d’identité/invitation, `AuthService.principal`, contrôles métier, projections `allowed_actions`, `frontend/src/helpers/userRoles.js` et coordinateur d’accès. Le rôle fixe est aussi présent dans les contraintes et preuves historiques ; modifier seulement les boutons serait insuffisant. Le catalogue et les permissions sont communs dans SIGRE ; Keycloak reste maître de l’identité, de l’admission et du rôle affecté aux comptes SSO. |
 | Comptes sans rôle       | Le contrat de session et le frontend refusent actuellement un rôle inconnu/absent. Autoriser seulement l’état d’attente vérifié, avec `FallbackState` et déconnexion ; conserver les autres refus et ne jamais choisir un rôle par défaut.                                                                                                                                                                                                                  |
 | Garde des Sceaux (GS)   | Lectures des dossiers, projections sans brouillon non soumis, comptes, historique, documents et exports. L’absence de notifications doit couvrir les destinataires et les emails, pas seulement la cloche.                                                                                                                                                                                                                                                  |
 | Partenaires externes    | Catalogue des rôles, invitations/affectation du rôle, portail et API associées, partage/retrait du partage, indicateurs et exports externes. Conserver les données métier et l’historique existants.                                                                                                                                                                                                                                                        |
@@ -71,120 +73,689 @@ consolidée avant la clôture de chaque phase.
 | 3. Pièces jointes et accès Partenaire     | 30 MiB par fichier pour toutes les pièces jointes d’activité et de demandes financières, y compris reversement ; rôle Partenaire, accès et actions associés cachés/désactivés.                          | Limite exacte et dépassement, annonce/taille réelle, formats, accès et téléchargement ; migration sans altérer les pièces existantes ; refus des appels directs et routes externes, absence des contrôles de partage/invitation, catalogues internes préservés. |
 | 4. Accès, permissions et Garde des Sceaux | Droit d’entrée distinct, rôles métier configurables, exceptions individuelles et consultation GS/Observateur/PTF ; rattachement Partenaire, lecture seule et source des droits standard/SSO conservés.  | Parcours complets décrits ci-dessous, contrôles serveur et interface, migrations sur PostgreSQL jetable, sessions/caches, affectations, validations, notifications, documents et exports.                                                                       |
 
-Le raccordement SSO vient dans un lot ultérieur, à partir du code existant de
-`preprod` et du contrat réconcilié ; il ne fait pas partie des phases applicatives
-à lancer maintenant.
-Le droit d’entrée absent doit refuser l’accès ; le droit présent sans rôle métier
-doit ouvrir l’écran d’attente. L’adaptateur de `preprod` refuse actuellement ce
-second cas : sa reprise devra corriger et vérifier cette différence.
-La DSI reste responsable de la création et de l’accès des utilisateurs SSO,
-de leurs rôles et de la gestion des droits côté Keycloak. La configuration
-documentée fait référence ; les vérifications techniques du raccordement sont
-décrites dans la
-[note Keycloak](sso-keycloak.md#faisabilité-de-la-gestion-des-permissions-dans-keycloak).
+Le raccordement SSO suit le socle modulaire dans le même cycle de livraison.
+Le découpage suivant remplace l’ancien ordre interne ; il ne réautorise pas
+l’implémentation. Les preuves historiques ci-après restent celles de leur candidat.
 
-### Ordre interne et critères de clôture
+## Révision de phase 4 — stratégie approuvée du 28 décembre
 
-La phase 3 traite d’abord la limite de fichiers, puis la désactivation des accès
-Partenaire. Ces changements restent séparables dans les commits et les contrôles ;
-la phase n’est terminée que lorsque les deux sont vérifiés. Les organismes
-Partenaires et les Projets internes restent utilisables.
+### A. Réconciliation et état réel
 
-La phase 4 suit cet ordre, sans nouvelle phase ni demande d’autorisation entre
-les étapes une fois son implémentation autorisée :
+Références : [règles métier](business-rules.md),
+audit de départ local non versionné (`SIGRE_ROLES_PERMISSIONS_KEYCLOAK_AUDIT.md`),
+[configuration SSO](sso-keycloak.md), [sécurité](security.md),
+[engineering](engineering.md) et [design](design.md).
+L’audit reste une photographie antérieure : ses recommandations ne remplacent
+pas les décisions réconciliées ici. Base examinée : `a894f65e` sur `main`.
 
-1. **Accès à SIGRE** : un Admin autorise ou retire l’entrée d’un compte standard
-   indépendamment du rôle. Vérifier le refus sans droit d’entrée même avec un rôle,
-   l’attente sans données métier avec déconnexion, le retrait en session et la
-   conservation de l’accès des comptes existants autorisés.
-2. **Rôles et actions** : tous les Admins actuels peuvent créer/modifier les rôles
-   métier et les affecter aux comptes standard, un rôle par personne. Vérifier les
-   actions autorisées/refusées dans l’interface et par appel direct, les droits
-   initiaux, les affectations, les étapes de validation, l’absence
-   d’auto-validation et l’intégrité des preuves historiques sur PostgreSQL jetable.
-   Inclure Observateur et PTF dans les catégories configurables et conserver les
-   écrans de gestion. Admin reste administratif sans édition ni approbation
-   métier ; GS, Observateur et PTF restent en lecture seule.
-3. **Exceptions individuelles** : Selon le rôle / Autoriser / Refuser ; refus
-   explicite prioritaire et retour à l’héritage sans exception résiduelle.
-   Vérifier les changements de rôle, sessions/caches et garde-fous
-   Admin/GS/Observateur/PTF. « Selon le rôle » retire l’exception ; « Autoriser »
-   accorde l’action dans les limites protégées ; « Refuser » prévaut sur le rôle.
-   Aucun remplacement local des droits SSO ; catalogue préparé pour la DSI.
-4. **Consultation GS, Observateur et PTF** : vérifier les périmètres approuvés
-   dans les règles métier, les refus serveur des écritures et les permissions
-   réellement proposées dans les écrans existants. GS conserve comptes et
-   historique d’administration ; Observateur n’y a pas accès. Tous deux excluent
-   les brouillons non soumis et ne reçoivent ni notification ni email métier.
-   Ajouter le rattachement d’un compte PTF à un Partenaire par un Admin via le
-   modal partagé, sans nouvelle page PTF. Avant rattachement, aucune donnée métier.
-   Vérifier l’isolation entre deux Partenaires dans listes, recherches, détails,
-   documents, téléchargements et exports, y compris les appels directs.
-   PTF consulte seulement les faits approuvés autorisés et la finance définitive
-   après clôture. Les documents courants des activités approuvées de son
-   Partenaire sont accessibles même sans indicateur de partage ; pièces retirées,
-   brouillons et pièces d’un autre Partenaire restent refusés. Les contrôles de
-   partage restent cachés/désactivés et l’historique existant est conservé.
-   Auditer atomiquement le rattachement ; vérifier concurrence et sessions/caches
-   pour qu’un ancien état d’accès ne contourne pas le périmètre courant.
+- Préserver phases 0–2 (`d1fa4efd`), pièces 30 MiB et blocage externe de phase 3
+  (`f936eb3b`), admission indépendante (`da6e27c9`), affectation protégée des trois
+  rôles standard (`cfb1977c`). Aucun catalogue configurable, exception, consultation
+  GS/Observateur/PTF ou SSO opérationnel n’est livré par ces checkpoints.
+- Décision remplacée : Keycloak ne gère plus les permissions détaillées SSO.
+  SIGRE possède un catalogue commun et les exceptions des deux sources.
+  Authorization Services et des claims de permissions ne sont pas requis.
+- Décisions précisées : aucun utilisateur existant à convertir ; pas de conversion
+  standard vers SSO ni de liaison automatique par email. Les profils opérationnels
+  Agent, Superviseur et Validateur peuvent recevoir toute action métier existante,
+  sous les protections du dossier ; aucune action administrative.
+- L’audit F06 doit être relu avec cette nouvelle autorité ; les choix de profils
+  et de cycle des exceptions F07 sont arrêtés ci-dessous. F02/F03/F04/F08
+  restent des travaux d’adaptateur, migrations, visibilité et parcours SSO.
+  F05 reçoit une règle explicite de suspension des emails métier sans admission ;
+  F10 est corrigé dans le statut projet (affectation déjà commitée).
+  F09 (destinataires de rappels) reste distinct : appliquer ici l’admission et
+  les permissions, sans redéfinir la cadence ou la politique de rappel.
+- Ni l’audit ni les tests historiques ne constituent acceptation, preuve de SSO
+  réel ou disponibilité des fonctions à venir. Aucun déploiement ni fusion
+  aveugle de `preprod` n’est autorisé.
 
-Chaque étape comprend stockage, contrôles serveur et interface correspondant à
-son résultat ; le backend seul ne la termine pas. Les nouvelles
-permissions doivent aussi gouverner les affectations, l’éligibilité des réviseurs
-et les notifications correspondantes, sans changer les règles de destinataires
-et de fréquence. Aucune ancienne preuve d’approbation ne doit être réinterprétée
-à partir d’un rôle modifié aujourd’hui.
+### B. Modèle fonctionnel
 
-L’exclusion des brouillons pour GS et Observateur couvre les créations et les modifications
-non soumises, y compris leurs pièces jointes et leur contenu dans les historiques,
-recherches et exports. La version approuvée reste consultable lorsqu’elle existe.
-L’ouverture des documents PTF n’autorise pas le contenu d’un brouillon de
-modification non soumis. La suppression du filtre de partage ne supprime aucun
-contrôle sur l’activité parente, le Partenaire, le retrait ou le droit d’entrée.
+| Responsabilité | Compte standard | Compte SSO |
+| --- | --- | --- |
+| Identité, authentification, admission, rôle affecté, cycle du compte | SIGRE | Keycloak / DSI |
+| Définition du rôle, permissions, exceptions individuelles | SIGRE | SIGRE, même catalogue |
+| Portée des dossiers, affectations, étapes métier, lien PTF | SIGRE | SIGRE |
 
-La clôture de phase 4 exige une revue indépendante, par un agent qui n’a pas
-implémenté les changements, des règles, du diff réel et des preuves finales.
-Corriger les constats bloquants et retourner le candidat au même réviseur avant
-clôture. Cette mise à jour du plan ne démarre aucune implémentation.
+Tous les Admins actuels administrent les rôles éligibles et les exceptions.
+Ils ne remplacent pas localement l’identité, l’admission, le rôle affecté ou le
+cycle professionnel d’un compte SSO. Aucun droit ne compense une admission
+absente, un rôle absent/inactif ou un compte désactivé.
 
-### Conséquences du regroupement
+**Vocabulaire et cycle.** Un rôle est un ensemble configurable de permissions ;
+son profil de référence fixe les limites métier, pas une copie permanente de ses
+droits initiaux. Une personne détient au plus un rôle. Les sept catégories natives
+sont Admin, Agent, Superviseur, Validateur, GS, Observateur et PTF.
+Créer un rôle personnalisé à partir de zéro ou d’un modèle éligible : nom,
+description, identifiant technique unique stable, profil immuable, permissions,
+état actif. La copie est indépendante ; aucun héritage en cascade. Identifiant
+et profil sont immuables. Admin n’est ni modèle ni profil de création.
 
-Deux clôtures de livraison remplacent les six restantes du découpage précédent.
-Le volume fonctionnel et les vérifications ne diminuent pas ; moins de passages
-entre lots peut réduire la coordination, sans garantir un délai plus court.
-La phase 4 livre un ensemble cohérent, mais devient plus longue et plus sensible :
-un défaut d’accès ou de permissions peut retarder toute sa clôture. Les contrôles
-ciblés et commits cohérents limitent la difficulté de diagnostic ; les migrations
-restent vérifiées contre le candidat final, sans promettre un retour arrière
-simple après modification des données. Aucune migration globale unique n’est imposée.
-Une revue indépendante de fin de phase couvre aussi les interactions entre étapes.
-Le raccordement SSO effectif reste dans un lot ultérieur.
+Les rôles natifs ne sont ni supprimables ni désactivables. Hors Admin, ils sont
+configurables et restaurables à leur baseline approuvée, avec confirmation,
+impact et audit ; les exceptions compatibles restent conservées. Admin reste
+consultable et immuable, sans exception individuelle. Un rôle personnalisé ne
+se supprime pas : désactivation seulement sans affectation connue, puis
+réactivation possible. Compter aussi les invitations en attente ; recontrôler
+rôle actif et droits à l’acceptation, sans matrice de permissions dans l’invitation.
 
-## Clés SSO confirmées et suite
+| Profil de référence | Compatibilité maximale, distincte des droits par défaut |
+| --- | --- |
+| Agent / Superviseur / Validateur | Toutes les actions métier existantes ; aucune administration des comptes/rôles. Affectation, auteur, étapes et séparation des décisions obligatoires. |
+| Admin | Administration existante, invitations et audit autorisés ; immuable, aucune mutation/approbation métier. |
+| GS | Lecture des dossiers soumis, documents et historique métier ; comptes et historique administratif autorisés ; téléchargement/export. Aucune écriture, brouillon non soumis ou notification/email métier. |
+| Observateur | Lecture métier soumise, documents/historique, téléchargements/exports ; aucun compte/historique administratif, brouillon non soumis, écriture ou notification/email métier. |
+| PTF | Lecture approuvée et projections assainies de son seul Partenaire ; finance définitive après clôture ; documents courants autorisés sans partage explicite. Aucun dossier sans lien, brouillon, contenu interne, retrait ou écriture. |
 
-Les huit clés Keycloak et leur correspondance sont confirmées le 28 décembre ;
-le client les indique déjà activées. La table de référence appartient à la
-[note SSO](sso-keycloak.md#clés-keycloak-confirmées-et-préparation-des-essais).
-Aucune valeur de rôle ni question de périmètre Observateur/PTF ne reste ouverte.
-Les deux catégories et leurs protections sont définies dans les règles métier ;
-leur implémentation fait désormais partie de la phase 4. L’accès PTF est encore
-bloqué dans le code livré en phase 3, pas dans le nouveau périmètre cible.
+Les profils protégés hors Admin peuvent servir de modèles, sans élargir leur
+plafond. Le profil ne réintroduit pas les droits fixes actuels comme limites
+pour les trois profils opérationnels.
 
-Terminer la phase 4 avant le raccordement et les essais SSO : rôles et actions,
-exceptions individuelles, puis GS/Observateur/PTF et rattachement Partenaire,
-avec les contrôles de clôture ci-dessus.
-Préparer la correspondance et le catalogue des actions pour la DSI. La note SSO
-énumère les prérequis des essais réels (intégration réconciliée avec `main`,
-configuration documentée, comptes de test et transmission effective des droits).
-Cette mise à jour documentaire ne raccorde pas Keycloak et ne modifie pas le
-service du client. La vérification documentaire de ce périmètre actualisé est
-consignée ci-dessous ; les résultats antérieurs ne valent pas revue de ce nouveau
-périmètre. Le document dashboard indépendant reste exclu.
+**Catalogue proposé pour implémentation.** Les identifiants ci-dessous sont des
+choix techniques nouveaux, pas des permissions déjà persistées. Les libellés et
+restrictions sont dérivés des actions existantes ; S1 vérifie leur couverture
+route par route sans déplacer les décisions de produit. Chaque identifiant est
+un réglage indépendant, même lorsque plusieurs figurent sur une ligne.
 
-Rédaction livrée pour l’écran partagé d’attente : « Votre accès est en préparation » puis
-« Votre compte est activé. Un administrateur doit encore vous attribuer un rôle. »
+Légende des defaults : A = Agent, S = Superviseur, V = Validateur, ADM = Admin,
+G = GS, O = Observateur, P = PTF. G/O/P sont les defaults **cibles** des nouveaux
+lecteurs, pas des droits historiques livrés. Pour un rôle créé vide, aucune action
+n’est accordée ; une copie reprend les grants du modèle à cet instant.
+Compatibilité : M = les trois profils opérationnels ; L = M+G+O+P sous leurs
+portées ; I = ADM seul (immuable). Toute action de mutation métier est compatible
+M, sans devenir administrative. Les colonnes « contraintes » sont obligatoires,
+pas des options de configuration. Pas de permission inconnue autorisée.
+
+| Groupe / identifiant proposé | Libellé et portée de l’action | Defaults | Compatible | Dépendance / restriction principale |
+| --- | --- | --- | --- | --- |
+| Consultation `business.read` | Consulter Partenaires, Projets, PTA et activités | A,S,V,G,O,P | L | Portée de profil ; brouillon initial limité au créateur/affectés, aucun brouillon non soumis pour G/O/P. |
+| Partenaires `partner.manage` | Créer/modifier les organismes partenaires | V | M | `business.read` ; aucune désactivation nouvelle. |
+| Projets `project.manage` | Créer/modifier un Projet | V | M | `business.read` ; Partenaire immuable, un Projet actif. |
+| Projets `project.close` | Clore un Projet | V | M | `business.read` ; aucun dossier inachevé, jamais réouvrir. |
+| PTA `pta.manage` | Créer/modifier un PTA | S,V | M | `business.read` ; Projet/année fixes. |
+| Programmation `category.create` | Créer une catégorie de tâche | A,V | M | `business.read` ; pas une contribution à l’activité. |
+| Programmation `activity.create` | Créer une activité ou fiche initiale | A,S,V | M | `business.read` ; PTA existant ; fiche seule sans contribution au contenu. |
+| Affectations `activity.assign` | Gérer les responsables de l’activité | S,V | M | `business.read` ; responsables éligibles à l’action et au périmètre, conserver au moins un responsable. |
+| Programmation `planning.edit` | Saisir/corriger le plan et gérer tâches/sous-tâches | A | M | `business.read` ; affectation, état éditable, contribution tracée ; retrait d’items non commencés selon révision, jamais suppression globale d’activité. |
+| Programmation `planning.submit` | Soumettre le plan | A | M | `business.read` ; affectation, complétude et équilibre ; soumission rend contributeur. |
+| Programmation `planning.amend` | Proposer/modifier une révision approuvée | A | M | `planning.edit` ; préserver baseline, raison et gel financier. |
+| Programmation `planning.transfer` | Demander le transfert vers un PTA ultérieur | A | M | `business.read` ; affectation, même Projet, dates et PTA existants. |
+| Programmation `planning.withdraw` | Demander le retrait d’une activité | A | M | `business.read` ; affectation, ni exécution ni traitement financier. |
+| Programmation `planning.cancel_request` | Annuler une demande de modification/transfert/retrait | A | M | `business.read` ; affectation, demande annulable et motif, preuves conservées. |
+| Prévalidation `planning.prevalidate` | Prévalider la programmation et ses demandes | S | M | `business.read` ; étape et non-contribution, exception de fiche initiale. |
+| Prévalidation `planning.return_first` | Retourner la programmation au premier examen | S | M | `business.read` ; mêmes restrictions d’éligibilité que le premier examen. |
+| Validation `planning.approve` | Valider définitivement la programmation et ses demandes | V | M | `business.read` ; réviseur distinct du prévalidateur et non-contributeur. |
+| Validation `planning.return_final` | Retourner la programmation à l’examen final | V | M | `business.read` ; mêmes restrictions d’éligibilité que l’examen final. |
+| Réalisation `execution.progress` | Enregistrer l’avancement physique | A | M | `business.read` ; affectation, version approuvée et date de début atteinte. |
+| Dépenses `expense.record` | Enregistrer/corriger les dépenses non figées | A | M | `business.read` ; affectation, exact XOF, motif de correction et gel respecté. |
+| Dépenses `expense.correction_propose` | Préparer/soumettre une correction financière examinée | A | M | `business.read` ; affectation, avant virement effectif, plafonds et auteurs figés. |
+| Financement `funding.request` | Demander un financement complémentaire | A | M | `business.read` ; affectation, incrément positif lié à révision approuvée. |
+| Décaissements `disbursement.request` | Demander un décaissement | A | M | `business.read` ; affectation, dépenses finales et solde disponibles. |
+| Virements `transfer.request` | Demander un virement | A | M | `business.read` ; affectation, décaissement approuvé disponible. |
+| Virements `transfer.declare` | Déclarer le virement externe | A | M | `business.read` ; affectation, montant approuvé exact ; aucun paiement bancaire exécuté. |
+| Virements `transfer.correct_declaration` | Corriger date/note de virement | A | M | `business.read` ; affectation, motif, avant Reversement/clôture. |
+| Reversements `repayment.request` | Demander le Reversement calculé | A | M | `business.read` ; responsabilité actuelle ou à la clôture, montant serveur. |
+| Reversements `repayment.declare` | Déclarer le Reversement externe | A | M | `business.read` ; approbation, responsable actuel/de clôture ; après clôture permis. |
+| Reversements `repayment.correct_declaration` | Corriger date/note de Reversement | A | M | `business.read` ; motif, responsabilité conservée après clôture. |
+| Finance `zero_spending.declare` | Soumettre une déclaration de dépense nulle | A | M | `business.read` ; affectation, tâches terminées et zéro explicite. |
+| Finance `finance.cancel_request` | Annuler une demande financière annulable | A | M | `business.read` ; affectation ou exception Reversement, motif, état autorisé. |
+| Finance `{funding,disbursement,transfer,repayment,zero_spending,expense_correction}.prevalidate` | Prévalider le type de demande financière indiqué | S | M | `business.read` ; règles du type, auteurs financiers exclus, premier examen. |
+| Finance `{funding,disbursement,transfer,repayment,zero_spending,expense_correction}.return_first` | Retourner ce type de demande au premier examen | S | M | `business.read` ; mêmes exclusions et étape que sa prévalidation. |
+| Finance `{funding,disbursement,transfer,repayment,zero_spending,expense_correction}.approve` | Approuver définitivement ce type de demande | V | M | `business.read` ; auteurs exclus, distinct du premier réviseur. |
+| Finance `{funding,disbursement,transfer,repayment,zero_spending,expense_correction}.return_final` | Retourner ce type de demande à l’examen final | V | M | `business.read` ; mêmes exclusions et étape que son approbation finale. |
+| Clôture `activity.close` | Clore l’activité | A | M | `business.read` ; affectation et contrôles financiers ; Reversement non bloquant. |
+| Documents `document.read` | Consulter/télécharger les pièces autorisées | A,S,V,G,O,P | L | `business.read` ; provenance, état parent, retrait et Partenaire. |
+| Documents `document.upload` | Ajouter une pièce ou correction documentaire | A,S,V | M | `business.read` ; affectation pour travail d’exécution, état ; exception Reversement post-clôture. |
+| Documents `document.withdraw_own` | Retirer sa propre pièce | A,V | M | `document.read` ; motif, état et auteur ; pas de restauration. |
+| Documents `document.withdraw_any` | Retirer une pièce autorisée de tout auteur | V | M | `document.read` ; motif, retrait après clôture selon règle de preuve. |
+| Historique `history.activity_read` | Consulter l’historique métier interne du dossier | A,S,V,G,O | M,G,O | `business.read` ; projection filtrée par version/périmètre. PTF exclu de cet historique interne. |
+| Historique `history.business_global` | Consulter/exporter les événements métier de l’audit global autorisé | ADM,V,G,O | ADM,M,G,O | Pour M/G/O : `business.read` et portée correspondante ; V garde sa projection restreinte. ADM conserve son audit global immuable sans dépendance à `business.read` ni accès aux pages métier. |
+| Exports `business.export` | Exporter PTA/Fiche/rapports autorisés | A,S,V,G,O,P | L | `business.read` ; même périmètre et données admissibles que la lecture. |
+| Tableau de bord `dashboard.read` | Consulter les synthèses autorisées | A,S,V,G,O,P | L | `business.read` ; filtrer avant agrégation, pas de nouveaux indicateurs. |
+| Comptes `accounts.read` | Consulter les comptes sans secrets | ADM,G | ADM,G | Admission et plafond ; G ne modifie rien. |
+| Comptes `accounts.manage` | Inviter/gérer les comptes standard et leur admission/rôle | ADM | I | `accounts.read` ; cible protégée, auto-modification, version et affectations. |
+| Permissions `roles.manage` | Créer/configurer/restaurer/désactiver les rôles éligibles | ADM | I | `accounts.read` ; Admin immuable, native/custom et impact. |
+| Permissions `permissions.manage` | Gérer les exceptions standard/SSO | ADM | I | `accounts.read` ; aucun Admin cible, plafond et dépendances. |
+| Partenaire PTF `accounts.link_partner` | Rattacher le compte PTF à son organisme | ADM | I | `accounts.read` ; profil PTF, audit, zéro données sans lien. |
+| Historique `history.administration_read` | Consulter/exporter l’historique administratif autorisé | ADM,G | ADM,G | Aucun secret, projection autorisée ; pas d’édition. |
+
+La notation `{a,b}.action` développe des identifiants séparés (`a.action`,
+`b.action`), jamais une syntaxe de politique évaluée en production. Les defaults
+financiers restent S au premier examen et V au second, pour chaque type.
+Le retrait de tâches/sous-tâches reste une édition du plan : confirmation,
+interdiction pour un item commencé, preuves conservées ; un item déjà soumis ne
+se supprime pas par simple retrait de brouillon hors révision contrôlée. S1
+vérifie cette distinction entre la règle métier et `activity_edit.py`, dont le
+contrôle explicite porte sur le démarrage ; ne pas inventer une suppression
+d’activité pour compléter le catalogue.
+Les actions de retour sont distinctes des approbations : retirer une approbation
+ne doit pas implicitement ajouter ou supprimer un retour configuré séparément.
+
+**Interprétations techniques proposées.** La navigation, recherche et filtres
+dérivent de `business.read` et de la portée ; l’aperçu dérive de `document.read`.
+La chronologie PTF assainie (faits approuvés et finance définitive après clôture)
+dérive de sa consultation autorisée ; elle ne donne jamais accès à l’Historique
+interne. L’audit global Admin conserve événements métier et administratifs, sans
+ouvrir les pages métier ni accorder de mutation.
+« À votre attention » et les notifications dérivent des actions de décision/
+affectation actuelles ; aucun nouveau réglage indépendant de notifications.
+Pas de grant de partage documentaire, réouverture, modification d’un montant
+approuvé ni administration locale d’identité SSO. La forme fiche/plan lors de la
+création dépend des actions `planning.edit`/`activity.assign` disponibles et des
+règles d’affectation, sans redonner un droit par nom de rôle. Conserver le parcours
+historique de chacun des trois rôles et tester les nouvelles combinaisons.
+
+**Traçabilité et vérifications du catalogue.** Les groupes consultation/catalogue
+se rattachent aux routes/query Partenaires, Projets, PTA et catégories ;
+programmation/affectations aux contrôleurs `activity_creation`, `activity_review`
+et aux règles `planning/core/service.py` ; réalisation/finance aux contrôleurs
+correspondants et `planning/finance/reviewer_eligibility.py` ; pièces à
+`controllers/activity_documents.py` et `partner_portal/visibility.py` ; comptes
+à `controllers/account_administration.py` ; historique/export aux modules audit
+et rapports. Le tableau D complète cette carte sans prescrire de nouvelles couches.
+Pour chaque identifiant : grant puis refus explicite via API directe et UI,
+héritage après suppression d’exception, plafond incompatible, prérequis absent,
+dossier hors portée et état/auteur interdit. Ajouter les scénarios propres à sa
+ligne (ex. post-clôture Reversement, approbations distinctes, retrait documentaire).
+Cette matrice devient la baseline versionnée ; son adoption ne dispense pas de
+signaler une divergence concrète entre code et règle pendant S1.
+
+Rapprocher la baseline des règles et du code ; documenter toute divergence avant
+implémentation, sans considérer le code comme acceptation. Restaurer cette
+baseline versionnée, pas un ancien historique arbitraire de configuration.
+Les dépendances doivent être identiques pour rôle, exception, restauration et
+évaluation. Recommandation technique : refuser une configuration incohérente et
+expliquer la dépendance ; ne jamais ajouter silencieusement un droit sensible.
+Un refus individuel d’un prérequis rend aussi l’action dépendante indisponible.
+
+**Exceptions.** Les valeurs sont exactement « Selon le rôle », « Autoriser »,
+« Refuser ». Conserver les choix explicites même redondants aujourd’hui.
+« Selon le rôle » supprime l’exception. Un refus l’emporte ; une autorisation
+accorde l’action seulement sous plafond, dépendances et restrictions métier.
+Sans exception, utiliser le rôle. Afficher réglage du rôle, choix individuel,
+résultat général, origine et limites : ce résultat n’autorise pas tout dossier.
+
+Modifier les droits d’un même rôle recalcule les droits, sans effacer les
+exceptions compatibles. Une véritable réaffectation ou suppression autoritative
+du rôle efface **toutes** les exceptions et l’audite, pour les deux sources ;
+réattribuer l’ancien rôle ne les restaure pas. Un simple retrait d’admission
+conserve les exceptions. Une panne, un claim incomplet/malformé ou un échec
+d’authentification n’est pas une suppression autoritative du rôle.
+
+### C. Stratégie technique proposée
+
+Les invariants précèdent le schéma : un seul rôle courant, des identifiants
+uniques durables, un catalogue d’actions contrôlé par le code, un choix explicite
+par personne/action, audit atomique, aucune réécriture des preuves historiques.
+
+- Étendre les seams existants de `backend/app/auth/models.py` et de
+  `controllers/account_administration.py` : définitions de rôles persistées,
+  permissions du rôle et exceptions utilisateur ; référence de profil et
+  correspondance Keycloak uniques. Conserver les identifiants historiques ;
+  ne pas remplacer les rôles figés dans les preuves par une jointure au rôle actuel.
+  Les noms exacts de tables/routes restent une décision du lot technique, pas
+  une exigence de produit. Pas de moteur de politiques générique.
+- Migrer le rôle nullable et les contraintes fixes, le lien PTF actuellement
+  obligatoire pour PARTENAIRE et le futur mot de passe facultatif pour SSO.
+  Un PTF non lié doit pouvoir exister sans accès métier. Préserver comptes,
+  invitations, affectations, documents, historique et partages existants.
+  Aucune exception individuelle existante à reprendre ; aucune suppression de
+  données sous prétexte que l’application n’est pas en production.
+- Vérifier migration neuve et depuis le prédécesseur sur PostgreSQL jetable,
+  contraintes et transactions, liées au même candidat final. `main` a
+  `0061_application_access` ; `preprod` a une filiation différente et ses propres
+  `auth_type`/migrations SSO : réconcilier, ne pas copier leurs numéros aveuglément.
+- Un résolveur commun calcule admission, rôle actif, plafond, rôle/exception et
+  dépendances ; les services métier gardent portée, état et auteur. Les lectures
+  filtrent avant comptage/pagination ; `allowed_actions` utilise les mêmes règles.
+  Route/contrat valide, cas d’usage possède transaction et audit, helper ne commit pas.
+- Étendre l’API d’accès existante pour catalogue, rôles, impact/restauration,
+  exceptions et lien PTF, avec contrôles Admin/GS, concurrence/version, erreurs
+  explicites et contrats OpenAPI. Refuser côté serveur les changements locaux de
+  propriétés SSO ; permettre leurs exceptions locales. Réutiliser listes curseur
+  60/max100, RestClient/useAPI, cookie/CSRF et conventions des guides.
+- Résoudre les permissions courantes à chaque requête protégée ; séparer leur
+  révision de la preuve d’authentification/session. Un changement local s’applique
+  aux requêtes suivantes sans déconnexion manuelle. Invalider les données Query
+  protégées lors d’un refus/changement de portée ; ne pas faire confiance au cache
+  de boutons. Revérifier une mutation sous transaction et les envois au dernier
+  contrôle. Aucun délai de révocation externe immédiat n’est promis.
+- Aucun flux de conversion de compte standard vers SSO. Identité professionnelle
+  liée à issuer+subject vérifiés ; conflit d’email refusé sans liaison automatique.
+  Provisionner/réconcilier la représentation locale après authentification vérifiée.
+  Les exceptions SSO deviennent administrables après ce premier accès local ;
+  pas d’import d’annuaire, utilisateur fictif ou synchronisation globale.
+- Reprendre sélectivement `preprod` : le résolveur fournisseur n’est pas raccordé
+  à la factory ; ses preuves ne valent pas connexion réelle. Respecter les huit
+  clés de la note SSO. Sans `sigre`, page dédiée de refus ; `sigre` seul, attente
+  partagée et logout ; un rôle reconnu actif, droits locaux ; plusieurs rôles
+  conflictuels, rôle SIGRE inconnu/inactif : refus. Ignorer les rôles d’autres
+  applications ; distinguer absence vérifiée et réponse technique invalide.
+- Rôle personnalisé SSO : créer dans SIGRE, transmettre son identifiant stable
+  `sigre_*` à la DSI, qui crée/attribue le rôle Keycloak correspondant. Résoudre
+  dynamiquement par catalogue, sans déploiement ni auto-création. Réserver `sigre`
+  et les huit correspondances, contrôler unicité et namespace. Une désactivation
+  bloque les affectations connues ; les affectations Keycloak non observables
+  nécessitent confirmation DSI de retrait. Garder l’identifiant inactif et refuser
+  sa réception ultérieure, sans prétendre connaître tout l’annuaire.
+- Auditer création/modification/restauration/activation de rôle, affectation ou
+  retrait, exceptions et effacement, admission, lien PTF et changements SSO
+  détectés : acteur/source, cible, avant/après, même transaction. Ne pas inventer
+  l’identité de l’opérateur DSI. Réutiliser l’historique administratif existant.
+
+### D. Impacts applicatifs et invariants à conserver
+
+| Seam existant | Changement / régression à vérifier |
+| --- | --- |
+| `controllers/authentication.py`, modèles/serializers d’authentification, `controllers/account_administration.py` | Rôle dynamique, admission distincte, attente/refus, protections locales de cible et de soi, identité SSO et fraîcheur. |
+| `planning/core/service.py`, création et examen d’activité | Remplacer les listes de rôles par actions sans contourner affectation/portée ; création de fiche seule reste compatible avec l’examen. |
+| `planning/finance/reviewer_eligibility.py`, contrôleurs financiers | Auteurs figés, étapes distinctes, exact XOF, approbations immuables et concurrence. |
+| Pièces d’activité, `partner_portal/visibility.py`, Fiche et exports | Provenance/version documentaire ; plafonds GS/Observateur et Partenaire PTF ; pas seulement suppression du filtre de partage. |
+| Audit, recherches/listes, compteurs, pagination, tableaux de bord | Même portée avant agrégation/export ; pas de fuite par historique ou identifiant deviné. |
+| Notifications d’examen, corrections, tâches et emails | Admission, action, affectation et éligibilité actuelles lors de sélection, préparation et juste avant envoi, y compris jobs. |
+| `frontend/src/helpers/userRoles.js`, contexte d’accès, routes, vues métier et Access | Consommer droits effectifs et actions du dossier ; cacher mutations interdites, conserver navigation/recherche/filtres/downloads ; vider les caches interdits. |
+
+Les affectations et notifications deviennent fondées sur les actions effectives,
+sans attribuer automatiquement des responsabilités. Une permission ne suffit
+jamais à s’auto-valider. Préserver l’exception de création initiale de fiche par
+Superviseur/Validateur : seule cette création ne les exclut pas de l’examen de
+planification ; contribuer au contenu/soumettre les exclut ensuite, même après
+changement de rôle. Les exclusions financières restent inchangées.
+
+Préserver Reversement : les droits spécifiques de l’Agent affecté à la clôture
+survivent à la fin de son affectation ; un Reversement requis ne bloque pas la
+clôture ; déclaration/pièces restent possibles après clôture Activité/Projet.
+La permission ne remplace ni cette qualité historique ni les conditions du dossier.
+
+Les changements locaux de rôle gardent les protections d’affectation en cours.
+Une modification autoritative Keycloak ne peut être bloquée par ces affectations :
+retirer les droits, conserver les preuves et rendre le travail restant récupérable
+par le mécanisme existant de réaffectation. Pas de nouveau moteur de workflow.
+
+Les documents actuels ne portent pas tous une provenance de révision suffisante.
+Avant d’ouvrir les lectures protégées, définir un lien explicite aux versions/
+états soumis ou approuvés ; masquer les pièces d’amendements non soumis et les
+pièces retirées. Une pièce ancienne non classifiable ne reçoit pas une fausse
+provenance : préserver le fichier et refuser sa nouvelle exposition jusqu’à
+classification fiable. Vérifier aussi historiques et exports. Aucun partage
+explicite requis pour les pièces PTF admissibles ; partager/retirer le partage
+reste caché/désactivé et son histoire est conservée.
+
+Le plan dashboard local non versionné (`dashboard-implementation-plan.md`) reste
+un travail distinct :
+intégrer les portées sans réimplémenter ses écrans. Préserver « À votre attention »
+uniquement dans Suivi des PTA, finance par dates effectives sur plusieurs PTA,
+aucun nouvel indicateur/statut. GS/Observateur n’ont pas de notifications métier.
+Le retrait d’admission arrête notifications/emails métier ; les mails nécessaires
+à l’authentification suivent leur propre parcours.
+
+### E. Besoins des interfaces et validation visuelle ultérieure
+
+Aucune disposition finale ni prototype n’est choisi ici. Des captures et un
+prototype HTML interactif devront être validés avant réalisation des écrans ;
+réutiliser tokens, composants partagés et règles de design.
+
+- **Utilisateurs** : source d’identité, admission, rôle/source d’affectation,
+  permissions effectives et exceptions, Partenaire. Standard administrable selon
+  protections ; propriétés SSO externes consultables, exceptions locales éditables.
+  PTF lié/non lié via BusinessModal existant ; Admin protégé ; GS consultation.
+- **Rôles et permissions** : natifs/personnalisés, actifs/inactifs, création vide
+  ou copie, profil et plafond, permissions/dépendances, utilisateurs affectés,
+  restauration native, désactivation/réactivation, identifiant pour la DSI.
+  Admin consultable sans modification ; ne pas encombrer de contrôles désactivés.
+- **Permissions individuelles** : réglage du rôle, les trois choix français,
+  résultat/origine/limites, choix explicite redondant et retour à l’héritage.
+- **Impact avant confirmation** : nombre d’utilisateurs affectés, droits ajoutés/
+  retirés, conséquences simples ; réaffectation annonce l’effacement des exceptions.
+  Restaurer un rôle conserve les exceptions ; distinguer ce résultat du défaut.
+- **États à valider** : chargement/vide/erreur/conflit, attente sans rôle, refus
+  d’admission, rôle inactif, SSO absent localement, PTF sans lien, dépendance refusée,
+  Admin immuable, GS en lecture, mobile/zoom/clavier et libellés longs.
+- Réutiliser l’historique existant pour rôle/exception/admission/lien, sans module
+  d’audit supplémentaire. Aucun nouveau portail, partage ou action métier PTF.
+
+### F. Feuille de route et vérification
+
+**Six slices de réalisation dans la phase 4**, sans nouvelle phase produit.
+Elles remplacent les cinq lots précédents. L’ordre corrige deux problèmes :
+l’administration des permissions arrivait avant leur application partout, et
+un seul lot regroupait presque tous les parcours métier et lecteurs protégés.
+Les tests, documents et revues appartiennent à chaque slice ; ils ne sont pas
+repoussés dans une dernière slice de « finition ».
+
+| Slice | Résultat vérifiable | Dépendances | Disponibilité à la sortie |
+| --- | --- | --- | --- |
+| S1. Socle utilisé sur un parcours réel | Catalogue/baseline, stockage minimal et calcul des droits branchés sur une lecture existante, du serveur à l’interface. | Règles B–D ; aucune nouvelle maquette requise. | Rôles natifs actuels seulement ; aucune édition de droits. |
+| S2. Programmation et décisions | Catalogue métier, PTA, planification, affectations, examens et notifications associés utilisent les actions et conditions du dossier. | S1. | Parcours historiques préservés ; combinaisons personnalisées vérifiées sur données jetables. |
+| S3. Réalisation et finance | Exécution, dépenses, demandes, décisions financières, clôture et Reversement appliquent les mêmes droits. | S2, notamment affectations/auteurs et révisions. | Chaîne métier complète vérifiée, sans encore ouvrir la configuration. |
+| S4. Consultation protégée et documents | GS/Observateur/PTF ont des projections cohérentes sur tous les canaux ; provenance documentaire et lien PTF vérifiés. | S3 ; visuels du modal PTF avant sa réalisation. | Parcours de lecture testables sur fixtures ; affectation/connexion publique des nouveaux profils encore fermée. |
+| S5. Administration utilisable | Rôles, exceptions et lecteurs protégés deviennent administrables de bout en bout une fois leur enforcement complet. | S1–S4 revus ; visuels Utilisateurs/Rôles/Exceptions validés. | Fonction complète pour comptes standard ; contrat SSO prêt, aucune prétention de connexion professionnelle. |
+| S6. SSO et recette intégrée | Keycloak raccordé au même catalogue ; scénarios locaux puis DSI, preuves et documentation consolidées. | S5 ; configuration et comptes DSI pour les essais réels. | Clôture locale distinguée de la recette externe ; livraison complète seulement lorsque ses critères sont satisfaits. |
+
+**Frontière de mise à disposition.** S1–S4 sont des incréments techniques
+vérifiables, pas des livraisons autonomes de permissions configurables. Les API
+d’écriture de rôles/grants/exceptions, invitations/affectations de rôles
+personnalisés et nouveaux profils restent indisponibles publiquement jusqu’à S5,
+y compris par appel direct. Conserver les parcours natifs déjà livrés. Les états
+nouveaux sont exercés avec fixtures isolées et teardown ; aucun compte caché,
+seed de démonstration, contournement d’administration ni infrastructure générique
+de feature flags. Ne pas publier une configuration « Refuser » qu’un endpoint
+ou job non migré pourrait ignorer. Un commit revu n’autorise pas un déploiement.
+
+#### S1 — Socle et première intégration réelle
+
+- Livrer le catalogue B avec baseline vérifiée, références stables/profils,
+  stockage nécessaire au calcul commun et migration des rôles existants sans
+  perte de données. Règles Allow/Deny/héritage, plafonds, dépendances et révision
+  des permissions sont testées au même endroit, préparées pour les deux sources.
+- Brancher ce calcul sur le parcours existant de liste/détail PTA et ses droits
+  de lecture affichés. Vérifier admission absente, attente sans rôle, lecture
+  autorisée/refusée et cache après refus ; préserver les droits natifs.
+- Ne pas construire tout le CRUD administratif ni un schéma SSO inutilisé :
+  les API de gestion appartiennent à S5, provenance/lien à S4 et identité SSO à S6.
+  Le schéma initial contient seulement ce que le résolveur consomme réellement.
+  Les contraintes de mot de passe facultatif et les sessions/identités fournisseur
+  restent en S6 ; aucun compte passwordless n’est activé par S1.
+- Sortie : migration neuve/prédécesseur sur PostgreSQL jetable, vérité des
+  priorités/plafonds, intégration API/UI de ce parcours et revue indépendante.
+  La fraîcheur sur tous les autres parcours reste explicitement à vérifier en S2–S4.
+
+##### Bilan S1 — 28 décembre 2026
+
+Implémentation sur `feat/permission-foundation-s1`, base `a894f65e`. Catalogue
+code-owned de 70 actions et 107 grants natifs, calcul commun Allow/Deny/héritage,
+plafonds et dépendances. Les tables `auth_role`, `auth_role_permission` et
+`auth_permission_exception` contiennent uniquement les données consommées par
+ce calcul. Migration `0062_permission_foundation` : baseline figée, FK du rôle
+utilisateur et refus du downgrade s’il perdrait des décisions configurées.
+Le CHECK historique des rôles utilisateur reste en place : aucune affectation
+publique de nouveau profil ni API de gestion des grants/exceptions n’est ouverte.
+
+Le catalogue reprend les actions du contrat B ; les six types financiers ont
+chacun leurs décisions distinctes. Les rôles opérationnels partagent le plafond
+métier, sans pouvoirs administratifs. Admin conserve sa baseline immuable ; les
+lecteurs gardent leurs plafonds. Une dépendance refusée ne peut pas être réparée
+par l’autorisation de l’action dépendante. Le catalogue ne remplace jamais les
+conditions de dossier, d’affectation ou d’auteur.
+
+Seules les listes PTA (globale et Projet) et le contexte/détail PTA consomment
+ce calcul dans S1, avant toute lecture de données. Les droits sont relus en base
+à chaque requête : aucun compteur de révision ni cache durable supplémentaire.
+Le refus vide les données protégées et affiche le composant partagé ; un refetch
+après restauration rétablit la lecture dans la même session. Les mutations,
+activités, métriques, exports et autres parcours restent à migrer en S2–S4.
+Aucun écran nouveau, compte SSO ou lecteur protégé n’est activé.
+
+Vérifications sur PostgreSQL jetable, sans base partagée :
+
+- `python3 /tmp/s1_run.py .venv/bin/pytest tests/auth/permissions tests/webapi/ptas tests/auth/test_application_access.py tests/planning/test_planning.py::test_p24_weakened_schema_with_same_constraint_name_fails_closed -q` :
+  **19 réussis**, deux avertissements (dépréciation Starlette/httpx et cycle FK
+  historique lors de la comparaison ORM). Log `/tmp/s1-backend-final.log`.
+  Couvre migration neuve/prédécesseur, conservation des comptes, parité du seed,
+  refus de downgrade destructeur, tables touchées sans dérive ORM, plafonds,
+  admission, refus sur curseur existant et restauration dans la même session.
+- Manifeste mesuré de cette migration :
+  `17b286894b7bc4139b57be4cb222cd77da2a81bc2abccc510981e6b229f5932d`.
+  Le contrôle ORM global échoue sur l’unicité préexistante
+  `pta_project_supervisor(context_id,project_id,supervisor_id)` ; échec reproduit
+  séparément sur `a894f65e` (`/tmp/s1-baseline-schema.log`). Il n’est pas déclaré vert.
+- Le groupe frontend élargi initial avait 32 réussis, un échec d’assertion de cache
+  obsolète et quatre tests d’export déjà ignorés. L’assertion respecte désormais
+  l’observateur Query conservé ; ce passage élargi n’est pas présenté comme vert.
+- `npm run test:unit -- src/pages/Planning/pages/pta-permissions.test.jsx src/hooks/usePTAs.test.jsx` :
+  **3 réussis** après la correction finale, `/tmp/s1-ui-recovery-final.log`.
+- Ruff check/format, ESLint et Prettier sur les fichiers applicatifs/tests touchés :
+  succès. `npm run build` : succès, artefact `index-DfcOBdjJ.js`,
+  `/tmp/s1-build-final.log` ; avertissement de taille de bundle conservé.
+- Sur cet artefact, `MJL_PLAYWRIGHT_PORT=4189 npx playwright test e2e/planning/project-selection.spec.js --reporter=line` :
+  **2 réussis**, `/tmp/s1-browser.log` (navigation/sélection/récupération mobile
+  Planning et Exécution avec transport simulé ; pas une recette SSO).
+- Statut/diff inspectés, `git diff --check` et liens locaux des guides modifiés
+  contrôlés. Les fichiers d’audit et dashboard préexistants restent inchangés.
+  Aucun déploiement ni raccordement fournisseur. Commit autorisé après la revue
+  finale ; les preuves ci-dessus ont été produites avant ce commit.
+
+Deux revues indépendantes, code et standards/sécurité, ont réinspecté le candidat
+corrigé et les preuves : aucun constat bloquant restant. **S1 terminée dans son
+périmètre préparatoire. S2 attend une autorisation distincte.** Ceci ne constitue
+ni la livraison des permissions configurables ni une acceptation utilisateur.
+
+Revue : le refus mémorisé dans l’état local empêchait le retour après restauration.
+Correction par l’état courant de Query, tests refus → restauration sur liste et
+détail. Cette règle complète la leçon existante sur le maintien de l’observateur ;
+aucune nouvelle procédure ni leçon dupliquée. Le libellé Partenaire attendu dans
+un ancien test PTA a été aligné sur sa fixture existante, sans changement produit.
+
+#### S2 — Programmation, responsabilités et examen
+
+- Livrer ensemble Partenaires/Projets/PTA/catégories, création de fiche et plan,
+  tâches/sous-tâches, modifications/transferts/retraits, affectations, prévalidation,
+  validation et retours. Contrôles serveur, projections `allowed_actions`, commandes
+  frontend, historique/exports concernés et destinataires suivent la même règle.
+- Inclure admission/actions dans sélection et pré-envoi des notifications de
+  programmation, résumés d’examen et affectations. Les chemins communs de mail
+  sont corrigés ici ; les cas financiers spécifiques suivent en S3. F09 reste
+  un travail séparé, sans nouvelle fréquence ou politique de destinataires.
+- Sortie : un rôle opérationnel personnalisé compatible peut agir seulement sur
+  les dossiers autorisés ; retirer une action bloque UI/API et notification.
+  Prouver affectations, auteur après changement de rôle, fiche initiale sans
+  contribution et deux réviseurs distincts. Une demande de transfert qui touche
+  la finance conserve ses décisions antérieures ; revérifier cette interaction en S3.
+- Exclusions : aucun changement de règles métier, pas d’administration de grants
+  publiquement disponible, pas d’ouverture des lecteurs protégés.
+
+#### S3 — Exécution, finance et clôture
+
+- Livrer ensemble progression/dépenses/corrections, financement complémentaire,
+  décaissement, virement/déclaration, zéro dépense, Reversement, clôtures et
+  notifications financières. Adapter leurs écrans, pièces de demande, exports,
+  historique et jobs concernés ; le nouveau plafond documentaire des lecteurs
+  protégés reste S4. Les affectations et auteurs viennent de S2.
+- Sortie : parcours de la planification approuvée à la clôture, paiements partiels,
+  gel/correction financière et transfert avec demandes en cours ; exact XOF,
+  prévalidation/validation distinctes, auteurs figés et concurrence vérifiés.
+  Prouver demande/déclaration/correction/pièce de Reversement après clôture et
+  absence d’envoi après retrait d’admission ou de l’action requise.
+- Ne pas scinder chaque type financier en livraison séparée : ils partagent
+  solde, gel, contributeurs et décisions. Garder des commits/contrôles ciblés
+  par parcours à l’intérieur de la slice. Aucun nouveau traitement bancaire.
+
+#### S4 — Projections protégées, pièces et portée Partenaire
+
+- Livrer tous les contrôles documentaires : lecture, ajout, retrait de sa pièce/
+  de toute pièce autorisée, y compris l’exception Reversement après clôture testée
+  en S3. Migrer ici provenance et contrainte de lien PTF.
+  Livrer provenance fiable des documents et projections GS/Observateur/PTF sur
+  listes, détails, recherches, compteurs, historique, exports, Fiche et dashboard.
+  Inclure explicitement la consultation GS des comptes et de l’historique
+  administratif sur les écrans existants, sans aucune commande de mutation.
+  Cacher tout contenu d’amendement non soumis, document retiré ou hors Partenaire.
+  Maintenir l’audit global Admin et la seule chronologie assainie pour PTF.
+  Les droits de lecture/historique/export/dashboard des profils opérationnels
+  sont également couverts, y compris leur refus individuel ; ce contrôle ne
+  concerne pas seulement les nouveaux lecteurs.
+- Préparer le lien PTF et son modal partagé après validation de ses visuels ;
+  le cas d’usage et son audit sont vérifiés sur fixtures. Son endpoint d’écriture
+  public et l’attribution des nouveaux profils ne sont ouverts qu’en S5.
+  Un PTF sans lien n’obtient aucune donnée ; tester deux organismes et IDs devinés.
+- Sortie : parcours API/UI complets avec fixtures GS/Observateur/PTF, aucune
+  mutation ou notification métier interdite, documents d’ancienne provenance
+  traités sans exposition infondée ni suppression. Les lecteurs ne deviennent
+  pas des comptes utilisables par invitation/affectation publique avant S5.
+- Clore la carte de couverture des actions : chaque lecture/mutation/export,
+  agrégation et job applicable a son contrôle serveur, sa projection UI et ses
+  tests. Retirer les contrôles fixes remplacés ; aucune double autorité durable.
+  Cette couverture est un prérequis à S5, pas un test reporté à S6.
+
+#### S5 — Gestion des rôles et exceptions, ouverture contrôlée
+
+- Livrer ensemble API et UI validée : création vide/copie, profil/ID immuables,
+  permissions/dépendances, impact, restauration native, désactivation/réactivation,
+  invitations, affectation standard, trois choix individuels, droits effectifs,
+  effacement lors de réaffectation/retrait, audit et lien PTF. Admin reste immuable.
+- Ouvrir ces opérations et l’attribution des nouveaux profils seulement après
+  revue de couverture S1–S4. Vérifier par l’interface un grant/refus réellement
+  appliqué aux parcours migrés, sans reconnexion manuelle, puis la restauration
+  et la réaffectation. Une API seule ne termine pas cette slice.
+- Le contrat source SSO interdit l’édition locale de l’identité/admission/rôle,
+  mais permet ses exceptions ; le vérifier avec fixtures locales sans annoncer
+  un SSO livré. Le premier vrai compte professionnel sera provisionné en S6.
+- Sortie : parcours Admin et utilisateurs standard complets, deux comptes de
+  même rôle avec une exception différente, invitations en attente/inactivité,
+  concurrence, audit et protections Admin/GS/Observateur/PTF vérifiés ; revue
+  indépendante. Le catalogue et les contrôles sont prêts pour le raccordement.
+
+#### S6 — Keycloak et clôture du cycle
+
+- Reprendre sélectivement le scaffold `preprod`, réconcilier migrations et
+  identité, raccorder l’adaptateur réel. Vérifier admission/refus/attente, compte
+  provisionné sans conversion, rôle unique et dynamique, exceptions locales,
+  retrait externe, refresh/silent SSO/logout et reprise des travaux affectés.
+- **Point de contrôle local** : tests de contrat du fournisseur, cookies/CSRF,
+  absence de liaison email, custom rôle sans déploiement, rôle retiré versus panne,
+  migration du candidat et non-régression standard. Il peut être revu sans accès
+  Ministère, mais ne ferme ni l’essai réel SSO ni cette slice entière.
+- **Point de contrôle DSI** : parcours sur environnement autorisé avec claims et
+  comptes réels de test, délai mesuré de retrait d’accès et critères contractuels
+  ci-dessous. Si un apport DSI manque, consigner précisément le blocage ; conserver
+  la distinction « implémentation locale vérifiée / recette externe en attente ».
+  Aucun accès fournisseur ou déploiement n’est implicitement autorisé ici.
+- Consolider les preuves déjà acquises, vérifier les interactions standard/SSO
+  de bout en bout et les migrations du candidat final, finaliser les guides DSI/
+  utilisateur et la recette. Ne pas reporter à cette slice la documentation
+  des API/data ni les tests spécifiques des slices précédentes.
+
+**Travaux préparables en parallèle, sans nouvelle slice.** La préparation des
+captures/prototype HTML des écrans Utilisateurs, Rôles, Exceptions et du modal PTF
+peut avancer pendant S1–S3 après autorisation dédiée ; leur validation précède
+leur réalisation en S4/S5. Cette revue ne produit aucun prototype. Rassembler les
+entrées DSI documentées peut aussi avancer avant S6 sans raccorder le service.
+L’exécution recommandée reste S1 → S2 → S3 → S4 → S5 → S6 ; ne pas paralléliser
+les migrations ou les modifications des mêmes helpers d’autorisation.
+
+**Contrat de clôture commun.** Chaque slice comprend ses migrations nécessaires,
+contrats API/data, contrôles serveur, interface concernée, audit, documentation
+et vérifications ciblées ; elle met à jour ce plan avec état et travail restant.
+Le périmètre préparatoire de S1–S4 est explicite ci-dessus. Conserver des commits
+cohérents, sans compter les commits comme de nouvelles slices. Une autorisation
+porte sur la slice nommée ; sa fin n’autorise pas la suivante.
+
+Chaque slice se termine par un agent de revue indépendant qui n’a pas implémenté
+le changement et n’édite pas ses propres constats. Après correction, retourner
+le candidat au même réviseur. Consigner commandes, résultats, skips/interruption
+et source/artefact exact ; migrations sur PostgreSQL jetable, tests API/transactions
+et UI adaptés aux risques. Aucun ancien résultat ne devient une preuve du
+candidat modifié. La revue ne vaut ni recette Ministère ni production.
+
+La matrice de tests doit croiser source standard/SSO, admission absente/présente,
+rôle absent/actif/inactif, droits hérités/autorisés/refusés, dépendances,
+réaffectation/effacement/restauration, mutation concurrente, cache/session et
+changement sans reconnexion. Inclure invitation en attente, conflit email sans
+liaison, claims multiples/inconnus/malformés, perte autoritative de rôle versus
+panne, custom rôle sans déploiement et suppression externe d’accès.
+
+Côté métier : directe API et interface, identifiants devinés, listes/comptages/
+recherches/exports/historique, deux Partenaires, documents d’amendement/retirés,
+PTF non lié, création de fiche sans contribution puis contribution, auteurs
+financiers, décisions distinctes, rôle changé, Reversement post-clôture et
+emails préparés avant retrait de droit. Les scénarios standard restent valides
+quand Keycloak est indisponible. Aucune donnée persistante de démonstration.
+
+**Matrice de recette contractuelle.** Il s’agit de critères à prouver, pas de
+résultats obtenus. « Local » signifie tests isolés/contrats et parcours navigateur ;
+« DSI » signifie environnement réel autorisé et validation Ministère.
+
+| Exigence | Résultat observable attendu | Slice | Preuve / dépendance |
+| --- | --- | --- | --- |
+| 1. Authentification professionnelle | Un compte professionnel entre via Keycloak et retrouve la portée SIGRE autorisée. | S6 | Local : callback/claims/session ; DSI : configuration, compte et parcours réel. |
+| 2. Création de rôle | Un Admin crée un rôle personnalisé, profil/ID stables et droits initiaux explicites. | S1,S5 | Local : API, stockage et UI après visuels ; recette Admin. |
+| 3. Modification de rôle | Un Admin modifie les grants éligibles ; les droits changent sans altérer profil/ID ni preuves. | S5 | Local : transaction/audit, concurrence et parcours utilisateur. |
+| 4. Permission par action | Retirer une action masque la commande et refuse l’appel direct, sans modifier les autres droits. | S1–S5 | Local : chaque identifiant, dépendances et limites métier. |
+| 5. Exception individuelle | Autoriser/Refuser prime sur rôle dans le plafond ; Selon le rôle retire l’exception. | S1,S5 | Local : persistance des choix redondants, affichage et résultat réel. |
+| 6. Exception SSO | Une exception locale change l’action disponible sans changer le rôle affecté dans Keycloak. | S5–S6 | Local : contrat SSO ; DSI : compte provisionné et rôle externe inchangé. |
+| 7. Catalogue commun | Deux comptes standard/SSO du même rôle, sans exception, ont les mêmes droits généraux. | S1,S6 | Local : même résolveur ; DSI : parcours SSO. Les portées/affectations restent distinctes. |
+| 8. Rôle SSO personnalisé | DSI attribue l’ID créé dans SIGRE ; le prochain parcours le reconnaît sans déploiement. | S5–S6 | Local : mapping dynamique ; DSI : création/claims et essai réel. |
+| 9. Préservation des capacités historiques | Après migration, les rôles natifs conservent leurs actions approuvées et restrictions, indépendamment de la conservation physique des preuves. | S1–S4,S6 | Local : migration neuve/prédécesseur et scénarios baseline sur données jetables ; aucun flux de conversion requis. |
+| 10. Garde des Sceaux | GS consulte dossiers soumis, pièces, comptes et audit autorisés ; aucun brouillon, écriture ou email métier. | S4–S5 | Local : parcours/exports et API négative ; recette fonctionnelle Ministère. |
+| 11. Traçabilité administrative | Création/grants/exceptions/effacement et changements SSO détectés montrent source et avant/après utiles. | S1–S6 | Local : atomicité, projection autorisée ; recette de lecture historique. |
+| 12. Révocation | Retrait local agit à la requête suivante et bloque envoi métier ; retrait SSO agit au contrôle fournisseur selon délai mesuré. | S1–S6 | Local : cache/session/jobs ; DSI : retrait `sigre`, rôle et compte, refresh/logout et mesure réelle. |
+
+Les tests de concurrence, appels directs, contraintes SQL, héritage, deux
+Partenaires, preuves immuables et scénarios de panne sont des garde-fous internes
+supplémentaires. Ils soutiennent la recette sans être présentés comme des clauses
+contractuelles textuelles. Le catalogue final reliera exigences, cas et résultats
+au candidat, séparant tests locaux et acceptation Ministère.
+
+À la livraison, mettre à jour matrice fonctionnelle, guides Admin/utilisateur et
+DSI, architecture, OpenAPI, dictionnaire des données, procédure SSO/rôles
+personnalisés, migrations/exploitation et catalogue d’acceptation. Aujourd’hui,
+ces documents ne doivent pas prétendre les fonctions livrées. Les essais DSI et
+la recette Ministère restent distincts des tests locaux.
+
+### G. Risques, dépendances et prochains pas
+
+Pas de question métier supplémentaire après les deux confirmations : pas de
+conversion ; compatibilité de toutes les actions métier pour les trois profils
+opérationnels. Les choix techniques proposés restent à vérifier dans leurs lots.
+Les principaux risques concrets sont contraintes SQL fixes, droits dispersés,
+provenance documentaire insuffisante, migrations divergentes, invalidation de
+session actuellement liée au rôle et destinataires métier fondés sur les rôles.
+
+La DSI doit fournir/vérifier les claims réellement transmis (realm/client,
+identifiant des rôles personnalisés, identité/email fiable), version/configuration
+fournisseur et parcours enregistrés, callback, refresh/silent SSO/logout,
+comportement/délai de révocation et comptes de test. Utiliser la configuration
+documentée ; ne pas redemander les huit clés confirmées. Vérifier la conformité
+au guide SSO MJL et l’acceptation du parcours backend confidentiel avec cookie,
+sans exposer jetons/secret au navigateur. Aucun accès réel ni changement DSI
+n’a lieu pendant cette révision. Les Authorization Services ne sont pas un blocage.
+
+Prochain travail après clôture de S1 et autorisation : **S2**, programmation,
+responsabilités et examen. Le bilan S1 ci-dessus distingue le socle des parcours restants. Les visuels peuvent être préparés séparément avant
+S4/S5. Aucun choix métier supplémentaire n’est nécessaire ; seules les preuves
+techniques/visuelles et les entrées DSI décrites restent attendues. Le raccordement
+réel est S6 dans le même cycle complet. La révision documentaire n’autorisait pas l’exécution ; l’autorisation suivante
+a lancé S1 seulement.
+
+### Vérification du découpage en slices
+
+28 décembre, revue limitée à cette demande : comparaison des trois documents
+(plan, note SSO et statut) avec leur copie de début de tâche dans
+`/tmp/sigre-plan-slices-before`, pour distinguer ces edits des changements déjà
+présents dans le worktree. Diff/stat et statut inspectés ; `git diff --check`
+réussi ; aucun lien local vers un fichier manquant. Aucun nouveau fichier,
+prototype, changement applicatif, test runtime ou commit. Les preuves de la
+révision stratégique précédente restent consignées ci-dessous séparément.
+
+Les deux revues indépendantes (exigences et standards) sont terminées sans
+constat bloquant restant. La revue du découpage vérifie les frontières API/UI, l’absence d’ouverture
+partielle des grants, les migrations par propriétaire et les critères de sortie.
+Les exigences métier ne changent pas. À cette revue, S1 était la prochaine slice à autoriser ;
+les autres ne sont pas implicitement lancées par cette mise à jour du plan.
+
+### Vérification documentaire de la révision stratégique précédente
+
+28 décembre, comparaison à `a894f65e` : cinq guides modifiés seulement (présent
+plan, règles métier, note SSO, sécurité et statut). `git diff --check` : réussi ;
+`git diff --stat` et `git status --short` inspectés ; contrôle des liens locaux :
+aucun fichier cible manquant. Aucun nouveau fichier créé ; dossier d’audit et
+plan dashboard préexistants laissés inchangés. Aucune suite runtime exécutée,
+car aucun comportement, migration ou composant n’a changé.
+
+Revues indépendantes des exigences et de la cohérence/source terminées, avec
+retour du candidat corrigé aux mêmes réviseurs : aucun constat bloquant restant.
+Corrections intégrées : séquence SSO, catalogue par action, matrice de recette,
+qualification F05, audit métier Admin, exclusion de l’Historique interne PTF et
+retrait de tâches/sous-tâches sans inventer une suppression globale de brouillon.
+Cette revue valide la cohérence du plan, pas l’implémentation, la recette ou la
+production. Aucun commit, prototype ou raccordement n’a été effectué.
 
 ## Avancement et revue
+
+Les entrées ci-dessous conservent les preuves historiques de chaque candidat.
+Leur ancien ordre de travail et leurs autorisations ne remplacent pas la révision
+A–G ci-dessus ; les fonctions restantes demeurent en pause.
 
 Mise à jour Observateur/PTF du 28 décembre, base `da6e27c9` : plan, règles métier,
 note SSO, statut projet et exigences de sécurité alignés sur les dernières
@@ -578,3 +1149,17 @@ final sans modifier le code : aucun blocage restant pour cette étape. Ruff
 JavaScript/JSX, Prettier des guides modifiés et `git diff --check` réussissent.
 Les références locales des guides modifiés sont résolues. Le document dashboard
 indépendant est préservé et `.local/` reste ignoré. Aucun déploiement effectué.
+
+
+### Revue avant commit de S1 — 28 décembre 2026
+
+Comparaison du worktree à `a894f65e` : sources/tests S1, migration et guides
+modifiés, y compris les décisions de plan déjà présentes avant l’implémentation.
+Les deux documents locaux non versionnés (audit et dashboard) restent exclus.
+Deux réviseurs indépendants ont réinspecté le candidat et les preuves : aucun
+nouveau défaut runtime. Les mentions de pause périmées et les liens vers ces
+fichiers exclus ont été corrigés. Contrôle final du diff et des références sur
+le contenu destiné au commit ; pas de nouvelle suite runtime pour ces seules
+corrections documentaires. Les résultats S1 ci-dessus restent ceux du candidat
+applicatif inchangé. La possibilité d’avancer le SSO est une proposition discutée,
+pas un changement du séquencement approuvé ni une autorisation de déploiement.
