@@ -1315,7 +1315,7 @@ A replacement package must identify its exact source and pass archive checks;
 publication, live configuration and activation are separate operator steps.
 
 Implemented candidate: pypdf 7.4.2 (only dependency changed), Python 3.13 on
-Debian trixie, and Nginx 1.30.9 on Alpine 3.24. Fresh gateway package installation
+Alpine 3.24, and Nginx 1.30.9 on Alpine 3.24. Fresh gateway package installation
 upgraded BusyBox/ssl_client to 1.37.0-r35. No application, role, API, database
 migration or ministry configuration changes were needed. Existing engineering
 patterns suffice; no standards adaptation was introduced.
@@ -1339,3 +1339,20 @@ gateway passed `nginx -t` offline with disposable TLS files. Logs:
 `/tmp/mjl-security-nginx-check.log`. These are focused compatibility checks, not
 ministry integration evidence. Both image builds passed. Final source-labelled
 image export and pinned security scans remain required before activation.
+
+The initial trixie candidate `061c3150` cleared the PDF/critical findings but
+retained 53 HIGH OS package findings; its gateway passed. It is superseded, not
+a deployable package. The backend now uses the official Python Alpine image,
+`apk upgrade`, and Alpine account creation preserving UID/GID 10001. Python and
+the locked application dependency set remain unchanged. This changes the native
+system-library environment and therefore required fresh in-image verification.
+
+The Alpine image passed the same 44 checks (`/tmp/mjl-security-alpine-checks.log`),
+including imports of VM/SSL/psycopg and pypdf 7.4.2 from its production virtualenv.
+An explicit `Africa/Porto-Novo` timezone lookup passed. The disposable PostgreSQL
+connection/migration check uses an internal-only task network and empty test
+database, never ministry data. The first probe omitted the password component
+required by URL validation and stopped before connecting; the corrected test
+URL is used for the final result in `/tmp/mjl-security-alpine-db.log`.
+Final disposable database result: upgrade to `0065_vm_attachment_limit`, current
+revision inspection and SQL round trip all passed on the Alpine image.
