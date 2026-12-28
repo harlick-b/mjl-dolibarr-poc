@@ -1258,3 +1258,31 @@ ministry services and finish combined database/file recovery, Vault-backed
 scheduling and monitoring. No image publication or VM activation was performed.
 Existing lessons were evaluated; shared boundary normalization is already covered
 by the repository guidance, so no additional lesson was added.
+
+
+## Release preparation — 28 December 2026
+
+The user deferred pre-existing broad-suite test repairs until after deployment.
+Those suites remain failing or interrupted, not passed. Unfinished repairs were
+removed from the release diff and saved in the original checkout's ignored
+`.local/deferred-release-tests-20261228/` directory.
+
+The completed Partner creation conflict fix is retained on main and preprod: a
+conflict refreshes the list while preserving the entered draft and error. Preprod
+also handles malformed monitor email headers through the existing configuration
+error path; deployment tests use a private script copy without weakening the
+production ownership checks. No roles, dashboard, SSO or ministry setup changed.
+
+Final focused checks on this source:
+
+- On each branch, `npm run test:unit -- src/pages/Planning/pages/planning-workflow.test.jsx -t 'a planning mutation invalidates|a 409 planning mutation'`: **2 passed, 14 excluded by the filter**.
+- On preprod, `pytest scripts/tests/test_vm_backup_monitor.py scripts/tests/test_vm_deploy.py -q`: **42 passed, 3 subtests passed**.
+- Targeted Ruff and working-tree whitespace checks passed. Independent specification and standards source reviews found no blocking findings.
+
+Local preparation covers committing this candidate and building versioned
+backend/gateway images with a transfer inventory and checksums. The package's
+verification record will identify its source commit and actual artifact checks.
+This does not authorize publication, VM startup or production migrations. Live
+ministry SSO/services, recovery and operational checks remain outstanding. Existing
+engineering patterns suffice; no new standards adaptation or durable lesson is
+needed. Deferred broad failures are not represented as a green CI gate.

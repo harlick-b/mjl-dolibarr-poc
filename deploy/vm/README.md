@@ -87,7 +87,7 @@ reads only the protected Vault bootstrap file; it never reads application
 settings from environment variables. `auth_policy()` supplies the existing SMTP/login
 policy without contacting services; callers must not log or serialize that policy
 as it contains runtime secrets (its debug representation hides them). Keycloak
-integration remains pending. The application construction hook
+integration is implemented locally; live ministry verification remains pending. The application construction hook
 can select the validated MinIO adapter, while the default remains PostgreSQL for
 staging. Validation alone does not prove credentials work, bucket versioning or
 service reachability, and does not establish deployment readiness.

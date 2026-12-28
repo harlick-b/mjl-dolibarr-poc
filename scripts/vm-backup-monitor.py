@@ -18,6 +18,7 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.errors import HeaderParseError
 from email.headerregistry import Address
 from email.message import EmailMessage
 from pathlib import Path
@@ -136,7 +137,7 @@ def _mail_config(section: configparser.SectionProxy) -> MailConfig | None:
     for label in ("sender", "recipient"):
         try:
             Address(addr_spec=values[label])
-        except (IndexError, TypeError, ValueError) as error:
+        except (HeaderParseError, IndexError, TypeError, ValueError) as error:
             raise ValueError(f"Mail {label} must be one valid email address") from error
     ca_value = section.get("ca_file", "").strip()
     ca_file = None

@@ -175,3 +175,12 @@ stale document fixtures/selectors and non-reproduced timing failures. The percen
 percentage-correction section of the production plan); the other broad-suite
 failures and operational release gates remain. No image
 publication or ministry deployment has occurred.
+
+
+Release preparation (28 December 2026): Partner creation conflicts now refresh the
+list while preserving the draft and error. Focused checks pass on main and
+preprod (2 passed, 14 excluded by the filter on each). The user deferred inherited
+broad-suite repairs until after deployment; those suites are not green.
+Preprod monitor/deployment tooling checks pass (42 tests, 3 subtests). Local
+versioned image preparation is authorized; publication and ministry activation
+remain separate. See the release-preparation section of the production plan.

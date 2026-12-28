@@ -84,7 +84,12 @@ class VmDeployTest(unittest.TestCase):
         self.monitor_command = self.private_file(
             "vm-backup-monitor.py", "#!/usr/bin/python3\n", 0o700
         )
-        self.deploy_command = SCRIPT.resolve()
+        self.deploy_command = self.private_file(
+            "vm_deploy.py", SCRIPT.read_text(encoding="utf-8"), 0o700
+        )
+        script_path = mock.patch.object(vm_deploy, "__file__", str(self.deploy_command))
+        script_path.start()
+        self.addCleanup(script_path.stop)
         self.provision = self.private_file(
             "provision-runtime-role.sql", "-- provision\n", 0o600
         )
