@@ -557,15 +557,19 @@ export function ActivityDocuments({
                     </strong>
                     {document.partner_shared && (
                       <small className="text-muted-foreground">
-                        {strings.sharedWithPartner} ·{' '}
+                        {strings.sharedWithPartner}
                       </small>
                     )}
                     <small className="text-muted-foreground">
                       {document.withdrawal
-                        ? `${strings.withdrawnAttachment} · ${document.withdrawal.reason}`
+                        ? `${strings.withdrawnAttachment} : ${document.withdrawal.reason}`
                         : formatDateTime(document.uploaded_at)}
-                      {document.withdrawal?.replacement_document_name &&
-                        ` · ${strings.replacedBy} ${document.withdrawal.replacement_document_name}`}
+                      {document.withdrawal?.replacement_document_name && (
+                        <span className="block">
+                          {strings.replacedBy}{' '}
+                          {document.withdrawal.replacement_document_name}
+                        </span>
+                      )}
                     </small>
                   </span>
                 </span>

@@ -11,6 +11,11 @@ a PWA, but business operations require an internet connection. It is currently
 under development; see [project status](docs/project-status.md) for available
 features and remaining limits.
 
+The [Keycloak configuration handoff](docs/sso-keycloak.md) summarizes the SSO
+work present on `preprod`, its known ministry settings and remaining inputs.
+It is documentation for a later connection, not an SSO setup procedure supported
+by the current `main` code. Local startup below remains unchanged.
+
 ## Engineering standards
 
 Accepted backend and frontend rules live in the

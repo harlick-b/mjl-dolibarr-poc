@@ -16,7 +16,7 @@ function DebouncedActivitySearch({ value, label, disabled, onChange }) {
     return () => window.clearTimeout(timer)
   }, [draft, onChange, value])
   return (
-    <label className="relative min-w-64 max-w-140 flex-1">
+    <label className="relative min-w-0 max-w-140 flex-1 basis-64">
       <span className="sr-only">{label}</span>
       <Search
         size={16}
@@ -137,13 +137,11 @@ export function ActivityExplorerFilters({
               {strings.filters}
             </Button>
           </Popover.Trigger>
-          <Popover.Portal forceMount>
+          <Popover.Portal>
             <Popover.Content
-              forceMount
-              hidden={!filterOpen}
               align="end"
               sideOffset={6}
-              className={`${filterOpen ? 'grid' : 'hidden'} z-50 w-[min(300px,calc(100vw-24px))] gap-5 rounded-panel border border-border bg-white p-4 shadow-lg`}
+              className="grid z-50 w-[min(300px,calc(100vw-24px))] gap-5 rounded-panel border border-border bg-white p-4 shadow-lg"
             >
               <div className="flex items-center justify-between gap-3">
                 <strong className="text-[0.8125rem] font-semibold">

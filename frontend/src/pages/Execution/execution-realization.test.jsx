@@ -897,7 +897,9 @@ test('agent completes a subtask and keeps the draft after a failed save', async 
     await screen.findByRole('button', { name: 'Renseigner Réserver la salle' }),
   )
   const dialog = screen.getByRole('dialog', { name: 'Réserver la salle' })
-  expect(dialog).toHaveTextContent('Former les équipes · Préparer la session')
+  expect(dialog).toHaveTextContent(
+    'Former les équipesTâche : Préparer la session',
+  )
   const progress = within(dialog).getByLabelText('Avancement physique (%)')
   await user.clear(progress)
   await user.type(progress, '100')

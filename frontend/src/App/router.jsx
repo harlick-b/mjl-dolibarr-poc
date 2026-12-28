@@ -80,7 +80,13 @@ function WorkspaceShell() {
     <WorkspaceFrame>
       <ApplicationSidebar user={identity?.user} />
       <div className="min-w-0">
-        <WorkspaceMain>
+        <WorkspaceMain
+          className={
+            path === Urls.dashboard && policy.can('business')
+              ? 'max-w-400'
+              : undefined
+          }
+        >
           {page && !policy.canVisit(path) ? (
             <AccessDeniedState role={policy.role} />
           ) : (
@@ -302,10 +308,19 @@ export function makeRouter(history, componentOverrides = {}) {
   const dashboard = createRoute({
     getParentRoute: () => root,
     path: Urls.dashboard,
-    validateSearch: (search) => ({
-      project: String(search.project || '').slice(0, 36),
-      pta: String(search.pta || '').slice(0, 36),
-    }),
+    validateSearch: (search) =>
+      Object.fromEntries(
+        [
+          'view',
+          'year',
+          'from',
+          'to',
+          'partner',
+          'project',
+          'pta',
+          'group_by',
+        ].map((key) => [key, String(search[key] || '')]),
+      ),
     component: () => <WorkspaceOverview screen="dashboard" />,
     errorComponent: RouteFailure,
   })

@@ -88,8 +88,9 @@ Sur une base déjà initialisée, conserver le contexte et les comptes existants
 L’invitation du premier administrateur n’est pas une procédure de réinitialisation
 des accès ni de remplacement d’un administrateur actif.
 
-Le SSO est différé jusqu’à la disponibilité de la VM et des informations du
-service d’identité du MJL. La connexion actuellement prévue repose sur les
+Le raccordement SSO reste différé. La [note Keycloak](sso-keycloak.md) reprend
+la configuration et le travail local disponibles sur `preprod`, sans les
+présenter comme opérationnels ni les importer dans `main`. La connexion standard repose sur les
 invitations SIGRE, le mot de passe et l’OTP ; aucune importation d’annuaire n’est
 incluse dans cette installation.
 

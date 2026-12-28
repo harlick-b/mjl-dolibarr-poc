@@ -1,7 +1,10 @@
+import { ConsolidatedDashboard } from './ConsolidatedDashboard'
+import { attentionReason, attentionAction } from './attention-labels'
 import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
 import { PlanningIndex } from '@/pages/Planning/pages/PlanningIndex'
 import { ExecutionList } from '@/pages/Execution/ExecutionView'
+import { ProjectPTASelector } from '@/components/shared/ProjectPTASelector'
 import { Select } from '@/components/ui/select'
 import { EmptyContent } from '@/components/shared/EmptyContent'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
@@ -90,6 +93,8 @@ export function WorkspaceOverview({ screen = 'dashboard' }) {
       {policy.can('business') ? (
         screen === 'planning' ? (
           <PlanningIndex />
+        ) : screen === 'dashboard' ? (
+          <ConsolidatedDashboard user={policy.user} />
         ) : (
           <BusinessOverview screen={screen} user={policy.user} />
         )
@@ -442,20 +447,12 @@ function BusinessOverview({ screen, user }) {
       <EmptyDashboard />
     ) : (
       <>
-        <Panel className="flex flex-wrap items-end gap-4 border-0 bg-transparent p-0">
-          <label className="w-full max-w-120">
-            {strings.project}
-            <Select disabled value="">
-              <option value="">{strings.selectProject}</option>
-            </Select>
-          </label>
-          <label>
-            {strings.pta}
-            <Select disabled value="">
-              <option value="">{strings.selectPta}</option>
-            </Select>
-          </label>
-        </Panel>
+        <ProjectPTASelector
+          projectDisabled
+          yearValue=""
+          yearDisabled
+          yearOptions={<option value="">{strings.selectPta}</option>}
+        />
         <p
           role="status"
           className="border-l-4 border-l-primary bg-white px-4 py-3 text-sm"
@@ -469,89 +466,66 @@ function BusinessOverview({ screen, user }) {
       {search.recovered === '1' && (
         <p role="status">{strings.selectionRecovered}</p>
       )}
-      <Panel className="flex flex-wrap items-end gap-4 border-0 bg-transparent p-0">
-        <label className="w-full max-w-120">
-          {strings.project}
-          <Select
-            value={project.id}
-            disabled={Boolean(destination)}
-            onChange={(event) => {
-              if (screen === 'execution') {
-                setDestination({ id: event.target.value, year: pta?.year })
-                return
-              }
+      <ProjectPTASelector
+        project={project}
+        projects={projects.data}
+        projectDisabled={Boolean(destination)}
+        onProjectChange={(id) => {
+          if (screen === 'execution') {
+            setDestination({ id, year: pta?.year })
+            return
+          }
+          change({ project: id, ptaCursor: '', pta: '', cursor: '' })
+        }}
+        yearValue={pta?.id || ''}
+        yearDisabled={ptas.isPending || ptas.isError || Boolean(destination)}
+        onYearChange={(id) => change({ pta: id, cursor: '', agent: '' })}
+        yearOptions={
+          screen === 'execution' && [
+            !pta && (
+              <option key="empty" value="">
+                {strings.selectPta}
+              </option>
+            ),
+            pta && !ptas.data?.some((row) => row.id === pta.id) && (
+              <option key={pta.id} value={pta.id}>
+                {pta.year}
+              </option>
+            ),
+            ...(ptas.data || []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.year}
+              </option>
+            )),
+          ]
+        }
+        pagination={
+          <CursorButtons
+            result={projects.data}
+            busy={projects.isFetching}
+            path="/projects/"
+            onMove={(cursor) => {
               change({
-                project: event.target.value,
-                ptaCursor: '',
-                pta: '',
-                cursor: '',
+                projectCursor: cursor,
               })
             }}
-          >
-            {project && !projects.data.some((row) => row.id === project.id) && (
-              <option value={project.id}>
-                {project.reference} - {project.name}
-              </option>
-            )}
-            {projects.data.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.reference} - {row.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {screen === 'execution' && (
-          <>
-            {' '}
-            {destination && destinationPTAs.isPending && (
-              <p role="status">Chargement des PTA…</p>
-            )}
-            {destination && destinationPTAs.isError && (
-              <div className="flex items-center gap-3 pb-2">
-                <RetryableError onRetry={() => destinationPTAs.refetch()}>
-                  {strings.unavailable}
-                </RetryableError>
-                <Button variant="outline" onClick={() => setDestination(null)}>
-                  {strings.cancelProjectChange}
-                </Button>
-              </div>
-            )}
-            <label className="max-w-40">
-              {strings.pta}
-              <Select
-                value={pta?.id || ''}
-                disabled={ptas.isPending || ptas.isError}
-                onChange={(event) =>
-                  change({ pta: event.target.value, cursor: '', agent: '' })
-                }
-              >
-                {!pta && <option value="">{strings.selectPta}</option>}
-                {pta && !ptas.data?.some((row) => row.id === pta.id) && (
-                  <option value={pta.id}>{pta.year}</option>
-                )}
-                {ptas.data?.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.year}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <p className="pb-3 text-sm text-primary">
-              {project.partner_name || ''}
-            </p>
-          </>
+          />
+        }
+      >
+        {destination && destinationPTAs.isPending && (
+          <p role="status">Chargement des PTA…</p>
         )}
-        <CursorButtons
-          result={projects.data}
-          busy={projects.isFetching}
-          path="/projects/"
-          onMove={(cursor) => {
-            change({
-              projectCursor: cursor,
-            })
-          }}
-        />
-      </Panel>
+        {destination && destinationPTAs.isError && (
+          <div className="flex items-center gap-3 pb-2">
+            <RetryableError onRetry={() => destinationPTAs.refetch()}>
+              {strings.unavailable}
+            </RetryableError>
+            <Button variant="outline" onClick={() => setDestination(null)}>
+              {strings.cancelProjectChange}
+            </Button>
+          </div>
+        )}
+      </ProjectPTASelector>
       {ptas.isPending ||
       (selectedPta && !ptaOnPage && selectedPtaQuery.isFetching) ? (
         <PageLoading title={strings.planning} className="min-h-48" />
@@ -740,58 +714,12 @@ function AttentionSummary({ attention }) {
   )
 }
 
-function attentionReason(reason) {
-  return (
-    {
-      draft_to_complete: strings.draftToComplete,
-      correction_requested: strings.correctionRequested,
-      planning_prevalidation: strings.planningPrevalidation,
-      planning_approval: strings.planningApproval,
-      funding_prevalidation: strings.fundingPrevalidation,
-      funding_approval: strings.fundingApproval,
-      disbursement_prevalidation: strings.disbursementPrevalidation,
-      disbursement_approval: strings.disbursementApproval,
-      zero_spending_prevalidation: strings.zeroSpendingPrevalidation,
-      zero_spending_approval: strings.zeroSpendingApproval,
-      virement_prevalidation: strings.virementPrevalidation,
-      virement_approval: strings.virementApproval,
-      reversement_required: strings.reversementRequired,
-    }[reason] || strings.actionRequired
-  )
-}
-
-function attentionAction(reason, action) {
-  return (
-    {
-      draft_to_complete: strings.completeActivity,
-      correction_requested: strings.correctActivity,
-      planning_prevalidation: strings.prevalidateActivity,
-      planning_approval: strings.approveActivity,
-      funding_prevalidation: strings.prevalidateFunding,
-      funding_approval: strings.approveFunding,
-      disbursement_prevalidation: strings.prevalidateDisbursement,
-      disbursement_approval: strings.approveDisbursement,
-      zero_spending_prevalidation: strings.prevalidateZeroSpending,
-      zero_spending_approval: strings.approveZeroSpending,
-      virement_prevalidation: strings.prevalidateVirement,
-      virement_approval: strings.approveVirement,
-      reversement_required: strings.declareReversement,
-    }[reason] ||
-    {
-      review_planning: strings.reviewPlanning,
-      review_finance: strings.reviewFinance,
-      declare_reversement: strings.declareReversement,
-    }[action] ||
-    strings.consult
-  )
-}
-
 function FinanceSummary({ finance }) {
   const partial = finance.recorded_tasks < finance.approved_tasks
   const values = [
     [strings.approvedBudget, dashboardMoney(finance.approved_allocation)],
     [
-      `${strings.recordedSpending}${partial ? ` · ${strings.partial}` : ''}`,
+      `${strings.recordedSpending}${partial ? ` (${strings.partial})` : ''}`,
       dashboardMoney(finance.recorded_spending),
       strings.formatString(strings.operationCount, {
         known: finance.recorded_tasks,

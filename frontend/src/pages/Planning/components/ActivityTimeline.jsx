@@ -31,7 +31,6 @@ function formatTimelineDate(value) {
 const TimelineActivityRow = ({
   row,
   position,
-  year,
   month,
   gridColumns,
   gridTicks,
@@ -85,7 +84,7 @@ const TimelineActivityRow = ({
           </div>
           <Button
             type="button"
-            title={`${row.name} · ${formatDate(row.planned_start)}${row.planned_end ? ` - ${formatDate(row.planned_end)}` : ''}`}
+            title={`${row.name}, du ${formatDate(row.planned_start)}${row.planned_end ? ` au ${formatDate(row.planned_end)}` : ''}`}
             aria-label={`${row.name}, ${strings.fromDate} ${formatDate(row.planned_start)}${row.planned_end ? ` ${strings.toDate} ${formatDate(row.planned_end)}` : `, ${strings.startOnly.toLowerCase()}`}. ${strings.inspectTimeline}`}
             variant="unstyled"
             className={`absolute top-4 h-8 rounded-card bg-primary text-xs font-medium text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${position.marker ? 'min-w-4 rotate-45' : ''}`}
@@ -129,7 +128,7 @@ const TimelineActivityRow = ({
                 {formatDate(row.planned_start)}
                 {row.planned_end
                   ? ` - ${formatDate(row.planned_end)}`
-                  : ` · ${strings.startOnly}`}
+                  : ` (${strings.startOnly})`}
               </span>
               <span>{row.agents?.join(', ') || strings.noAssignedAgent}</span>
             </span>
@@ -144,9 +143,7 @@ const TimelineActivityRow = ({
           opener={inspectionOpener}
         >
           <section className="grid gap-5 p-6">
-            <p className="text-xs text-muted-foreground">
-              {row.reference} · PTA {year}
-            </p>
+            <p className="text-xs text-muted-foreground">{row.reference}</p>
             <dl className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <dt className="text-muted-foreground">{strings.start}</dt>

@@ -36,6 +36,57 @@ def test_activity_status_matches_execution_without_per_row_queries(planning):
         overspent["id"]: "funding",
     }
 
+    from sqlalchemy import text
+
+    from tests.planning.test_amendments import open_amendment
+    from tests.planning.test_planning import post
+    from tests.planning.test_transfers import approve_transfer
+
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.execute(text("DELETE FROM auth_abuse"))
+    open_amendment(planning, incomplete, "Comparer le brouillon aux faits approuvés")
+    transfer_source = (
+        planning["agent"].get(f"/api/v1/activities/{completed['id']}/").json()
+    )
+    target_year = int(transfer_source["placement_year"]) + 1
+    destination = (
+        planning["supervisor"]
+        .get(f"/api/v1/projects/{transfer_source['project_id']}/ptas/{target_year}/")
+        .json()["pta"]
+    )
+    assert destination is not None
+    transfer = post(
+        planning["agent2"],
+        f"/api/v1/activities/{completed['id']}/transfers/",
+        {
+            "expected_version": transfer_source["version"],
+            "expected_approved_revision_id": transfer_source["approved_revision_id"],
+            "reason": "Conserver les dates exécutées dans le programme suivant.",
+            "target_pta_id": destination["id"],
+            "planned_start": transfer_source["planned_start"],
+            "planned_end": f"{target_year}-12-31",
+            "tasks": [
+                {
+                    "id": task["id"],
+                    "planned_start": task["planned_start"],
+                    "planned_end": task["planned_end"],
+                    "subtasks": [],
+                }
+                for task in transfer_source["tasks"]
+            ],
+        },
+    )
+    assert transfer.status_code == 201, transfer.text
+    approve_transfer(planning, transfer_source, transfer.json())
+    # The page-loaded evidence must match the existing execution detail after
+    # a draft amendment and an approved transfer, including prior approvals.
+    for activity in (incomplete, completed):
+        response = planning["agent"].get(
+            f"/api/v1/activities/{activity['id']}/execution/"
+        )
+        assert response.status_code == 200, response.text
+        expected[activity["id"]] = administrative_status(response.json())
+
     def page(limit):
         statements = []
 

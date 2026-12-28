@@ -191,6 +191,7 @@ def create_app(
                     "/api/v1/task-categories",
                     "/api/v1/projects",
                     "/api/v1/ptas",
+                    "/api/v1/dashboard",
                     "/api/v1/activities",
                     "/api/v1/assignment-agents",
                     "/api/v1/notifications",

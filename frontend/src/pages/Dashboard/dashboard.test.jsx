@@ -63,7 +63,7 @@ test('Realization loads all PTA years and preserves the year when switching Proj
   )
   render(<App router={router} />)
   const user = userEvent.setup()
-  const select = await screen.findByRole('combobox', { name: 'PTA annuel' })
+  const select = await screen.findByRole('combobox', { name: 'Année du PTA' })
   await waitFor(() => expect(select).toHaveTextContent(String(year)))
   await waitFor(() =>
     expect(
@@ -111,51 +111,54 @@ test('dashboard attention titles and actions link to their activity workflow', a
         body = list([{ id: 'project', name: 'Projet' }])
       else if (path === '/api/v1/projects/project/ptas/')
         body = list([{ id: 'pta', year: 2026 }])
-      else if (path === '/api/v1/ptas/pta/dashboard/')
+      else if (path === '/api/v1/dashboard/')
         body = {
-          physical: { closed_activities: 0, approved_activities: 0 },
-          financial: { closed_spending: '0', approved_allocation: '0' },
-          finance: { approved_tasks: 0, recorded_tasks: 0 },
-          attention: {
-            count: 5,
-            items: [
-              {
-                activity_id: 'planning-id',
-                name: 'Activité à préparer',
-                destination: 'planning',
-                reason: 'draft_to_complete',
-                action: 'edit',
-              },
-              {
-                activity_id: 'execution-id',
-                name: 'Activité à réaliser',
-                destination: 'execution',
-                reason: 'reversement_required',
-                action: 'view',
-              },
-              {
-                activity_id: 'prevalidation-id',
-                name: 'Activité à prévalider',
-                destination: 'planning',
-                reason: 'planning_prevalidation',
-                action: 'review_planning',
-              },
-              {
-                activity_id: 'approval-id',
-                name: 'Décaissement à valider',
-                destination: 'execution',
-                reason: 'disbursement_approval',
-                action: 'review_finance',
-              },
-              {
-                activity_id: 'approved-correction-id',
-                name: 'Activité approuvée à corriger',
-                destination: 'execution',
-                reason: 'correction_requested',
-                action: 'review_planning',
-              },
-            ],
-          },
+          scope: { view: 'pta' },
+          metrics: {},
+          total: {},
+          comparison: list([]),
+        }
+      else if (path === '/api/v1/dashboard/attention/')
+        body = {
+          ...list([]),
+          count: 5,
+          data: [
+            {
+              activity_id: 'planning-id',
+              name: 'Activité à préparer',
+              destination: 'planning',
+              reason: 'draft_to_complete',
+              action: 'edit',
+            },
+            {
+              activity_id: 'execution-id',
+              name: 'Activité à réaliser',
+              destination: 'execution',
+              reason: 'reversement_required',
+              action: 'view',
+            },
+            {
+              activity_id: 'prevalidation-id',
+              name: 'Activité à prévalider',
+              destination: 'planning',
+              reason: 'planning_prevalidation',
+              action: 'review_planning',
+            },
+            {
+              activity_id: 'approval-id',
+              name: 'Décaissement à valider',
+              destination: 'execution',
+              reason: 'disbursement_approval',
+              action: 'review_finance',
+            },
+            {
+              activity_id: 'approved-correction-id',
+              name: 'Activité approuvée à corriger',
+              destination: 'execution',
+              reason: 'correction_requested',
+              action: 'review_planning',
+            },
+          ],
         }
       else body = list([])
       return new Response(JSON.stringify(body))
@@ -226,10 +229,7 @@ test('a copied dashboard selection shows an error when its Project lookup fails'
             expires_at: new Date(Date.now() + 60_000).toISOString(),
           }),
         )
-      if (
-        path === '/api/v1/projects/' &&
-        request.searchParams.get('cursor') === 'next'
-      )
+      if (path === '/api/v1/dashboard/')
         return new Response('{}', { status: 503 })
       if (path === '/api/v1/projects/')
         return new Response(
@@ -253,7 +253,7 @@ test('a copied dashboard selection shows an error when its Project lookup fails'
     />,
   )
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'momentanément indisponibles',
+    'Impossible de charger ces informations',
   )
   expect(screen.queryByText('Aucun projet actif')).not.toBeInTheDocument()
 })
@@ -284,10 +284,7 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
             expires_at: new Date(Date.now() + 60_000).toISOString(),
           }),
         )
-      if (
-        path === '/api/v1/projects/' &&
-        request.searchParams.get('cursor') === 'next'
-      )
+      if (path === '/api/v1/dashboard/')
         return new Response('{}', { status: 403 })
       if (path === '/api/v1/projects/')
         return new Response(
@@ -321,18 +318,16 @@ test('a denied copied Project lookup clears its dependent Planning cache', async
   render(<App router={router} />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'momentanément indisponibles',
+    'Impossible de charger ces informations',
   )
   for (const key of protectedKeys)
     expect(router.options.context.queryClient.getQueryData(key)).toBeUndefined()
   expect(
-    router.options.context.queryClient.getQueryState([
-      'planning',
-      'agent',
-      'project',
-      'project-denied',
-    ])?.status,
-  ).toBe('error')
+    router.options.context.queryClient
+      .getQueryCache()
+      .findAll({ queryKey: ['planning', 'agent', 'dashboard', ''] })
+      .some((query) => query.state.status === 'error'),
+  ).toBe(true)
   expect(
     router.options.context.queryClient.getQueryData(['auth', 'session']).state,
   ).toBe('verified')

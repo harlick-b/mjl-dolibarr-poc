@@ -256,6 +256,7 @@ test('planning references: index, table, calendar, form and detail tabs', async 
   const inspection = page.getByRole('dialog')
   await expect(inspection).toContainText('Début')
   await page.keyboard.press('Escape')
+  await expect(inspection).toHaveCount(0)
   await expect(timelineBar).toBeFocused()
   await page.getByRole('button', { name: 'janv.', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Vue annuelle' })).toBeVisible()
@@ -285,7 +286,7 @@ test('planning references: index, table, calendar, form and detail tabs', async 
     page.getByRole('button', { name: 'Soumettre pour prévalidation' }),
   ).toHaveCount(0)
   await page.screenshot({ path: '/tmp/mjl-design-detail.png', fullPage: true })
-  await page.getByRole('button', { name: 'Compléter la programmation' }).click()
+  await page.getByRole('button', { name: 'Modifier la programmation' }).click()
   await expect(
     page.getByRole('heading', { name: 'Compléter la programmation', level: 1 }),
   ).toBeVisible()
@@ -433,7 +434,7 @@ test('PTA metadata modals follow the reference and keep immutable fields on edit
     .click()
   await expect(
     page.getByRole('heading', {
-      name: 'Programme annuel de coopération',
+      name: project.name,
       level: 1,
     }),
   ).toBeVisible()
@@ -592,7 +593,7 @@ test('assignment and both planning decisions match their governing dialogs', asy
   }
 
   const supervisorContext = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: test.info().project.use.baseURL,
     viewport: { width: 1837, height: 964 },
   })
   const supervisor = await supervisorContext.newPage()
@@ -649,12 +650,14 @@ test('assignment and both planning decisions match their governing dialogs', asy
   await supervisor.screenshot({
     path: '/tmp/mjl-design-prevalidate-reflow.png',
   })
-  const decisionFile = prevalidation.getByLabel('Pièce justificative', {
-    exact: true,
-  })
+  await expect(
+    prevalidation.getByLabel('Pièce justificative', { exact: true }),
+  ).toHaveCount(0)
   await prevalidation.getByLabel('Observation', { exact: true }).focus()
   await supervisor.keyboard.press('Tab')
-  await expect(decisionFile).toBeFocused()
+  await expect(
+    prevalidation.getByRole('button', { name: 'Annuler' }),
+  ).toBeFocused()
   await supervisor.screenshot({
     path: '/tmp/mjl-design-prevalidate-reflow-file-focus.png',
   })
@@ -691,7 +694,7 @@ test('assignment and both planning decisions match their governing dialogs', asy
   await supervisorContext.close()
 
   const validatorContext = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: test.info().project.use.baseURL,
     viewport: { width: 1837, height: 964 },
   })
   const validator = await validatorContext.newPage()
@@ -731,12 +734,13 @@ test('assignment and both planning decisions match their governing dialogs', asy
   await validatorContext.close()
 })
 
-test('workspace navigation remains fully visible at 390 pixels', async ({
+test('workspace navigation opens without overflowing at 390 pixels', async ({
   page,
 }) => {
   await setup(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/planning')
+  await page.getByRole('button', { name: 'Ouvrir le menu' }).click()
   await expect(
     page.getByRole('link', { name: 'Réalisation', exact: true }),
   ).toBeInViewport()
@@ -772,7 +776,7 @@ test('complete activity editing matches the populated desktop and reflow referen
   browser,
 }) => {
   const context = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: test.info().project.use.baseURL,
     viewport: { width: 1837, height: 964 },
   })
   const page = await context.newPage()

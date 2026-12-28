@@ -32,8 +32,8 @@ from app.planning.core.models import (
 )
 from app.planning.core.service import CONTEXT, Cursor, principal
 from app.planning.operations.execution import closed_reversement_statuses
+from app.planning.operations.execution_read_facts import execution_read_facts
 from app.query.audit_filter_options import visible_audit_condition
-from app.query.audit_status_inputs import execution_read_facts
 
 Request = (
     FundingRequest

@@ -9,6 +9,63 @@ business choices; do not invent exception workflows.
 
 ## Domain and roles
 
+### Client meeting decisions — 2026-12-24
+
+The following approved target changes supersede the affected baseline rules
+below. Phases 1 and 2 cover the responsive layout and content changes in `main`'s
+working tree; the access, role, Partner and attachment changes remain pending. The
+[meeting plan](client-meeting-plan.md) tracks the phased work.
+
+- Application access is a separate entitlement, provisionally named
+  **Accès à SIGRE**. An authenticated person with this entitlement but no role
+  sees only a short waiting message through the shared fallback-page component,
+  with logout available and no business data. Without application access, a
+  retained role or individual grant cannot authorize entry.
+- A person has one role, with optional individual permission exceptions.
+  Every current Admin can create/manage business roles and grant or remove
+  permissions for standard email/password users. DSI provisions SSO users and
+  manages their application access and business roles in Keycloak; permission
+  management there is the preferred target, subject to its available configuration.
+  Local Admin controls must not override SSO rights. Actions, rather than fixed role names,
+  define the permission catalog. Individual choices are **Selon le rôle**,
+  **Autoriser**, **Refuser**; explicit refusal overrides a role grant, and
+  returning to the role setting removes the exception.
+- **Garde des Sceaux (GS)** is the Minister of Justice's role and is always
+  read-only. It can consult business records, documents, business history,
+  users/accounts and account administration history, and use navigation,
+  search, filters, downloads and exports. It cannot see unsubmitted drafts or
+  change records. It receives no business notifications or business emails;
+  necessary authentication mail remains possible. Account visibility never
+  includes passwords or authentication secrets.
+- Admin retains administration-only authority, without business editing or
+  approval powers. Individual grants cannot override the protected Admin or
+  oversight boundaries. Other business roles may be customized. Permissions
+  never bypass resource/assignment checks, required distinct approval stages,
+  no-self-validation, exact XOF or immutable approval evidence.
+- The external Partner role and all related access/actions must be hidden and
+  disabled for now, including portal access, role assignment/invitation,
+  document sharing and Partner exports. The user confirms no Partner accounts
+  exist. Partner organizations used by Projects remain in the business model.
+  Historical Partner rules below are retained for context, not authorization
+  to expose the portal in this delivery.
+- All attachments have an approved target limit of **30 MiB per file**
+  (31,457,280 bytes), including Activity and financial-request attachments.
+  Existing format, content, authorization and immutability checks remain.
+- Prepare the access entitlement and modular permissions now; connecting SSO
+  remains a later phase. Existing standard login remains independent. The
+  [Keycloak handoff](sso-keycloak.md) records the known `preprod` configuration
+  and technical checks for the later integration. Only the actual Keycloak role
+  values, including the application-access role, remain missing external input;
+  the SSO configuration is documented, not an open requirements question.
+  Standard-user administration remains in SIGRE; SSO-user administration belongs to DSI.
+
+The fixed-role table and role-specific workflows below describe the baseline
+from which permissions must be derived; they do not prohibit this approved
+customization. Current code still uses fixed roles and the old attachment limit;
+the corresponding phases must update this baseline as they are implemented.
+
+### Baseline hierarchy and responsibilities
+
 The hierarchy is **Partenaire → Projet → PTA annuel → Activité → Tâche → Sous-tâche**.
 A Partner is the supporting organization, with a name and an optional saved
 description (up to 4,000 characters). A Project belongs permanently to one
@@ -100,7 +157,9 @@ frontend from several API pages.
 ## Accounts and mail
 
 Access is Admin-invited, email/password followed by email OTP; no public signup,
-remembered devices or LDAP/SSO dependency. Invitations bind normalized identity,
+remembered devices or LDAP/SSO dependency for standard login. The deferred
+Keycloak connection is documented in [the SSO handoff](sso-keycloak.md);
+preparing application access does not enable SSO. Invitations bind normalized identity,
 role and security version. Only delivered, current, unexpired single-use proof
 activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
@@ -458,10 +517,34 @@ Whole-current-PTA metrics use approved baselines, independent of screen filters
 or pagination. Physical rate = closed Activities / approved planned Activities.
 Financial rate = final spending of closed Activities / approved PTA allocation.
 Expose exact supporting facts; zero denominator is mathematically non-calculable,
-with no silent 100% cap. Dashboard presentation displays `0 %` for an empty
-denominator and `-` for missing/unconfirmed finance, per the user’s explicit
-display instruction; underlying facts and export semantics remain unchanged.
+with no silent 100% cap. These legacy annual/report metrics remain unchanged;
+the consolidated Dashboard uses the distinct rules below.
 Effective withdrawal is excluded; approved transfer uses its destination.
+
+The consolidated Dashboard has two independent views. **Suivi des PTA** includes
+approved, non-withdrawn Activities belonging to the selected PTA year; each
+Activity counts once. Its financial rate is recorded spending / approved budget,
+without waiting for authorization or payment. Spending can exceed authorizations
+or confirmed transfers while the workflow remains unfinished. Accepted spending
+uses the existing validated-realization rule, not closure or partial approval.
+Physical progress is the simple mean of Activity progress, retaining each
+Activity's internal Task/Subtask weights; round only the final mean and never
+show 100% before the exact mean reaches 100%. Physical completion, administrative
+closure and overdue unfinished work remain distinct.
+
+**Bilan financier par période** uses final approval timestamps and latest corrected
+external transfer/return dates in Africa/Porto-Novo, independently of PTA year.
+A later cancellation does not erase the historical authorization; its state is
+explained in the contribution detail. Current stored spending cannot establish
+historical spending flows: recorded and accepted period spending stay explicitly
+unavailable. A known zero is not missing information. Known incomplete amounts
+form a labeled partial subtotal; incomplete inputs suppress calculated ratios.
+A zero budget makes the ratio non-calculable; its Dashboard display convention
+is `0 %` with an explanation. Empty physical populations remain unavailable.
+Ordinary server authorization applies before totals, choices and drilldowns.
+Personal attention is global across analytic filters and appears only in the PTA
+view. No dedicated presentation mode or Dashboard export is included. See the
+[Dashboard contract and evidence](dashboard-implementation-plan.md).
 
 Internal Fiche PDF and Excel regenerate approved planning, Tasks, execution,
 settlement, chronology, document references and generation date; they remain

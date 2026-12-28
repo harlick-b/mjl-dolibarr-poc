@@ -19,17 +19,20 @@ from app.planning.core.models import (
     FundingDecision,
     FundingRequest,
     Operation,
-    ReversementDeclaration,
     VirementConfirmation,
     VirementDecision,
     VirementRequest,
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import activity_in_pta, allowed
+from app.planning.core.service import (
+    CONTEXT,
+    activity_in_pta,
+    allowed,
+    visible_activity_condition,
+)
 from app.planning.operations.execution import (
-    closed_reversement_statuses,
-    reversement_status,
+    current_reversement_statuses,
 )
 
 
@@ -37,8 +40,8 @@ def dashboard_finance_data(
     db: Session, pta: AnnualPTA, metrics: dict[str, Any]
 ) -> dict[str, Any]:
     activities = list(
-        db.execute(
-            select(Activity.id, Activity.approved_revision_id).where(
+        db.scalars(
+            select(Activity).where(
                 activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
@@ -47,9 +50,7 @@ def dashboard_finance_data(
     )
     activity_ids = {row.id for row in activities}
     revision_ids = {
-        cast(str, row.approved_revision_id)
-        for row in activities
-        if row.approved_revision_id
+        row.approved_revision_id for row in activities if row.approved_revision_id
     }
     revisions = list(
         db.scalars(
@@ -72,30 +73,30 @@ def dashboard_finance_data(
     )
     known = [row.actual_spent for row in operations if row.actual_spent is not None]
 
-    confirmations = {
-        row.activity_id: row
-        for row in db.scalars(
+    # A confirmation belongs to a request, not an Activity: partial requests
+    # each contribute once. The execution rules establish whether a return is due.
+    confirmations = list(
+        db.scalars(
             select(VirementConfirmation)
-            .where(VirementConfirmation.activity_id.in_(activity_ids))
-            .ext(distinct_on(VirementConfirmation.activity_id))
+            .join(
+                VirementRequest, VirementRequest.id == VirementConfirmation.request_id
+            )
+            .where(
+                VirementConfirmation.activity_id.in_(activity_ids),
+                VirementRequest.state == "approved",
+            )
+            .ext(distinct_on(VirementConfirmation.request_id))
             .order_by(
-                VirementConfirmation.activity_id,
-                VirementConfirmation.revision.desc(),
+                VirementConfirmation.request_id, VirementConfirmation.revision.desc()
             )
         )
-    }
-    declarations = {
-        row.activity_id: row
-        for row in db.scalars(
-            select(ReversementDeclaration)
-            .where(ReversementDeclaration.activity_id.in_(activity_ids))
-            .ext(distinct_on(ReversementDeclaration.activity_id))
-            .order_by(
-                ReversementDeclaration.activity_id,
-                ReversementDeclaration.revision.desc(),
-            )
+    )
+    confirmed_totals: dict[str, int] = {}
+    for confirmation in confirmations:
+        confirmed_totals[confirmation.activity_id] = (
+            confirmed_totals.get(confirmation.activity_id, 0) + confirmation.amount
         )
-    }
+    statuses = current_reversement_statuses(db, activities)
     allocations = {
         revision.activity_id: int(cast(str, revision.snapshot["allocation"]))
         for revision in revisions
@@ -104,21 +105,20 @@ def dashboard_finance_data(
     declared_total = 0
     has_confirmed_basis = False
     has_confirmed_return = False
-    for activity_id, confirmation in confirmations.items():
+    for item in activities:
+        if item.id not in confirmed_totals:
+            continue
+        status = statuses.get(item.id)
+        if status is None:
+            continue
         has_confirmed_basis = True
-        required = allocations[activity_id] - confirmation.amount
+        required = allocations[item.id] - confirmed_totals[item.id]
         if required < 0:
             raise AuthError(409, "financial_basis_stale")
-        if required == 0:
-            continue
-        required_total += required
-        declaration = declarations.get(activity_id)
-        if (
-            declaration
-            and declaration.confirmation_id == confirmation.id
-            and declaration.amount == required
-        ):
-            declared_total += declaration.amount
+        if status == "required":
+            required_total += required
+        elif status == "declared":
+            declared_total += required
             has_confirmed_return = True
 
     return {
@@ -127,9 +127,7 @@ def dashboard_finance_data(
         "recorded_tasks": len(known),
         "approved_tasks": len(approved_operation_ids),
         "closed_spending": metrics["financial"]["closed_spending"],
-        "reversement_due": (
-            str(required_total - declared_total) if has_confirmed_basis else None
-        ),
+        "reversement_due": (str(required_total) if has_confirmed_basis else None),
         "reversement_confirmed": (
             str(declared_total) if has_confirmed_return else None
         ),
@@ -137,12 +135,15 @@ def dashboard_finance_data(
 
 
 def dashboard_attention_data(
-    db: Session, pta: AnnualPTA, actor: User
+    db: Session, pta: AnnualPTA | None, actor: User, *, limit: int | None = 3
 ) -> dict[str, Any]:
     activity_conditions = [
-        activity_in_pta(pta),
+        Activity.context_id == CONTEXT,
+        visible_activity_condition(actor.id),
         Activity.state != "withdrawn",
     ]
+    if pta is not None:
+        activity_conditions.append(activity_in_pta(pta))
     if actor.role != "AGENT_SAISIE":
         activity_conditions.append(Activity.state != "closed")
     else:
@@ -248,8 +249,13 @@ def dashboard_attention_data(
         if activity_id in seen:
             continue
         seen.add(activity_id)
+        if limit is None:
+            payload["_order"] = f"{_priority}|{_end.isoformat()}|{activity_id}"
         selected.append(payload)
-    return {"count": len(selected), "items": selected[:3]}
+    return {
+        "count": len(selected),
+        "items": selected if limit is None else selected[:limit],
+    }
 
 
 def _add_planning_reviews(
@@ -393,64 +399,11 @@ def _add_reversement_attention(
     }
     if not candidates:
         return
-    closed_statuses = closed_reversement_statuses(
-        db, [item for item in candidates.values() if item.state == "closed"]
-    )
-    for activity_id, status in closed_statuses.items():
+    statuses = current_reversement_statuses(db, list(candidates.values()))
+    for activity_id, status in statuses.items():
         if status == "required":
             add(
                 candidates[activity_id],
-                priority=2,
-                reason="reversement_required",
-                action="declare_reversement",
-            )
-    open_candidates = {
-        activity_id: item
-        for activity_id, item in candidates.items()
-        if item.state != "closed"
-    }
-    if not open_candidates:
-        return
-    confirmations = {
-        row.activity_id: row
-        for row in db.scalars(
-            select(VirementConfirmation)
-            .where(VirementConfirmation.activity_id.in_(open_candidates))
-            .ext(distinct_on(VirementConfirmation.activity_id))
-            .order_by(
-                VirementConfirmation.activity_id,
-                VirementConfirmation.revision.desc(),
-            )
-        )
-    }
-    if not confirmations:
-        return
-    declarations = {
-        row.activity_id: row
-        for row in db.scalars(
-            select(ReversementDeclaration)
-            .where(ReversementDeclaration.activity_id.in_(confirmations))
-            .ext(distinct_on(ReversementDeclaration.activity_id))
-            .order_by(
-                ReversementDeclaration.activity_id,
-                ReversementDeclaration.revision.desc(),
-            )
-        )
-    }
-    for activity_id, confirmation in confirmations.items():
-        item = open_candidates[activity_id]
-        if item.allocation is None or item.allocation <= confirmation.amount:
-            continue
-        declaration = declarations.get(activity_id)
-        if (
-            declaration
-            and declaration.confirmation_id == confirmation.id
-            and declaration.amount == item.allocation - confirmation.amount
-        ):
-            continue
-        if reversement_status(db, item) == "required":
-            add(
-                item,
                 priority=2,
                 reason="reversement_required",
                 action="declare_reversement",

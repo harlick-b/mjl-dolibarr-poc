@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import Date, and_, func, or_, select, text, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
@@ -38,7 +39,7 @@ CONTEXT = "MJL"
 BUSINESS_ROLES = {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
 
 
-def approved_activity_dates():
+def approved_activity_dates() -> tuple[ColumnElement[date], ColumnElement[date]]:
     return (
         sql_cast(
             select(ActivityRevision.snapshot["planned_start"].as_string())

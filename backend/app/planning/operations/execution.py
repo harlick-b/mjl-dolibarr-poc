@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any, Literal, cast
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -941,3 +941,66 @@ def assert_never_started(db: Session, item: Activity) -> None:
         for row in subtask_rows
     ):
         raise AuthError(409, "execution_already_started")
+
+
+def current_reversement_statuses(
+    db: Session, items: list[Activity]
+) -> dict[str, str | None]:
+    """Batch only the established-settlement candidates; retain approval evidence.
+
+    Open activities without a confirmation or with unfinished tasks cannot yet
+    owe a return. Their Dashboard value is zero, without replaying their history.
+    """
+    from app.planning.operations.execution_read_facts import execution_read_facts
+
+    statuses: dict[str, str | None] = dict(closed_reversement_statuses(db, items))
+    ids = [
+        item.id
+        for item in items
+        if item.state != "closed" and item.approved_revision_id
+    ]
+    if not ids:
+        return statuses
+    confirmed = set(
+        db.scalars(
+            select(VirementConfirmation.activity_id).where(
+                VirementConfirmation.activity_id.in_(ids),
+                ~select(Operation.id)
+                .where(
+                    Operation.activity_id == VirementConfirmation.activity_id,
+                    Operation.removed_at.is_(None),
+                    or_(
+                        Operation.execution_completed.is_(False),
+                        Operation.actual_spent.is_(None),
+                    ),
+                )
+                .exists(),
+            )
+        )
+    )
+    candidates = [
+        item for item in items if item.id in confirmed and item.state != "closed"
+    ]
+    # Preserve the execution workflow's integrity checks; do not replace verified
+    # settlement with a comparison of unchecked aggregates.
+    facts = execution_read_facts(db, candidates)
+    for item in candidates:
+        read = facts.get(item.id)
+        if read is None:
+            continue
+        blockers = closure_blockers(db, item, read_facts=read)
+        statuses[item.id] = reversement_status(
+            db,
+            item,
+            read_facts=read,
+            blockers=blockers,
+            spent=sum(
+                task.actual_spent or 0
+                for task in read.operations
+                if task.removed_at is None
+            ),
+            confirmation_ids={
+                key: value.id for key, value in read.confirmations.items()
+            },
+        )
+    return statuses

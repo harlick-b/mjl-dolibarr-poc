@@ -58,6 +58,7 @@ export function ExecutionTaskAction({
         type="button"
         variant={variant}
         size={size}
+        className="whitespace-nowrap"
         aria-label={ariaLabel}
         onClick={() => {
           clearError?.()
@@ -121,21 +122,14 @@ export function ExecutionTasks({
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-210 table-fixed text-[0.8125rem]">
-          <colgroup>
-            <col className="w-[34%]" />
-            <col className="w-[14%]" />
-            <col className="w-[17%]" />
-            <col className="w-[17%]" />
-            <col className="w-[18%]" />
-          </colgroup>
+        <table className="w-full table-auto text-[0.8125rem] [&_th]:align-top [&_td]:wrap-anywhere">
           <thead className="border-b border-border bg-background">
             <tr>
               <th className="p-3 text-left font-medium">Tâche / période</th>
               <th className="p-3 text-left font-medium">Réalisation</th>
               <th className="p-3 text-right font-medium">Prévu</th>
               <th className="p-3 text-right font-medium">Enregistré</th>
-              <th className="p-3 text-right font-medium">
+              <th className="relative p-3 text-right font-medium">
                 <span className="sr-only">Action</span>
               </th>
             </tr>
@@ -145,16 +139,26 @@ export function ExecutionTasks({
               const isExpanded = expanded.has(task.id)
               const rows = [
                 <tr key={task.id} className="border-b border-border">
-                  <td className="p-3 font-medium">
+                  <td className="min-w-[16ch] p-3 font-medium">
                     {task.name}
                     <small className="mt-1 block text-muted-foreground">
                       {task.type_label}
-                      {task.planned_start && task.planned_end
-                        ? ` · ${formatDate(task.planned_start)} → ${formatDate(task.planned_end)}`
-                        : ''}
-                      {task.subtasks.length
-                        ? ` · ${task.subtasks.length} ${task.subtasks.length === 1 ? 'sous-tâche' : 'sous-tâches'}`
-                        : ''}
+                      {task.planned_start && task.planned_end && (
+                        <span className="block">
+                          {strings.formatString(strings.plannedPeriod, {
+                            start: formatDate(task.planned_start),
+                            end: formatDate(task.planned_end),
+                          })}
+                        </span>
+                      )}
+                      {task.subtasks.length > 0 && (
+                        <span className="block">
+                          {task.subtasks.length}{' '}
+                          {task.subtasks.length === 1
+                            ? 'sous-tâche'
+                            : 'sous-tâches'}
+                        </span>
+                      )}
                     </small>
                   </td>
                   <td className="p-3">
@@ -167,10 +171,10 @@ export function ExecutionTasks({
                       {stateLabel(task)}
                     </small>
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="whitespace-nowrap p-3 text-right">
                     {formatXof(task.approved_allocation)}
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="whitespace-nowrap p-3 text-right">
                     {task.actual_spent === null
                       ? 'Non renseigné'
                       : formatXof(task.actual_spent)}
@@ -181,6 +185,7 @@ export function ExecutionTasks({
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="whitespace-nowrap"
                         aria-expanded={isExpanded}
                         onClick={() =>
                           setExpanded((current) => {
@@ -216,7 +221,7 @@ export function ExecutionTasks({
                     key={child.id}
                     className="border-b border-border bg-background/50 last:border-0"
                   >
-                    <td className="p-3 pl-8">
+                    <td className="min-w-[16ch] p-3 pl-8">
                       <span aria-hidden="true">↳ </span>
                       {child.name}
                       <small className="mt-1 block text-muted-foreground">
@@ -230,10 +235,10 @@ export function ExecutionTasks({
                         {stateLabel(child)}
                       </small>
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="whitespace-nowrap p-3 text-right">
                       {formatXof(child.approved_allocation)}
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="whitespace-nowrap p-3 text-right">
                       {child.actual_spent === null
                         ? 'Non renseigné'
                         : formatXof(child.actual_spent)}
@@ -341,7 +346,11 @@ export function TaskEditor({
     <div className="grid min-w-0 gap-6 p-6">
       <p className="text-sm text-muted-foreground">
         {activity.name}
-        {isSubtask ? ` · ${task.name}` : ''}
+        {isSubtask && (
+          <span className="block">
+            {strings.formatString(strings.taskContext, { name: task.name })}
+          </span>
+        )}
       </p>
       <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-8 gap-y-4 text-sm max-[520px]:grid-cols-1">
         <div className="min-w-0">
