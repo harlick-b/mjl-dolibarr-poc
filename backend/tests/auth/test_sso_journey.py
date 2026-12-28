@@ -350,7 +350,7 @@ def test_concurrent_refresh_exchanges_token_only_once(browser, provider):
     assert client.get("/api/v1/auth/session").json()["state"] == "verified"
 
 
-def test_sso_migration_refuses_to_discard_bound_identity(browser):
+def test_sso_migration_refuses_to_discard_bound_identity(browser, alembic_head):
     from alembic import command
     from alembic.config import Config
     from sqlalchemy import text
@@ -361,8 +361,7 @@ def test_sso_migration_refuses_to_discard_bound_identity(browser):
         command.downgrade(Config("alembic.ini"), "0062_account_login_types")
     with Session(auth.engine) as db:
         assert (
-            db.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0063_keycloak_sessions"
+            db.scalar(text("SELECT version_num FROM alembic_version")) == alembic_head
         )
         assert db.scalar(select(SSOSession)) is not None
 
@@ -401,3 +400,106 @@ def test_sso_agent_resource_access_still_requires_assignment(browser, planning):
     visible = client.get(path + "/")
     assert visible.status_code == 200
     assert "edit" in visible.json()["allowed_actions"]
+
+
+@pytest.fixture
+def ministry_browser(browser, provider):
+    from functools import partial
+
+    from app.auth.ministry_identity import ministry_identity
+
+    client, auth, claims = browser
+    claims["name"] = "Ministry Person"
+    claims.pop("email_verified")
+    claims["_access"] = {"realm_access": {"roles": ["sigre"]}}
+    auth.sso.resolve_identity = partial(
+        ministry_identity, client_id=provider[0].settings.client_id
+    )
+    return client, auth, claims
+
+
+def test_ministry_admission_without_role_waits_without_business_access(
+    ministry_browser,
+):
+    client, auth, claims = ministry_browser
+    signed_in = login(client, claims)
+    assert signed_in["state"] == "verified"
+    assert signed_in["user"]["role"] is None
+    assert signed_in["user"]["application_access"] is True
+    for path in ("/api/v1/access/users", "/api/v1/auth/profile/", "/api/v1/partners/"):
+        assert client.get(path).status_code == 403
+    logout = client.post(
+        "/api/v1/auth/logout",
+        json={},
+        headers={"Origin": ORIGIN, "X-CSRF-Token": signed_in["csrf"]},
+    )
+    assert logout.status_code == 204
+    assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+
+
+@pytest.mark.parametrize(
+    "role,expected",
+    [
+        ("sigre_admin", "ADMIN_PLATEFORME"),
+        ("sigre_agent_saisie", "AGENT_SAISIE"),
+        ("sigre_agent_verificateur", "AGENT_VERIFICATEUR"),
+        ("sigre_validateur_definitif", "VALIDATEUR_DEFINITIF"),
+    ],
+)
+def test_ministry_supported_roles_and_read_only_identity(
+    ministry_browser, role, expected
+):
+    client, _, claims = ministry_browser
+    claims["_access"]["realm_access"]["roles"].append(role)
+    signed_in = login(client, claims)
+    assert signed_in["user"]["role"] == expected
+    assert signed_in["user"]["identity_source"] == "keycloak"
+    profile = client.get("/api/v1/auth/profile/")
+    assert profile.status_code == 200
+    result = client.patch(
+        "/api/v1/auth/profile/",
+        json={
+            "first_name": "Local",
+            "last_name": "Replacement",
+            "expected": {
+                key: profile.json()[key]
+                for key in ("full_name", "first_name", "last_name")
+            },
+        },
+        headers={"Origin": ORIGIN, "X-CSRF-Token": signed_in["csrf"]},
+    )
+    assert result.status_code == 403
+    assert client.get("/api/v1/auth/profile/").json()["full_name"] == "Ministry Person"
+    accounts = client.get("/api/v1/access/users")
+    assert accounts.status_code == (200 if role == "sigre_admin" else 403)
+    if role == "sigre_admin":
+        assert accounts.json()["items"][0]["identity_source"] == "keycloak"
+
+
+def test_ministry_role_removal_waiting_and_admission_withdrawal(ministry_browser):
+    client, auth, claims = ministry_browser
+    claims["_access"]["realm_access"]["roles"] = ["sigre", "sigre_admin"]
+    first = login(client, claims)
+    assert client.get("/api/v1/access/users").status_code == 200
+    claims["_access"]["realm_access"]["roles"] = ["sigre"]
+    expire_token(auth)
+    assert client.get("/api/v1/access/users").status_code == 401
+    waiting = login(client, claims)
+    assert waiting["user"]["id"] == first["user"]["id"]
+    assert waiting["user"]["role"] is None
+    assert client.get("/api/v1/access/users").status_code == 403
+    claims["_access"]["realm_access"]["roles"] = ["sigre_admin"]
+    expire_token(auth)
+    assert client.get("/api/v1/auth/session").status_code == 401
+    result = client.get(start(client, claims), follow_redirects=False)
+    assert result.headers["location"] == "/login?sso=denied"
+    assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
+
+
+def test_ministry_conflicting_reader_role_never_enrolls(ministry_browser):
+    client, auth, claims = ministry_browser
+    claims["_access"]["realm_access"]["roles"] = ["sigre", "sigre_admin", "sigre_gs"]
+    result = client.get(start(client, claims), follow_redirects=False)
+    assert result.headers["location"] == "/login?sso=denied"
+    with Session(auth.engine) as db:
+        assert db.scalar(select(User)) is None

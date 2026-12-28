@@ -320,9 +320,18 @@ def create_app(
                 )
             app.state.auth = AuthService(app.state.engine, policy) if policy else None
             if app.state.auth and vm_settings:
+                from functools import partial
+
+                from app.auth.ministry_identity import ministry_identity
                 from app.controllers.keycloak_login import KeycloakLogin
 
-                app.state.auth.sso = KeycloakLogin(app.state.auth, vm_settings.keycloak)
+                app.state.auth.sso = KeycloakLogin(
+                    app.state.auth,
+                    vm_settings.keycloak,
+                    resolve_identity=partial(
+                        ministry_identity, client_id=vm_settings.keycloak.client_id
+                    ),
+                )
             yield
         finally:
             for dependency in storage_overrides:

@@ -18,17 +18,28 @@ The client manages Vault, MinIO and Keycloak. Staging retains its existing confi
 Standard login and Keycloak login are independent (user decision 2026-12-17).
 Standard login retains app-managed authentication, account status and roles;
 Keycloak disablement does not block an otherwise enabled standard-login account.
-For Keycloak login, DSI supplies exactly one business role and application access;
-the app retains resource access and no-self-validation. Partners are excluded
-from SSO and Admin SSO is optional. Adapt to the existing ministry configuration,
+For Keycloak login, DSI controls identity, professional account lifecycle,
+application admission (`sigre`) and at most one role. The early release approved
+on 28 December supports `sigre_admin`, `sigre_agent_saisie`,
+`sigre_agent_verificateur` and `sigre_validateur_definitif`. GS (`sigre_gs`),
+Observateur (`sigre_obs`), PTF (`sigre_ptf`) and custom roles remain unavailable.
+Unsupported or conflicting SIGRE roles deny access; never map them to another role.
+Admission without a role shows only the shared waiting screen and logout, with no
+business data. Missing admission cannot be repaired by a retained role.
+The app retains resource access and no-self-validation. Adapt to the existing ministry configuration,
 without changing Keycloak. Respect its token/session lifetimes for SSO; there is
 no separate five-minute polling requirement or Keycloak check on standard login.
 Keycloak is the primary login and standard login the secondary option. Accounts
-have exactly one authentication type and one business role. A normalized email
+have exactly one authentication type and at most one business role. A normalized email
 address is unique across both types inside SIGRE; reject collisions without
 linking, merging or converting accounts. Keycloak accounts have no local password
 and cannot use standard login, invitation acceptance or password recovery to gain
-one. Keycloak supplies their roles; standard-account roles remain app-managed.
+one. Keycloak supplies their roles and identity; local profile changes and account
+deactivation are unavailable for SSO accounts. Standard accounts remain app-managed.
+The user accepts the ministry identity email without a separate email-verification
+confirmation; consume it only after verified authentication and retain collision
+refusal. SIGRE will own detailed permissions for both login sources in the later
+modular integration; this slice retains fixed permissions and no permission UI.
 The user confirms no existing accounts on the target VM; no account reconciliation
 or migration of client users is needed. Existing staging accounts must be preserved.
 

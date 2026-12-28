@@ -112,7 +112,7 @@ def candidate_rows(
         revisions
     ):
         if action not in allowed(
-            recipient.role,
+            recipient.role or "",
             resource="activity",
             state=activity.state,
             contributor=contributed,

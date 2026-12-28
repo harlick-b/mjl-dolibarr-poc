@@ -57,7 +57,19 @@ def provider():
             return httpx.Response(
                 200,
                 json={
-                    "access_token": "local-access-token",
+                    "access_token": jwt.encode(
+                        {"alg": "RS256", "kid": "test-key"},
+                        {
+                            "iss": issuer,
+                            "sub": claims["sub"],
+                            "azp": settings.client_id,
+                            "typ": "Bearer",
+                            "iat": int(time.time()),
+                            "exp": int(time.time()) + 300,
+                            **claims.get("_access", {}),
+                        },
+                        key,
+                    ),
                     "refresh_token": "local-refresh-token",
                     "token_type": "Bearer",
                     "expires_in": 300,
@@ -194,3 +206,37 @@ def test_discovery_rejects_symmetric_only_signing(provider):
     metadata["id_token_signing_alg_values_supported"] = ["HS256", "none"]
     with pytest.raises(KeycloakProtocolError):
         client.discover()
+
+
+def test_exchange_verifies_access_token_for_role_mapping(provider):
+    client, _, claims, _, _ = provider
+    claims["_access"] = {"realm_access": {"roles": ["sigre", "sigre_admin"]}}
+    result = client.exchange(
+        client.discover(), code="code", code_verifier="x" * 64, nonce="expected-nonce"
+    )
+    assert result.authorization["realm_access"]["roles"] == ["sigre", "sigre_admin"]
+
+
+@pytest.mark.parametrize(
+    "claim,value",
+    [
+        ("iss", "https://other.example.test"),
+        ("sub", "other-person"),
+        ("azp", "other-client"),
+        ("azp", ["sigre_backend"]),
+        ("typ", "ID"),
+        ("exp", 1),
+        ("exp", None),
+        ("nbf", 9999999999),
+    ],
+)
+def test_access_token_claims_are_verified_before_authorization(provider, claim, value):
+    client, _, claims, _, _ = provider
+    claims["_access"] = {claim: value}
+    with pytest.raises(KeycloakProtocolError):
+        client.exchange(
+            client.discover(),
+            code="code",
+            code_verifier="x" * 64,
+            nonce="expected-nonce",
+        )

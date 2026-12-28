@@ -13,7 +13,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.auth.models import User
+from app.auth.models import AuthorizedUser, User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -133,7 +133,7 @@ def principal(
     roles: set[str] = BUSINESS_ROLES,
     mutation: bool = False,
     read_only: bool = True,
-) -> User:
+) -> AuthorizedUser:
     actor = auth.principal(
         db, secret, csrf=csrf, mutation=mutation, read_only=read_only, roles=roles
     )

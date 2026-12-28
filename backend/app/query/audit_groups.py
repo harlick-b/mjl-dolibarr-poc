@@ -18,7 +18,7 @@ from app.audit.group_status import activity_status, status_label
 from app.audit.grouping import LABELS, group_identity
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
-from app.auth.models import Audit, User
+from app.auth.models import Audit, AuthorizedUser
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -68,7 +68,7 @@ def _marker(
         raise AuthError(422, "cursor_invalid") from None
 
 
-def _events(actor: User, filters: dict[str, str]) -> CTE:
+def _events(actor: AuthorizedUser, filters: dict[str, str]) -> CTE:
     kind, identifier = group_identity()
     return (
         select(

@@ -15,24 +15,28 @@ The client manages Vault, MinIO and Keycloak. Staging retains its existing confi
 Standard login and Keycloak login are independent (user decision 2026-12-17).
 Standard login retains app-managed authentication, account status and roles;
 Keycloak disablement does not block an otherwise enabled standard-login account.
-For Keycloak login, DSI supplies exactly one business role and application access;
-the app retains resource access and no-self-validation. Partners are excluded
-from SSO and Admin SSO is optional. Adapt to the existing ministry configuration,
+For Keycloak login, DSI controls application admission (`sigre`) and at most one
+business role. The four-role early-release scope in [business rules](business-rules.md)
+applies: admission without a role permits waiting and logout only; unsupported or
+conflicting SIGRE roles deny access. The app retains resource access and
+no-self-validation. Adapt to the existing ministry configuration,
 without changing Keycloak. Respect its token/session lifetimes for SSO; there is
 no separate five-minute polling requirement or Keycloak check on standard login.
 Keycloak is the primary login and standard login the secondary option. Accounts
-have exactly one authentication type and one business role. A normalized email
+have exactly one authentication type and at most one business role. A normalized email
 address is unique across both types inside SIGRE; reject collisions without
 linking, merging or converting accounts. Keycloak accounts have no local password
 and cannot use standard login, invitation acceptance or password recovery to gain
-one. Keycloak supplies their roles; standard-account roles remain app-managed.
+one. Keycloak owns their identity, roles and account lifecycle; local edits and
+deactivation are unavailable. Standard accounts remain app-managed.
 The user confirms no existing accounts on the target VM; no account reconciliation
 or migration of client users is needed. Existing staging accounts must be preserved.
 
 Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
-the local SSO journey now checks provider authority before protected work. Live
-SSO remains disabled until the ministry role/email contract is verified and its
-claim adapter installed. Client-connected startup remains unverified.
+the local SSO journey checks provider authority before protected work. The ministry
+claim adapter is wired locally, using the email-trust decision and verified-token
+boundary documented below. Actual ministry claims, live login/session behavior
+and client-connected startup remain unverified.
 See [project status](project-status.md) for capability
 and [the remaining plan](production-cicd-plan.md) for integration dependencies.
 The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
@@ -471,3 +475,23 @@ operator access, retention duration, expiration, persistence across deployments,
 capacity/drop monitoring and incident-preservation procedure remain external
 configuration/verification decisions. Application tests do not satisfy these gates.
 Neither a per-worker volume cap nor an environment variable proves retention.
+
+
+### Early ministry SSO boundary — 28 December 2026
+
+The local production adapter consumes signed, issuer/subject-bound access claims
+from the confidential server code/refresh exchange. The verified ID token binds
+audience and nonce; access-token `azp` binds the requesting client, and both token
+expiries bound authority. These are not general API bearer tokens. Role parsing is
+limited to realm roles and the configured client's roles; unsupported/conflicting
+SIGRE roles and missing admission deny access. No arbitrary-field fallback or
+provider token enters React. The user accepts ministry-provided email without a
+separate `email_verified` requirement; unique email and issuer/subject bindings
+remain mandatory and automatic linking is forbidden.
+
+A waiting session can read its session and log out but cannot obtain a business
+principal. Reader roles remain unavailable. Provider authority is rechecked at token
+expiry; withdrawal takes effect by renewal, not by a new polling promise. Role
+changes invalidate older local sessions through the identity version. The shared
+waiting fallback and cache coordination prevent mounting business screens.
+Live ministry configuration and release gates in the existing plan remain unproven.

@@ -2,6 +2,11 @@ import LocalizedStrings from 'react-localization'
 
 export const strings = new LocalizedStrings({
   fr: {
+    waitingLogout: 'Se déconnecter',
+    waitingTitle: 'Votre accès est en préparation',
+    waitingMessage:
+      'Votre compte est activé. Un administrateur doit encore vous attribuer un rôle.',
+    noRole: 'Aucun rôle attribué',
     noMatches: 'Aucun élément ne correspond à votre recherche.',
     selectPartner: 'Sélectionner un Partenaire',
     usersLoading: 'Chargement des utilisateurs',

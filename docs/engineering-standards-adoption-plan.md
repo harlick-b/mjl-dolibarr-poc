@@ -112,3 +112,18 @@ the externally configured redirect URI and exact same-origin validation.
 
 The standards, business rules and security guide are the authorities. This page
 does not authorize a feature, migration or deployment.
+
+
+### Early SSO admission — 28 December 2026
+
+The existing authentication/controller and cookie/CSRF boundaries remain owners.
+The verified OIDC result carries access claims only on the backend. A single
+ministry mapper supplies existing login transactions; no provider framework or
+browser token state. The existing immutable `auth_type` column is exposed as
+`identity_source` in session/account projections, aligning the future permission
+contract without adding duplicate stored identity sources. `AuthorizedUser` reuses
+the permission branch's static narrowing after the non-null role guard; no second
+ORM entity or runtime wrapper. Nullable-role account display and the shared waiting
+screen use the existing Router/Query, locales, Helmet and fallback components.
+Historical Partner labels remain displayable without authorizing Partner entry.
+Existing account-list pagination is unchanged by this bounded SSO slice.

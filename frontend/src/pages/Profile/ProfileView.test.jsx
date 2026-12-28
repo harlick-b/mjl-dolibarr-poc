@@ -16,7 +16,7 @@ const profile = {
   email: 'actor@example.test',
   role: 'AGENT_SAISIE',
 }
-function mount(patch, initial = profile) {
+function mount(patch, initial = profile, identitySource = 'standard') {
   let current = { ...initial }
   vi.stubGlobal(
     'fetch',
@@ -27,7 +27,7 @@ function mount(patch, initial = profile) {
         ? {
             state: 'verified',
             csrf: 'test',
-            user: { id: 'actor', ...profile },
+            user: { id: 'actor', ...profile, identity_source: identitySource },
             expires_at: new Date(Date.now() + 86400000).toISOString(),
           }
         : String(url).endsWith('/auth/profile/')
@@ -147,4 +147,18 @@ test('leaving profile aborts saving and ignores its late result', async () => {
   expect(
     screen.queryByText('Votre profil a été mis à jour.'),
   ).not.toBeInTheDocument()
+})
+
+test('ministry-managed names remain readable without local editing controls', async () => {
+  const patch = vi.fn()
+  mount(patch, profile, 'keycloak')
+  expect(await screen.findByLabelText('Prénoms *')).toHaveAttribute('readonly')
+  expect(screen.getByLabelText('Nom *', { exact: true })).toHaveAttribute(
+    'readonly',
+  )
+  expect(
+    screen.queryByRole('button', { name: 'Enregistrer les modifications' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Prénoms *')).toHaveValue('Jean')
+  expect(patch).not.toHaveBeenCalled()
 })

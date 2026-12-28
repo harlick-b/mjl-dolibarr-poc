@@ -3,7 +3,7 @@ from typing import Literal, cast
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.auth.models import Invitation, User
+from app.auth.models import AuthorizedUser, Invitation, User
 from app.controllers.authentication import AuthError, AuthService
 from app.query.account_administration import invitation_item
 from app.serializers.account_administration import (
@@ -24,7 +24,7 @@ def require_admin(
     csrf: str | None,
     *,
     mutation: bool,
-) -> User:
+) -> AuthorizedUser:
     return auth.principal(
         db,
         secret,
@@ -154,8 +154,8 @@ def change_lifecycle(
             raise AuthError(404, "account_not_found")
         if user.id == actor.id or user.role == "ADMIN_PLATEFORME":
             raise AuthError(403, "admin_target_forbidden")
-        if isinstance(body, RoleChange) and (
-            user.role == "PARTENAIRE" or user.auth_type != "standard"
+        if user.auth_type != "standard" or (
+            isinstance(body, RoleChange) and user.role == "PARTENAIRE"
         ):
             raise AuthError(409, "account_ineligible")
         auth.lifecycle_eligible(db, user.id)
@@ -169,7 +169,7 @@ def change_lifecycle(
         changed = not isinstance(body, RoleChange) or body.role != user.role
         if changed:
             facts: dict[str, str | int] = {
-                "before_role": user.role,
+                "before_role": user.role or "",
                 "before_user_state": user.state,
                 "before_user_version": user.version,
             }
@@ -196,7 +196,7 @@ def change_lifecycle(
             user.version += 1
             facts.update(
                 {
-                    "role": user.role,
+                    "role": user.role or "",
                     "user_state": user.state,
                     "user_version": user.version,
                 }

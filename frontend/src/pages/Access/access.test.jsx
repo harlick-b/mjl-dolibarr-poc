@@ -850,3 +850,35 @@ test('users page session failure clears the stale session and opens login withou
   ).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(4)
 })
+
+test('an admitted account without a role sees only the waiting message and logout on a direct business URL', async () => {
+  const waiting = {
+    ...session(),
+    user: {
+      id: 'waiting',
+      email: 'waiting@example.test',
+      role: null,
+      application_access: true,
+    },
+  }
+  const fetch = vi.fn(async (url) => {
+    if (String(url).includes('/auth/session'))
+      return new Response(JSON.stringify(waiting))
+    throw new Error(`Unexpected protected request: ${url}`)
+  })
+  vi.stubGlobal('fetch', fetch)
+  mount('/planning')
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Votre accès est en préparation',
+    }),
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Se déconnecter' })).toHaveAttribute(
+    'href',
+    '/logout',
+  )
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(
+    fetch.mock.calls.every(([url]) => String(url).includes('/auth/session')),
+  ).toBe(true)
+})

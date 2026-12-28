@@ -26,7 +26,7 @@ class KeycloakContractError(ValueError):
 class KeycloakIdentity:
     issuer: str
     subject: str
-    application_role: str
+    application_role: str | None
 
 
 def map_verified_identity(
@@ -35,6 +35,7 @@ def map_verified_identity(
     expected_issuer: str,
     required_base_role: str,
     role_mapping: Mapping[str, str],
+    allow_waiting: bool = False,
 ) -> KeycloakIdentity:
     """Map verified claims to exactly one existing application business role."""
     issuer = claims.get("iss")
@@ -69,6 +70,8 @@ def map_verified_identity(
         for role in roles
         if role != required_base_role and role in role_mapping
     }
+    if not mapped_roles and allow_waiting:
+        return KeycloakIdentity(issuer, subject, None)
     if not mapped_roles or not mapped_roles <= APP_ROLES:
         raise KeycloakContractError("business_role_missing")
     if len(mapped_roles) != 1:

@@ -10,7 +10,7 @@ from app.audit.filters import (
     filter_scope,
     significant_history_condition,
 )
-from app.auth.models import Audit, User
+from app.auth.models import Audit, AuthorizedUser, User
 from app.controllers.authentication import AuthService
 from app.planning.core.models import Activity, AnnualPTA, Project
 from app.planning.core.service import (
@@ -23,7 +23,7 @@ from app.planning.core.service import (
 FilterKind = Literal["actor", "activity", "project", "action"]
 
 
-def visible_audit_condition(actor: User) -> ColumnElement[bool]:
+def visible_audit_condition(actor: AuthorizedUser) -> ColumnElement[bool]:
     """Exclude events linked to an Activity draft hidden from this actor."""
     return (
         ~select(Activity.id)
@@ -39,7 +39,7 @@ def visible_audit_condition(actor: User) -> ColumnElement[bool]:
 def filter_options_page(
     db: Session,
     auth: AuthService,
-    actor: User,
+    actor: AuthorizedUser,
     kind: FilterKind,
     pagination: tuple[int, str | None],
     actions: tuple[str, ...],

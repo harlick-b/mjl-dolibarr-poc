@@ -964,3 +964,114 @@ Final source SHA-256 values (no schema change):
 Remaining delivery work is separate: rebuild the backend and gateway images,
 then transfer/load through SSH when requested. Live login still requires the
 verified ministry role/email contract and a matching application origin in Vault.
+
+## Early SSO release — 28 December 2026
+
+Authorized local slice: Admin, Agent, Supervisor and Validator retain fixed
+permissions. GS, Observateur, PTF and custom roles remain unavailable. Admission
+(`sigre`) without a role yields the shared waiting screen and logout only; absent
+admission, unsupported or conflicting SIGRE roles cannot grant business access.
+Standard login stays independent. No VM activation, DSI changes or live accounts.
+
+Implementation uses the existing OIDC/login composition and verified issuer/subject
+binding; no email linking. The user confirmed ministry email trust is not a blocking
+external input; consume email from the verified ministry identity, without requiring
+`email_verified`. The ministry PDF specifies role naming, not claim paths. Use the
+[Keycloak defaults](https://www.keycloak.org/docs/latest/server_admin/index.html):
+access-token `realm_access.roles` plus `resource_access[configured client].roles`.
+Verify signature, issuer, subject, authorized client and expiry before reading roles.
+Actual ministry claim placement remains a controlled-live-login check, not a DSI
+questionnaire or a reason to accept arbitrary claims.
+
+Reconciliation is deliberately limited: port admission/waiting semantics into a
+new migration after `0063_keycloak_sessions`; preserve applied revision identifiers
+and the existing immutable `auth_type` storage field. Do not add a competing
+`identity_source` column or merge the ongoing permission branch. A later integration
+must reconcile its independent migration ancestry and identity-source naming.
+The current slice does not make the older preprod application a complete release
+candidate for all newer business changes.
+
+Checks: protocol/role contract, actual callback → session → protected endpoints,
+waiting/denied/conflicting roles, renewal/removal, email collision, standard-login
+regressions; PostgreSQL fresh/predecessor upgrade and guarded schema compatibility;
+waiting screen navigation/logout and frontend checks. Finish with an independent
+review-only agent and resolve concrete findings. Live login, final image/schema
+identities and VM service/recovery checks remain separate unfinished release work.
+
+Progress: implementation is in isolated `/tmp/mjl-sso-preprod`, branch `preprod`,
+based on `566957b293c9c661787f5d64bdae3e3152e0dff0`. The concurrent permissions
+checkout is untouched. The user subsequently authorized review and commit of this
+slice. No image publication or VM action was performed.
+
+Fresh local evidence (28 December 2026): backend commands ran from `backend` with
+`/home/yoann/Documents/Projects/mjl-dolibarr-poc/backend/.venv/bin` executables and
+`TEST_DATABASE_URL` pointing only to a disposable PostgreSQL 17 container.
+
+- `pytest tests/auth/test_sso_journey.py tests/auth/test_sso_admission.py
+  tests/auth/test_ministry_identity.py tests/auth/test_keycloak_contract.py
+  tests/auth/test_keycloak_oidc.py tests/auth/test_account_types.py
+  tests/core/test_vm_settings.py -q --tb=short`: **116 passed**, no skips,
+  one existing Starlette/httpx deprecation warning (`/tmp/mjl-sso-backend-final.log`).
+- After adding the deactivation assertion, a rerun exposed an accidentally
+  duplicated test assertion (`NameError`). Removed that duplicate;
+  `pytest tests/auth/test_account_types.py -q --tb=short`: **6 passed**
+  (`/tmp/mjl-sso-account-final.log`). No application behavior changed afterward.
+- After migration SQL string formatting, `pytest tests/auth/test_sso_admission.py
+  -q --tb=short`: **1 passed** (`/tmp/mjl-sso-migration-final.log`). The local
+  `/tmp/mjl-sso-manifest.py` harness reran fresh migration, predecessor upgrade
+  preserving the old account, and actual PostgreSQL 17 dump/restore. Fresh and
+  upgraded fingerprint: `7595a87923bb8b8bfb3c3b7b18ceee686e82a76496c96ec4b4ad7ba0f05fb2d5`;
+  restored: `40b6697f6b37806a9a3a55d59085bc0619e155d1b6514f1710e4ca7c30ffa0e2`.
+  Both match the guarded catalog variants (`/tmp/mjl-sso-manifest-final.log`).
+- `mypy app AppMain`: **225 source files passed** (`/tmp/mjl-sso-mypy3.log`).
+  Ruff check and format check passed for `AppMain`, `app`, the new migration and
+  all six changed/new backend test files (233 files formatted).
+- `npm --prefix frontend run test:unit -- src/pages/Access/access.test.jsx
+  src/pages/Profile/ProfileView.test.jsx src/pages/Auth src/App/navigation.test.js
+  src/context/AccessProvider.test.jsx`: **75 passed, one existing disabled
+  role-change test skipped**, five test files (`/tmp/mjl-sso-ui-rerun.log`).
+  The initial failure revealing a missing historical Partner label was corrected;
+  retaining that display label does not restore Partner access.
+- From `frontend`, `MJL_PLAYWRIGHT_PORT=4289 npm run test:e2e --
+  e2e/auth/sso-waiting.spec.js`: **2 passed** (`/tmp/mjl-sso-browser-final.log`).
+  Mobile 390px and desktop 1280px verify waiting, no business requests, and logout.
+  The earlier failing locator omitted the required-field asterisk; the corrected
+  run is green. Mobile screenshot visually checked; no overflow or navigation.
+- `npm --prefix frontend run build`: passed (`/tmp/mjl-sso-build.log`), retaining
+  the bundle-size warning. ESLint on all ten changed/new frontend files: no errors,
+  one existing effect-cleanup warning in `AccessProvider`; Prettier check passed.
+- No broad application suite, benchmark, real ministry login, external email or
+  VM recovery/activation check was run. Focused evidence is not release acceptance.
+
+Candidate identities (SHA-256):
+
+- Final changed backend/frontend source manifest, including tests/new files,
+  `/tmp/mjl-sso-source-manifest.json`:
+  `5c68c00870c522d90c2b5271f3b3f5aabcfd103cbf02dc775eb0fb718462ca77`.
+- `backend/migrations/versions/0064_sso_admission.py`:
+  `e6731b84418ad44c63d77c742e00d9855d8772e145ddb5af9f2fb94637710b2c`.
+- Built frontend artifact manifest `/tmp/mjl-sso-frontend-artifact.json`:
+  `e253e81eb05c44caccf420060a0b8ff2160e5a8e952b358538241fc56916601b`.
+
+Independent review: earlier excerpt-only reviewers caught localization and Partner
+label regressions, now corrected. The separate review-only `sso_final_audit` agent
+independently inspected the complete actual diff, surrounding code, requirements,
+raw logs and artifact manifests: no blocking specification or standards findings.
+It verified all 34 source/test and 18 build manifest entries against actual files,
+and migration hashes against measured schema evidence. The local review gate is
+closed; this is not user acceptance or production readiness. `git diff --check`
+passes. Local documentation links resolve except the pre-existing Git-ignored
+ministry PDF reference, which remains available in the original checkout and was
+read there. Repository lessons were evaluated; no new entry was warranted.
+
+Final pre-commit review: separate specification and standards reviewers found no
+code corrections needed. The standards review identified an obsolete SSO paragraph
+in the security guide; corrected it to the approved waiting/admission contract and
+locally wired adapter. Source still matches the tested manifest; configured
+`lint-staged` checks passed for all ten staged frontend files. Runtime suites were
+not repeated for these documentation-only corrections.
+
+Next release work remains controlled live verification of ministry claims and
+session lifecycle, reconciliation of newer business changes before selecting a
+complete release candidate, then separately authorized image/VM work. No new
+permission-module work or migration merge is implied by this slice.

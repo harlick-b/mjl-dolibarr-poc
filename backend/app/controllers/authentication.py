@@ -12,7 +12,16 @@ from uuid import uuid4
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
-from app.auth.models import OTP, Abuse, Audit, Context, Invitation, Recovery, User
+from app.auth.models import (
+    OTP,
+    Abuse,
+    Audit,
+    AuthorizedUser,
+    Context,
+    Invitation,
+    Recovery,
+    User,
+)
 from app.auth.policy import Policy, normalize_email, normalize_full_name
 from app.xlib.mail import MailRenderer, ResendMailer, SMTPMailer, TestMailbox
 
@@ -207,7 +216,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0063_keycloak_sessions"]:
+        if revisions != ["0064_sso_admission"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -399,14 +408,14 @@ class AuthService:
         ]
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
-        # Whole-schema variants for 0063_keycloak_sessions, independently reviewed.
+        # Whole-schema variants for 0064_sso_admission, independently reviewed.
         # PostgreSQL 17 dump/restore re-renders equivalent CHECK/index expressions.
         # Revalidate both after migrations; never learn hashes from a live database.
         if manifest_hash not in {
             # Fresh migration.
-            "100cae2e2d723c7512b15ff3587e4a5dc7c2aa94737568725d4f9da35478a39e",
+            "7595a87923bb8b8bfb3c3b7b18ceee686e82a76496c96ec4b4ad7ba0f05fb2d5",
             # PostgreSQL 17 restore.
-            "7860e661d0c1722de8a387d77a7efdaa1dbb0d2bce2653b5452b3e524111c0a0",
+            "40b6697f6b37806a9a3a55d59085bc0619e155d1b6514f1710e4ca7c30ffa0e2",
         }:
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -2061,7 +2070,7 @@ class AuthService:
         return {
             "invitation_id": invitation.id,
             "generation": invitation.generation,
-            "role": user.role,
+            "role": user.role or "",
             **({"partner_id": user.partner_id} if user.partner_id else {}),
             "user_state": user.state,
             "user_version": user.version,
@@ -2599,7 +2608,7 @@ class AuthService:
     def user_proof(self, user: User) -> str:
         return self.keyed(
             f"{user.id}:{user.version}:{user.state}:{user.role}:"
-            f"{user.partner_id or ''}:{user.password_hash}"
+            f"{user.partner_id or ''}:{user.password_hash}:{user.application_access}"
         )
 
     def csrf_token(self, context_id: str) -> str:
@@ -2648,6 +2657,8 @@ class AuthService:
             if (
                 not user
                 or user.state != "active"
+                or not user.application_access
+                or user.role == "PARTENAIRE"
                 or not secrets.compare_digest(
                     context.proof or "", self.user_proof(user)
                 )
@@ -2671,7 +2682,7 @@ class AuthService:
         csrf: str | None = None,
         roles: set[str] | None = None,
         forbidden: str = "business_forbidden",
-    ) -> User:
+    ) -> AuthorizedUser:
         # Resolve the current actor once, within the caller's transaction.
         # Never reuse this result across transactions or external I/O.
         context = self.context(db, secret, read_only=read_only and not mutation)
@@ -2679,11 +2690,11 @@ class AuthService:
             raise AuthError(401, "otp_required")
         user = db.get(User, context.user_id)
         assert user
-        if roles is not None and user.role not in roles:
+        if user.role is None or (roles is not None and user.role not in roles):
             raise AuthError(403, forbidden)
         if mutation and not secrets.compare_digest(context.csrf, digest(csrf or "")):
             raise AuthError(403, "csrf_invalid")
-        return user
+        return cast(AuthorizedUser, user)
 
     def projection(self, db: Session, context: Context) -> dict[str, object]:
         result: dict[str, object] = {
@@ -2710,6 +2721,8 @@ class AuthService:
                 "email": user.email,
                 "full_name": user.full_name,
                 "role": user.role,
+                "application_access": user.application_access,
+                "identity_source": user.auth_type,
             }
             result["expires_at"] = min(
                 context.expires_at, context.last_activity + timedelta(seconds=86400)

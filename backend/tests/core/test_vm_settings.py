@@ -360,6 +360,8 @@ def test_vm_factory_uses_explicit_settings_and_never_environment(monkeypatch):
             assert isinstance(auth.mail, SMTPMailer)
             assert auth.mail.host == "smtp.example.com"
             assert auth.security_log.limit == 120
+            assert auth.sso.available
+            assert auth.sso.resolve_identity is not None
             assert app.state.keycloak.client_id == "sigre_backend"
             assert app.state.keycloak.url == "https://authenticate.justice.bj"
 

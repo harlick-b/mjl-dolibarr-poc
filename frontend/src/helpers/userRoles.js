@@ -29,11 +29,6 @@ const roles = {
       'ptaManagement',
     ],
   },
-  PARTENAIRE: {
-    label: 'Partenaire',
-    home: Urls.dashboard,
-    capabilities: ['partner'],
-  },
 }
 // Navigation, direct-route checks and remembered destinations consume this catalog.
 // Detail pages inherit their owning page; they are never separate sidebar entries.
@@ -111,28 +106,36 @@ const pages = [
     matches: /^\/(?:profile|identity)$/,
   },
 ]
-export const roleLabels = Object.fromEntries(
-  Object.entries(roles).map(([role, value]) => [role, value.label]),
-)
+export const roleLabels = {
+  ...Object.fromEntries(
+    Object.entries(roles).map(([role, value]) => [role, value.label]),
+  ),
+  PARTENAIRE: 'Partenaire', // Existing account/history label; no navigation authority.
+}
 export const isKnownRole = (role) => Object.hasOwn(roles, role)
-export const workspacePath = (role) => roles[role]?.home ?? Urls.login
+export const workspacePath = (role) =>
+  role === null ? Urls.profile : (roles[role]?.home ?? Urls.login)
 export const pageForPath = (path) => {
   const page = pages.find((item) => item.matches.test(path))
   return page ? { ...page, label: strings[page.id] } : null
 }
 export function authorization(session) {
   const user = session?.state === 'verified' ? session.user : null
-  const policy = user && isKnownRole(user.role) ? roles[user.role] : null
+  const waiting = user?.role === null && user.application_access === true
+  const policy =
+    user && user.application_access !== false && isKnownRole(user.role)
+      ? roles[user.role]
+      : null
   const can = (capability) =>
     Boolean(
       policy &&
       (capability === 'identity' || policy.capabilities.includes(capability)),
     )
   return {
-    user: policy ? user : null,
+    user: policy || waiting ? user : null,
     role: policy ? user.role : null,
     can,
-    workspace: policy?.home ?? Urls.login,
+    workspace: waiting ? Urls.profile : (policy?.home ?? Urls.login),
     canVisit: (path) => {
       const page = pageForPath(path)
       return Boolean(page && can(page.capability))

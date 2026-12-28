@@ -48,6 +48,7 @@ class TokenResult:
     refresh_token: str = field(repr=False)
     id_token: str = field(repr=False)
     expires_at: float
+    authorization: dict[str, Any] = field(default_factory=dict, repr=False)
 
 
 def _text(values: dict[str, Any], name: str) -> str:
@@ -271,12 +272,30 @@ class KeycloakOIDC:
             actual_subject = _text(dict(claims), "sub")
             if subject is not None and actual_subject != subject:
                 raise ValueError("Identity changed during renewal")
+            authorization = jwt.decode(
+                access, keys, algorithms=list(discovery.algorithms)
+            ).claims
+            jwt.JWTClaimsRegistry(
+                iss={"essential": True, "value": self.issuer},
+                sub={"essential": True, "value": actual_subject},
+                exp={"essential": True},
+                iat={"essential": True},
+            ).validate(authorization)
+            # This token is obtained directly by this confidential client in the
+            # bound code/refresh exchange, never accepted as an API bearer token.
+            # Keycloak may omit this client's ID from aud; azp binds its requester.
+            if (
+                authorization.get("azp") != self.settings.client_id
+                or authorization.get("typ") != "Bearer"
+            ):
+                raise ValueError("Access token client or type mismatch")
             return TokenResult(
                 identity=dict(claims),
                 access_token=access,
                 refresh_token=refresh,
                 id_token=encoded,
-                expires_at=min(started + lifetime, claims["exp"]),
+                expires_at=min(started + lifetime, claims["exp"], authorization["exp"]),
+                authorization=authorization,
             )
         except (httpx.HTTPError, JoseError, ValueError, TypeError, KeyError):
             raise KeycloakProtocolError("Keycloak exchange failed") from None

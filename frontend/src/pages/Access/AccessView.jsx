@@ -102,7 +102,7 @@ function listQuery(api, principal, kind, filters, onDenied) {
             (item) =>
               !item.id ||
               !item.email ||
-              !roleLabels[item.role] ||
+              (item.role !== null && !roleLabels[item.role]) ||
               !states[item.state],
           )
         )
@@ -500,7 +500,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                             </small>
                           )}
                         </td>
-                        <td>{roleLabels[u.role]}</td>
+                        <td>{roleLabels[u.role] || strings.noRole}</td>
                         <td>
                           {u.role === 'PARTENAIRE'
                             ? partners.data?.find(
@@ -587,6 +587,7 @@ function AccountActions({
   return (
     <div className="flex flex-wrap gap-3 text-primary">
       {user.state === 'active' &&
+        user.identity_source !== 'keycloak' &&
         user.role !== 'ADMIN_PLATEFORME' &&
         user.id !== actorId && (
           <>

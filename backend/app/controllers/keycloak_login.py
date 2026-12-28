@@ -29,8 +29,8 @@ class SSOIdentity:
     issuer: str
     subject: str
     email: str
-    role: str
-    full_name: str
+    role: str | None
+    full_name: str | None
 
 
 class KeycloakLogin:
@@ -45,7 +45,7 @@ class KeycloakLogin:
     ) -> None:
         self.auth = auth
         self.settings = settings
-        # No production adapter is installed until roles and email trust are verified.
+        # The composition root supplies the ministry claim adapter explicitly.
         self.resolve_identity = resolve_identity
         self.client_factory = client_factory or (lambda: KeycloakOIDC(settings))
         key = hashlib.sha256(
@@ -84,7 +84,11 @@ class KeycloakLogin:
                 or value.subject != token.identity["sub"]
                 or not 0 < len(value.subject) <= 255
                 or len(value.issuer) > 512
-                or value.role not in APP_ROLES
+                or not isinstance(value.email, str)
+                or (
+                    value.full_name is not None and not isinstance(value.full_name, str)
+                )
+                or (value.role is not None and value.role not in APP_ROLES)
             ):
                 raise ValueError
             return SSOIdentity(
@@ -92,7 +96,9 @@ class KeycloakLogin:
                 value.subject,
                 normalize_email(value.email),
                 value.role,
-                normalize_full_name(value.full_name),
+                normalize_full_name(value.full_name)
+                if value.full_name is not None
+                else None,
             )
         except (ValueError, KeyError, TypeError):
             raise AuthError(403, "sso_denied") from None
@@ -220,9 +226,15 @@ class KeycloakLogin:
     def update_identity(self, db: Session, user: User, identity: SSOIdentity) -> None:
         if user.auth_type != "keycloak" or user.state != "active":
             raise AuthError(403, "sso_denied")
-        if (user.email, user.role) != (identity.email, identity.role):
+        if (user.email, user.role, user.full_name) != (
+            identity.email,
+            identity.role,
+            identity.full_name,
+        ):
             before = user.role
             user.email, user.role = identity.email, identity.role
+            user.full_name = identity.full_name
+            user.first_name = user.last_name = None
             user.version += 1
             self.auth.audit(
                 db,
@@ -230,12 +242,12 @@ class KeycloakLogin:
                 user.id,
                 user.id,
                 details={
-                    "before_role": before,
-                    "role": user.role,
+                    "before_role": before or "",
+                    "role": user.role or "",
                     "user_version": user.version,
                 },
             )
-        # Preserve app-owned profile edits; provider identity binds by issuer/subject.
+        # Ministry identity fields are provider-owned; binding remains issuer/subject.
 
     def renew(self, secret: str | None) -> None:
         if not secret:

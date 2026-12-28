@@ -1,9 +1,10 @@
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -35,8 +36,8 @@ class User(Base):
             name="auth_user_role_check",
         ),
         CheckConstraint(
-            "(role='PARTENAIRE' AND partner_id IS NOT NULL) OR "
-            "(role<>'PARTENAIRE' AND partner_id IS NULL)",
+            "(role IS NOT DISTINCT FROM 'PARTENAIRE' AND partner_id IS NOT NULL) OR "
+            "(role IS DISTINCT FROM 'PARTENAIRE' AND partner_id IS NULL)",
             name="auth_user_partner_binding",
         ),
         CheckConstraint("state IN ('pending','active','inactive')"),
@@ -47,7 +48,7 @@ class User(Base):
             "(auth_type = 'standard' AND "
             "(state = 'pending' OR password_hash IS NOT NULL)) OR "
             "(auth_type = 'keycloak' AND password_hash IS NULL "
-            "AND role <> 'PARTENAIRE')",
+            "AND role IS DISTINCT FROM 'PARTENAIRE')",
             name="auth_user_login_credentials",
         ),
         CheckConstraint("email = lower(email)"),
@@ -63,7 +64,12 @@ class User(Base):
     full_name: Mapped[str | None] = mapped_column(String(200))
     first_name: Mapped[str | None] = mapped_column(String(100))
     last_name: Mapped[str | None] = mapped_column(String(100))
-    role: Mapped[str] = mapped_column(String(32), default="ADMIN_PLATEFORME")
+    role: Mapped[str | None] = mapped_column(
+        String(32).evaluates_none(), default="ADMIN_PLATEFORME"
+    )
+    application_access: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true")
+    )
     state: Mapped[str] = mapped_column(String(16), default="pending")
     password_hash: Mapped[str | None] = mapped_column(String(255))
     auth_type: Mapped[str] = mapped_column(
@@ -71,6 +77,15 @@ class User(Base):
     )
     version: Mapped[int] = mapped_column(default=1)
     partner_id: Mapped[str | None] = mapped_column(ForeignKey("pta_partner.id"))
+
+
+# The principal guard proves a non-null role. This static type adds no ORM mapping.
+if TYPE_CHECKING:
+
+    class AuthorizedUser(User):
+        role: Mapped[str]
+else:
+    AuthorizedUser = User
 
 
 class Invitation(Base):

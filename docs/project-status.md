@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-16. Implemented code is not production acceptance.
+Updated 2026-12-28. Implemented code is not production acceptance.
 [Business rules](business-rules.md), [engineering](engineering.md) and
 [security](security.md) own requirements. [README](../README.md) owns setup.
 
@@ -14,8 +14,8 @@ Updated 2026-12-16. Implemented code is not production acceptance.
 - Admins can invite additional Admins, who use standard password recovery;
   the one-time bootstrap Admin remains protected from application recovery and
   invitation reissue. Admin role changes and deactivation remain disabled.
-- Partner access is a separate read-only portal and is excluded from internal
-  role workflows.
+- Partner access is deferred in the early SSO release; its legacy portal remains
+  in source, with authentication and navigation closed.
 - Internal reports include the Activity fiche in PDF and Excel formats.
 - Reviewer emails use designated-recipient weekday summaries, including older
   pending requests. Returns email one eligible responsible Agent while retaining
@@ -45,8 +45,8 @@ Implemented locally:
   immutable version references, fresh read authorization and outage protection.
 - Fresh/restored PostgreSQL 17 whole-schema fingerprints; disposable actual-app
   recovery verified seven MinIO references and authorized/denied downloads.
-- A locally implemented Keycloak journey with live SSO disabled pending the
-  ministry claim contract; see the integration boundary below.
+- A locally wired Keycloak journey and four-role identity adapter, with waiting
+  admission; live ministry behavior remains unverified (see below).
 
 The client manages Vault, MinIO and Keycloak. The Vault procedure specifies
 AppRole and KV v2-shaped reads. The isolated AppRole/KV v2 protocol client is now
@@ -140,11 +140,17 @@ Role/email changes discovered during renewal require a fresh login and clear the
 old browser role/cache. Concurrent session checks wait for renewal within the
 existing verification deadline.
 
-Live SSO remains unavailable: the production claim adapter is deliberately unset
-until the ministry's base role, four business role names, claim location and
-email trust are verified. The VM gateway now routes the supplied `/auth/callback`
-to the existing API handler; the legacy `/api/v1/auth/keycloak/callback` remains
-supported. Both require the exact application origin from Vault. Local tests use
-synthetic identities only. No ministry user, VM action, image rebuild or deployment
-was performed. Verification and remaining live checks are recorded in the
-[existing integration plan](production-cicd-plan.md#c-verify-and-deliver).
+The production identity adapter is now wired locally for the four approved roles.
+It reads verified access-token realm/current-client roles and verified ID-token
+identity, trusts ministry email per the user decision and rejects collisions,
+unsupported and conflicting SIGRE roles. Migration `0064_sso_admission` permits
+admitted accounts without a role; these see the shared waiting screen and logout
+only. Ministry names/roles/lifecycle cannot be edited locally. Reader and custom
+roles remain unavailable. Standard login stays independent.
+
+The exact ministry claim layout, real login/renewal/logout, registered callback,
+Vault origin and VM service/recovery checks still need controlled live evidence.
+No VM connection, image publication or activation occurred in this slice. Existing
+`/auth/callback` forwarding is preserved. The current preprod branch has not merged
+newer application/permission migrations and is not yet an agreed complete VM release
+candidate. See the final early-release section of the [existing plan](production-cicd-plan.md).

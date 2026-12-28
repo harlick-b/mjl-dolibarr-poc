@@ -102,6 +102,14 @@ def test_keycloak_cannot_request_password_or_receive_duplicate_invitation(
             admin.cookies.get(auth.policy.cookie_name),
             headers(admin)["X-CSRF-Token"],
         )
+    denied = admin.patch(
+        f"/api/v1/access/users/{user_id}",
+        headers=headers(admin),
+        json={"expected_version": 1, "deactivate": True},
+    )
+    assert denied.status_code == 409
+    listed = admin.get("/api/v1/access/users").json()["items"]
+    assert next(row for row in listed if row["id"] == user_id)["state"] == "active"
     assert not [
         m for m in messages(auth_env.mailbox) if m["recipient"] == "sso@example.test"
     ]
@@ -201,13 +209,13 @@ def test_migration_preserves_existing_standard_credentials(auth_env):
                 db.execute(text("SELECT * FROM auth_user")).mappings().one()
             ) == dict(before)
         command.upgrade(Config("alembic.ini"), "0062_account_login_types")
-        with Session(engine) as db, db.begin():
-            db.add(
-                User(
-                    email="sso@example.test",
-                    role="AGENT_SAISIE",
-                    state="active",
-                    auth_type="keycloak",
+        # Exercise the predecessor schema without using the newer ORM columns.
+        with engine.begin() as db:
+            db.execute(
+                text(
+                    "INSERT INTO auth_user(id,email,role,state,version,auth_type) "
+                    "VALUES ('sso-old','sso@example.test','AGENT_SAISIE',"
+                    "'active',1,'keycloak')"
                 )
             )
         with pytest.raises(RuntimeError, match="Refusing to discard Keycloak"):

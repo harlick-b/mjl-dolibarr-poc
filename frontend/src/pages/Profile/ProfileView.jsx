@@ -77,6 +77,7 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
     last_name: profile.last_name ?? legacyWords.slice(1).join(' '),
   }
   const names = draft ?? initialNames
+  const managed = access.user.identity_source === 'keycloak'
   const changed =
     names.first_name.trim() !== initialNames.first_name ||
     names.last_name.trim() !== initialNames.last_name
@@ -93,7 +94,7 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
     .toLocaleUpperCase('fr')
   async function save(event) {
     event.preventDefault()
-    if (isUpdating) return
+    if (isUpdating || managed) return
     setError('')
     const nextErrors = {}
     if (!names.first_name.trim())
@@ -169,6 +170,7 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
                   }
                   required
                   disabled={isUpdating}
+                  readOnly={managed}
                   value={names[field]}
                   onChange={(event) =>
                     setDraft({
@@ -233,20 +235,22 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
               {strings.reload}
             </Button>
           )}
-          <Button
-            variant="outline"
-            className="justify-self-end"
-            disabled={!changed || isUpdating}
-            aria-busy={isUpdating}
-          >
-            {isUpdating && (
-              <LoaderCircle
-                className="size-4 animate-spin"
-                aria-hidden="true"
-              />
-            )}
-            {strings.save}
-          </Button>
+          {!managed && (
+            <Button
+              variant="outline"
+              className="justify-self-end"
+              disabled={!changed || isUpdating}
+              aria-busy={isUpdating}
+            >
+              {isUpdating && (
+                <LoaderCircle
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              {strings.save}
+            </Button>
+          )}
         </form>
       </Panel>
     </>
