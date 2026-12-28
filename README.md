@@ -294,7 +294,7 @@ the database user must be able to create and drop test databases. Never point
 tests at your development data. From `backend/`, run `uv run pytest -q`, or a
 focused group such as `uv run pytest tests/auth -q`.
 
-For a Partner portal browser check using mocked API responses, build the frontend
+For a disabled Partner access browser check using mocked API responses, build the frontend
 first, then run:
 
 ```bash

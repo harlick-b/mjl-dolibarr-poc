@@ -1,3 +1,4 @@
+import { attachmentError } from '@/helpers/attachments'
 import { BusinessForm } from '@/components/shared/BusinessForm'
 import { DatePicker } from '@/components/shared/DatePicker'
 import { FileSelection } from '@/components/shared/FileSelection'
@@ -138,6 +139,7 @@ export function ReversementStep({
   const [reversementDate, setReversementDate] = useState(
     current.reversement.current_declaration?.return_date || '',
   )
+  const [fileError, setFileError] = useState('')
   const [formError, setFormError] = useState('')
   const [cancelError, setCancelError] = useState('')
   const [reviewError, setReviewError] = useState('')
@@ -352,6 +354,9 @@ export function ReversementStep({
               onSubmit={async (event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
+                const nextFileError = attachmentError(reversementFile)
+                setFileError(nextFileError)
+                if (nextFileError) return false
                 const observation = String(data.get('observation') || '')
                 const saved = reversementFile
                   ? await (() => {
@@ -395,6 +400,7 @@ export function ReversementStep({
                 }
               }}
             >
+              <FormErrorSummary show={Boolean(fileError)} />
               <p className="text-sm text-muted-foreground">
                 Le montant calculé à reverser est fixé par SIGRE et sera soumis
                 à l’approbation du Superviseur puis du Validateur.
@@ -409,6 +415,7 @@ export function ReversementStep({
                 emptyLabel="Aucun fichier sélectionné"
                 accept="application/pdf,image/jpeg,image/png"
                 file={reversementFile}
+                error={fileError}
                 onChange={(event) =>
                   setReversementFile(event.target.files?.[0] || null)
                 }
@@ -553,6 +560,9 @@ export function ReversementStep({
                   data.get('reversement_reason') || '',
                 ).trim()
                 const nextErrors = {}
+                const nextFileError = attachmentError(reversementFile)
+                setFileError(nextFileError)
+                if (nextFileError) nextErrors.attachment = nextFileError
                 if (!returnDate)
                   nextErrors.return_date = strings.reversementDateRequiredError
                 if (correcting && !reason)
@@ -684,6 +694,7 @@ export function ReversementStep({
                 chooseLabel={strings.chooseFile}
                 emptyLabel={strings.noFileSelected}
                 file={reversementFile}
+                error={fileError}
                 accept="application/pdf,image/jpeg,image/png"
                 onChange={(event) => {
                   setReversementFile(event.target.files?.[0] || null)

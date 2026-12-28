@@ -1,9 +1,9 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **Phases 1 et 2 autorisées.** La phase 1 a été revue et corrigée.
+24 décembre 2026. **Phases 1 à 3 autorisées.** La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
 indépendantes terminées le 28 décembre, sans constat bloquant restant.
-Les phases suivantes ne commencent pas dans ce lot. La documentation SSO a été
+La phase 3 est implémentée et revue, non commitée ; la phase 4 ne commence pas dans ce lot. La documentation SSO a été
 transférée et `.local/` est ignoré par Git.
 
 ## Contrat et limites
@@ -42,22 +42,25 @@ projets ; seul l’accès des utilisateurs externes et ses actions sont désacti
 Ces constats initiaux proviennent de la lecture des sources. Les vérifications
 navigateur de la phase 1 et leurs limites sont consignées ci-dessous.
 
-## Phases proposées
+## Phases consolidées
 
-L’ordre ci-dessous reste une proposition. Chaque phase s’arrête à son périmètre ;
-la clôture d’une phase n’autorise pas automatiquement la suivante.
+Plan regroupé le 28 décembre 2026 : **5 phases au total (0 à 4), dont 0 à 2
+terminées dans `d1fa4efd`**. La phase 3 est désormais implémentée et revue dans
+le répertoire de travail ; seule la phase 4 reste à implémenter. La phase 3 regroupe les anciennes
+phases 3 et 4 ; la phase 4 regroupe les anciennes 5a, 5b, 5c et 6. Ce regroupement
+ne modifie aucune exigence et ne démarre pas l’implémentation. Chaque phase
+s’arrête à son périmètre ; sa clôture n’autorise pas automatiquement la suivante.
 
-| Phase                                    | Résultat attendu                                                                                                                                                                                        | Vérifications ciblées avant clôture                                                                                                                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0. Cadrage et documentation              | Décisions consignées, configuration SSO connue sur `main`, `.local/` ignoré, rôle du ministre de la Justice nommé **Garde des Sceaux (GS)**.                                                            | Différences, liens, lecture des nouveaux fichiers, distinction entre branches et preuves historiques, revue indépendante.                                                                                                      |
-| 1. Navigation et mise en page            | Navigation mobile compacte, tables adaptées au contenu, en-têtes lisibles et badges arrondis. Proposition : menu latéral ouvrable sur mobile.                                                           | Pages peuplées/vides, libellés longs, téléphone/tablette/desktop, zoom et clavier ; débordement contenu sans masquer les actions utiles.                                                                                       |
-| 2. Sélecteurs et contenu                 | Sélection Projet/PTA cohérente, dialogues financiers utiles à la décision, retrait des assemblages par `·` sans autre séparateur décoratif ; suppression des seuls sous-titres et répétitions inutiles. | Changement Projet/PTA, retour navigation, choix au-delà de la première page, erreurs/chargement ; demandes, examen, retour et consultation avec conservation des montants, pièces et motifs utiles.                            |
-| 3. Pièces jointes                        | 30 MiB par fichier pour toutes les pièces jointes d’activité et de demandes financières, y compris reversement.                                                                                         | Limite exacte et dépassement, annonce/taille réelle, formats existants, refus d’accès, téléchargement et migration des contraintes sans altérer les pièces existantes.                                                         |
-| 4. Retrait temporaire du portail externe | Rôle Partenaire, accès et actions associés cachés/désactivés.                                                                                                                                           | Refus des appels directs et routes externes, absence des contrôles de partage/invitation ; catalogues Partenaires/Projets internes utilisables.                                                                                |
-| 5a. Accès à SIGRE                        | Un Admin autorise ou retire l’entrée d’un compte standard indépendamment de son rôle ; une personne autorisée sans rôle voit l’écran d’attente partagé et peut se déconnecter.                          | Parcours Admin puis connexion ; refus sans droit d’entrée même avec un rôle, attente sans données métier, retrait d’accès en session et maintien de l’accès des comptes existants autorisés.                                   |
-| 5b. Rôles et actions                     | Les Admins créent/modifient les rôles métier personnalisables et les affectent aux comptes standard ; un rôle par personne. Catalogue dérivé des actions actuelles, protections Admin/GS conservées.    | Configuration puis action autorisée/refusée dans l’interface et par appel direct ; préservation des droits initiaux, affectations, étapes distinctes, absence d’auto-validation et preuves historiques sur PostgreSQL jetable. |
-| 5c. Exceptions individuelles             | Les Admins règlent chaque action sur Selon le rôle / Autoriser / Refuser pour un compte standard. Aucun remplacement local des droits SSO ; catalogue préparé pour la DSI.                              | Héritage, refus prioritaire, retour à l’héritage et changement de rôle ; actualisation des sessions/caches, garde-fous Admin/GS et métier toujours appliqués.                                                                  |
-| 6. Garde des Sceaux                      | Le ministre de la Justice consulte les périmètres acceptés, documents/exports, sans brouillons non soumis, mutation ou notification métier.                                                             | Consultation, téléchargements et exports, refus serveur des écritures, absence de brouillons dans listes/détails/historiques/exports et d’envoi métier ; comptes et historique d’administration visibles sans secrets.         |
+Les étapes internes restent vérifiées séparément, avec une revue indépendante
+consolidée avant la clôture de chaque phase.
+
+| Phase                                     | Résultat attendu                                                                                                                                                                                        | Vérifications ciblées avant clôture                                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Cadrage et documentation               | Décisions consignées, configuration SSO connue sur `main`, `.local/` ignoré, rôle du ministre de la Justice nommé **Garde des Sceaux (GS)**.                                                            | Différences, liens, lecture des nouveaux fichiers, distinction entre branches et preuves historiques, revue indépendante.                                                                                                                                       |
+| 1. Navigation et mise en page             | Navigation mobile compacte, tables adaptées au contenu, en-têtes lisibles et badges arrondis. Proposition : menu latéral ouvrable sur mobile.                                                           | Pages peuplées/vides, libellés longs, téléphone/tablette/desktop, zoom et clavier ; débordement contenu sans masquer les actions utiles.                                                                                                                        |
+| 2. Sélecteurs et contenu                  | Sélection Projet/PTA cohérente, dialogues financiers utiles à la décision, retrait des assemblages par `·` sans autre séparateur décoratif ; suppression des seuls sous-titres et répétitions inutiles. | Changement Projet/PTA, retour navigation, choix au-delà de la première page, erreurs/chargement ; demandes, examen, retour et consultation avec conservation des montants, pièces et motifs utiles.                                                             |
+| 3. Pièces jointes et accès Partenaire     | 30 MiB par fichier pour toutes les pièces jointes d’activité et de demandes financières, y compris reversement ; rôle Partenaire, accès et actions associés cachés/désactivés.                          | Limite exacte et dépassement, annonce/taille réelle, formats, accès et téléchargement ; migration sans altérer les pièces existantes ; refus des appels directs et routes externes, absence des contrôles de partage/invitation, catalogues internes préservés. |
+| 4. Accès, permissions et Garde des Sceaux | Droit d’entrée distinct, rôles métier configurables, exceptions individuelles et consultation GS ; protections Admin/GS et source des droits standard/SSO conservées.                                   | Parcours complets décrits ci-dessous, contrôles serveur et interface, migrations sur PostgreSQL jetable, sessions/caches, affectations, validations, notifications, documents et exports.                                                                       |
 
 Le raccordement SSO vient dans un lot ultérieur, à partir du code existant de
 `preprod` et du contrat réconcilié ; il ne fait pas partie des phases applicatives
@@ -71,9 +74,37 @@ documentée fait référence ; les vérifications techniques du raccordement son
 décrites dans la
 [note Keycloak](sso-keycloak.md#faisabilité-de-la-gestion-des-permissions-dans-keycloak).
 
-Les tranches 5a, 5b et 5c sont successives ; la phase 6 dépend de leur achèvement.
-Chacune comprend stockage, contrôles serveur et interface correspondant à son
-résultat ; le backend seul ne termine pas une tranche. Les nouvelles
+### Ordre interne et critères de clôture
+
+La phase 3 traite d’abord la limite de fichiers, puis la désactivation des accès
+Partenaire. Ces changements restent séparables dans les commits et les contrôles ;
+la phase n’est terminée que lorsque les deux sont vérifiés. Les organismes
+Partenaires et les Projets internes restent utilisables.
+
+La phase 4 suit cet ordre, sans nouvelle phase ni demande d’autorisation entre
+les étapes une fois son implémentation autorisée :
+
+1. **Accès à SIGRE** : un Admin autorise ou retire l’entrée d’un compte standard
+   indépendamment du rôle. Vérifier le refus sans droit d’entrée même avec un rôle,
+   l’attente sans données métier avec déconnexion, le retrait en session et la
+   conservation de l’accès des comptes existants autorisés.
+2. **Rôles et actions** : tous les Admins actuels peuvent créer/modifier les rôles
+   métier et les affecter aux comptes standard, un rôle par personne. Vérifier les
+   actions autorisées/refusées dans l’interface et par appel direct, les droits
+   initiaux, les affectations, les étapes de validation, l’absence
+   d’auto-validation et l’intégrité des preuves historiques sur PostgreSQL jetable.
+   Admin reste administratif sans édition ni approbation métier ; GS reste en lecture seule.
+3. **Exceptions individuelles** : Selon le rôle / Autoriser / Refuser ; refus
+   explicite prioritaire et retour à l’héritage sans exception résiduelle.
+   Vérifier les changements de rôle, sessions/caches et garde-fous Admin/GS.
+   Aucun remplacement local des droits SSO ; catalogue préparé pour la DSI.
+4. **Garde des Sceaux** : vérifier consultation, documents et exports, refus
+   serveur des écritures, exclusion des brouillons dans listes/détails/historiques/
+   recherches/exports, absence de notifications et emails métier. Les comptes et
+   l’historique d’administration restent visibles sans secrets.
+
+Chaque étape comprend stockage, contrôles serveur et interface correspondant à
+son résultat ; le backend seul ne la termine pas. Les nouvelles
 permissions doivent aussi gouverner les affectations, l’éligibilité des réviseurs
 et les notifications correspondantes, sans changer les règles de destinataires
 et de fréquence. Aucune ancienne preuve d’approbation ne doit être réinterprétée
@@ -82,6 +113,19 @@ et de fréquence. Aucune ancienne preuve d’approbation ne doit être réinterp
 L’exclusion des brouillons pour GS couvre les créations et les modifications
 non soumises, y compris leurs pièces jointes et leur contenu dans les historiques,
 recherches et exports. La version approuvée reste consultable lorsqu’elle existe.
+
+### Conséquences du regroupement
+
+Deux clôtures de livraison remplacent les six restantes du découpage précédent.
+Le volume fonctionnel et les vérifications ne diminuent pas ; moins de passages
+entre lots peut réduire la coordination, sans garantir un délai plus court.
+La phase 4 livre un ensemble cohérent, mais devient plus longue et plus sensible :
+un défaut d’accès ou de permissions peut retarder toute sa clôture. Les contrôles
+ciblés et commits cohérents limitent la difficulté de diagnostic ; les migrations
+restent vérifiées contre le candidat final, sans promettre un retour arrière
+simple après modification des données. Aucune migration globale unique n’est imposée.
+Une revue indépendante de fin de phase couvre aussi les interactions entre étapes.
+Le raccordement SSO effectif reste dans un lot ultérieur.
 
 ## Seule donnée SSO encore attendue
 
@@ -95,6 +139,12 @@ Rédaction proposée pour l’écran partagé d’attente : « Accès en attente
 « Votre compte est activé. Un administrateur doit encore vous attribuer un rôle. »
 
 ## Avancement et revue
+
+Regroupement du 28 décembre : seuls ce plan et le statut projet sont modifiés.
+`git diff --check`, Prettier et contrôle des 13 cibles Markdown locales : succès.
+Un agent indépendant a relu le diff et confirmé la conservation des exigences,
+des contrôles et des limites, sans constat bloquant. Aucun test runtime relancé :
+ce changement est uniquement documentaire.
 
 Les règles ont été confrontées au code de `main` et à la documentation SSO de
 `preprod`. Les choix acceptés sont consignés dans leurs guides. L’utilisateur a
@@ -204,7 +254,7 @@ vides et séparateurs décoratifs du détail commun sont omis ; montants, docume
 auteurs, dates, observations et motifs restent accessibles. Les assemblages `·`
 ont été retirés des parcours internes Prévisions/Réalisation, filtres, documents,
 calendrier et résumés. Le portail Partenaire reste hors de cette phase : son retrait
-est prévu en phase 4. La normalisation de l’historique conserve les anciens textes
+est prévu en phase 3 du plan consolidé. La normalisation de l’historique conserve les anciens textes
 en entrée et retire déjà ces séparateurs à l’affichage.
 
 Les vérifications navigateur ont révélé deux défauts adjacents corrigés dans ce lot :
@@ -250,3 +300,95 @@ exigences, le diff réel, le code voisin et les commandes/résultats. Il n’éd
 les fichiers. L’auteur corrige les constats retenus et lui renvoie le candidat ;
 aucun constat bloquant ne reste ouvert à la clôture. Cette revue n’est ni une
 recette utilisateur ni une autorisation de production ou de phase suivante.
+
+### Phase 3 — pièces jointes et accès Partenaire
+
+Implémentation autorisée le 28 décembre après regroupement du plan. Le serveur
+partage la limite de 31 457 280 octets entre documents d’activité et pièces des
+demandes de décaissement, virement et reversement. Les formulaires valident avant
+mutation et conservent le fichier avec une erreur associée au champ. La migration
+`0060_attachment_limit` relève les quatre contraintes et actualise la preuve de
+schéma attendue, sans modifier les pièces ni l’historique. Un retour au plafond
+précédent échoue transactionnellement si une pièce dépasse 20 MiB.
+
+Le rôle Partenaire disparaît des choix de navigation/invitation ; le serveur
+refuse sa création, sa connexion et ses contextes existants. Les commandes de
+partage/retrait du partage sont refusées et leurs contrôles/indicateurs masqués.
+Les organismes Partenaires, Projets et preuves historiques restent intacts. Les
+anciens tests de parcours portail réussis sont remplacés par des tests de refus ;
+les tests de rendu et de migration pertinents sont conservés.
+
+Les tests runtime utilisent
+PostgreSQL local jetable, sans accès à une base de développement ou de production.
+Le transport API direct est vérifié ; aucune limite de proxy déployé n’est attestée
+et aucune configuration de production n’est modifiée. Les demandes financières
+ajoutent au fichier jusqu’à 20 000 octets de métadonnées, à prévoir dans le plafond
+HTTP du proxy lors d’un déploiement autorisé.
+
+Vérification du 28 décembre 2026, candidat non commité sur `main`, base
+`d1fa4efd` ; migration `0060_attachment_limit` et manifeste de schéma
+`a9357019f1f4bcfa5cdb93b2a3808d1bce6330759913f0d9a242cf4745b04c8a` :
+
+- Backend, depuis `backend/`, avec `TEST_DATABASE_URL` pointant exclusivement
+  vers PostgreSQL jetable : `.venv/bin/pytest -q` sur
+  `tests/partner_portal/test_disabled_access.py`, `test_partner_documents.py`,
+  `test_partner_fiche.py`, les cinq dossiers `tests/webapi/partner_{profile,projects,ptas,activities,activity_detail}`,
+  `tests/auth/test_auth.py`, `tests/auth/test_access.py` et les six cas ciblés ci-dessous :
+  **47 réussis, 3 échecs et 1 erreur de préparation** (243,72 s), journal
+  `/tmp/phase3-backend-final.log`. Ce groupe n’est donc pas présenté comme réussi.
+- Les six cas ciblés réussis :
+  `test_attachment_limit_migration_preserves_existing_document`,
+  `test_attachment_limit_accepts_30_mib_and_rejects_one_byte_more`,
+  `test_streaming_limit_rejects_before_accumulating_an_unbounded_body`
+  dans `tests/execution/test_documents.py` ;
+  `test_agent_enters_bounded_disbursement_details_and_optional_attachment`
+  dans `test_disbursement.py` ;
+  `test_agent_enters_virement_no_greater_than_approved_disbursement`
+  dans `test_virement.py` ;
+  `test_reversement_attachment_accepts_30_mib_and_rejects_oversize`
+  dans `test_reversement_requests.py`. Ils vérifient notamment les téléchargements
+  à 30 MiB, le rejet au-delà, la migration des pièces existantes et le refus
+  transactionnel du retour à 20 MiB lorsqu’une grande pièce existe.
+- Relance séparée `.venv/bin/pytest -q tests/webapi/partner_profile tests/webapi/partner_projects tests/webapi/partner_ptas tests/webapi/partner_activities tests/webapi/partner_activity_detail --maxfail=1` :
+  **10 réussis** (43,30 s), `/tmp/phase3-contract.log`. Elle inclut le cas PTA
+  dont la préparation avait dépassé le délai SQL dans le groupe précédent.
+- Les trois échecs sont reproduits sur une archive de `d1fa4efd`, avec les mêmes
+  commandes ciblées et PostgreSQL jetable : le rendu fiche Partenaire attend deux
+  pages au lieu d’une (`test_template_uses_the_six_approved_sections_and_excludes_description`),
+  le schéma d’erreur ignore son champ existant `fields`
+  (`test_public_errors_omit_internal_correlation_ids`) et un ancien test descend
+  sous la migration 0058, qui refuse déjà de supprimer l’historique
+  (`test_upgrade_existing_a1_pending_proof_requires_deliberate_reissue`). Journaux
+  `/tmp/phase3-fiche-baseline.log` (1 échec, 2 réussis) et
+  `/tmp/phase3-auth-baseline.log` (2 échecs).
+- Une tentative antérieure du fichier complet `test_documents.py` a été
+  interrompue après 12 cas : 7 échecs, 5 réussis. Les 7 échecs ont été reproduits
+  séparément sur `d1fa4efd` (`/tmp/phase3-baseline.log`) : anciennes attentes de
+  visibilité des brouillons, clôture sans reversement approuvé, fiche et scénarios
+  concurrents fondés sur ces anciennes attentes. Cette suite complète reste non
+  validée ; ses échecs ne sont pas masqués par les réussites ciblées.
+- Frontend : `npm run test:unit -- src/helpers/userRoles.page-catalog.test.js src/pages/PartnerPortal/partner-portal.test.jsx src/pages/Access/access.test.jsx src/pages/Execution/execution-finance.test.jsx src/pages/Execution/execution-reversement.test.jsx src/pages/Planning/pages/planning-activity-detail.test.jsx` :
+  **6 fichiers réussis, 116 tests réussis, 1 ignoré préexistant** (104,09 s),
+  `/tmp/phase3-ui-final.log`. Avertissements jsdom `Window.scrollTo` conservés.
+- `npm run build` : succès ; artefacts `index-BD66rArE.js` et
+  `index--QHHYViE.css`, `/tmp/phase3-build.log`. Avertissement de taille conservé.
+  `MJL_PLAYWRIGHT_PORT=4187 npx playwright test e2e/partner-portal/partner-portal.spec.js e2e/planning/planning-design.spec.js e2e/execution/activity-detail.spec.js --reporter=line` :
+  **14 réussis, 1 échec de fixture** ; après ajout de la réponse simulée de
+  notifications, relance du seul fichier `e2e/partner-portal/partner-portal.spec.js`
+  avec les mêmes options : **1 réussi** (8,1 s). Journaux
+  `/tmp/phase3-browser.log` et `/tmp/phase3-partner-browser-final.log`.
+- Ruff (contrôle et format), ESLint et Prettier sur les fichiers modifiés/ajoutés :
+  succès. `mypy app` conserve **85 erreurs dans 21 fichiers**, exactement les mêmes
+  diagnostics que `d1fa4efd` après normalisation des numéros de ligne ; ce contrôle
+  global n’est pas vert. Journaux `/tmp/phase3-mypy{,-baseline}.log`.
+
+Les deux agents indépendants ont relu le diff réel, les nouveaux fichiers, les
+sources voisines et les journaux : aucun constat bloquant restant dans cette
+phase. Ils n’ont ni modifié le code ni relancé les suites runtime.
+`git diff --check` et le contrôle de 45 cibles documentaires locales réussissent.
+`.local/` reste ignoré et aucun de ses fichiers n’est suivi. Le document de plan
+dashboard apparu séparément dans le répertoire de travail est exclu de ce lot.
+Les limites de vérification ci-dessus restent ouvertes hors de cette phase ;
+aucune recette utilisateur ni mise en production n’est déclarée. Les leçons existantes couvrent ce lot : vérifier les
+refus côté serveur autant que l’absence de boutons et rattacher les erreurs de
+pièce au champ sans perdre la saisie. Aucun nouveau mécanisme général n’est ajouté.

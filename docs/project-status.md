@@ -15,9 +15,11 @@ product behavior; [engineering](engineering.md), [security](security.md) and
 - Admins can invite additional Admins, who use standard password recovery;
   the one-time bootstrap Admin remains protected from application recovery and
   invitation reissue. Admin role changes and deactivation remain disabled.
-- The code includes a separate read-only Partner portal. The client confirms no
-  Partner accounts exist and now requires that role and related actions to be
-  hidden/disabled; implementation is pending, not completed by this documentation.
+- External Partner access is disabled in the phase 3 working tree: invitations,
+  sign-in, existing sessions, portal routes and sharing actions are blocked.
+  Internal Partner/Project catalogues and historical evidence remain available.
+- Activity and financial attachments accept up to 30 MiB per file with migration
+  `0060_attachment_limit`; existing content and access checks remain in force.
 - Internal reports include the Activity fiche in PDF and Excel formats.
 - Reviewer emails use designated-recipient weekday summaries, including older
   pending requests. Returns email one eligible responsible Agent while retaining
@@ -43,7 +45,8 @@ maintained.
 ## Client meeting and SSO documentation
 
 The [meeting plan](client-meeting-plan.md) records approved requirements and the
-proposed phases. Phase 1 is implemented in the working tree with independent
+consolidated five-phase plan (0–4). Phases 0–2 are committed in `d1fa4efd`.
+Phase 1 is implemented with independent
 review complete and no remaining blockers: mobile navigation and content-driven tables. Browser checks
 confirm the existing 6 px badge radius; the reported square appearance was not
 reproduced on the checked screens. Evidence and limits are in the meeting plan.
@@ -51,9 +54,12 @@ Phase 2 now shares the Project/PTA selector presentation, removes redundant fina
 dialog sections and internal dotted context, and fixes hidden filters intercepting
 Escape and the reviewer creation-link redirect loop. Final verification and both
 independent reviews completed on December 28 with no remaining blockers; evidence
-and limits are recorded in the meeting plan. The remaining changes—application
-access, modular roles/individual exceptions, oversight access, Partner disablement,
-30 MiB attachments—remain pending. Partner portal copy belongs to its planned disablement. The
+and limits are recorded in the meeting plan. Phase 3 (attachments and Partner
+controls) is implemented in the working tree, with both independent reviews
+complete and no remaining blockers in the slice. Focused checks passed; broader
+backend and type-check failures reproduced on the baseline remain documented in
+the meeting plan. Changes are not committed or deployed. Phase 4 (application access, roles, individual exceptions and GS)
+remains pending. The
 oversight role is **Garde des Sceaux (GS)**, the Minister of Justice. DSI owns
 SSO users, access and roles in Keycloak;
 permission management there depends on the ministry configuration. SIGRE Admins

@@ -295,7 +295,7 @@ def test_agent_enters_virement_no_greater_than_approved_disbursement(planning):
     )
     assert rejected.status_code == 422, rejected.text
     observation = "É" * 4000
-    content = png()
+    content = png().ljust(31_457_280, b"\0")
     metadata = json.dumps(
         {"name": "preuve-virement-équipe.png", "observation": observation},
         ensure_ascii=False,

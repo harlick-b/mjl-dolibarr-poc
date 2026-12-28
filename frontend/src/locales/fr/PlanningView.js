@@ -275,7 +275,7 @@ export const strings = new LocalizedStrings({
     noFileSelected: 'Aucun fichier sélectionné',
     attachmentRequiredError: 'Choisissez une pièce justificative.',
     attachmentTypeError: 'Choisissez un fichier PDF, JPEG ou PNG.',
-    attachmentSizeError: 'Le fichier ne doit pas dépasser 20 Mo.',
+    attachmentSizeError: 'Le fichier ne doit pas dépasser 30 MiB.',
     attachmentUploadError: 'La pièce justificative n’a pas pu être ajoutée.',
     noAttachment: 'Aucune pièce justificative.',
     withdrawAttachment: 'Retirer la pièce',

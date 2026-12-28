@@ -56,14 +56,6 @@ def create_invitation(
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
         actor = require_admin(db, auth, secret, csrf, mutation=True)
-        if body.partner_id:
-            from app.planning.core.models import Partner
-
-            partner = db.get(Partner, body.partner_id, with_for_update=True)
-            if not partner or partner.context_id != "MJL":
-                raise AuthError(404, "partner_not_found")
-            if not partner.active:
-                raise AuthError(409, "partner_inactive")
         if db.scalar(select(User.id).where(User.email == body.email)):
             raise AuthError(409, "account_exists")
         user = User(

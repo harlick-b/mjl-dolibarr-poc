@@ -1,3 +1,4 @@
+import { attachmentError } from '@/helpers/attachments'
 import { useRef, useState } from 'react'
 import { formatDateTime, formatXof } from '@/helpers/format'
 import { BusinessForm } from '@/components/shared/BusinessForm'
@@ -128,6 +129,7 @@ export function FinancialRequestCreateForm({
 }) {
   const [file, setFile] = useState(null)
   const [amount, setAmount] = useState(String(maximumAmount || ''))
+  const [fileError, setFileError] = useState('')
   const [amountError, setAmountError] = useState('')
   const [submitError, setSubmitError] = useState('')
   return (
@@ -137,6 +139,8 @@ export function FinancialRequestCreateForm({
       onSubmit={async (event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
+        const nextFileError = attachmentError(file)
+        setFileError(nextFileError)
         const submittedAmount = String(data.get('amount') || '')
         if (!/^[1-9][0-9]*$/.test(submittedAmount)) {
           setAmountError(strings.positiveAmountRequired)
@@ -151,6 +155,7 @@ export function FinancialRequestCreateForm({
           return false
         }
         setAmountError('')
+        if (nextFileError) return false
         setSubmitError('')
         try {
           return await onSubmit(
@@ -172,13 +177,13 @@ export function FinancialRequestCreateForm({
         }
       }}
     >
-      {(amountError || submitError) && (
+      {(amountError || fileError || submitError) && (
         <section
           role="alert"
           className="rounded-panel border border-warning bg-warning-soft p-4 text-warning"
         >
           <h2 className="font-semibold">{strings.formCheck}</h2>
-          <p className="mt-2">{amountError || submitError}</p>
+          <p className="mt-2">{amountError || fileError || submitError}</p>
         </section>
       )}
       <label>
@@ -216,6 +221,7 @@ export function FinancialRequestCreateForm({
         chooseLabel={strings.chooseFile}
         emptyLabel={strings.noFileSelected}
         file={file}
+        error={fileError}
         accept="application/pdf,image/jpeg,image/png"
         disabled={pending}
         onChange={(event) => setFile(event.target.files?.[0] || null)}

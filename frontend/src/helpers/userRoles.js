@@ -29,11 +29,6 @@ const roles = {
       'ptaManagement',
     ],
   },
-  PARTENAIRE: {
-    label: 'Partenaire',
-    home: Urls.dashboard,
-    capabilities: ['partner'],
-  },
 }
 // Navigation, direct-route checks and remembered destinations consume this catalog.
 // Detail pages inherit their owning page; they are never separate sidebar entries.

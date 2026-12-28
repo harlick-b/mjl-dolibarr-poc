@@ -49,3 +49,14 @@ avoiding repeated redirects caused by newly allocated navigation props.
 
 The standards, business rules and security guide are the authorities. This page
 does not authorize a feature, migration or deployment.
+
+### Phase 3 — attachment and external-access adaptation
+
+The existing bounded raw-body attachment readers and four database constraints
+share the 30 MiB file ceiling; financial metadata keeps its separate 20,000-byte
+bound. Migration 0060 updates the schema-integrity manifest, preserves evidence
+and refuses a destructive downgrade. FileSelection reuses the existing form
+feedback seam for associated submit-time errors. Partner denial is centralized
+in authentication context resolution and login, with invitation validation and
+direct document-sharing rejection; no new permission framework is introduced.
+Existing pagination and immutable response contracts are preserved.

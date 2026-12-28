@@ -2937,3 +2937,45 @@ test.each([
     ).toBeVisible()
   },
 )
+
+test.each([31457280, 31457281])(
+  'financial attachment boundary: %s bytes',
+  async (size) => {
+    const { FinancialRequestCreateForm } =
+      await import('./FinancialRequestDetails')
+    const submit = vi.fn().mockResolvedValue(true)
+    const file = new File(['image'], 'preuve.png', { type: 'image/png' })
+    Object.defineProperty(file, 'size', { value: size })
+    render(
+      <FinancialRequestCreateForm
+        maximumAmount="1000"
+        pending={false}
+        onCancel={() => {}}
+        onSubmit={submit}
+      />,
+    )
+    await userEvent.upload(screen.getByLabelText('Pièce justificative'), file)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Faire la demande' }),
+    )
+    if (size === 31457280) {
+      await waitFor(() =>
+        expect(submit).toHaveBeenCalledWith(
+          { amount: '1000', observation: '' },
+          file,
+        ),
+      )
+    } else {
+      expect(
+        await screen.findByText('Le fichier ne doit pas dépasser 30 MiB.', {
+          selector: 'span',
+        }),
+      ).toBeVisible()
+      expect(submit).not.toHaveBeenCalled()
+      expect(screen.getByLabelText('Pièce justificative')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      )
+    }
+  },
+)

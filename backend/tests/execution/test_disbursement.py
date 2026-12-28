@@ -176,10 +176,7 @@ def test_agent_submits_and_distinct_reviewers_authorize_disbursement(planning):
         "Dossier vérifié.",
         "Décaissement autorisé.",
     ]
-    assert all(
-        row["actor_name"]
-        for row in approved.json()["decisions"]
-    )
+    assert all(row["actor_name"] for row in approved.json()["decisions"])
     assert approved.json()["allowed_actions"] == ["read"]
     assert (
         planning["agent"]
@@ -234,7 +231,7 @@ def test_agent_enters_bounded_disbursement_details_and_optional_attachment(plann
         },
     )
     assert rejected.status_code == 422, rejected.text
-    content = png()
+    content = png().ljust(31_457_280, b"\0")
     metadata = json.dumps(
         {
             "name": "preuve-équipe.png",

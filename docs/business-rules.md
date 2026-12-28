@@ -12,8 +12,9 @@ business choices; do not invent exception workflows.
 ### Client meeting decisions — 2026-12-24
 
 The following approved target changes supersede the affected baseline rules
-below. Phases 1 and 2 cover the responsive layout and content changes in `main`'s
-working tree; the access, role, Partner and attachment changes remain pending. The
+below. Phases 1 and 2 are committed; phase 3 implements 30 MiB attachments
+and disables external Partner access in the working tree. Configurable access,
+roles and GS remain pending in phase 4. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
 - Application access is a separate entitlement, provisionally named
@@ -61,8 +62,7 @@ working tree; the access, role, Partner and attachment changes remain pending. T
 
 The fixed-role table and role-specific workflows below describe the baseline
 from which permissions must be derived; they do not prohibit this approved
-customization. Current code still uses fixed roles and the old attachment limit;
-the corresponding phases must update this baseline as they are implemented.
+customization. Current code still uses fixed internal roles; phase 4 will update that baseline.
 
 ### Baseline hierarchy and responsibilities
 
@@ -449,7 +449,7 @@ already closed Activity does not block Project closure. Closed Projects do not r
 Evidence is optional and Activity-scoped. Documents are shown in the Activity's
 supporting-documents section, not in the Operation entry modal; missing files
 never block submission or closure.
-Agents/Supervisors/Validators upload PDF/JPEG/PNG up to 20 MiB, validating display
+Agents/Supervisors/Validators upload PDF/JPEG/PNG up to 30 MiB, validating display
 name, extension, declared media type, signature and parsed structure. Original
 bytes/metadata are immutable. Internal business roles list/download through fresh
 server authorization; JPEG/PNG also support protected inline preview, PDF does not.
@@ -461,6 +461,11 @@ exception, an Agent responsible at closure may upload the optional Reversement
 supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
+
+External Partner access is disabled (phase 3): no Partner invitations, sign-in,
+existing sessions, portal reads/exports or document share/unshare actions.
+Organizations, Projects, stored sharing metadata and history remain intact.
+The following portal behavior is historical context only while disabled.
 
 Every file is private by default. Validator may explicitly share a current file
 on an approved, currently Partner-visible Activity, including ongoing work, and

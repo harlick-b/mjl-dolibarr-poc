@@ -535,6 +535,40 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
         ]
 
 
+def test_attachment_limit_migration_preserves_existing_document(planning):
+    item = activity(planning)
+    saved = upload(planning["agent"], item["id"]).json()
+    command.downgrade(Config("alembic.ini"), "0059_reviewer_summary_delivery")
+    command.upgrade(Config("alembic.ini"), "head")
+    downloaded = planning["agent"].get(
+        f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/"
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == png()
+
+
+def test_attachment_limit_accepts_30_mib_and_rejects_one_byte_more(planning):
+    item = activity(planning)
+    content = png().ljust(31_457_280, b"\0")
+    accepted = upload(planning["agent"], item["id"], content)
+    assert accepted.status_code == 201, accepted.text
+    saved = accepted.json()
+    downloaded = planning["agent"].get(
+        f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/"
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == content
+    with pytest.raises(DBAPIError):
+        command.downgrade(Config("alembic.ini"), "0059_reviewer_summary_delivery")
+    assert (
+        planning["agent"]
+        .get(f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/")
+        .content
+        == content
+    )
+    assert upload(planning["agent"], item["id"], content + b"x").status_code == 422
+
+
 def test_upload_permissions_and_content_validation(planning):
     item = activity(planning)
     assert (
@@ -570,7 +604,7 @@ def test_upload_permissions_and_content_validation(planning):
         == 422
     )
     assert (
-        upload(planning["agent"], item["id"], b"x" * (20 * 1024 * 1024 + 1)).status_code
+        upload(planning["agent"], item["id"], b"x" * (30 * 1024 * 1024 + 1)).status_code
         == 422
     )
     assert (

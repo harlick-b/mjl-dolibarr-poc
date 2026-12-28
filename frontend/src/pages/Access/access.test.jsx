@@ -523,14 +523,6 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
       state: 'inactive',
       version: 3,
     },
-    {
-      id: 'partner-user',
-      email: 'partner@example.test',
-      role: 'PARTENAIRE',
-      state: 'active',
-      version: 1,
-      partner_id: 'partner-1',
-    },
   ]
   vi.stubGlobal(
     'fetch',
@@ -542,7 +534,7 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
               ? session()
               : {
                   items: url.includes('/users?') ? items : [],
-                  total: url.includes('/users?') ? 5 : 0,
+                  total: url.includes('/users?') ? 4 : 0,
                 },
           ),
         ),
@@ -552,13 +544,13 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
   mount()
   expect(
     await screen.findAllByRole('button', { name: 'Désactiver' }),
-  ).toHaveLength(2)
+  ).toHaveLength(1)
   expect(
     screen.queryByRole('button', { name: 'Modifier le rôle' }),
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Renvoyer' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Révoquer' })).toBeVisible()
-  expect(screen.getAllByText('Actif')).toHaveLength(3)
+  expect(screen.getAllByText('Actif')).toHaveLength(2)
   expect(screen.getByText('Inactif')).toBeVisible()
   expect(
     screen.queryByRole('button', { name: /réactiver|réinviter/i }),

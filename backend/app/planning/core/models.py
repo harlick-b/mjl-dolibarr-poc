@@ -722,7 +722,7 @@ class ActivityDocument(Base):
             ["pta_activity.context_id", "pta_activity.id"],
         ),
         CheckConstraint(
-            "byte_size > 0 AND byte_size <= 20971520", name="document_size"
+            "byte_size > 0 AND byte_size <= 31457280", name="document_size"
         ),
         CheckConstraint(
             "media_type IN ('application/pdf','image/jpeg','image/png')",
@@ -918,7 +918,7 @@ class DisbursementRequest(Base):
             "attachment_size IS NULL AND attachment_sha256 IS NULL AND "
             "attachment_content IS NULL) OR "
             "(attachment_name IS NOT NULL AND attachment_media_type IS NOT NULL "
-            "AND attachment_size > 0 AND attachment_size <= 20971520 AND "
+            "AND attachment_size > 0 AND attachment_size <= 31457280 AND "
             "attachment_sha256 IS NOT NULL AND attachment_content IS NOT NULL)",
             name="disbursement_attachment_complete",
         ),
@@ -1160,7 +1160,7 @@ class VirementRequest(Base):
             "attachment_size IS NULL AND attachment_sha256 IS NULL AND "
             "attachment_content IS NULL) OR "
             "(attachment_name IS NOT NULL AND attachment_media_type IS NOT NULL "
-            "AND attachment_size > 0 AND attachment_size <= 20971520 AND "
+            "AND attachment_size > 0 AND attachment_size <= 31457280 AND "
             "attachment_sha256 IS NOT NULL AND attachment_content IS NOT NULL)",
             name="virement_attachment_complete",
         ),
@@ -1369,7 +1369,7 @@ class ReversementRequest(Base):
             "attachment_size IS NULL AND attachment_sha256 IS NULL AND "
             "attachment_content IS NULL) OR "
             "(attachment_name IS NOT NULL AND attachment_media_type IS NOT NULL "
-            "AND attachment_size > 0 AND attachment_size <= 20971520 AND "
+            "AND attachment_size > 0 AND attachment_size <= 31457280 AND "
             "attachment_sha256 IS NOT NULL AND attachment_content IS NOT NULL)",
             name="reversement_request_attachment_complete",
         ),

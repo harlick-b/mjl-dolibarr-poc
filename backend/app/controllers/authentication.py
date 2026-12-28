@@ -170,7 +170,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0059_reviewer_summary_delivery"]:
+        if revisions != ["0060_attachment_limit"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -357,7 +357,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "5ae4756e55638af82b265cf847b653f1ff0d6797c83a259cef01a549393e9ce5"
+            "a9357019f1f4bcfa5cdb93b2a3808d1bce6330759913f0d9a242cf4745b04c8a"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -2570,6 +2570,7 @@ class AuthService:
             if (
                 not user
                 or user.state != "active"
+                or user.role == "PARTENAIRE"
                 or not secrets.compare_digest(
                     context.proof or "", self.user_proof(user)
                 )
@@ -2748,7 +2749,12 @@ class AuthService:
                 pass
             if not network_ok or not account_ok:
                 error = AuthError(429, "authentication_limited")
-            elif not valid or not user or user.state != "active":
+            elif (
+                not valid
+                or not user
+                or user.state != "active"
+                or user.role == "PARTENAIRE"
+            ):
                 error = AuthError(401, "credentials_invalid")
             else:
                 otp = db.get(OTP, user.id, with_for_update=True)

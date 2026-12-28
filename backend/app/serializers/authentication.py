@@ -14,7 +14,6 @@ InvitableRole = Literal[
     "AGENT_SAISIE",
     "AGENT_VERIFICATEUR",
     "VALIDATEUR_DEFINITIF",
-    "PARTENAIRE",
 ]
 Role = Literal[
     "ADMIN_PLATEFORME",

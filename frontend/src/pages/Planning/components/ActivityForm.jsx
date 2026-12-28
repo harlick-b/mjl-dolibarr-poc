@@ -1,3 +1,4 @@
+import { attachmentError } from '@/helpers/attachments'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Urls } from '@/data/Urls'
@@ -834,6 +835,8 @@ export function ActivityForm({
           tasks: {},
           children: {},
         }
+        const fileError = attachmentError(file)
+        if (fileError) next.fields.attachment = fileError
         if (!name.trim()) next.fields.name = strings.fieldActivityTitle
         if (required && !start) next.fields.start = strings.fieldStart
         if (required && !end) next.fields.end = strings.fieldEnd
@@ -1144,6 +1147,7 @@ export function ActivityForm({
               chooseLabel={strings.chooseFile}
               emptyLabel={strings.noFileSelected}
               file={file}
+              error={feedback.fields.attachment}
               accept="application/pdf,image/jpeg,image/png"
               onChange={(event) => setFile(event.target.files?.[0] || null)}
             />

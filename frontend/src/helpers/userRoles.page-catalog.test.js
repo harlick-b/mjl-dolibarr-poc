@@ -10,12 +10,7 @@ test('Admin starts on Users and does not see Dashboard', () => {
   ])
 })
 
-test.each([
-  'AGENT_SAISIE',
-  'AGENT_VERIFICATEUR',
-  'VALIDATEUR_DEFINITIF',
-  'PARTENAIRE',
-])(
+test.each(['AGENT_SAISIE', 'AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'])(
   '%s has Dashboard as its default and navigation obeys its page access',
   (role) => {
     const policy = authorization(session(role))
@@ -59,7 +54,7 @@ test('only internal business roles can open the Notifications inbox', () => {
     expect(authorization(session(role)).can('notifications')).toBe(false)
 })
 
-test('catalog management is Validator only and Partner exports are scoped', () => {
+test('catalog management is Validator only and Partner access is disabled', () => {
   for (const role of ['AGENT_SAISIE', 'AGENT_VERIFICATEUR']) {
     const access = authorization(session(role))
     expect(access.navigation.map((page) => page.id)).toEqual([
@@ -73,7 +68,7 @@ test('catalog management is Validator only and Partner exports are scoped', () =
   }
   expect(
     authorization(session('PARTENAIRE')).navigation.map((page) => page.id),
-  ).toEqual(['dashboard', 'partner', 'exports'])
+  ).toEqual([])
   expect(
     authorization(session('AGENT_SAISIE')).canVisit('/partner/exports'),
   ).toBe(false)

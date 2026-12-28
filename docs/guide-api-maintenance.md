@@ -462,7 +462,7 @@ ces commandes.
 L’ajout d’une pièce utilise le fichier brut dans le corps de la requête :
 `Content-Type: application/pdf`, `image/jpeg` ou `image/png`, et `X-File-Name`.
 Ce n’est pas un formulaire multipart. Le nom, l’extension, le type déclaré et
-le contenu doivent être cohérents ; la limite est de 20 Mio. Le contrôle porte
+le contenu doivent être cohérents ; la limite est de 30 Mio. Le contrôle porte
 aussi sur la structure réelle du fichier, pas seulement son extension.
 
 `X-Document-Purpose: reversement` est réservé au justificatif de reversement
@@ -471,6 +471,10 @@ Les fichiers ne sont pas disponibles par URL publique. Le téléchargement
 revérifie l’accès ; l’aperçu est proposé aux images JPEG/PNG, pas aux PDF.
 Le retrait est motivé et conserve l’historique. Un remplacement est un nouveau
 fichier, pas l’écrasement du contenu conservé.
+
+Le partage externe et son retrait sont désactivés : la commande renvoie `403`.
+Les métadonnées historiques restent conservées. Aucun compte Partenaire ne peut
+se connecter ou utiliser les routes du portail.
 
 ### 6.2. Pièce jointe à une demande financière
 

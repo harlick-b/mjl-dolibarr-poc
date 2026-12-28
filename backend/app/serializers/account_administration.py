@@ -82,8 +82,8 @@ class Invite(Input):
             self.last_name = normalize_full_name(self.last_name)
             if self.full_name != f"{self.first_name} {self.last_name}":
                 raise ValueError("Names must match")
-        if (self.role == "PARTENAIRE") != (self.partner_id is not None):
-            raise ValueError("Partner binding must match role")
+        if self.partner_id is not None:
+            raise ValueError("Partner accounts are disabled")
         return self
 
 

@@ -381,7 +381,6 @@ export function makeRouter(history, componentOverrides = {}) {
         'AGENT_SAISIE',
         'AGENT_VERIFICATEUR',
         'VALIDATEUR_DEFINITIF',
-        'PARTENAIRE',
       ].includes(search.role)
         ? search.role
         : '',
