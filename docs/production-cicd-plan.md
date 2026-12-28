@@ -1286,3 +1286,19 @@ This does not authorize publication, VM startup or production migrations. Live
 ministry SSO/services, recovery and operational checks remain outstanding. Existing
 engineering patterns suffice; no new standards adaptation or durable lesson is
 needed. Deferred broad failures are not represented as a green CI gate.
+
+Local artifact result: source `b483755371e8a9fdc31ea47301883ddd2eb33ed4`,
+release `20261228-b4837553`. Both linux/amd64 builds passed; Compose validation,
+offline VM import, migration-head inspection (`0065_vm_attachment_limit`) and
+gateway configuration checks passed. Archive hashes and exact image identities
+were independently checked. Full commands, logs, inventory and checksums are in
+the original checkout's `.local/releases/20261228-b4837553/` package.
+
+The first scanner database download exhausted local disk space; its disposable
+cache was removed. A bounded memory-cache retry completed, and both images failed
+the existing HIGH/CRITICAL gate: gateway 6 HIGH findings; backend 20 HIGH and
+2 CRITICAL findings, including one Python dependency finding (pypdf). These are
+package-level findings, not unique vulnerability counts. Activation remains
+blocked. Dependency/base-image remediation and assessment require a separate
+corrective slice; no gate exception was introduced. Broad test repairs remain
+deferred. This documentation follow-up does not change the built source candidate.

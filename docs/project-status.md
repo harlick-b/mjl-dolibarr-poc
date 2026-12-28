@@ -184,3 +184,11 @@ broad-suite repairs until after deployment; those suites are not green.
 Preprod monitor/deployment tooling checks pass (42 tests, 3 subtests). Local
 versioned image preparation is authorized; publication and ministry activation
 remain separate. See the release-preparation section of the production plan.
+
+Local candidate `20261228-b4837553` was built from commit `b4837553` and
+exported with image IDs, checksums and verification evidence. Offline artifact
+checks passed, but the pinned image security gate failed: gateway 6 HIGH findings;
+backend 20 HIGH and 2 CRITICAL package findings. Activation is blocked pending
+remediation/assessment and a passing gate. No finding was suppressed, and no
+publication or VM operation occurred. The package remains in the original
+checkout's ignored `.local/releases/20261228-b4837553/` directory.
