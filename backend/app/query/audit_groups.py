@@ -18,6 +18,7 @@ from app.audit.group_status import activity_status, status_label
 from app.audit.grouping import LABELS, group_identity
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS, visible_actions
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit, AuthorizedUser
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -105,6 +106,8 @@ def group_filter_options(
         actor = principal(
             db, auth, secret, roles={"VALIDATEUR_DEFINITIF"}, read_only=True
         )
+        if not permissions_for(db, actor).allows("history.business_global"):
+            raise AuthError(403, "business_forbidden")
         filters = {"record_type": record_type} if record_type else {}
         _validate(filters)
         options = [
@@ -238,6 +241,8 @@ def group_history_page(
         actor = principal(
             db, auth, secret, roles={"VALIDATEUR_DEFINITIF"}, read_only=True
         )
+        if not permissions_for(db, actor).allows("history.business_global"):
+            raise AuthError(403, "business_forbidden")
         _validate(filters)
         events = _events(actor, filters)
         partition = (events.c.record_type, events.c.record_id)
@@ -405,6 +410,8 @@ def group_events_page(
         actor = principal(
             db, auth, secret, roles={"VALIDATEUR_DEFINITIF"}, read_only=True
         )
+        if not permissions_for(db, actor).allows("history.business_global"):
+            raise AuthError(403, "business_forbidden")
         _validate({"record_type": record_type})
         events = _events(actor, {})
         cursor = Cursor(

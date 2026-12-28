@@ -27,7 +27,7 @@ def read_partner_activity_document(
 ) -> PartnerActivityDocumentArtifact:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(db, auth, secret, permission="document.read")
         visible_activity(db, partner, activity_id)
         item = db.scalar(
             select(ActivityDocument).where(

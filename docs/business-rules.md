@@ -92,7 +92,7 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
 - S1–S3 of the modular permission work are implemented and reviewed.
-  S4 onward await separate authorization. SSO integration and
+  S4 is authorized and in progress; S5 onward await separate authorization. SSO integration and
   deployment proceed independently on `preprod`
   in another session, under the latest approved sequencing. The
   [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.

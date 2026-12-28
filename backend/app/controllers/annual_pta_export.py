@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 from app.controllers.authentication import AuthService
 from app.core.branding import APP_SLUG
 from app.planning.core.service import (
-    BUSINESS_ROLES,
     locked_read,
     principal,
 )
@@ -33,8 +32,14 @@ def build_annual_pta_export(
 ) -> AnnualPTAExportArtifact:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, *credentials, roles=BUSINESS_ROLES, mutation=True)
-        data = annual_pta_export_data(db, identifier)
+        actor = principal(
+            db, auth, *credentials, permission="business.export", mutation=True
+        )
+        data = annual_pta_export_data(
+            db,
+            identifier,
+            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+        )
         pta = data.pta
         rows = data.rows
         export_id = str(uuid4())

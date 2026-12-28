@@ -48,7 +48,7 @@ def retrieve(auth, session_id, identifier, request_id):
 
 def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="document.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
             select(ReversementRequest).where(

@@ -1,7 +1,7 @@
 from typing import Any, Literal
 from urllib.parse import urlencode
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -10,9 +10,16 @@ from app.audit.filters import (
     filter_scope,
     significant_history_condition,
 )
+from app.audit.vocabulary import BUSINESS_ACTIONS, visible_actions
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit, AuthorizedUser, User
 from app.controllers.authentication import AuthService
 from app.planning.core.models import Activity, AnnualPTA, Project
+from app.planning.core.reader_projection import (
+    OVERSIGHT,
+    submitted_field,
+    submitted_plans,
+)
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -25,7 +32,7 @@ FilterKind = Literal["actor", "activity", "project", "action"]
 
 def visible_audit_condition(actor: AuthorizedUser) -> ColumnElement[bool]:
     """Exclude events linked to an Activity draft hidden from this actor."""
-    return (
+    condition = (
         ~select(Activity.id)
         .where(
             Activity.context_id == CONTEXT,
@@ -33,6 +40,41 @@ def visible_audit_condition(actor: AuthorizedUser) -> ColumnElement[bool]:
             ~visible_activity_condition(actor.id),
         )
         .exists()
+    )
+
+    if actor.role in OVERSIGHT:
+        condition &= ~Audit.action.in_(
+            ("activity.replace", "activity.amendment_open", "activity.amendment_cancel")
+        )
+        from app.planning.core.models import ActivityDocument
+        from app.planning.operations.document_visibility import (
+            published_document_condition,
+        )
+
+        condition &= or_(
+            ~Audit.action.startswith("document."),
+            select(ActivityDocument.id)
+            .where(ActivityDocument.id == Audit.target, published_document_condition())
+            .exists(),
+        )
+    return condition
+
+
+def authorized_history_actions(db: Session, actor: AuthorizedUser) -> tuple[str, ...]:
+    rights = permissions_for(db, actor)
+    if actor.role == "ADMIN_PLATEFORME":
+        return BUSINESS_ACTIONS
+    business = (
+        visible_actions("VALIDATEUR_DEFINITIF")
+        if actor.role == "VALIDATEUR_DEFINITIF"
+        else tuple(action for action in BUSINESS_ACTIONS if "." in action)
+    )
+    administration = tuple(action for action in BUSINESS_ACTIONS if "." not in action)
+    return tuple(
+        dict.fromkeys(
+            (business if rights.allows("history.business_global") else ())
+            + (administration if rights.allows("history.administration_read") else ())
+        )
     )
 
 
@@ -92,7 +134,7 @@ def filter_options_page(
                     Audit.actor == model.id,
                     *(
                         [visible_audit_condition(actor)]
-                        if actor.role == "VALIDATEUR_DEFINITIF"
+                        if actor.role != "ADMIN_PLATEFORME"
                         else []
                     ),
                 )
@@ -129,7 +171,7 @@ def filter_options_page(
                         activity_match(),
                         *(
                             [visible_audit_condition(actor)]
-                            if actor.role == "VALIDATEUR_DEFINITIF"
+                            if actor.role != "ADMIN_PLATEFORME"
                             else []
                         ),
                     )
@@ -154,7 +196,7 @@ def filter_options_page(
                 .exists()
             )
             exists = exists | activity_exists | pta_exists
-        conditions = [exists]
+        conditions: list[ColumnElement[bool]] = [exists]
         if q:
             needle = q.strip()
             if kind == "actor":
@@ -163,12 +205,18 @@ def filter_options_page(
                     | (model.email.icontains(needle, autoescape=True))
                 )
             else:
-                conditions.append(model.name.icontains(needle, autoescape=True))
+                conditions.append(
+                    (
+                        submitted_field("name")
+                        if kind == "activity" and actor.role in OVERSIGHT
+                        else model.name
+                    ).icontains(needle, autoescape=True)
+                )
         if selected:
             conditions.append(model.id == selected)
         if kind != "actor":
             conditions.append(model.context_id == CONTEXT)
-        if kind == "activity" and actor.role == "VALIDATEUR_DEFINITIF":
+        if kind == "activity" and actor.role != "ADMIN_PLATEFORME":
             conditions.append(visible_activity_condition(actor.id))
         filtered = list(conditions)
         if marker:
@@ -183,10 +231,27 @@ def filter_options_page(
             (model.id.asc() if direction == "next" else model.id.desc(),),
             limit,
         )
+        plans = (
+            submitted_plans(db, rows)
+            if kind == "activity" and actor.role in OVERSIGHT
+            else {}
+        )
+        names = (
+            {
+                row.id: plans.get(row.current_revision_id, {}).get("name", "Activité")
+                for row in rows
+            }
+            if plans
+            else {}
+        )
         options = [
             {
                 "id": row.id,
-                "label": (row.full_name or row.email) if kind == "actor" else row.name,
+                "label": (row.full_name or row.email)
+                if kind == "actor"
+                else names.get(row.id, "Activité")
+                if actor.role in OVERSIGHT and kind == "activity"
+                else row.name,
             }
             for row in rows
         ]

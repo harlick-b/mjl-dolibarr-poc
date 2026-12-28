@@ -11,11 +11,14 @@ from app.audit.filters import (
     significant_history_condition,
 )
 from app.audit.presentation import projected_rows
-from app.audit.vocabulary import ACTION_LABELS, BUSINESS_ACTIONS, visible_actions
+from app.audit.vocabulary import ACTION_LABELS, BUSINESS_ACTIONS
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
-from app.planning.core.service import BUSINESS_ROLES, Cursor, page_rows, principal
-from app.query.audit_filter_options import visible_audit_condition
+from app.planning.core.service import Cursor, page_rows, principal
+from app.query.audit_filter_options import (
+    authorized_history_actions,
+    visible_audit_condition,
+)
 
 
 def history_page(
@@ -31,9 +34,15 @@ def history_page(
             db,
             auth,
             secret,
-            roles=BUSINESS_ROLES
-            if activity_id
-            else {"VALIDATEUR_DEFINITIF", "ADMIN_PLATEFORME"},
+            permission="history.activity_read" if activity_id else None,
+            roles={
+                "ADMIN_PLATEFORME",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
+                "AGENT_SAISIE",
+                "AGENT_VERIFICATEUR",
+                "VALIDATEUR_DEFINITIF",
+            },
             read_only=True,
         )
         if activity_id:
@@ -41,7 +50,11 @@ def history_page(
 
             activity = get_activity(db, activity_id, shared=True)
             require_activity_visible(db, activity, actor)
-        actions = BUSINESS_ACTIONS if activity_id else visible_actions(actor.role)
+        actions = (
+            BUSINESS_ACTIONS if activity_id else authorized_history_actions(db, actor)
+        )
+        if not actions:
+            raise AuthError(403, "business_forbidden")
         path = (
             f"/activities/{activity_id}/history/" if activity_id else "/audit-events/"
         )
@@ -53,7 +66,12 @@ def history_page(
             limit,
         )
         marker, direction = cursor.decode(token)
-        base_conditions = history_conditions(filters, ACTION_LABELS, actions)
+        base_conditions = history_conditions(
+            filters,
+            ACTION_LABELS,
+            actions,
+            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+        )
         if not activity_id:
             base_conditions.append(significant_history_condition())
         if activity_id:
@@ -63,7 +81,7 @@ def history_page(
                     Audit.business["before"]["state"].astext != "draft",
                 )
             )
-        if not activity_id and actor.role == "VALIDATEUR_DEFINITIF":
+        if actor.role != "ADMIN_PLATEFORME":
             base_conditions.append(visible_audit_condition(actor))
         conditions: list[Any] = list(base_conditions)
         if marker:
@@ -111,7 +129,11 @@ def history_page(
             return f"{auth.policy.origin}/api/v1{path}?{query}"
 
         data = projected_rows(
-            db, rows, include_actor_role=bool(activity_id), human_details=True
+            db,
+            rows,
+            include_actor_role=bool(activity_id),
+            human_details=True,
+            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
         )
         if activity_id:
             data = [

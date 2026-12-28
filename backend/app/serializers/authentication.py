@@ -21,6 +21,8 @@ Role = Literal[
     "AGENT_VERIFICATEUR",
     "VALIDATEUR_DEFINITIF",
     "PARTENAIRE",
+    "GARDE_DES_SCEAUX",
+    "OBSERVATEUR",
 ]
 
 

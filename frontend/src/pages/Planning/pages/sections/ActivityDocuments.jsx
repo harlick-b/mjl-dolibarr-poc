@@ -426,9 +426,12 @@ export function ActivityDocuments({
     )
   }
   const canUpload =
-    user.role === 'AGENT_VERIFICATEUR' ||
-    user.role === 'VALIDATEUR_DEFINITIF' ||
-    (user.role === 'AGENT_SAISIE' && assigned)
+    (Array.isArray(user.permissions)
+      ? user.permissions.includes('document.upload')
+      : ['AGENT_SAISIE', 'AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'].includes(
+          user.role,
+        )) &&
+    (user.role !== 'AGENT_SAISIE' || assigned)
   const uploadNotice = uploadUncertain && (
     <div role="alert">
       <p>{strings.uploadUncertain}</p>

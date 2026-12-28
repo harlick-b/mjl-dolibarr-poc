@@ -261,3 +261,44 @@ def change_application_access(
             application_access=user.application_access,
             identity_source=user.identity_source,
         )
+
+
+def link_partner(
+    identifier: str,
+    partner_id: str,
+    expected_version: int,
+    auth: AuthService,
+    secret: str | None,
+    csrf: str | None,
+) -> None:
+    """Prepare the first permanent PTF binding; public administration opens in S5."""
+    from app.planning.core.models import Partner
+    from app.planning.core.service import CONTEXT
+
+    with Session(auth.engine) as db, db.begin():
+        db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+        actor = require_admin(db, auth, secret, csrf, mutation=True)
+        user = db.get(User, identifier, with_for_update=True)
+        if not user:
+            raise AuthError(404, "account_not_found")
+        if user.role != "PARTENAIRE" or user.state != "active" or user.partner_id:
+            raise AuthError(409, "account_ineligible")
+        if user.version != expected_version:
+            raise AuthError(409, "account_stale")
+        partner = db.get(Partner, partner_id, with_for_update=True)
+        if not partner or partner.context_id != CONTEXT or not partner.active:
+            raise AuthError(404, "partner_not_found")
+        user.partner_id = partner.id
+        user.version += 1
+        auth.audit(
+            db,
+            "account_partner_link",
+            actor.id,
+            user.id,
+            details={
+                "partner_id": partner.id,
+                "partner_name": partner.name,
+                "before_partner_name": "",
+                "user_version": user.version,
+            },
+        )

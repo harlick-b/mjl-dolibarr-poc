@@ -1,6 +1,6 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **S1–S3 autorisées ; S4–S6 restent à autoriser dans cette session.**
+24 décembre 2026. **S1–S4 autorisées ; S5–S6 restent à autoriser dans cette session.**
 La révision A–G du 28 décembre ci-dessous remplace les anciennes étapes restantes.
 Elle a été revue avant S1, puis S2 a été autorisée séparément. La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
@@ -685,7 +685,7 @@ puis revue indépendante sans modification par le réviseur.
 
 ##### Bilan S3 — candidat et vérification
 
-Candidat sur `39bceefe`, non commité ; vérification ciblée et revues indépendantes terminées. Les changements
+S3 commitée dans `ab716788` sur `39bceefe` ; vérification ciblée et revues indépendantes terminées. Les changements
 restent dans les contrôleurs, projections et composants existants. Le helper de
 finance remplace les règles de décision répétées des cinq demandes ; le regroupement
 SQL des permissions corrige un dépassement constaté du délai de recherche des
@@ -750,10 +750,19 @@ les suites. La revue technique ne constitue ni recette client ni aptitude produc
 Leçon pour la suite : préserver la recherche d'affectation quand elle n'est pas
 précalculée ; grouper les droits uniquement à plafond et dépendances identiques.
 Les leçons existantes de `tasks/lessons.md` suffisent, sans nouvelle entrée générique.
-S4 (consultation protégée/documents), S5 (configuration) et S6 (recette) restent
+S4 est ensuite autorisée ; S5 (configuration) et S6 (recette) restent
 hors autorisation ; SSO/déploiement restent sur `preprod` dans l'autre session.
 
 #### S4 — Projections protégées, pièces et portée Partenaire
+
+**Autorisée, en cours**, après `ab716788`. Invariants : lectures limitées aux
+versions soumises (GS/Observateur), approuvées et assainies du seul organisme (PTF),
+aucune permission ne contourne la portée ; les pièces sans provenance fiable
+restent conservées mais non exposées aux nouveaux lecteurs. Réutiliser les
+projections, exports, contrôles et composants existants. Vérifier chaque seam
+API/UI touchée avec fixtures isolées, migration et revue indépendante finale.
+Le client fournira le visuel du modal de rattachement PTF ; ce modal seul reste
+bloqué jusqu’à réception/validation, sans retarder les contrôles serveur.
 
 - Livrer tous les contrôles documentaires : lecture, ajout, retrait de sa pièce/
   de toute pièce autorisée, y compris l’exception Reversement après clôture testée
@@ -779,6 +788,108 @@ hors autorisation ; SSO/déploiement restent sur `preprod` dans l'autre session.
   agrégation et job applicable a son contrôle serveur, sa projection UI et ses
   tests. Retirer les contrôles fixes remplacés ; aucune double autorité durable.
   Cette couverture est un prérequis à S5, pas un test reporté à S6.
+
+**Point d’étape S4 — 28 décembre 2026.** Les contrôles serveur et les adaptations
+conditionnelles des écrans existants sont implémentés ; le modal PTF reste en attente
+du visuel fourni par le client. Aucun endpoint public de rattachement, invitation des
+nouveaux profils, écran de permissions, SSO ou déploiement n’est ouvert ici.
+
+- GS/Observateur : projections soumises, recherches/compteurs/options d’historique
+  sans brouillons ; état d’amendement non soumis masqué dans Planning et Exécution.
+  GS consulte les comptes et leur historique sans mutation ; Observateur n’y accède
+  pas. Les boîtes de notifications métier sont interdites à ces lecteurs/PTF.
+- Pièces : droits courants de lecture, ajout et retrait, y compris téléchargement
+  et pièces jointes aux demandes financières. Les formulaires sans droit d’ajout
+  restent utilisables sans fichier. La migration `0065_protected_documents` conserve
+  les anciennes pièces sans inventer leur provenance ; elles restent accessibles
+  aux lecteurs internes historiques, mais sont exclues des nouveaux lecteurs.
+  La publication immuable suit les resoumissions, sans promouvoir les pièces d’un
+  amendement annulé. Les retraits restent exclus des nouvelles projections.
+- PTF : consultation préparée sur fixtures, du seul organisme lié et des activités
+  approuvées, sans condition de partage documentaire. Le cas d’usage interne de
+  premier rattachement est verrouillé, versionné et audité ; pas de changement
+  d’organisme. La modification de version invalide la session précédente.
+  Connexion standard et attribution publique PTF restent fermées jusqu’à S5.
+- Droits de consultation/export/historique/dashboard contrôlés aussi pour les
+  profils opérationnels ; leurs refus individuels sont reflétés dans les écrans.
+  Une attention de déclaration de Reversement exige `repayment.declare` ; le
+  demandeur seul conserve sa demande dans le parcours financier existant.
+
+Vérification (PostgreSQL jetable, aucune donnée de production) :
+`python3 /tmp/s1_run.py .venv/bin/pytest` depuis `backend`, avec les sélections
+suivantes. Les sélections ci-dessous et logs locaux documentent les résultats ; ils ne sont
+pas des livrables de production.
+
+- `tests/webapi/test_reader_permissions.py tests/webapi/test_document_permissions.py`
+  : **9 réussis, 1 échec de fixture** (`/tmp/s4-protected-final.log`) ; l’amendement
+  du dernier cas n’avait pas été modifié. Après modification réelle, ce cas passe
+  dans `/tmp/s4-final-rerun.log` (**1 réussi, 1 autre échec de fixture** : en-tête
+  obligatoire de Virement absent dans le nouveau test de pièces financières).
+  La dernière relance de ce test est consignée ci-dessous.
+- Lectures + audit + dashboard : **18 réussis, 1 échec de fixture** dans
+  `/tmp/s4-reader-adjacent.log` ; le test de rattachement attendait à tort la
+  conservation de l’ancienne session. Corrigé et passé dans le run protégé ci-dessus.
+- Régressions ciblées documents/migrations/dashboard : **6 réussis, 5 échecs** dans
+  `/tmp/s4-final-backend.log`. Les cinq échecs se reproduisent tous sur `ab716788`
+  dans `/tmp/s4-baseline-tests.log` : deux fixtures donnent accès à un brouillon
+  non affecté ; un ancien downgrade est bloqué par l’historique de Reversement ;
+  une déclaration manque d’approbation de Reversement ; une soumission de test
+  traverse un PTA non créé. Ce run n’est pas déclaré vert.
+- Migration : aller-retour `0064 → 0065`, conservation des octets anciens et refus
+  du downgrade destructif vérifiés par le test de provenance. Empreinte de schéma
+  actualisée : `bba19ac46e0e64122728992829fcf2715da6bd5f7bf3123dcdc2b36ae387ce45`.
+  `alembic check` conserve le seul écart antérieur de contrainte unique
+  `pta_project_supervisor` (`/tmp/s4-fingerprint.log`) ; pas de succès global revendiqué.
+- UI : première sélection **86 réussis, 2 échecs**, puis corrections vérifiées
+  ciblées (refus PTF désormais reconnu, affectation de document via `agent_ids`,
+  assertions de libellés). Dernière relance documents/PTF : **3 réussis**, 8 hors
+  sélection (`/tmp/s4-ui-rerun2.log`). Finance/Reversement : **41 réussis**
+  (`/tmp/s4-financial-ui.log`). Même configuration temporaire d’attente que S3,
+  sans modification des délais applicatifs. Le nouveau test sans upload est
+  consigné ci-dessous. Aucun visuel de modal créé ni recette navigateur revendiquée.
+- Ruff, ESLint ciblé, build et `git diff --check` passent. Mypy reste à
+  **86 diagnostics dans 23 fichiers**, comme S3 ; aucun nouveau diagnostic S4.
+  La comparaison des diagnostics normalisés à `/tmp/s3-mypy-restored.log` confirme
+  zéro nouveau diagnostic (`/tmp/s4-mypy-final2.log`). Manifeste des 65 fichiers
+  source/test S4 : `/tmp/s4-candidate.sha256`, SHA-256
+  `6a5bb58bc7bee1221a613b3c71c7695a528890ceacd2671f4912bcf4b296e455`.
+- Dernier test UI `execution-finance.test.jsx -t 'denying document upload'` :
+  **1 réussi**, 36 hors sélection (`/tmp/s4-upload-ui-final.log`).
+  Build final `/tmp/s4-final-build.log`, ESLint final `/tmp/s4-final-ui-lint.log`,
+  Prettier `/tmp/s4-ui-format-check.log` : succès. Aucun délai applicatif modifié.
+- La relance financière a rencontré successivement un timeout de migration de
+  fixture, un disque plein (run sans résultat) et l’arrêt du PostgreSQL jetable.
+  Aucune preuve positive n’est déduite de ces tentatives. Après retour d’espace,
+  l’instance locale a été redémarrée ; la dernière relance utilise une base jetable
+  neuve. Les logs des interruptions sont `/tmp/s4-attachment-final{,2,3}.log`.
+  La relance finale donne **1 réussi** (`/tmp/s4-attachment-final4.log`) :
+  `python3 /tmp/s1_run.py .venv/bin/pytest tests/webapi/test_reader_permissions.py::test_financial_attachments_require_upload_permission_without_blocking_plain_request -q`
+  depuis `backend`, sur le candidat du manifeste ci-dessus.
+
+Sélections reproductibles des runs adjacents :
+`tests/webapi/test_reader_permissions.py tests/webapi/test_document_permissions.py
+ tests/audit/test_audit_history.py tests/planning/test_dashboard_reads.py`.
+Le run de régression documents/migrations/dashboard utilise
+`tests/webapi/test_reader_permissions.py::test_unlinked_ptf_has_no_data_and_admin_can_link_once_with_audit`,
+`tests/webapi/test_document_permissions.py::test_provenance_migration_preserves_legacy_bytes_and_blocks_destructive_downgrade`,
+les quatre cas de `tests/execution/test_documents.py` nommés
+`test_optional_attachment_upload_list_and_guarded_download`,
+`test_withdrawal_roles_ownership_and_plain_history`,
+`test_attachment_limit_migration_preserves_existing_document`,
+`test_predecessor_documents_survive_withdrawal_migration`, puis
+`tests/webapi/pta_dashboard/test_behavior.py`.
+Le checkout temporaire S3 de comparaison a été supprimé après conservation du log ;
+les sources restent reproductibles depuis `ab716788`.
+
+Deux revues indépendantes ont inspecté les exigences, les diffs et les parcours
+adjacents sans modifier le code. Les constats de fuite d’historique, de continuité
+publication et de CTA après refus ont été corrigés et revus ; les deux revues
+ont vérifié le candidat et les preuves finales, sans blocage restant sur le périmètre
+implémenté. S4 reste incomplète en attente du visuel et du modal PTF.
+Leçon utile pour S5 : réutiliser les projections
+protégées sur chaque canal (y compris options et recherche), et renouveler la
+session après rattachement versionné. Le modal fourni par le client reste le seul
+travail de réalisation visuelle S4 en attente ; S5 nécessite toujours son autorisation.
 
 #### S5 — Gestion des rôles et exceptions, ouverture contrôlée
 

@@ -108,7 +108,7 @@ test('Validator sharing sends a version, refreshes the list, and never queues of
   ).toBe(true)
 })
 
-function portalFixture(binary) {
+function portalFixture(binary, permissions) {
   const reply = (body) => Promise.resolve(new Response(JSON.stringify(body)))
   return vi.fn((url, options) => {
     const path = String(url)
@@ -122,6 +122,7 @@ function portalFixture(binary) {
           id: 'reader',
           email: 'user@example.test',
           role: 'PARTENAIRE',
+          ...(permissions ? { permissions } : {}),
           partner_id: 'partner',
         },
         expires_at: new Date(Date.now() + 60000).toISOString(),
@@ -474,3 +475,46 @@ test('shared-document pagination stays local and rejects foreign links', async (
   expect(router.state.location.search.documentCursor).toBeUndefined()
   expect(screen.getByRole('button', { name: 'Suivant' })).toBeDisabled()
 })
+
+test.each([false, true])(
+  'PTF detail respects document/export permission grants: %s',
+  async (granted) => {
+    const permissions = [
+      'business.read',
+      ...(granted ? ['document.read', 'business.export'] : []),
+    ]
+    const fetch = portalFixture(vi.fn(), permissions)
+    vi.stubGlobal('fetch', fetch)
+    render(
+      <App
+        router={makeRouter(
+          createMemoryHistory({
+            initialEntries: ['/partner?activity=activity'],
+          }),
+        )}
+      />,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Activité', exact: true }),
+    ).toBeVisible()
+    if (granted) {
+      expect(await screen.findByText('photo.png')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'Consulter la fiche PDF' }),
+      ).toBeVisible()
+    } else {
+      expect(
+        screen.queryByRole('button', { name: 'Consulter la fiche PDF' }),
+      ).toBeNull()
+      expect(screen.queryByText('photo.png')).toBeNull()
+      expect(
+        screen.queryByRole('button', {
+          name: 'Télécharger le récapitulatif CSV',
+        }),
+      ).toBeNull()
+      expect(
+        fetch.mock.calls.some(([url]) => String(url).includes('/documents/')),
+      ).toBe(false)
+    }
+  },
+)

@@ -47,7 +47,7 @@ def list_ptas(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         permissions = permissions_for(db, actor)
         if not permissions.allows("business.read"):
             raise AuthError(
@@ -157,7 +157,7 @@ def retrieve_pta_context(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         permissions = permissions_for(db, actor)
         if not permissions.allows("business.read"):
             raise AuthError(
@@ -215,7 +215,7 @@ def retrieve_pta_metrics(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        principal(db, auth, session_id)
+        principal(db, auth, session_id, permission="dashboard.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -229,7 +229,7 @@ def retrieve_pta_dashboard(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="dashboard.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -237,7 +237,9 @@ def retrieve_pta_dashboard(
         return {
             **metrics,
             "finance": dashboard_finance_data(db, pta, metrics),
-            "attention": dashboard_attention_data(db, pta, actor),
+            "attention": dashboard_attention_data(db, pta, actor)
+            if actor.role not in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+            else {"count": 0, "items": []},
         }
 
 
@@ -251,7 +253,7 @@ def list_pta_activity_agents(
     selected: UUID | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")

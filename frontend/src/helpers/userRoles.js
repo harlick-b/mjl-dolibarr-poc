@@ -3,6 +3,21 @@ import { strings } from '@/locales/fr/Navigation'
 
 // Page visibility only. Server role/resource/state guards remain authoritative.
 const roles = {
+  GARDE_DES_SCEAUX: {
+    label: 'Garde des Sceaux',
+    home: Urls.dashboard,
+    capabilities: ['business', 'dashboard', 'accounts', 'audit', 'catalog'],
+  },
+  OBSERVATEUR: {
+    label: 'Observateur',
+    home: Urls.dashboard,
+    capabilities: ['business', 'dashboard', 'audit', 'catalog'],
+  },
+  PARTENAIRE: {
+    label: 'Partenaire technique et financier',
+    home: Urls.partner,
+    capabilities: ['partner', 'partnerExport'],
+  },
   ADMIN_PLATEFORME: {
     label: 'Admin technique',
     home: Urls.accessUsers,
@@ -36,7 +51,7 @@ const pages = [
   {
     id: 'dashboard',
     path: Urls.dashboard,
-    capability: 'identity',
+    capability: 'dashboard',
     icon: 'dashboard',
     matches: /^\/dashboard$/,
   },
@@ -86,7 +101,7 @@ const pages = [
   {
     id: 'exports',
     path: Urls.partnerExports,
-    capability: 'partner',
+    capability: 'partnerExport',
     icon: 'exports',
     matches: /^\/partner\/exports$/,
   },
@@ -125,6 +140,11 @@ export function authorization(session) {
       : null
   const actionCapabilities = {
     business: ['business.read'],
+    dashboard: ['dashboard.read'],
+    accounts: ['accounts.read'],
+    audit: ['history.business_global', 'history.administration_read'],
+    partner: ['business.read'],
+    partnerExport: ['business.export'],
     catalog: ['partner.manage', 'project.manage', 'project.close'],
     ptaManagement: ['pta.manage'],
     projectManagement: ['project.manage'],
@@ -160,6 +180,26 @@ export function authorization(session) {
   }
   const can = (capability) => {
     if (!policy) return false
+    if (
+      ['partner', 'partnerExport'].includes(capability) &&
+      user.role !== 'PARTENAIRE'
+    )
+      return false
+    if (
+      ['business', 'dashboard', 'catalog'].includes(capability) &&
+      user.role === 'PARTENAIRE'
+    )
+      return false
+    if (capability === 'dashboard' && !Array.isArray(user.permissions))
+      return policy.capabilities.includes('business')
+    if (
+      capability === 'catalog' &&
+      ['GARDE_DES_SCEAUX', 'OBSERVATEUR'].includes(user.role)
+    )
+      return (
+        !Array.isArray(user.permissions) ||
+        user.permissions.includes('business.read')
+      )
     if (actionCapabilities[capability] && Array.isArray(user.permissions))
       return actionCapabilities[capability].some((key) =>
         user.permissions.includes(key),

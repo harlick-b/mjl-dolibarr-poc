@@ -101,6 +101,8 @@ export function ActivityDetail({
     ['realization', 'finance'].includes(requestedSection)
       ? 'programming'
       : requestedSection
+  const canRead = (action) =>
+    !Array.isArray(user.permissions) || user.permissions.includes(action)
   const historyEvents = activityRegisterEvents(revisions || [])
   const [editing, setEditing] = useState(false)
   const assignmentOpener = useRef(null)
@@ -464,7 +466,7 @@ export function ActivityDetail({
             )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {item.approved_revision_id && (
+          {item.approved_revision_id && canRead('business.export') && (
             <ActivityFicheDownload activityId={item.id} onDenied={onDenied} />
           )}
         </div>
@@ -545,8 +547,10 @@ export function ActivityDetail({
             )
           })}
         {[
-          ['history', strings.historyTab],
-          ['files', strings.filesTab],
+          ...(canRead('history.activity_read')
+            ? [['history', strings.historyTab]]
+            : []),
+          ...(canRead('document.read') ? [['files', strings.filesTab]] : []),
         ].map(([tab, label]) => {
           const destination = activityLocation(item, tab)
           return (
@@ -730,11 +734,14 @@ export function ActivityDetail({
       {section === 'finance' && (
         <ExecutionView screen="detail" embedded section="finance" />
       )}
-      {section === 'files' && (
+      {section === 'files' && canRead('document.read') && (
         <div>
           <ActivityDocuments
             activityId={item.id}
-            assigned={(item.agents || []).some((agent) => agent.id === user.id)}
+            assigned={
+              (item.agent_ids || []).includes(user.id) ||
+              (item.agents || []).some((agent) => agent.id === user.id)
+            }
             user={user}
             csrf={csrf}
             cursor={documentCursor}
@@ -744,7 +751,7 @@ export function ActivityDetail({
           />
         </div>
       )}
-      {section === 'history' && (
+      {section === 'history' && canRead('history.activity_read') && (
         <section
           aria-labelledby="activity-history-title"
           className="max-w-[86rem] rounded-panel border border-border bg-white [&>h3]:border-b [&>h3]:border-border [&>h3]:px-5 [&>h3]:py-4 [&>h3]:font-semibold"

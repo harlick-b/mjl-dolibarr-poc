@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, load_only
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthService
 from app.core.branding import APP_SLUG
 from app.partner_portal.access import partner_principal
@@ -35,7 +36,9 @@ def create_partner_activity_fiche(
 ) -> PartnerActivityFicheArtifact:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(
+            db, auth, secret, permission="business.export"
+        )
         activity, pta, project = visible_activity(db, partner, activity_id)
         generated_at = auth.now(db)
         detail = activity_detail_data(db, partner, activity, pta, project)
@@ -102,6 +105,8 @@ def create_partner_activity_fiche(
                 .order_by(ActivityDocument.uploaded_at)
             )
         ]
+        if not permissions_for(db, actor).allows("document.read"):
+            detail["fiche_documents"] = []
         approved_revision = db.get(ActivityRevision, activity.approved_revision_id)
         raw_approved_operations = (
             approved_revision.snapshot.get("operations") if approved_revision else None

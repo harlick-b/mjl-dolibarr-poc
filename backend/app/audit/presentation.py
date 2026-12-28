@@ -16,6 +16,7 @@ from app.planning.core.models import (
 
 # Explicit public field projection: never return raw audit details or proof data.
 CHANGE_FIELDS = {
+    "partner_name": "Partenaire",
     "application_access": "Accès à SIGRE",
     "user_state": "État du compte",
     "name": "Nom",
@@ -66,6 +67,7 @@ def public_changes(
     before.update(before.pop("content", {}) or {})
     after.update(after.pop("content", {}) or {})
     for key, old_key, new_key in (
+        ("partner_name", "before_partner_name", "partner_name"),
         ("state", "before_state", "after_state"),
         ("user_state", "before_user_state", "user_state"),
         ("role", "before_role", "role"),
@@ -354,7 +356,21 @@ def projected_rows(
     *,
     include_actor_role: bool = False,
     human_details: bool = False,
+    submitted_only: bool = False,
 ) -> list[dict[str, Any]]:
+    submitted_names: dict[str, str] = {}
+    if submitted_only:
+        activity_ids = {activity_identifier(row) for row in rows}
+        submitted_names = dict(
+            db.execute(
+                select(Activity.id, ActivityRevision.snapshot["name"].as_string())
+                .join(
+                    ActivityRevision,
+                    ActivityRevision.id == Activity.current_revision_id,
+                )
+                .where(Activity.id.in_(activity_ids))
+            ).all()
+        )
     actor_ids = {row.actor for row in rows if len(row.actor) == 36}
     users = {
         user.id: user for user in db.scalars(select(User).where(User.id.in_(actor_ids)))
@@ -524,7 +540,10 @@ def projected_rows(
                     human_activity=include_actor_role or human_details,
                 )
                 + expense_changes
-                if not (include_actor_role and row.action == "activity.create")
+                if not (
+                    (include_actor_role or submitted_only)
+                    and row.action == "activity.create"
+                )
                 else [],
                 "amendment_id": amendment.get("id"),
                 "reason": event_reason(row)
@@ -544,14 +563,20 @@ def projected_rows(
                 "revision_id": revision.get("id") or facts.get("approved_revision_id"),
                 "subject": recorded_execution_subject(row, revision_snapshots)
                 if row.action.startswith(("operation.", "subtask."))
-                else activity.name
+                else (
+                    submitted_names.get(activity.id, "Activité")
+                    if submitted_only
+                    else activity.name
+                )
                 if activity
                 else subjects.get(row.target or ""),
                 "activity": (
                     {
                         "id": activity.id,
                         "reference": activity.reference,
-                        "name": activity.name,
+                        "name": submitted_names.get(activity.id, "Activité")
+                        if submitted_only
+                        else activity.name,
                         "approved_revision_id": activity.approved_revision_id,
                     }
                     if activity

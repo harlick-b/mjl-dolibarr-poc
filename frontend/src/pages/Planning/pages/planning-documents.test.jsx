@@ -335,7 +335,11 @@ test('an Agent manages Activity documents without losing modal state', async () 
     screen.getByRole('dialog').querySelector('button[type="submit"]').form,
   )
   expect(
-    await screen.findByText('Connexion indisponible. Aucune action envoyée.'),
+    (
+      await screen.findAllByText(
+        'Connexion indisponible. Aucune action envoyée.',
+      )
+    )[0],
   ).toBeVisible()
   expect(
     fetch.mock.calls.filter(

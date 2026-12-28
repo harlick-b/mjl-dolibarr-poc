@@ -328,3 +328,7 @@ implementation boundaries; [README](../README.md) owns setup.
 - Seed predecessor-migration fixtures with columns that existed at that revision,
   not the current ORM model. Keep historical setup separate from current runtime
   verification so newly added columns do not turn migration checks into setup errors.
+
+- Protected-reader projections must cover search predicates and filter-option
+  counts as well as returned labels. Sanitizing a detail or export after querying
+  live draft fields still discloses unpublished values through matches and totals.

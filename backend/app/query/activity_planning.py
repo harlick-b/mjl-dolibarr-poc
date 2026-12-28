@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Activity, ActivityRevision, OperationType
+from app.planning.core.reader_projection import OVERSIGHT
 from app.planning.core.service import (
     Cursor,
     get_activity,
@@ -99,6 +100,20 @@ def amendment_detail(
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, secret, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
+        submitted = None
+        if actor.role in OVERSIGHT:
+            submitted = db.scalar(
+                select(ActivityRevision)
+                .where(
+                    ActivityRevision.activity_id == item.id,
+                    ActivityRevision.snapshot["amendment_id"].as_string()
+                    == amendment_id,
+                )
+                .order_by(ActivityRevision.revision_number.desc())
+                .limit(1)
+            )
+            if not submitted:
+                raise AuthError(404, "amendment_not_found")
         opened, cancelled = amendment_audits(db, item, amendment_id)
         opened_business = cast(dict[str, Any], opened.business)
         cancelled_business = (
@@ -139,6 +154,9 @@ def amendment_detail(
             )
             status = "approved"
             last_revision_id = completed.id
+        if submitted:
+            candidate = amendment_snapshot_projection(submitted.snapshot)
+            last_revision_id = submitted.id
         return {
             "id": amendment_id,
             "activity_id": item.id,
@@ -160,7 +178,7 @@ def activity_revisions(
     args: tuple[int, str | None],
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, secret, permission="business.read")
+        actor = principal(db, auth, secret, permission="history.activity_read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         limit, token = args
         cursor = Cursor(auth, "activity-revisions", item.id, limit)
@@ -198,17 +216,21 @@ def activity_revisions(
                     "actor_id": None,
                 }
             )
-        for audit in db.scalars(
-            select(Audit).where(
-                Audit.target == item.id,
-                Audit.action.in_(
-                    [
-                        "activity.amendment_open",
-                        "activity.amendment_cancel",
-                        "activity.withdrawal_cancel",
-                        "activity.transfer_cancel",
-                    ]
-                ),
+        for audit in (
+            []
+            if actor.role in OVERSIGHT
+            else db.scalars(
+                select(Audit).where(
+                    Audit.target == item.id,
+                    Audit.action.in_(
+                        [
+                            "activity.amendment_open",
+                            "activity.amendment_cancel",
+                            "activity.withdrawal_cancel",
+                            "activity.transfer_cancel",
+                        ]
+                    ),
+                )
             )
         ):
             facts = cast(dict[str, Any], audit.business)
@@ -359,7 +381,7 @@ def activity_revision_detail(
     revision_id: str,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, secret, permission="business.read")
+        actor = principal(db, auth, secret, permission="history.activity_read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         revision = db.scalar(
             select(ActivityRevision).where(

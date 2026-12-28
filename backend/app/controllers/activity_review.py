@@ -257,6 +257,10 @@ def submit_activity(
         )
         db.add(revision)
         db.flush()
+        from app.planning.operations.document_visibility import publish_documents
+
+        publish_documents(db, item, revision.id)
+        db.flush()
         for request in cancelled_payments:
             previous_state = request.state
             request.state = "cancelled"

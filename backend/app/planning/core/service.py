@@ -142,7 +142,9 @@ def principal(
         csrf=csrf,
         mutation=mutation,
         read_only=read_only,
-        roles=BUSINESS_ROLES if permission else roles,
+        roles=(BUSINESS_ROLES | {"GARDE_DES_SCEAUX", "OBSERVATEUR", "ADMIN_PLATEFORME"})
+        if permission
+        else roles,
     )
     auth.environment_verified(db)
     if permission and not permissions_for(db, actor).allows(permission):
@@ -268,10 +270,22 @@ def visible_activity_condition(actor_id: str) -> Any:
         )
         .exists()
     )
-    return or_(Activity.state != "draft", Activity.creator_id == actor_id, assigned)
+    from app.planning.core.reader_projection import oversight_actor
+
+    protected = oversight_actor(actor_id)
+    return or_(
+        protected & Activity.current_revision_id.is_not(None),
+        ~protected
+        & or_(Activity.state != "draft", Activity.creator_id == actor_id, assigned),
+    )
 
 
 def require_activity_visible(db: Session, item: Activity, actor: User) -> None:
+    if (
+        actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+        and not item.current_revision_id
+    ):
+        raise AuthError(404, "activity_not_found")
     if (
         item.state == "draft"
         and item.creator_id != actor.id
@@ -789,6 +803,27 @@ def activity_item(
             else None
         ),
     }
+    from app.planning.core.reader_projection import OVERSIGHT
+
+    if role in OVERSIGHT:
+        submitted = db.get(ActivityRevision, item.current_revision_id)
+        if not submitted:
+            raise AuthError(404, "activity_not_found")
+        safe_plan = snapshot_projection(submitted.snapshot)
+        result.update(safe_plan)
+        result["allowed_actions"] = ["read"]
+        if item.state == "amendment_draft":
+            result.update(state="approved", amendment=None, candidate=None)
+        else:
+            result["candidate"] = safe_plan if item.amendment_id else None
+            if item.amendment_id:
+                result["amendment"] = {
+                    "id": submitted.snapshot.get("amendment_id"),
+                    "reason": submitted.snapshot.get("amendment_reason", ""),
+                    "expense_items": [],
+                    "original_spending_amount": None,
+                    "correction_amount": None,
+                }
     if presentation:
         from app.planning.finance.expense_correction import correction_context
 

@@ -115,6 +115,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
   const session = useGetUser()
   const user = session.data?.user
   const permitted = authorization(session.data).can('partner')
+  const canExport = authorization(session.data).can('partnerExport')
   const [downloadGuard] = useState(() => new DownloadGuard())
   const [ficheScope, setFicheScope] = useState(() => new AbortController())
   const [cursors, setCursors] = useState({
@@ -665,17 +666,19 @@ export function PartnerPortalView({ screen = 'projects' }) {
               <div className="flex justify-between items-center gap-5 flex-wrap [&_form]:flex [&_form]:gap-3 [&_form]:items-end [&_form]:flex-wrap">
                 <div>
                   <h2>PTA {selectedPta.year}</h2>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={csvExport.isPending}
-                    loading={csvExport.isPending}
-                    onClick={() => csvExport.mutate(selectedPta.id)}
-                  >
-                    {csvExport.isPending
-                      ? strings.partnerPtaCsvPending
-                      : strings.partnerPtaCsv}
-                  </Button>
+                  {canExport && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={csvExport.isPending}
+                      loading={csvExport.isPending}
+                      onClick={() => csvExport.mutate(selectedPta.id)}
+                    >
+                      {csvExport.isPending
+                        ? strings.partnerPtaCsvPending
+                        : strings.partnerPtaCsv}
+                    </Button>
+                  )}
                   {csvExport.isError &&
                     csvExport.error?.name !== 'AbortError' && (
                       <p role="alert">{strings.partnerPtaCsvFailed}</p>
@@ -839,23 +842,25 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   <h2 id="partner-detail">{detail.data.name}</h2>
                   <p>{detail.data.description}</p>
                 </div>
-                <ProtectedFilePreview
-                  key={detail.data.id}
-                  path={ApiUrls.partnerPortalActivityFiche(detail.data.id)}
-                  title={strings.activityFicheTitle}
-                  kind="pdf"
-                  onDenied={(status) =>
-                    deny(status, [
-                      'partner-portal',
-                      user.id,
-                      'detail',
-                      detail.data.id,
-                    ])
-                  }
-                  scope={ficheScope}
-                >
-                  {strings.consultPdf}
-                </ProtectedFilePreview>
+                {canExport && (
+                  <ProtectedFilePreview
+                    key={detail.data.id}
+                    path={ApiUrls.partnerPortalActivityFiche(detail.data.id)}
+                    title={strings.activityFicheTitle}
+                    kind="pdf"
+                    onDenied={(status) =>
+                      deny(status, [
+                        'partner-portal',
+                        user.id,
+                        'detail',
+                        detail.data.id,
+                      ])
+                    }
+                    scope={ficheScope}
+                  >
+                    {strings.consultPdf}
+                  </ProtectedFilePreview>
+                )}
               </div>
               <dl className="flex gap-8 flex-wrap [&_dt]:text-muted-foreground [&_dt]:text-[0.8125rem]">
                 <div>
@@ -936,16 +941,19 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   </li>
                 ))}
               </ul>
-              <PartnerDocuments
-                key={`${user.id}:${detail.data.id}`}
-                activityId={detail.data.id}
-                userId={user.id}
-                cursor={cursors.documentCursor}
-                changeCursor={(documentCursor) =>
-                  changeSearch({ documentCursor })
-                }
-                onDenied={deny}
-              />
+              {(!Array.isArray(user.permissions) ||
+                user.permissions.includes('document.read')) && (
+                <PartnerDocuments
+                  key={`${user.id}:${detail.data.id}`}
+                  activityId={detail.data.id}
+                  userId={user.id}
+                  cursor={cursors.documentCursor}
+                  changeCursor={(documentCursor) =>
+                    changeSearch({ documentCursor })
+                  }
+                  onDenied={deny}
+                />
+              )}
               <h3>{strings.financialResult}</h3>
               {detail.data.finance ? (
                 <dl className="flex gap-8 flex-wrap [&_dt]:text-muted-foreground [&_dt]:text-[0.8125rem]">

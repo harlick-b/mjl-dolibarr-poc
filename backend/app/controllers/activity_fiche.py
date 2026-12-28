@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.service import get_activity, locked_read, principal
 from app.planning.reports.activity_fiche_xlsx import (
@@ -27,11 +28,17 @@ def build_activity_fiche(
 ) -> ActivityFiche:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.export")
         activity = get_activity(db, identifier, actor=actor, shared=True)
         if not activity.approved_revision_id:
             raise AuthError(409, "fiche_unavailable")
-        projection = activity_fiche.projection(db, activity, auth.now(db))
+        projection = activity_fiche.projection(
+            db,
+            activity,
+            auth.now(db),
+            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            include_documents=permissions_for(db, actor).allows("document.read"),
+        )
         template = activity_fiche.template_projection(projection)
         document = activity_fiche.render_fiche(projection)
         auth.audit(
@@ -77,11 +84,17 @@ def build_activity_fiche_xlsx(
 ) -> ActivityFiche:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="business.export")
         activity = get_activity(db, identifier, actor=actor, shared=True)
         if not activity.approved_revision_id:
             raise AuthError(409, "fiche_unavailable")
-        projection = activity_fiche.projection(db, activity, auth.now(db))
+        projection = activity_fiche.projection(
+            db,
+            activity,
+            auth.now(db),
+            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            include_documents=permissions_for(db, actor).allows("document.read"),
+        )
         template = activity_fiche.template_projection(projection)
         document = workbook_artifact(template)
         auth.audit(

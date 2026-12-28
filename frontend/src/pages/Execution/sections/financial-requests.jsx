@@ -840,6 +840,10 @@ export function DisbursementSection({
       {(!current || ['returned', 'cancelled'].includes(current.state)) &&
         (canSubmit && detail.disbursement_remaining_amount !== '0' ? (
           <FinancialRequestCreateForm
+            canUpload={
+              !Array.isArray(detail.permissions) ||
+              detail.permissions.includes('document.upload')
+            }
             maximumAmount={detail.disbursement_remaining_amount}
             pending={!canSubmit || pending}
             onCancel={onCancel}
@@ -967,6 +971,10 @@ export function VirementSection({
       {(!current || ['returned', 'cancelled'].includes(current.state)) &&
         (context.can_submit && !historicalPage ? (
           <FinancialRequestCreateForm
+            canUpload={
+              !Array.isArray(detail.permissions) ||
+              detail.permissions.includes('document.upload')
+            }
             maximumAmount={context.amount}
             pending={!context.can_submit || pending}
             onCancel={onCancel}

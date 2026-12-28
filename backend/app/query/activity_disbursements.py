@@ -39,7 +39,7 @@ def retrieve_activity_disbursement_attachment(
     request_id: str,
 ) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="document.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         return attachment_download(exact_request(db, item.id, request_id))
 

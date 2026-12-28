@@ -19,6 +19,11 @@ from app.planning.core.models import (
     AnnualPTA,
     Operation,
 )
+from app.planning.core.reader_projection import (
+    OVERSIGHT,
+    submitted_plans,
+    visible_state,
+)
 from app.planning.core.service import (
     CONTEXT,
     activity_in_pta,
@@ -128,7 +133,7 @@ def planning_state_counts(
         Date,
     )
     for pta_id, state, count in db.execute(
-        select(AnnualPTA.id, Activity.state, func.count())
+        select(AnnualPTA.id, visible_state(actor_id), func.count())
         .join(AnnualPTA, AnnualPTA.project_id == Activity.request_project_id)
         .where(
             AnnualPTA.id.in_(pta_ids),
@@ -146,7 +151,7 @@ def planning_state_counts(
             Activity.state != "withdrawn",
             visible_activity_condition(actor_id),
         )
-        .group_by(AnnualPTA.id, Activity.state)
+        .group_by(AnnualPTA.id, visible_state(actor_id))
     ):
         counts.setdefault(pta_id, {})[state] = count
     return counts
@@ -274,7 +279,8 @@ def activity_rows(
             )
         )
     )
-    return [
+    published = submitted_plans(db, rows) if actor_role in OVERSIGHT else {}
+    result = [
         {
             "id": row.id,
             "reference": row.reference,
@@ -309,3 +315,13 @@ def activity_rows(
         }
         for row in rows
     ]
+
+    if actor_role in OVERSIGHT:
+        for item, row in zip(result, rows, strict=True):
+            plan = published[cast(str, row.current_revision_id)]
+            for field in ("name", "allocation", "planned_start", "planned_end"):
+                item[field] = plan[field]
+            item["operation_count"] = len(plan["operations"])
+            if row.state == "amendment_draft":
+                item["state"] = "approved"
+    return result

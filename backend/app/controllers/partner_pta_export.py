@@ -32,7 +32,9 @@ def create_partner_pta_export(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         auth.guard(db, *credentials)
-        actor, partner = partner_principal(db, auth, credentials[0])
+        actor, partner = partner_principal(
+            db, auth, credentials[0], permission="business.export"
+        )
         pta = db.get(AnnualPTA, pta_id)
         project = db.get(Project, pta.project_id) if pta else None
         if (

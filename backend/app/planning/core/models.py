@@ -735,6 +735,7 @@ class ActivityDocument(Base):
             "id",
         ),
     )
+    origin_key: Mapped[str | None] = mapped_column(String(80))
     partner_shared: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     sharing_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
@@ -747,6 +748,16 @@ class ActivityDocument(Base):
     content: Mapped[bytes] = mapped_column(LargeBinary)
     uploaded_by_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentPublication(Base):
+    __tablename__ = "pta_document_publication"
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("pta_activity_document.id"), primary_key=True
+    )
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("pta_activity_revision.id"), primary_key=True
+    )
 
 
 class ActivityDocumentWithdrawal(Base):

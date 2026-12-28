@@ -61,6 +61,8 @@ def submit(
         actor = principal(
             db, auth, *credentials, permission="repayment.request", mutation=True
         )
+        if attachment and not permissions_for(db, actor).allows("document.upload"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor)
         db.refresh(item, with_for_update=True)
         if (

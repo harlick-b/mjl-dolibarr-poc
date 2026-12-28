@@ -18,6 +18,8 @@ def list_partners(
             session_id,
             roles={
                 "ADMIN_PLATEFORME",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
                 "AGENT_SAISIE",
                 "AGENT_VERIFICATEUR",
                 "VALIDATEUR_DEFINITIF",

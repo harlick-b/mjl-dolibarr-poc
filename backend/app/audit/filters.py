@@ -16,6 +16,7 @@ from app.audit.grouping import LABELS, group_identity
 from app.auth.models import Audit, User
 from app.controllers.authentication import AuthError
 from app.planning.core.models import Activity, AnnualPTA, Partner, Project
+from app.planning.core.reader_projection import submitted_field
 from app.planning.core.service import CONTEXT
 
 
@@ -66,7 +67,11 @@ def significant_history_condition() -> ColumnElement[bool]:
 
 
 def history_conditions(
-    filters: dict[str, str], labels: dict[str, str], actions: Sequence[str]
+    filters: dict[str, str],
+    labels: dict[str, str],
+    actions: Sequence[str],
+    *,
+    submitted_only: bool = False,
 ) -> list[ColumnElement[bool]]:
     conditions: list[ColumnElement[bool]] = [Audit.action.in_(actions)]
     if filters.get("record_type"):
@@ -136,7 +141,9 @@ def history_conditions(
                 activity_match(),
                 Activity.context_id == CONTEXT,
                 or_(
-                    Activity.name.icontains(query, autoescape=True),
+                    (
+                        submitted_field("name") if submitted_only else Activity.name
+                    ).icontains(query, autoescape=True),
                     Activity.reference.icontains(query, autoescape=True),
                 ),
             )

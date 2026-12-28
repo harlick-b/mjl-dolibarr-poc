@@ -172,6 +172,7 @@ class AuthService:
                 "pta_financial_workflow_notification",
                 "pta_reviewer_summary_delivery",
                 "pta_activity_document",
+                "pta_document_publication",
                 "pta_activity_document_withdrawal",
                 "pta_zero_spending_declaration",
                 "pta_zero_spending_decision",
@@ -183,7 +184,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0064_financial_permissions"]:
+        if revisions != ["0065_protected_documents"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -357,7 +358,8 @@ class AuthService:
                      'pta_validate_reversement_approval_link',
                      'pta_validate_activity_closure',
                      'pta_reject_closed_financial_change',
-                     'pta_preserve_activity_document')
+                     'pta_preserve_activity_document',
+                     'pta_validate_document_publication')
                      OR p.proname IN ('pta_preserve_zero_spending',
                        'pta_validate_zero_spending_state',
                        'pta_validate_activity_document_withdrawal',
@@ -370,7 +372,7 @@ class AuthService:
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
         if manifest_hash != (
-            "fc0f714d9bd093d3b71ce9e6fa751ccf1fc05fddd704b85a2216d91f69d6009a"
+            "bba19ac46e0e64122728992829fcf2715da6bd5f7bf3123dcdc2b36ae387ce45"
         ):
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -457,6 +459,8 @@ class AuthService:
             return
         if details is not None:
             allowed = {
+                "partner_name",
+                "before_partner_name",
                 "before_first_name",
                 "before_last_name",
                 "first_name",
@@ -539,6 +543,8 @@ class AuthService:
                     200
                     if key
                     in {
+                        "partner_name",
+                        "before_partner_name",
                         "reason",
                         "before_full_name",
                         "full_name",
@@ -2599,7 +2605,6 @@ class AuthService:
             if (
                 not user
                 or user.state != "active"
-                or user.role == "PARTENAIRE"
                 or not user.application_access
                 or not secrets.compare_digest(
                     context.proof or "", self.user_proof(user)

@@ -2,7 +2,8 @@ from datetime import date, datetime
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import and_, false, func, or_, select, tuple_
+from sqlalchemy import Date, and_, false, func, or_, select, tuple_
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
 from app.auth.authorization import permissions_for
@@ -15,6 +16,11 @@ from app.planning.core.models import (
     AnnualPTA,
 )
 from app.planning.core.presentation import activity_rows
+from app.planning.core.reader_projection import (
+    OVERSIGHT,
+    submitted_field,
+    visible_state,
+)
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -73,14 +79,23 @@ def list_pta_activities(
                 + "%"
             )
             base.append(
-                or_(Activity.name.ilike(pattern), Activity.reference.ilike(pattern))
+                or_(
+                    (
+                        submitted_field("name")
+                        if actor.role in OVERSIGHT
+                        else Activity.name
+                    ).ilike(pattern),
+                    Activity.reference.ilike(pattern),
+                )
             )
         if state == "returned":
             base.append(
-                Activity.state.in_(("returned_supervisor", "returned_validator"))
+                visible_state(actor.id).in_(
+                    ("returned_supervisor", "returned_validator")
+                )
             )
         elif state:
-            base.append(Activity.state == state)
+            base.append(visible_state(actor.id) == state)
         if review == "mine":
             rights = permissions_for(db, actor)
             stages = []
@@ -144,8 +159,18 @@ def list_pta_activities(
                 .exists()
             )
         approved_start, approved_end = approved_activity_dates()
-        effective_start = func.coalesce(approved_start, Activity.planned_start)
-        effective_end = func.coalesce(approved_end, Activity.planned_end)
+        effective_start = (
+            func.coalesce(
+                approved_start, sql_cast(submitted_field("planned_start"), Date)
+            )
+            if actor.role in OVERSIGHT
+            else func.coalesce(approved_start, Activity.planned_start)
+        )
+        effective_end = (
+            func.coalesce(approved_end, sql_cast(submitted_field("planned_end"), Date))
+            if actor.role in OVERSIGHT
+            else func.coalesce(approved_end, Activity.planned_end)
+        )
         if period_from:
             base.append(effective_start.is_not(None))
             base.append(func.coalesce(effective_end, effective_start) >= period_from)

@@ -307,14 +307,16 @@ function Accounts({ session, onDenied = () => {}, checking }) {
           >
             <h1>Utilisateurs</h1>
             <div className="flex items-center gap-3">
-              <Button
-                onClick={() => {
-                  clearDialogMessages()
-                  setInviteOpen(true)
-                }}
-              >
-                Inviter un utilisateur
-              </Button>
+              {session.user.role === 'ADMIN_PLATEFORME' && (
+                <Button
+                  onClick={() => {
+                    clearDialogMessages()
+                    setInviteOpen(true)
+                  }}
+                >
+                  Inviter un utilisateur
+                </Button>
+              )}
             </div>
           </div>
           {notice && (
@@ -488,6 +490,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                         </td>
                         <td>
                           <AccountActions
+                            readOnly={session.user.role !== 'ADMIN_PLATEFORME'}
                             user={u}
                             actorId={session.user.id}
                             pending={submitting || users.isFetching}
@@ -526,6 +529,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
 }
 
 function AccountActions({
+  readOnly = false,
   user,
   actorId,
   pending,
@@ -549,6 +553,7 @@ function AccountActions({
   const canManageInvitation =
     user.role !== 'ADMIN_PLATEFORME' ||
     Boolean(user.invitation?.allowed_actions?.length)
+  if (readOnly) return null
   return (
     <div className="flex flex-wrap gap-3 text-primary">
       {user.state === 'active' &&
@@ -866,7 +871,14 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                 >
                   <option value="">{strings.noRole}</option>
                   {Object.entries(roleLabels)
-                    .filter(([role]) => role !== 'PARTENAIRE')
+                    .filter(([role]) =>
+                      [
+                        'ADMIN_PLATEFORME',
+                        'AGENT_SAISIE',
+                        'AGENT_VERIFICATEUR',
+                        'VALIDATEUR_DEFINITIF',
+                      ].includes(role),
+                    )
                     .map(([r, l]) => (
                       <option key={r} value={r}>
                         {l}
@@ -910,9 +922,12 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                     {strings.chooseRole}
                   </option>
                   {Object.entries(roleLabels)
-                    .filter(
-                      ([role]) =>
-                        !['ADMIN_PLATEFORME', 'PARTENAIRE'].includes(role),
+                    .filter(([role]) =>
+                      [
+                        'AGENT_SAISIE',
+                        'AGENT_VERIFICATEUR',
+                        'VALIDATEUR_DEFINITIF',
+                      ].includes(role),
                     )
                     .map(([role, label]) => (
                       <option key={role} value={role}>

@@ -122,6 +122,7 @@ export function FinancialRequestApplicantDetails({ request }) {
 }
 
 export function FinancialRequestCreateForm({
+  canUpload = true,
   maximumAmount,
   pending,
   onCancel,
@@ -139,7 +140,7 @@ export function FinancialRequestCreateForm({
       onSubmit={async (event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
-        const nextFileError = attachmentError(file)
+        const nextFileError = attachmentError(canUpload ? file : null)
         setFileError(nextFileError)
         const submittedAmount = String(data.get('amount') || '')
         if (!/^[1-9][0-9]*$/.test(submittedAmount)) {
@@ -163,7 +164,7 @@ export function FinancialRequestCreateForm({
               amount: submittedAmount,
               observation: String(data.get('observation') || ''),
             },
-            file,
+            canUpload ? file : null,
           )
         } catch (error) {
           const amountIssue = error.fields?.find(
@@ -216,16 +217,18 @@ export function FinancialRequestCreateForm({
         {strings.observation}
         <textarea name="observation" maxLength="4000" />
       </label>
-      <FileSelection
-        label={strings.supportingDocument}
-        chooseLabel={strings.chooseFile}
-        emptyLabel={strings.noFileSelected}
-        file={file}
-        error={fileError}
-        accept="application/pdf,image/jpeg,image/png"
-        disabled={pending}
-        onChange={(event) => setFile(event.target.files?.[0] || null)}
-      />
+      {canUpload && (
+        <FileSelection
+          label={strings.supportingDocument}
+          chooseLabel={strings.chooseFile}
+          emptyLabel={strings.noFileSelected}
+          file={file}
+          error={fileError}
+          accept="application/pdf,image/jpeg,image/png"
+          disabled={pending}
+          onChange={(event) => setFile(event.target.files?.[0] || null)}
+        />
+      )}
       <div data-ui="modal-actions">
         <Button type="button" variant="outline" onClick={onCancel}>
           {strings.cancel}

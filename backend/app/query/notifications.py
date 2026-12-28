@@ -320,6 +320,8 @@ def list_notifications(
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
         actor = principal(db, auth, session_id, permission="business.read")
+        if actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR", "PARTENAIRE"}:
+            raise AuthError(403, "business_forbidden")
         rights = permissions_for(db, actor)
         cursor = Cursor(auth, "notifications", f"{actor.id}:{state}", limit)
         marker, direction = cursor.decode(token)

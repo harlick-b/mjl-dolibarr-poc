@@ -1005,3 +1005,50 @@ test('Admin assigns a waiting account only after choosing a role and cannot edit
     delete HTMLDialogElement.prototype.close
   }
 })
+
+test('GS reads accounts without invitation or account mutation controls', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url.includes('/auth/')
+              ? {
+                  ...session('GARDE_DES_SCEAUX'),
+                  user: {
+                    ...session('GARDE_DES_SCEAUX').user,
+                    permissions: ['accounts.read'],
+                  },
+                }
+              : {
+                  items: [
+                    {
+                      id: 'reader-account',
+                      full_name: 'Compte consultable',
+                      email: 'reader@example.test',
+                      role: 'AGENT_SAISIE',
+                      state: 'active',
+                      version: 1,
+                    },
+                  ],
+                  total: 1,
+                  page: 1,
+                  size: 20,
+                },
+          ),
+        ),
+      ),
+    ),
+  )
+  mount()
+  expect(await screen.findByText('Compte consultable')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Inviter un utilisateur' }),
+  ).toBeNull()
+  expect(
+    screen.queryByRole('button', {
+      name: /Modifier le rôle|Désactiver|Actions pour/,
+    }),
+  ).toBeNull()
+})

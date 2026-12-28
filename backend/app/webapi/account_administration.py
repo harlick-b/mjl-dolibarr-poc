@@ -9,8 +9,8 @@ from app.controllers.account_administration import (
     change_invitation,
     change_lifecycle,
     create_invitation,
-    require_admin,
 )
+from app.planning.core.service import principal
 from app.query import account_administration as account_query
 from app.serializers.account_administration import (
     ApplicationAccess,
@@ -78,8 +78,13 @@ def users(
 ) -> Users:
     secret, csrf = evidence(request, auth)
     with Session(auth.engine) as db, db.begin():
-        require_admin(db, auth, secret, csrf, mutation=False)
-        return account_query.users(db, filters)
+        actor = principal(db, auth, secret, permission="accounts.read")
+        result = account_query.users(db, filters)
+        if actor.role != "ADMIN_PLATEFORME":
+            for item in result.items:
+                if item.invitation:
+                    item.invitation.allowed_actions = []
+        return result
 
 
 @router.get("/invitations", response_model=Invitations)
@@ -88,8 +93,12 @@ def invitations(
 ) -> Invitations:
     secret, csrf = evidence(request, auth)
     with Session(auth.engine) as db, db.begin():
-        require_admin(db, auth, secret, csrf, mutation=False)
-        return account_query.invitations(db, filters)
+        actor = principal(db, auth, secret, permission="accounts.read")
+        result = account_query.invitations(db, filters)
+        if actor.role != "ADMIN_PLATEFORME":
+            for item in result.items:
+                item.allowed_actions = []
+        return result
 
 
 @router.post(

@@ -140,3 +140,15 @@ Financial notices and delivery recheck the specific request action; review queue
 include expense-correction permissions. Existing UI forms, Router/Query ownership,
 French feedback and modal layouts remain. Protected reads/documents and new
 reader profiles remain S4; role administration remains S5.
+
+### Phase 4 — S4 protected reads and document publication
+
+Existing queries retain their transaction, cursor and export boundaries. Protected
+readers use submitted snapshots for facts, filters and counts; permission denials
+also gate existing document/export controls. No new page or client state owner.
+Migration 0065 records immutable document/revision publication, keeps unknown
+legacy origin unclassified and permits only the first PTF Partner binding. The
+binding use case shares Admin authorization, lifecycle serialization and atomic
+audit; its public endpoint belongs to S5. Financial attachments reuse upload
+permission in their existing transactions. The PTF modal waits for the client's
+visual; no speculative visual or permission-management framework is introduced.

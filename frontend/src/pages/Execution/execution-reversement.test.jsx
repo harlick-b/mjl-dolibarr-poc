@@ -823,3 +823,25 @@ test('zero reversement displays settlement without a declaration form', async ()
     screen.queryByRole('button', { name: 'Enregistrer le reversement' }),
   ).not.toBeInTheDocument()
 })
+
+test('document permission denial hides attachment access and restoring it restores the link', () => {
+  const request = { attachment: { name: 'preuve.pdf' }, decisions: [] }
+  const { rerender } = render(
+    <ReversementRequestReview
+      request={request}
+      detail={{ id: 'activity', permissions: [] }}
+    />,
+  )
+  expect(
+    screen.queryByRole('link', { name: 'Télécharger la pièce jointe' }),
+  ).toBeNull()
+  rerender(
+    <ReversementRequestReview
+      request={request}
+      detail={{ id: 'activity', permissions: ['document.read'] }}
+    />,
+  )
+  expect(
+    screen.getByRole('link', { name: 'Télécharger la pièce jointe' }),
+  ).toBeVisible()
+})

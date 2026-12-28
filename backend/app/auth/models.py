@@ -62,12 +62,11 @@ class User(Base):
         ),
         CheckConstraint(
             "role IN ('ADMIN_PLATEFORME','AGENT_SAISIE',"
-            "'AGENT_VERIFICATEUR','VALIDATEUR_DEFINITIF','PARTENAIRE')",
+            "'AGENT_VERIFICATEUR','VALIDATEUR_DEFINITIF','GARDE_DES_SCEAUX','OBSERVATEUR','PARTENAIRE')",
             name="auth_user_role_check",
         ),
         CheckConstraint(
-            "(role IS NOT DISTINCT FROM 'PARTENAIRE' AND partner_id IS NOT NULL) OR "
-            "(role IS DISTINCT FROM 'PARTENAIRE' AND partner_id IS NULL)",
+            "partner_id IS NULL OR role IS NOT DISTINCT FROM 'PARTENAIRE'",
             name="auth_user_partner_binding",
         ),
         CheckConstraint(

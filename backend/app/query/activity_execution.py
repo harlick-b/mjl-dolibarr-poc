@@ -16,7 +16,19 @@ def retrieve_activity_execution(
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id, permission="business.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
-        return execution_detail(db, item, actor.role, actor.id)
+        result = execution_detail(db, item, actor.role, actor.id)
+        if (
+            actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+            and item.state == "amendment_draft"
+        ):
+            result["state"] = "approved"
+            if result["pause_reason"] == "amendment_pending":
+                result["pause_reason"] = None
+                result["execution_paused"] = False
+            result["mutation_unavailable_reason"] = "reviewer_read_only"
+            if result["virement_context"]["unavailable_reason"] == "amendment_pending":
+                result["virement_context"]["unavailable_reason"] = "reviewer_read_only"
+        return result
 
 
 def list_activity_execution_history(
@@ -27,7 +39,7 @@ def list_activity_execution_history(
     token: str | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="history.activity_read")
         get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "execution-history", identifier, limit)
         marker, direction = cursor.decode(token)

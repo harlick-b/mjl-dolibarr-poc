@@ -35,14 +35,16 @@ def test_partner_invitation_and_document_sharing_are_disabled(planning):
     assert planning["validator"].get("/api/v1/projects/").status_code == 200
 
 
-def test_partner_login_and_existing_session_cannot_access_any_portal_route(planning):
+def test_partner_login_remains_closed_while_fixture_sessions_read_prepared_portal(
+    planning,
+):
     from fastapi.testclient import TestClient
     from sqlalchemy.orm import Session
 
     from app.auth.models import User
     from tests.auth.test_access import PASSWORD
 
-    partner, _, project = references(planning)
+    partner, _, _ = references(planning)
     auth = planning["auth"]
     # Disposable historical identity: provisioning it through the app is forbidden.
     with Session(auth.engine) as db, db.begin():
@@ -57,42 +59,18 @@ def test_partner_login_and_existing_session_cannot_access_any_portal_route(plann
         db.add(user)
         db.flush()
         context, secret = auth.new_context(db, user)
-        csrf = auth.csrf_token(context.id)
     with TestClient(planning["agent"].app, base_url="http://localhost") as client:
         client.cookies.set(auth.policy.cookie_name, secret)
-        paths = [
-            "profile/",
-            "profile/logo/",
-            "projects/",
-            f"projects/{project['id']}/ptas/",
-            "ptas/fixture/activities/",
-            "activities/fixture/",
-            "activities/fixture/fiche.pdf",
-            "activities/fixture/documents/",
-            "activities/fixture/documents/fixture/download/",
-            "activities/fixture/documents/fixture/preview/",
-        ]
-        for path in paths:
-            assert client.get(f"/api/v1/partner-portal/{path}").status_code in (
-                401,
-                403,
-            )
-        for path, body in [
-            ("ptas/fixture/exports/", {"format": "csv"}),
-        ]:
-            response = client.post(
-                f"/api/v1/partner-portal/{path}",
-                headers={"Origin": "http://localhost", "X-CSRF-Token": csrf},
-                json=body,
-            )
-            assert response.status_code in (401, 403), (path, response.text)
+        client.app.state.auth = auth
+        assert client.get("/api/v1/partner-portal/profile/").status_code == 200
+        assert client.get("/api/v1/partner-portal/projects/").status_code == 200
         for path in (
             "/api/v1/projects/",
             "/api/v1/audit-events/",
             "/api/v1/activities/fixture/",
         ):
-            assert client.get(path).status_code == 401
-        assert client.get("/api/v1/auth/session").status_code == 401
+            assert client.get(path).status_code == 403
+        assert client.get("/api/v1/auth/session").status_code == 200
         client.cookies.clear()
         response = client.post(
             "/api/v1/auth/login",

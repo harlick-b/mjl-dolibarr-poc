@@ -106,11 +106,18 @@ Focused verification is complete; the meeting plan records mixed broader runs,
 passing corrected-case reruns and independently reproduced baseline failures. It adds current action checks to catalogue, planning,
 assignment/review candidates, commands, UI actions and related notifications.
 S2 is committed as `39bceefe`. S3 (execution/finance/closure) is implemented and independently reviewed,
-with no remaining blocking findings; its changes are not yet committed. Focused
+with no remaining blocking findings; it is committed as `ab716788`. Focused
 verification and disclosed broader-run limitations are recorded in the meeting plan. It
 separates progress and expense actions, applies current rights to financial
 commands/reviews and notifications, and preserves actual historical actor roles
-with migration `0064_financial_permissions`. S4–S6 are not authorized here.
+with migration `0064_financial_permissions`. S4 protected reads, document publication/permissions and the nonpublic first PTF
+binding are implemented and independently reviewed; focused verification and its
+broader-run limitations are recorded in the meeting plan. Existing screens follow
+read/export/upload denials. The PTF-link modal awaits the client's visual, so S4 is
+not complete. New profiles remain unavailable through public provisioning; PTF standard login
+remains closed until S5. Migration 0065 preserves legacy files without making up provenance;
+five adjacent test failures reproduce on committed S3 (see the meeting plan).
+S5–S6 are not authorized here.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

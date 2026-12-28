@@ -67,6 +67,8 @@ def submit_activity_disbursement(
         actor = principal(
             db, auth, *credentials, permission="disbursement.request", mutation=True
         )
+        if attachment and not permissions_for(db, actor).allows("document.upload"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")

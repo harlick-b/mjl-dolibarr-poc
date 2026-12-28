@@ -182,7 +182,12 @@ def rows(db: Session, model: type[Any], activity_id: str, order: Any) -> list[An
 
 
 def projection(
-    db: Session, activity: Activity, generated_at: datetime
+    db: Session,
+    activity: Activity,
+    generated_at: datetime,
+    *,
+    submitted_only: bool = False,
+    include_documents: bool = True,
 ) -> dict[str, Any]:
     revision = db.get(ActivityRevision, activity.approved_revision_id)
     if not revision or revision.activity_id != activity.id:
@@ -266,6 +271,8 @@ def projection(
             .order_by(ZeroSpendingDecision.decided_at)
         )
     )
+    from app.planning.operations.document_visibility import published_document_condition
+
     documents = list(
         db.scalars(
             select(ActivityDocument)
@@ -279,10 +286,15 @@ def projection(
                     raiseload=True,
                 )
             )
-            .where(ActivityDocument.activity_id == activity.id)
+            .where(
+                ActivityDocument.activity_id == activity.id,
+                *([published_document_condition()] if submitted_only else []),
+            )
             .order_by(ActivityDocument.uploaded_at)
         )
     )
+    if not include_documents:
+        documents = []
     if activity.state == "closed" and activity.closed_at is not None:
         assignment_condition = ActivityAssignment.ended_at == activity.closed_at
     elif activity.state == "withdrawn":
@@ -429,7 +441,19 @@ def projection(
         "assignments": assignments,
         "contributors": contributors,
         "document_withdrawals": withdrawals,
-        "audits": audits,
+        "audits": [
+            row
+            for row in audits
+            if row.action
+            not in {
+                "activity.replace",
+                "activity.amendment_open",
+                "activity.amendment_cancel",
+            }
+        ]
+        if submitted_only
+        else audits,
+        "submitted_only": submitted_only,
         "actors": actors,
         "actor_facts": actor_facts,
         "generated_at": generated_at,
@@ -794,11 +818,38 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
         if audit.action.startswith(("operation.execution_", "subtask.execution_")):
             if audit.action.startswith("subtask.execution_"):
                 audit_child = current_subtasks.get(str(facts.get("subtask_id")))
-                child_name = audit_child.name if audit_child else "indisponible"
+                child_name = (
+                    next(
+                        (
+                            child["name"]
+                            for task in snapshot["operations"]
+                            for child in task.get("subtasks", [])
+                            if child["id"] == str(facts.get("subtask_id"))
+                        ),
+                        "indisponible",
+                    )
+                    if data.get("submitted_only")
+                    else audit_child.name
+                    if audit_child
+                    else "indisponible"
+                )
                 detail += f" · Sous-tâche : {child_name}"
             else:
                 operation = current.get(str(facts.get("operation_id")))
-                operation_name = operation.name if operation else "indisponible"
+                operation_name = (
+                    next(
+                        (
+                            task["name"]
+                            for task in snapshot["operations"]
+                            if operation and task["id"] == operation.id
+                        ),
+                        "indisponible",
+                    )
+                    if data.get("submitted_only")
+                    else operation.name
+                    if operation
+                    else "indisponible"
+                )
                 detail += f" · Tâche : {operation_name}"
             if before.get("actual_spent") != after.get("actual_spent"):
                 detail += (

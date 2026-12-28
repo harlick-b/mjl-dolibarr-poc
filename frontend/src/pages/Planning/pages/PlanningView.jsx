@@ -346,7 +346,9 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
   const historyActive =
     screen === 'activity' &&
     Boolean(params.activityId) &&
-    requestedSection === 'history'
+    requestedSection === 'history' &&
+    (!Array.isArray(user.permissions) ||
+      user.permissions.includes('history.activity_read'))
   const revisions = useActivityHistory({
     userId: user.id,
     activityId: params.activityId,

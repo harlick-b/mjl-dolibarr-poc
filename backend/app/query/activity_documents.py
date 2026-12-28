@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session, load_only
 
+from app.auth.authorization import permissions_for
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -19,6 +21,10 @@ from app.planning.core.service import (
     locked_read,
     principal,
     require_activity_visible,
+)
+from app.planning.operations.document_visibility import (
+    OVERSIGHT,
+    published_document_condition,
 )
 
 
@@ -35,16 +41,18 @@ def document_output(
     withdrawal: ActivityDocumentWithdrawal | None = None,
     replacement: ActivityDocument | None = None,
     *,
-    role: str | None = None,
+    rights: EffectivePermissions | None = None,
     actor_id: str | None = None,
     activity_state: str | None = None,
     assigned: bool = False,
 ) -> dict[str, Any]:
     actions: list[str] = []
     if withdrawal is None and (
-        role == "VALIDATEUR_DEFINITIF"
+        rights
+        and rights.allows("document.withdraw_any")
         or (
-            role == "AGENT_SAISIE"
+            rights
+            and rights.allows("document.withdraw_own")
             and assigned
             and actor_id == item.uploaded_by_id
             and activity_state != "closed"
@@ -127,6 +135,7 @@ def _project(
 ) -> list[dict[str, Any]]:
     withdrawals, replacements = _related_documents(db, rows)
     assigned = is_assigned_agent(db, parent.id, actor.id)
+    rights = permissions_for(db, actor)
     return [
         document_output(
             row,
@@ -136,7 +145,7 @@ def _project(
                 if row.id in withdrawals
                 else ""
             ),
-            role=actor.role,
+            rights=rights,
             assigned=assigned,
             actor_id=actor.id,
             activity_state=parent.state,
@@ -154,11 +163,14 @@ def list_activity_documents(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.read")
         parent = activity_parent(db, activity_id, actor)
         cursor = Cursor(auth, "activity_documents", f"{actor.id}:{activity_id}", limit)
         marker, direction = cursor.decode(token)
-        conditions = [ActivityDocument.activity_id == activity_id]
+        base = [ActivityDocument.activity_id == activity_id]
+        if actor.role in OVERSIGHT:
+            base.append(published_document_condition())
+        conditions = list(base)
         if marker:
             try:
                 raw_time, raw_id = marker.split("|", 1)
@@ -195,11 +207,7 @@ def list_activity_documents(
             )
         )
         total = (
-            db.scalar(
-                select(func.count())
-                .select_from(ActivityDocument)
-                .where(ActivityDocument.activity_id == activity_id)
-            )
+            db.scalar(select(func.count()).select_from(ActivityDocument).where(*base))
             or 0
         )
         more = len(rows) > limit
@@ -237,7 +245,7 @@ def get_activity_document(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.read")
         parent = activity_parent(db, activity_id, actor)
         item = db.scalar(
             select(ActivityDocument)
@@ -259,5 +267,11 @@ def get_activity_document(
             .where(ActivityDocument.id == document_id)
         )
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
+            raise AuthError(404, "document_not_found")
+        if actor.role in OVERSIGHT and not db.scalar(
+            select(ActivityDocument.id).where(
+                ActivityDocument.id == item.id, published_document_condition()
+            )
+        ):
             raise AuthError(404, "document_not_found")
         return _project(db, parent, actor, [item])[0]
