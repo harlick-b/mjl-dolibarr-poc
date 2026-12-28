@@ -1,6 +1,12 @@
 import { strings } from '@/locales/fr/PlanningView'
 import { formatXof } from '@/helpers/format'
 
+export function editableWholePercentage(value) {
+  const source = String(value ?? '')
+  const match = /^(\d+)\.0{1,2}$/.exec(source)
+  return match ? match[1] : source
+}
+
 export const nonnegativeAmount = (value) =>
   /^(?:0|[1-9]\d*)$/.test(String(value ?? ''))
 export const percentagePattern = /^(?:100|[1-9]?\d)$/
