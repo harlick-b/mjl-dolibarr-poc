@@ -12,6 +12,235 @@ Observateur et PTF rejoignent la phase 4 comme catégories configurables en lect
 seule. Le rattachement PTF et l'accès documentaire remplacent les exclusions
 initiales correspondantes ; les preuves de livraison de phase 3 restent historiques.
 
+## Passage au SSO unique — impact et plan, 30 décembre
+
+**Décision utilisateur : le SSO devient le seul mode de connexion.** Ce chapitre
+remplace la cible hybride pour les travaux à venir ; aucune implémentation,
+activation, fusion ni modification de configuration n’est réalisée ici. Les
+sections historiques décrivant des comptes standard restent des preuves de l’ancien
+périmètre, pas une exception à cette décision. Le raccordement et le déploiement
+restent dans la session `preprod` ; cette session prépare les adaptations des
+écrans et de l’administration des permissions.
+
+### Ce qui reste acquis
+
+Keycloak/DSI gère toutes les identités, la connexion, l’admission `sigre`, le rôle
+unique affecté et le cycle des comptes, y compris Admin et PTF. SIGRE conserve son
+catalogue de rôles, leurs permissions, les exceptions individuelles, affectations
+métier, lien Partenaire et audit. Les slices S1–S4 et l’essentiel de S5 restent
+utiles ; il ne faut pas reconstruire les permissions dans Keycloak. Aucun
+Authorization Services, import d’annuaire, portail PTF ou workflow de conversion
+n’est ajouté. Les huit clés déjà confirmées restent valides.
+
+Une définition de rôle créée dans SIGRE ne l’affecte pas à une personne : son
+identifiant stable est transmis à la DSI pour création/affectation dans Keycloak.
+Le premier Admin arrive avec `sigre` et `sigre_admin`, comme les autres identités
+vérifiées, sans bootstrap local utilisable pour se connecter. Pas de secours par
+mot de passe implicite. Les règles de refus, attente sans rôle, plafonds protégés,
+exceptions et non-auto-validation restent inchangées.
+
+### Changements nécessaires
+
+Inventaire global d’impact : la répartition entre cette session et la session
+d’authentification est définie plus bas ; toutes ces lignes ne sont pas du travail
+à réaliser dans cette session.
+
+| Surface | Effet pour l’utilisateur / changement proposé | Seams constatés |
+| --- | --- | --- |
+| Connexion | Une seule entrée vers la connexion du ministère. Retirer email/mot de passe SIGRE, OTP local, activation par invitation et récupération locale. Conserver retour après connexion, erreurs, refus, attente et déconnexion. Réutiliser le cadre auth partagé et les règles existantes ; appliquer les adaptations SSO-only directement, sans attendre de nouveaux visuels. | `frontend/src/pages/Auth/AuthView.jsx`, route loader, routes/Urls, coordinateur d’accès ; adaptateur Keycloak de `preprod` |
+| Utilisateurs | Retirer « Inviter un utilisateur », invitations/renvois/révocations, modification locale du rôle, gestion locale de l’accès et désactivation locale. Conserver consultation, Permissions et association PTF quand autorisée ; masquer le menu lorsqu’il est vide. | `AccessView.jsx`, `AccountActions`, contrôleurs/projections account_administration |
+| Liste et drawer | Supprimer entièrement le bloc filtre Authentification, la colonne Authentification du tableau Utilisateurs et la section Authentification du drawer (libellé et valeur). Ne pas les remplacer par un badge ou une phrase SSO : il n’existe plus de choix de source. Conserver recherche, filtre rôle et admission, rôle/partenaire et distinction état du compte/droit d’entrée. Ces états sont des informations vérifiées connues de SIGRE, pas une promesse d’annuaire temps réel. Garder la provenance dans le modèle et l’audit. | Filtres, serializers, `UserPermissions.jsx`, tableau vide et rempli |
+| Profil personnel | Identité professionnelle consultable, non modifiable dans SIGRE. Retirer Enregistrer et l’édition des noms ; refuser le PATCH correspondant côté serveur. | `ProfileView.jsx`, `controllers/profile.py` ; `preprod` possède déjà un refus de modification pour les comptes non standard |
+| Rôles et permissions | Garder création vide/copie, configuration, restauration et cycle autorisé des rôles, identifiant DSI et exceptions Selon le rôle/Autoriser/Refuser. Retirer l’action locale devenue inopérante `accounts.manage` du catalogue actif/affichage, sans supprimer ses preuves historiques ni la transformer en commande Keycloak. Garder `accounts.read`, `roles.manage`, `permissions.manage`, `accounts.link_partner`. | Catalogue `auth/permissions.py`, rôle/drawer Admin, stockage et projections de permissions |
+| Serveur d’authentification | Rendre inopérantes les entrées standard et toute délivrance de session locale, pas seulement les formulaires. Invalider les anciennes sessions standard et challenges/proofs lors de la bascule ; laisser les sessions SSO vérifiées suivre leur contrat. | `webapi/authentication.py`, `controllers/authentication.py`, policy/context, tâche `bootstrap_admin.py` |
+| Emails | Cesser les emails SIGRE d’invitation, OTP et récupération ; conserver tous les emails métier autorisés. Découpler le démarrage de connexion/session SSO des prérequis propres à l’OTP/récupération locale dans AuthService/policy ; conserver la configuration et le transport nécessaires aux emails métier. La politique MFA relève du fournisseur et sa vérification reste nécessaire. | Initialisation AuthService/policy, templates et envois partagés |
+| Données et tests | Aucun utilisateur à convertir selon la décision existante. Préserver IDs métier, attribution et audit ; examiner les éventuelles lignes techniques/de test avant migration, sans purge implicite. Adapter les fixtures d’intégration et parcours E2E qui se connectent par mot de passe ; utiliser le fournisseur simulé en tests isolés, sans voie locale de secours livrée. | Modèles/migrations, tests auth et fixtures des autres modules |
+
+### Conséquences concrètes et points d’attention
+
+- Un utilisateur n’apparaît dans SIGRE qu’après sa première authentification SSO
+  vérifiée : les exceptions et le lien PTF se configurent ensuite. Les comptes
+  créés seulement dans Keycloak ne sont pas importés. Les listes, candidats aux
+  affectations et compteurs de rôles portent sur les comptes connus localement.
+  Sans lien Partenaire, PTF ne voit aucune donnée métier.
+- Les retraits externes et changements de rôle dépendent du mécanisme de
+  revalidation du SSO : vérifier la borne réelle avant de la promettre. Le changement
+  autoritatif de rôle efface les exceptions ; le retrait d’admission seul les
+  conserve. Les affectations métier ne bloquent jamais un retrait externe.
+- Une panne Keycloak empêche une nouvelle connexion. Les sessions existantes
+  suivent les durées et vérifications définies ; ni maintien illimité ni coupure
+  immédiate systématique ne sont déduits du choix SSO unique. Les erreurs de
+  renouvellement, le logout et le retour d’accès doivent être testés.
+- Ne pas réutiliser le bootstrap local comme Admin de secours. Vérifier qu’un
+  Admin SSO DSI peut effectivement administrer SIGRE avant la bascule. La récupération
+  d’identité appartient à la DSI ; aucun nouvel écran d’administration Keycloak.
+- Corriger le tri « comptes récents » : `query/account_administration.py` dérive
+  actuellement la date de `bootstrap`/`invitation_create`, pas de la création SSO.
+  Vérifier aussi compteurs, filtres et candidats pour les comptes provisionnés SSO.
+- La branche courante porte `identity_source` ; `preprod` utilise aussi `auth_type`
+  dans ses contrats. Réconcilier les contrats et migrations sur le candidat de
+  livraison ; ne pas fusionner aveuglément ni renuméroter une migration déployée.
+- Décision utilisateur : appliquer les adaptations SSO-only directement dans
+  l’interface, sans mise à jour des visuels ni attente d’Online Work. Les références
+  existantes restent utiles pour composition/espacement ; les retraits explicites
+  ci-dessus les corrigent. Redistribuer l’espace des filtres et colonnes restants
+  avec les composants/tokens existants, sans emplacement vide ni nouveau variant.
+  Retirer aussi le critère caché `identity_source` des URL/requêtes de cette liste :
+  un ancien lien ne doit pas conserver un filtre invisible. Garder la provenance
+  serveur et l’audit ; ce retrait UI ne supprime pas une propriété de sécurité.
+
+### Périmètre révisé de cette session — deux lots de correction S5
+
+**Lot 1 implémenté et revu indépendamment. Lot 2 à faire.**
+Cette session termine et corrige ce qu’elle a livré : Utilisateurs, Rôles, Permissions et liaison PTF.
+Les références existantes et les retraits explicites suffisent ; aucun nouveau
+visuel n’est requis. Les constats détaillés et leur couverture sont conservés dans
+la [correction visuelle S5](#s5--correction-visuelle-utilisateurs-et-permissions-30-décembre).
+
+1. **Utilisateurs et vocabulaire conservé.** Supprimer d’abord les contrôles retirés
+   par la cible SSO-only : invitation/renvoi/révocation, changement local du rôle,
+   accès/désactivation locale, bloc filtre et colonne Authentification. Retirer leur
+   branchement UI devenu inutile et le filtre URL/requête `identity_source` ; garder
+   la provenance serveur. Ne pas retoucher leurs modals, libellés ou styles pour les
+   remettre ensuite à la corbeille. Réorganiser recherche/rôle/admission sans vide.
+   Corriger les bandes de compteur/critères, l’en-tête Actions, l’emphase des noms,
+   les colonnes communes aux états rempli/vide/sans résultat, les bordures et le
+   texte redondant. Garder le compteur compact, une remise à zéro accessible et la
+   distinction admission/état. Relire seulement les libellés de capacités conservées,
+   notamment les deux exports d’historique. Retirer `accounts.manage` de la
+   présentation active ; préserver sa clé/histoire jusqu’à la retraite serveur
+   coordonnée avec la session d’authentification. Ne pas le renommer en commande DSI.
+2. **Drawer, Rôles et vérification finale.** Supprimer la section Authentification
+   avant d’ajuster sa composition. Corriger géométrie en retrait, titres de modules,
+   sélection/contraste et emphase des exceptions, explications conditionnelles,
+   footer de modification et feedback de sauvegarde. Admin protégé : consultation
+   simple sans faux contrôles d’édition, avec restriction effective conservée si
+   nécessaire ; distinguer cette présentation de celle d’un lecteur non éditeur.
+   Garder les trois choix d’exception, les dépendances, erreurs/conflits et reprise
+   après résultat incertain. Vérifier les libellés conservés dans Rôles et le header
+   identifiant, sans refonte de ces pages. Préserver liaison PTF et sa confirmation
+   séparée, menus utiles seulement, permissions et audit. Réutiliser les composants
+   existants ; proposer tout nouveau variant matériel non déjà autorisé avant édition.
+
+Le périmètre backend local se limite aux libellés/projections/tests des capacités
+conservées et corrections nécessaires de ces écrans. Aucun changement de moteur
+d’authentification, login, OTP, récupération, bootstrap, session, mail d’auth,
+callback, configuration fournisseur, profil d’identité professionnelle ni migration
+SSO dans cette session. Pas de nouveau fournisseur simulé : réutiliser les fixtures
+existantes pour vérifier l’administration ; leur succès n’atteste pas le SSO.
+
+### Avancement du lot 1 — 30 décembre
+
+Candidat : diff de travail sur `feat/permission-foundation-s1`, base `b71a35fb`.
+La liste Utilisateurs ne présente plus invitation, renvoi/révocation, changement
+local de rôle/admission/désactivation ni filtre/colonne Authentification. Les
+handlers/modals correspondants ont été retirés de cette page ; APIs, provenance,
+audit et authentification restent inchangés. Les anciens liens `identity_source`
+sont nettoyés sans filtrage invisible. Le filtre admission accepte aussi les
+booléens issus du décodage URL et reste distinct de l’état du compte.
+
+Compteur compact sous la table, remise à zéro dans les filtres, en-tête Actions
+visible et noms en emphase ; mêmes colonnes dans les états rempli/vide/sans résultat.
+Permissions/Consulter et liaison PTF autorisée restent accessibles. Les libellés du
+catalogue conservé sont humanisés et les deux exports d’historique distingués ;
+`accounts.manage` est seulement masqué dans les deux vues de permissions, sans
+suppression de clé, grant, historique ou comportement serveur.
+
+Références appliquées : `users-list.png`, `users-list-filtered.png` et
+`users-list-possible-CTA.png` pour les régions conservées ; retraits explicites
+prioritaires. Données du prototype illustratives, pas de données persistées.
+Les captures de travail `/tmp/lot1-users-{desktop,filtered,empty,menu,mobile,reflow}.png`
+proviennent de fixtures API jetables ; comparaison directe des captures avec les
+références, desktop 1849×961, mobile 360×800 et reflow 924×480. Reflow signifie
+viewport réduit, pas recette du zoom natif. Le drawer reste volontairement au lot 2.
+
+Vérification ciblée :
+- `cd frontend && npm run test:unit -- src/pages/Access/access.test.jsx src/pages/Access/user-permissions.test.jsx src/pages/Access/roles.test.jsx src/pages/Access/PartnerLinkModal.test.jsx` : **26/26**.
+- `cd backend && .venv/bin/pytest tests/auth/permissions/test_evaluation.py tests/auth/permissions/test_split.py -q` : **6/6**, tests purs ; aucun changement de transaction/migration ne justifie un nouveau run PostgreSQL.
+- `cd frontend && npm run build` : réussi ; ESLint ciblé et Prettier sur fichiers modifiés, `git diff --check`.
+- `/tmp/lot1-browser.mjs` : liste/ancien lien/filtre/sans résultat/reset, ouverture PTF et retour du focus, containment mobile/reflow ; capacités obsolètes masquées dans les vues Admin. Aucun raccordement SSO réel testé.
+- Revue indépendante `lot1_review` : aucun constat bloquant restant après correction
+  de l’alignement Actions et reprise de la capture reflow en haut de page ; le
+  réviseur a relancé directement Users/PTF/permissions individuelles (**23/23**)
+  et inspecté diff/références/captures. Cette revue ne vaut pas acceptation utilisateur.
+
+Revue complémentaire et corrections : le filtre Rôle résout désormais un rôle
+sélectionné absent de la première page d’options, via l’API de détail existante.
+Il affiche chargement/indisponibilité et reprise si nécessaire, sans bande de
+critères ni doublon quand la page contenant ce rôle est chargée. Le statut obsolète
+« planned, not implemented » a été corrigé. Leçon pour les contrôles conservés :
+une suppression de résumé ne doit pas supprimer l’unique nom visible d’une valeur
+sélectionnée provenant d’une liste paginée.
+
+Vérification de ce correctif : régression observée avant correction, puis
+`cd frontend && npm run test:unit -- src/pages/Access/access.test.jsx src/pages/Access/roles.test.jsx`
+**21/21** ; ESLint et Prettier ciblés sur RoleOptions, access.test et le fichier de
+libellés UserPermissions, `git diff --check` réussis. Reproduction Chromium avec
+fixtures via `/tmp/lot1-role-fixed.mjs`, capture `/tmp/lot1-review-role-fixed.png`
+inspectée : nom du rôle visible, filtre URL conservé. Les réviseurs initiaux
+`lot1_standards_review2` et `lot1_spec_review2` ont contrôlé leurs constats corrigés ;
+aucun blocage restant, relance indépendante Users **18/18**. La build et les suites
+plus larges ci-dessus précèdent ce petit correctif ; elles n’ont pas été relancées.
+
+Reste : lot 2 (drawer, retrait de sa section Authentification, présentation Admin,
+exceptions et régression Rôles). Aucun travail sur les contrôles supprimés.
+Le retrait des anciennes mutations côté serveur appartient à la session SSO.
+
+### Frontière avec la session d’authentification séparée
+
+Cette session transmet un delta précis : commandes locales retirées de l’UI,
+absence de filtre/source d’authentification visible, capacités administratives
+conservées, contrats consommés pour identité/rôle/admission et liaison PTF.
+La session `preprod` possède les changements de connexion et profil, refus des
+anciennes routes de login/invitation/récupération et des mutations locales de compte,
+retrait des sessions/proofs/bootstrap standard, retraite effective de la capacité
+locale obsolète, emails d’auth, revalidation/retrait/logout et recette de bascule.
+Elle réconcilie aussi la provenance et les données du premier accès SSO ; le tri des
+comptes et compteurs de cette UI doit être vérifié sur ce contrat intégré, sans
+inventer ici une seconde projection de provisioning ou une nouvelle migration.
+
+La correction UI peut être terminée et revue indépendamment, mais n’est pas une
+bascule de sécurité. Le candidat livré doit réunir ses suppressions avec les refus
+serveur de la session dédiée avant exposition comme application SSO-only. Aucun
+raccordement, test fournisseur, déploiement ou fusion de branche n’est autorisé ici.
+
+### Vérifications à prévoir et limites des preuves actuelles
+
+Les contrôles de connexion, de retrait externe, de profil, de session et de
+bascule ci-dessous relèvent de la session d’authentification et de la recette
+intégrée. Cette session couvre les états UI conservés, les parcours de permissions/
+PTF, leurs refus métier et les régressions de composants/libellés partagés.
+
+- Toutes les anciennes entrées directes (login, OTP verify/resend, invitation
+  inspect/accept, reset request/inspect/complete, commandes d’invitation/gestion
+  locale et bootstrap) refusent de créer/activer un accès ; sessions standard déjà
+  vérifiées et preuves anciennes ne contournent pas la bascule. Retrait SSO et
+  cookies/CSRF restent couverts ; aucun jeton fournisseur exposé au frontend.
+- Premier accès Admin, `sigre` absent, `sigre` seul, rôle inconnu/inactif/multiple,
+  rôle personnalisé, GS/Observateur/PTF et refus d’écriture. Exceptions locales
+  persistantes/révoquées selon le bon événement ; profil immuable ; PTF isolé.
+- Connexion/retour, erreur fournisseur sans boucle, renouvellement/logout,
+  navigation et cache après perte d’accès ; permissions métier/règles financières
+  et emails métier non régressés. Contrats et migrations testés sur le même candidat.
+- Comparaison UI par état avec les références existantes ajustées par les décisions
+  explicites, focus/clavier et mobile ; absence du bloc filtre, de la colonne et
+  de la section drawer Authentification, sans filtre URL invisible. Admin sans
+  commandes obsolètes, empty states/compteurs corrects. Ne pas présenter
+  des tests à API simulée comme preuve du raccordement réel.
+
+Inspection en lecture seule : branche `feat/permission-foundation-s1`, candidat
+applicatif `b71a35fb` ; `preprod` local `ba98cf8a` consulté par `git show`, sans
+checkout, connexion réseau ni modification. Ce `preprod` contient encore les
+routes locales login/OTP/reset en plus du SSO : sa présence ne prouve pas SSO-only.
+Revue indépendante du plan : périmètre et séquence vérifiés, sans modification
+par le réviseur ; précision du découplage mail intégrée. Cette revue ne remplace
+pas les futurs essais de bascule.
+
+Sa note SSO contient des responsabilités de permissions plus anciennes ; les
+décisions métier actuelles ci-dessus priment. Aucun runtime ni essai VM/Keycloak
+n’a été exécuté pour cette planification. L’inventaire de bascule et les tests du
+candidat restent à réaliser, dans les lots autorisés ultérieurement.
+
 ## Contrat et limites
 
 Les décisions acceptées appartiennent aux
@@ -1071,6 +1300,120 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
    partenaire lié/non lié. Comparer les rendus aux références desktop puis vérifier
    mobile, clavier et zoom. Agent indépendant sans édition, corrections et retour
    au même réviseur ; preuves du candidat et mise à jour de ce plan/statut.
+
+##### S5 — correction visuelle Utilisateurs et permissions, 30 décembre
+
+**Cible révisée :** appliquer ce lot avec les retraits définis dans le
+[plan SSO unique](#passage-au-sso-unique--impact-et-plan-30-décembre). Les constats
+de captures mixtes ci-dessous restent des preuves de revue ; ne pas réimplémenter
+leurs invitations, filtre/source d’authentification ni commandes locales de compte.
+
+**Statut : lot 1 implémenté et revu ; lot 2 encore à réaliser.** La revue visuelle rouvre
+la conformité des écrans Utilisateurs/drawer ; les résultats fonctionnels de S5
+ci-dessous restent des preuves techniques, pas une validation de leur présentation.
+Périmètre : liste Utilisateurs, drawer des permissions, libellés affichés et
+régressions de leurs composants partagés, avec les suppressions UI SSO-only
+explicites. Authentification et profil, nouveaux contrats API, clés/découpage des
+permissions, règles métier et nouveaux parcours restent hors de ce lot local.
+
+**Pourquoi la revue précédente a manqué ces défauts.** La production de captures
+et les contrôles d’interaction ont été considérés comme une couverture visuelle
+suffisante sans bilan des états de référence. La réutilisation de BusinessModal
+a masqué l’écart de variante ; les libellés issus du catalogue serveur n’ont pas
+été relus comme du contenu produit. Les skills `visual-reference-review` et
+`design-system-guardian` exigent désormais une couverture explicite, une décision
+pour chaque écart matériel et la lecture du texte rendu quelle que soit sa source.
+Leçon durable consignée dans `tasks/lessons.md`.
+
+**Constats consolidés et ordre de correction proposé :**
+
+1. **Liste et vocabulaire.** Retirer les bandes supplémentaires de critères et de
+   compteur au-dessus du tableau. Garder un compteur discret près de la pagination
+   (également sur une page unique) et une commande de réinitialisation compacte
+   auprès des filtres actifs conservés (recherche, rôle, admission). Supprimer le
+   bloc filtre et la colonne Authentification ainsi que le critère URL/requête
+   invisible associé ; ne pas conserver ni retoucher ces éléments retirés.
+   Rétablir l’en-tête Actions visible et l’emphase des noms avec les tokens approuvés.
+   Conserver des largeurs de contenu et la distinction Accès à SIGRE / État.
+   Retirer « Géré par la DSI » répété dans chaque ligne ; conserver les restrictions
+   et les explications au point d’action lorsqu’elles sont utiles.
+   L’état vide utilise aujourd’hui les anciennes colonnes Nom/Rôle/Rattachement/État
+   (`AccessView.jsx:506`) et la recherche sans résultat supprime les en-têtes :
+   utiliser les mêmes colonnes que la liste remplie, une seule bordure et le message
+   vide partagé ; conserver la sortie « Effacer les filtres » quand pertinente.
+   Relire les libellés du catalogue serveur affichés ici et dans les pages Rôles :
+   « Consulter les comptes utilisateurs », « Gérer les rôles » et « Gérer les
+   permissions individuelles » remplacent les formulations techniques conservées.
+   La capacité de gestion locale des comptes disparaît de la présentation active :
+   ne pas travailler un nouveau libellé pour une commande retirée.
+   Distinguer « Exporter l’historique métier » et « Exporter l’historique administratif »
+   (deux clés distinctes affichent actuellement « Exporter cet historique »).
+   Garder la portée exacte des actions et les clés existantes ; aucun nouveau droit.
+2. **Drawer et états.** Supprimer entièrement la section Authentification, sans
+   texte/badge de remplacement. Adapter le modal partagé à la
+   composition desktop en retrait (environ 24 px et largeur proche de 608 px dans
+   la référence), coins arrondis, en conservant tokens, fond superposé approuvé,
+   focus et fermeture. Ne pas modifier globalement les autres drawers. Sur mobile,
+   privilégier l’espace utile et garder liste défilante et actions atteignables.
+   Renforcer les titres de module à la taille fonctionnelle, appliquer le fond de
+   sélection approuvé aux lignes ouvertes et l’emphase aux résultats personnalisés.
+   Admin protégé : liste simple de capacités, sans recherche, filtre de
+   personnalisations, chevrons ni indicateurs répétés Autorisé/Refusé ; conserver
+   toutes les capacités réelles même si leur catalogue diffère du prototype. Si
+   le compte ou son admission est désactivé, conserver une explication concise
+   au niveau du compte issue de l’état serveur : la liste décrit ses capacités,
+   sans suggérer qu’elles sont actuellement utilisables. Ne pas déduire cette présentation du seul
+   `editable=false` : distinguer l’Admin protégé d’une consultation par un lecteur.
+   Conserver Selon le rôle / Autoriser / Refuser. Supprimer seulement l’explication
+   systématique d’héritage ; garder l’effet d’un choix explicite et les raisons
+   utiles de refus/dépendance. L’explication doit identifier le blocage concret.
+   Afficher les actions Enregistrer/Annuler lorsque des choix ont changé comme
+   dans la référence modifiée ; garder la fermeture disponible sans changement.
+   Pendant vérification/enregistrement, feedback en ligne dans le CTA approprié,
+   sans phrase de chargement ajoutant une section. Conserver saisie, reprise après
+   erreur, conflits et protection contre un résultat d’écriture incertain.
+
+Les corrections seront vérifiées après chaque lot, puis soumises à une revue
+indépendante finale. Ce plan ne commence pas leur implémentation.
+
+**Couverture du nouvel audit avec les skills révisés :**
+
+| Surface / référence | Preuve et limite | Résultat / suite |
+| --- | --- | --- |
+| `users-list.png`, `users-list-filtered.png` | Captures actuelles 1849×961, données simulées ; filtre de recherche au lieu du rôle de l’exemple | Bandes ajoutées, hiérarchie à corriger ; filtre rôle exact à comparer à la correction |
+| Vide / aucun résultat | Captures actuelles ; règle des états vides de `docs/design.md` | Colonnes périmées, en-têtes absents après filtrage |
+| `user-permission-drawer.png`, `user-permission-colapse-drawer.png`, `user-permission-changed-drawer.png` | Captures actuelles fermé/ouvert, héritage/exception ; Agent au lieu du Superviseur de l’exemple | Géométrie, hiérarchie et texte ; ne pas supprimer les actions du vrai catalogue pour égaler la hauteur du prototype |
+| `user-permission-drawer-admin.png` | Capture actuelle Admin | Contrôles de personnalisation inadaptés et libellés techniques |
+| `user-permission-custom-drawer.png` | Comparaison dédiée non effectuée dans ce passage | À couvrir avant clôture : filtre actif, exceptions redondantes et retour à l’héritage |
+| `user-add-edit-modal.png` | Preuve historique de l’invitation | Exclue de la correction future : contrôle retiré, aucune retouche visuelle |
+| Mobile 360×800 et reflow 924×480 | Parcours drawer exécuté ; capture mobile inspectée | Revalider fermeture, défilement, radios et footer après correction ; pas de preuve nouvelle de zoom natif |
+| Menus et liaison PTF | Comparaison de leurs états conservés à refaire | Vérifier Permissions/Consulter, menu utile et association/confirmation PTF ; changement local de rôle, accès et désactivation exclus car retirés |
+| Références Rôles, création/restauration et en-tête identifiant | Hors du réaudit complet des écrans Utilisateurs/drawer | Vérifier seulement l’impact des libellés et composants partagés ; seul l’en-tête de `role-header-role-id.png` s’applique |
+
+Candidat audité : `b71a35fb`, code applicatif inchangé. Commande de capture :
+`node /tmp/s5-audit-browser.mjs`, Vite local sur 5183, API simulée, aucune donnée
+persistante. Captures `/tmp/s5-audit-{empty,filtered,no-results,inherited}.png`,
+`/tmp/s5-review-admin-drawer.png` et `/tmp/s5-users-*.png` : preuves locales temporaires,
+pas une recette serveur. Le script confirme les interactions, la comparaison est
+une inspection distincte des images. Les vérifications de code de ce passage sont
+limitées aux documents/skills ; aucune suite runtime applicative nécessaire.
+
+**Critères de clôture de la correction future.** Comparer directement les états
+conservés ci-dessus après correction (incluant les retraits approuvés), vérifier
+l’absence des anciens contrôles plutôt que tester leurs anciens parcours. Contrôler navigation
+clavier, focus, noms accessibles, sélection sans dépendre seulement de la couleur,
+texte long et mobile. Réutiliser les tests ciblés Access/UserPermissions et les
+contrôles de libellés/catalogue affectés ; vérifier les autres consommateurs du
+modal uniquement si leur variante change. Une revue indépendante sans édition
+inspecte diff, exigences et captures ; l’implémenteur corrige les constats puis
+renvoie le même candidat au réviseur. Pas de clôture visuelle avec états pertinents
+non vérifiés ; pas de revendication de recette client ou de readiness production.
+
+**Revue senior UX indépendante du plan.** Périmètre, hiérarchie, états et
+préservation métier réinspectés sans édition par le réviseur ; aucun blocage.
+Les précisions sur la consultation Admin et son accès désactivé sont intégrées.
+Validation des deux skills par `quick_validate.py` : succès ; contrôle du diff
+et des références locales : succès. Il reste à implémenter puis comparer le résultat.
 
 ##### S5 étape 3 — revue intégrée, 30 décembre
 

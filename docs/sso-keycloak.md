@@ -6,6 +6,15 @@ Mise à jour : 28 décembre 2026. Cette note transfère dans la documentation de
 aucun code, n’active aucune connexion et ne constitue pas une procédure de
 déploiement pour `main`. Le démarrage local reste décrit dans le [README](../README.md).
 
+## Nouvelle cible — 30 décembre 2026
+
+Le SSO est désormais le seul mode de connexion demandé, Admin/PTF inclus. Les
+mentions de coexistence standard/SSO dans cette note décrivent le contrat historique.
+SIGRE conserve les permissions détaillées et exceptions locales ; Keycloak garde
+identité, admission et rôle affecté. Le [plan d’impact SSO unique](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
+détaille les retraits UI/API et la bascule à réaliser dans la session `preprod`.
+Cette note ne prouve ni leur implémentation ni une activation réelle.
+
 ## Sources et portée
 
 Sources inspectées dans ce commit :

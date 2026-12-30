@@ -5,6 +5,22 @@ itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
 
+## Latest target change
+
+SSO-only is now requested for all accounts. The current implementation is still
+hybrid across branches; local login/account actions must be retired as described
+in the [impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre).
+Permissions, role administration and PTF scope remain in SIGRE. Correction lot 1
+now removes obsolete account controls and the authentication filter/column from
+Users, corrects its table states/layout and retained capability labels, and hides
+`accounts.manage` in permission views without changing runtime grants or APIs.
+The drawer correction (including its Authentication section) remains lot 2.
+This UI work does not implement the SSO-only authentication cutover.
+The current session is limited to Users/Roles/Permissions/PTF corrections and
+obsolete UI removal. Authentication, professional profile, local-entrypoint
+retirement and SSO cutover belong to the separate `preprod` session. No new
+visuals are required; removed controls will not receive further visual polish.
+
 ## Current product boundary
 
 - Authentication uses Admin invitations, password credentials and email OTP.
@@ -156,6 +172,13 @@ edits. The initial broad run had failures; every affected case passed a focused
 rerun. UI: 37 passing tests, build and native Chromium 200% zoom checked. This is
 not connected-browser or external acceptance. S6/SSO and deployment remain separate
 on `preprod`. Commands, source fingerprints and limitations are in the plan.
+The subsequent Users/permissions visual audit reopened presentation work. Lot 1
+now corrects the Users composition, table states and retained capability labels,
+and removes obsolete account controls. Lot 2 remains pending: drawer composition,
+read-only Admin presentation, conditional copy and Roles regression checks. The
+[S5 correction plan](client-meeting-plan.md#s5--correction-visuelle-utilisateurs-et-permissions-30-décembre)
+records progress and evidence; prior functional results do not clear pending
+visual findings.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

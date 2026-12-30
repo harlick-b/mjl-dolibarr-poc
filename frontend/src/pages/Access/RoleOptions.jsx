@@ -1,7 +1,7 @@
 import { useAccess } from '@/context/AccessProvider'
 import { ApiError } from '@/helpers/RestClient'
 import { strings as t } from '@/locales/fr/UserPermissions'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import useAPI from '@/hooks/useAPI'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Select } from '@/components/ui/select'
@@ -45,6 +45,16 @@ export function RoleOptions({
     retry: false,
   })
   const rows = roles.data?.pages.flatMap((page) => page.data ?? []) ?? []
+  const missingSelection =
+    Boolean(value) && !rows.some((role) => role.id === value)
+  const selected = useQuery({
+    queryKey: ['access-roles', user.id, 'detail', value],
+    queryFn: api.retrieve(ApiUrls.roles, value),
+    enabled: missingSelection && !roles.isPending,
+    retry: false,
+  })
+  const options =
+    missingSelection && selected.data ? [...rows, selected.data] : rows
   return (
     <div className="min-w-0">
       <Select
@@ -54,7 +64,14 @@ export function RoleOptions({
         disabled={roles.isPending || props.disabled}
       >
         <option value="">{emptyLabel}</option>
-        {rows
+        {missingSelection && !selected.data && (
+          <option value={value} disabled>
+            {selected.isError
+              ? t.selectedRoleUnavailable
+              : t.selectedRoleLoading}
+          </option>
+        )}
+        {options
           .filter(
             (role) =>
               (!activeOnly || role.active) &&
@@ -70,6 +87,18 @@ export function RoleOptions({
         <div role="alert" className="text-sm text-danger">
           Les rôles n’ont pas pu être chargés.{' '}
           <Button variant="ghost" type="button" onClick={() => roles.refetch()}>
+            {t.retry}
+          </Button>
+        </div>
+      )}
+      {missingSelection && selected.isError && (
+        <div role="alert" className="text-sm text-danger">
+          {t.selectedRoleError}{' '}
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => selected.refetch()}
+          >
             {t.retry}
           </Button>
         </div>

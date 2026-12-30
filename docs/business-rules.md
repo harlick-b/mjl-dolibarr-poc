@@ -7,6 +7,16 @@ Code and tests show implementation; they do not override approved requirements
 or establish user acceptance. Ask about genuine contradictions or missing
 business choices; do not invent exception workflows.
 
+## Latest target decision — 2026-12-30
+
+SSO through Keycloak is the sole target connection mode for all users, including
+Admins and PTF. This supersedes the standard-account delivery target below;
+implementation has not changed yet. Keycloak owns identity, authentication,
+admission and assigned role; SIGRE retains role definitions, detailed permissions,
+individual exceptions and partner scope. No implicit local-login fallback or
+account conversion is added. The [SSO-only impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
+records required changes and branch ownership; planning is not deployment authority.
+
 ## Domain and roles
 
 ### Client meeting decisions — 2026-12-24

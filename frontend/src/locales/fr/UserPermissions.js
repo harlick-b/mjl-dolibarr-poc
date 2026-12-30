@@ -1,4 +1,7 @@
 export const strings = {
+  selectedRoleLoading: 'Chargement du rôle…',
+  selectedRoleUnavailable: 'Rôle indisponible',
+  selectedRoleError: 'Le rôle sélectionné n’a pas pu être chargé.',
   rolesError: 'Les rôles n’ont pas pu être chargés.',
   retry: 'Réessayer',
   moreRoles: 'Charger d’autres rôles',

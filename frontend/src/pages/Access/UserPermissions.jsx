@@ -116,6 +116,7 @@ function PermissionEditor({
   })
   const rows = (current?.permissions ?? data.permissions).filter(
     (p) =>
+      p.key !== 'accounts.manage' &&
       p.label
         .toLocaleLowerCase('fr')
         .includes(search.toLocaleLowerCase('fr')) &&

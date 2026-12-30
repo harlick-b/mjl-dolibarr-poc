@@ -156,7 +156,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "project.close",
-        "Clore un Projet",
+        "Clore un projet",
         "Projets",
         VALIDATOR,
         OPERATIONAL,
@@ -617,7 +617,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "history.business_global",
-        "Consulter l’historique métier global autorisé",
+        "Consulter l’historique métier",
         "Historique",
         frozenset(
             (
@@ -647,7 +647,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "history.business_export",
-        "Exporter cet historique",
+        "Exporter l’historique métier",
         "Historique",
         frozenset(
             (
@@ -713,7 +713,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "accounts.read",
-        "Consulter les comptes sans secrets",
+        "Consulter les comptes utilisateurs",
         "Comptes",
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
@@ -731,7 +731,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "roles.manage",
-        "Créer/configurer/restaurer/désactiver les rôles éligibles",
+        "Gérer les rôles",
         "Permissions",
         ADMIN,
         ADMIN,
@@ -740,7 +740,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "permissions.manage",
-        "Gérer les exceptions standard/SSO",
+        "Gérer les permissions individuelles",
         "Permissions",
         ADMIN,
         ADMIN,
@@ -767,7 +767,7 @@ _DEFINITIONS: tuple[Permission, ...] = (
     ),
     Permission(
         "history.administration_export",
-        "Exporter cet historique",
+        "Exporter l’historique administratif",
         "Historique",
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),

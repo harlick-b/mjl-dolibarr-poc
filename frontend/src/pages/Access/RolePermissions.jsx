@@ -32,6 +32,7 @@ export function RolePermissions({
   const editable = creating || role.allowed_actions.includes('configure')
   const permissions = catalogue.filter(
     (item) =>
+      item.key !== 'accounts.manage' &&
       item.profiles.includes(role.profile) &&
       (role.profile !== 'ADMIN_PLATEFORME' ||
         item.defaults.includes(role.profile)),

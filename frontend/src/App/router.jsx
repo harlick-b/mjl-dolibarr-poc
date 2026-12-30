@@ -372,6 +372,7 @@ export function makeRouter(history, componentOverrides = {}) {
     pendingMinMs: 0,
     search: {
       middlewares: [
+        stripSearchParams(['identity_source']),
         stripSearchParams({
           q: '',
           role: '',
@@ -382,11 +383,10 @@ export function makeRouter(history, componentOverrides = {}) {
     validateSearch: (search) => ({
       q: String(search.q || '').slice(0, 200),
       role: String(search.role || '').slice(0, 32),
-      identity_source: ['standard', 'keycloak'].includes(search.identity_source)
-        ? search.identity_source
-        : '',
-      application_access: ['true', 'false'].includes(search.application_access)
-        ? search.application_access
+      application_access: ['true', 'false'].includes(
+        String(search.application_access),
+      )
+        ? String(search.application_access)
         : '',
     }),
   })
