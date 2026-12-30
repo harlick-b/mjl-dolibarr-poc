@@ -61,7 +61,9 @@ implementation boundaries; [README](../README.md) owns setup.
 - Compare supplied references against rendered populated pages, empty states,
   dialogs and narrow layouts. Inspect spacing, alignment, typography and controls,
   not just whether the page loads. Explicit user corrections override a reference
-  detail; business/security rules still govern permitted behavior.
+  detail; business/security rules still govern permitted behavior. Check inherited
+  font sizes/weights and the selected/open control state explicitly; a passing
+  interaction test or an unselected screenshot does not establish visual fidelity.
 - Loading belongs to the work being awaited: a submitting button, a dependent
   section or the page. Keep the verified navigation shell during ordinary reads;
   preserve entered values and button progress until the next auth screen is ready.

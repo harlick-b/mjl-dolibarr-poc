@@ -113,8 +113,14 @@ commands/reviews and notifications, and preserves actual historical actor roles
 with migration `0064_financial_permissions`. S4 protected reads, document publication/permissions and the nonpublic first PTF
 binding are implemented and independently reviewed; focused verification and its
 broader-run limitations are recorded in the meeting plan. Existing screens follow
-read/export/upload denials. The PTF-link modal awaits the client's visual, so S4 is
-not complete. New profiles remain unavailable through public provisioning; PTF standard login
+read/export/upload denials. That S4 implementation is committed as `960ccd41`.
+The December 30 supplied visuals now have a prepared PTF-link modal component with
+a separate irreversible-action confirmation; focused component/browser checks and
+the user-requested visual corrections are verified locally (typography, compact
+selected list, actionable error copy and safe search Enter). Both independent
+reviews cleared the corrected candidate. This modal addition is prepared for commit.
+Its authorized host page, CTA and API connection belong to S5, so the association
+workflow is not yet available in the app. New profiles remain unavailable through public provisioning; PTF standard login
 remains closed until S5. Migration 0065 preserves legacy files without making up provenance;
 five adjacent test failures reproduce on committed S3 (see the meeting plan).
 S5–S6 are not authorized here.

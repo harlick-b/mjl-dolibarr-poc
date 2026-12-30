@@ -755,14 +755,15 @@ hors autorisation ; SSO/déploiement restent sur `preprod` dans l'autre session.
 
 #### S4 — Projections protégées, pièces et portée Partenaire
 
-**Autorisée, en cours**, après `ab716788`. Invariants : lectures limitées aux
+**Implémentée et revue**, complément modal du 30 décembre prêt pour S5. Invariants : lectures limitées aux
 versions soumises (GS/Observateur), approuvées et assainies du seul organisme (PTF),
 aucune permission ne contourne la portée ; les pièces sans provenance fiable
 restent conservées mais non exposées aux nouveaux lecteurs. Réutiliser les
 projections, exports, contrôles et composants existants. Vérifier chaque seam
 API/UI touchée avec fixtures isolées, migration et revue indépendante finale.
-Le client fournira le visuel du modal de rattachement PTF ; ce modal seul reste
-bloqué jusqu’à réception/validation, sans retarder les contrôles serveur.
+Les visuels du modal de rattachement PTF ont été fournis le 30 décembre. Le client
+demande une confirmation séparée pour l’association irréversible ; la page et le
+CTA seront définis en S5 et ne bloquent pas le composant S4.
 
 - Livrer tous les contrôles documentaires : lecture, ajout, retrait de sa pièce/
   de toute pièce autorisée, y compris l’exception Reversement après clôture testée
@@ -890,6 +891,45 @@ Leçon utile pour S5 : réutiliser les projections
 protégées sur chaque canal (y compris options et recherche), et renouveler la
 session après rattachement versionné. Le modal fourni par le client reste le seul
 travail de réalisation visuelle S4 en attente ; S5 nécessite toujours son autorisation.
+
+**Complément modal S4 — 30 décembre 2026.** Le socle précédent est commité
+(`960ccd41`). `PartnerLinkModal` reprend les captures fournies et `BusinessModal` :
+identité du compte, recherche de Partenaire, sélection, portée de lecture et actions.
+La phrase « Une fois confirmée, cette association ne pourra plus être modifiée. »
+apparaît uniquement dans un second modal, avec le compte et le Partenaire choisis.
+Annuler cette confirmation conserve la sélection ; une requête en cours empêche
+les doubles envois et la fermeture de la confirmation. Les erreurs restent génériques.
+
+Le composant reçoit le compte, la page de Partenaires, la recherche, les états
+chargement/échec, la pagination et les callbacks de son hôte. Il se monte par compte
+et par ouverture ; `onConfirm` reçoit `user_id`, `partner_id`, `version` et ne résout
+qu’après succès de l’écriture. S5 fournit l’hôte autorisé, Query/RestClient, recherche
+serveur, pagination, toast/invalidation, traitement des conflits et endpoint protégé.
+Aucune page, CTA ou route API n’est ouverte ici. Ce composant préparé ne constitue
+pas encore un parcours de rattachement utilisable dans l’application.
+
+Revue visuelle corrective après retour client : le premier passage avait laissé
+le nom en 16 px, les boutons trop gras et 8 px entre les lignes du sélecteur.
+Ces écarts sont corrigés localement (nom 14 px, boutons normaux, lignes contiguës
+40 px et arrondi de sélection 4 px), sans changer les composants partagés. Le message d’échec ne demande plus
+une actualisation inexistante. Entrée dans la recherche ne soumet plus la sélection
+précédente. Les séparateurs et la phrase de portée présents dans la référence restent.
+
+Vérifications du candidat corrigé : `npx vitest run src/pages/Access/PartnerLinkModal.test.jsx`
+(**4 réussis**, `/tmp/s4-modal-review-tests.log`), ESLint/Prettier ciblés, build Vite
+(`/tmp/s4-modal-review-build.log`, avertissement de taille de chunk conservé) et
+`git diff --check`. La sonde `/tmp/s4-modal-review-browser.mjs` vérifie les métriques
+ci-dessus, le menu rouvert avec sélection, Entrée dans la recherche, la confirmation
+séparée, Escape/retour du focus et le confinement à 360 px ; log
+`/tmp/s4-modal-review-browser.log`. Captures desktop, sélection et mobile :
+`/tmp/s4-modal-review-{desktop,picker-selected,mobile}.png`.
+La fixture utilise un callback simulé, sans écriture serveur. Aucun test backend
+relancé : aucun comportement serveur modifié. Le premier contrôle visuel était
+insuffisant ; ces preuves remplacent ses affirmations de fidélité, sans valoir
+acceptation humaine. Deux revues indépendantes ont relevé les écarts ci-dessus ;
+leur vérification du candidat corrigé est terminée, sans constat bloquant restant.
+Manifeste source/test : `/tmp/s4-modal-review-candidate.sha256`.
+S5 n’est pas démarrée ; ce complément est préparé pour commit.
 
 #### S5 — Gestion des rôles et exceptions, ouverture contrôlée
 

@@ -150,5 +150,9 @@ Migration 0065 records immutable document/revision publication, keeps unknown
 legacy origin unclassified and permits only the first PTF Partner binding. The
 binding use case shares Admin authorization, lifecycle serialization and atomic
 audit; its public endpoint belongs to S5. Financial attachments reuse upload
-permission in their existing transactions. The PTF modal waits for the client's
-visual; no speculative visual or permission-management framework is introduced.
+permission in their existing transactions. The December 30 PTF modal reuses
+BusinessModal, Button and Radix Popover inside the native dialog, with localized
+French labels and a separate confirmation. React owns only the temporary choice
+and confirmation; its future S5 host owns Query search/pagination/mutation and
+RestClient, authorization, conflict refresh and success feedback. No route or
+permission-management framework is introduced by the prepared modal.
