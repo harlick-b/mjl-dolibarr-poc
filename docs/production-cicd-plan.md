@@ -15,7 +15,8 @@ includes the separately reviewed auth-key compatibility commit `2eedf35b`. The
 initial images are built and scanned. Read-only VM checks have confirmed SMTP
 STARTTLS, Keycloak discovery, database login and the available port; MinIO
 object operations remain untested under the read-only limit. The replacement
-images from `2eedf35b` remain to be built. Preserve SSO and the
+images from `2eedf35b` are built and locally verified, but not yet transferred.
+Preserve SSO and the
 four-role release (Admin, Agent, Supervisor, Validator). Modular permissions,
 GS/Observateur/PTF access, the new dashboard and inherited broad-test repairs
 remain deferred. Preserve unrelated changes and the existing backend virtualenv.
@@ -56,8 +57,8 @@ and activation remain separate operator steps. Use the standalone
 [managed-environment deployment skill](../skills/managed-environment-deployment/SKILL.md)
 for this work. The December 30 package was transferred and its images loaded on the
 VM; those images have since been removed after the read-only checks. The older
-December 28 images were also removed. A replacement package is needed for the
-auth-key compatibility change and has not yet been built.
+December 28 images were also removed. The replacement package for the auth-key
+compatibility change is now built locally; transfer remains pending.
 
 1. **Complete pre-build VM checks.** Complete within the user's read-only limit.
    SMTP hostname mapping and verified STARTTLS passed; Keycloak discovery passed;
@@ -82,16 +83,16 @@ auth-key compatibility change and has not yet been built.
    to `preprod` as `2eedf35b`. This is the current replacement-image source.
    Focused settings checks passed (44 passed, one known host-stalled test
    excluded), with Ruff and diff
-   checks passing. The initial `970011fb` backend reports migration head
-   `0065_vm_attachment_limit`; repeat that check on the replacement image.
-4. **Build a two-image offline release.** The initial package is complete. Both `linux/amd64`
-   images are labelled with the exact source commit; Compose passed validation;
-   the actual backend import/DB mode and gateway Nginx/HTTP checks passed. Both
-   exact archives passed the pinned HIGH/CRITICAL Trivy gate with zero findings.
-   The initial checksummed package is at `/tmp/sigre-release-20261230-970011fb`,
-   built from `970011fb`; it was transferred and loaded but predates the auth-key
-   compatibility change. Build the replacement package from `2eedf35b` and run
-   the same image/config/security checks.
+   checks passing. The initial `970011fb` backend and replacement backend both
+   report migration head `0065_vm_attachment_limit`.
+4. **Build a two-image offline release.** The initial package is complete and was
+   transferred and loaded, but predates the auth-key compatibility change. The
+   replacement package from `2eedf35b` is built at
+   `/tmp/sigre-release-20261230-2eedf35b`. Both exact `linux/amd64` image archives
+   passed the pinned HIGH/CRITICAL Trivy gate with zero findings. Image labels,
+   migration head, synthetic Base64-key acceptance, Compose syntax and gateway
+   Nginx syntax passed local checks. The package checksums pass. It has not been
+   transferred or loaded; repeat the live Vault key-format check after loading.
 5. **Prepare the real operator procedure.** The existing automated release/deploy
    tools assume a PostgreSQL image and local HTTPS certificate files. They are not
    established as compatible with this ministry-managed PostgreSQL and HTTPS setup.
@@ -110,9 +111,10 @@ auth-key compatibility change and has not yet been built.
 
 The plan assumes the ministry supplies the managed infrastructure; it does not
 require an additional proxy location or source-IP question to continue independent
-work. The initial image build, artifact scans, transfer and load are complete; the
-replacement build for Base64 auth-key support remains. The application has not been
-activated. Real SSO login and object-level MinIO operations remain untested.
+work. The initial images were transferred and loaded, then removed. Replacement
+images with Base64 auth-key support are built and scanned locally but have not
+been transferred or loaded. The application has not been activated. Real SSO
+login and object-level MinIO operations remain untested.
 
 ### Authorization and evidence boundary
 
@@ -204,8 +206,8 @@ port 8080 had no listener. MinIO bucket/versioning metadata checks returned
 object operation was attempted. The old image rejected the ministry's Base64
 `auth_key`, which the replacement code now supports.
 
-Pending: build and verify the replacement images/package, transfer and load them,
-then repeat the Vault key check. Starting SIGRE is a separate operator step.
+Pending: transfer and load the replacement images, then repeat the Vault key
+check. Starting SIGRE is a separate operator step.
 Communicate port 8080 to the ministry for its proxy follow-up. Real SSO login
 remains untested. Any MinIO
 object-level validation would require an authorized write test; the ministry's
