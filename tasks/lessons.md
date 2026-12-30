@@ -45,6 +45,14 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Design and interaction
 
+- Users/permissions review missed composition and copy defects despite screenshots
+  and passing interactions. Account for each applicable reference state, especially
+  read-only versus editable views; record material differences and their actual
+  requirement-based justification. Inspect API-supplied labels and added UI bands,
+  not only locale text and component reuse. A captured image is evidence to review,
+  not proof that the comparison happened. Apply the repository visual-reference
+  and design-system skills for the comparison procedure.
+
 - A hidden, force-mounted Radix popover still owns dismissal listeners. Keep draft
   values in the parent and unmount the closed overlay; verify Escape in another
   dialog on the same page as well as inside the popover.
