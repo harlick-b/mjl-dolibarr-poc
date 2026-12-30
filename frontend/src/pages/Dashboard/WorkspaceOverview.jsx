@@ -611,26 +611,32 @@ function BusinessOverview({ screen, user }) {
                   className="grid gap-6 md:grid-cols-2"
                   aria-busy={metrics.isFetching}
                 >
-                  <Metric
-                    title={strings.physical}
-                    rate={dashboardPercentage(
-                      metrics.data.physical.closed_activities,
-                      metrics.data.physical.approved_activities,
-                    )}
-                    basis={strings.physicalBasis}
-                    value={`${metrics.data.physical.closed_activities} / ${metrics.data.physical.approved_activities}`}
-                  />
-                  <Metric
-                    title={strings.financial}
-                    rate={dashboardPercentage(
-                      metrics.data.financial.closed_spending,
-                      metrics.data.financial.approved_allocation,
-                    )}
-                    basis={strings.financialBasis}
-                    value={`${formatXof(metrics.data.financial.closed_spending)} / ${formatXof(metrics.data.financial.approved_allocation)}`}
-                  />
+                  {metrics.data.physical && (
+                    <Metric
+                      title={strings.physical}
+                      rate={dashboardPercentage(
+                        metrics.data.physical.closed_activities,
+                        metrics.data.physical.approved_activities,
+                      )}
+                      basis={strings.physicalBasis}
+                      value={`${metrics.data.physical.closed_activities} / ${metrics.data.physical.approved_activities}`}
+                    />
+                  )}
+                  {metrics.data.financial && (
+                    <Metric
+                      title={strings.financial}
+                      rate={dashboardPercentage(
+                        metrics.data.financial.closed_spending,
+                        metrics.data.financial.approved_allocation,
+                      )}
+                      basis={strings.financialBasis}
+                      value={`${formatXof(metrics.data.financial.closed_spending)} / ${formatXof(metrics.data.financial.approved_allocation)}`}
+                    />
+                  )}
                   <AttentionSummary attention={metrics.data.attention} />
-                  <FinanceSummary finance={metrics.data.finance} />
+                  {metrics.data.finance && (
+                    <FinanceSummary finance={metrics.data.finance} />
+                  )}
                 </div>
               )}
             </>

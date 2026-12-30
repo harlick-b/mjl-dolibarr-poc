@@ -25,7 +25,7 @@ def list_projects(
     state: Literal["active", "closed"] | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="project.read")
         permissions = permissions_for(db, actor)
         result = list_rows(
             db,
@@ -89,7 +89,7 @@ def retrieve_project(
     auth: AuthService, session_id: str | None, identifier: str
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="project.read")
         permissions = permissions_for(db, actor)
         item = get_project(db, identifier)
         payload = project_item(item, actor.role, permissions=permissions)

@@ -20,7 +20,7 @@ def retrieve_activity_funding(
     auth: AuthService, session_id: str | None, identifier: str, request_id: str
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         result = output(
             db, exact_request(db, item.id, request_id), actor.role, actor.id
@@ -37,7 +37,7 @@ def list_activity_funding(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "funding-requests", item.id, limit)
         marker, direction = cursor.decode(token)

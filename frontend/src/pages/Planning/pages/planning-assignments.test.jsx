@@ -80,7 +80,16 @@ test.each(['AGENT_VERIFICATEUR', 'AGENT_SAISIE'])(
               id: 'supervisor',
               email: 'user@example.test',
               role,
-              permissions: ['business.read', 'activity.assign'],
+              permissions: [
+                'partner.read',
+                'project.read',
+                'pta.read',
+                'activity.read',
+                'execution.read',
+                'expense.read',
+                'finance.read',
+                'activity.assign',
+              ],
             },
             expires_at: new Date(Date.now() + 60000).toISOString(),
           }

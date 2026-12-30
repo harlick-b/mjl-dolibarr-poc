@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, load_only
 
 from app.auth.authorization import permissions_for
-from app.controllers.authentication import AuthService
+from app.controllers.authentication import AuthError, AuthService
 from app.core.branding import APP_SLUG
 from app.partner_portal.access import partner_principal
 from app.partner_portal.fiche import render_partner_fiche
@@ -37,8 +37,14 @@ def create_partner_activity_fiche(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor, partner = partner_principal(
-            db, auth, secret, permission="business.export"
+            db, auth, secret, permission="activity.export"
         )
+        rights = permissions_for(db, actor)
+        if not all(
+            rights.allows(key)
+            for key in ("execution.read", "expense.read", "finance.read")
+        ):
+            raise AuthError(403, "business_forbidden")
         activity, pta, project = visible_activity(db, partner, activity_id)
         generated_at = auth.now(db)
         detail = activity_detail_data(db, partner, activity, pta, project)

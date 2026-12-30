@@ -58,7 +58,7 @@ const pages = [
   {
     id: 'planning',
     path: Urls.planning,
-    capability: 'business',
+    capability: 'ptaCatalogue',
     icon: 'planning',
     matches:
       /^(?:\/planning(?:\/activities\/[\w-]+)?|\/projects\/[\w-]+\/ptas\/\d{4}(?:\/activities\/new)?)$/,
@@ -66,21 +66,21 @@ const pages = [
   {
     id: 'execution',
     path: Urls.execution,
-    capability: 'business',
+    capability: 'execution',
     icon: 'execution',
     matches: /^\/execution(?:\/(?:activities\/)?[\w-]+)?$/,
   },
   {
     id: 'partners',
     path: Urls.partners,
-    capability: 'catalog',
+    capability: 'partnerCatalogue',
     icon: 'partners',
     matches: /^\/partners$/,
   },
   {
     id: 'projects',
     path: Urls.projects,
-    capability: 'catalog',
+    capability: 'projectCatalogue',
     icon: 'projects',
     matches: /^\/projects$/,
   },
@@ -139,16 +139,20 @@ export function authorization(session) {
       ? roles[user.role]
       : null
   const actionCapabilities = {
-    business: ['business.read'],
-    dashboard: ['dashboard.read'],
+    business: ['activity.read'],
+    execution: ['execution.read', 'finance.read'],
+    partnerCatalogue: ['partner.read'],
+    projectCatalogue: ['project.read'],
+    ptaCatalogue: ['pta.read'],
+    dashboard: ['dashboard.execution_read', 'dashboard.finance_read'],
     accounts: ['accounts.read'],
     audit: ['history.business_global', 'history.administration_read'],
-    partner: ['business.read'],
-    partnerExport: ['business.export'],
-    catalog: ['partner.manage', 'project.manage', 'project.close'],
-    ptaManagement: ['pta.manage'],
-    projectManagement: ['project.manage'],
-    partnerManagement: ['partner.manage'],
+    partner: ['activity.read'],
+    partnerExport: ['pta.export', 'activity.export'],
+    catalog: ['partner.read', 'project.read'],
+    ptaManagement: ['pta.create'],
+    projectManagement: ['project.create'],
+    partnerManagement: ['partner.create'],
     planningEdit: ['planning.edit'],
     activityCreate: ['activity.create'],
     categoryCreate: ['category.create'],
@@ -186,7 +190,15 @@ export function authorization(session) {
     )
       return false
     if (
-      ['business', 'dashboard', 'catalog'].includes(capability) &&
+      [
+        'business',
+        'execution',
+        'dashboard',
+        'catalog',
+        'partnerCatalogue',
+        'projectCatalogue',
+        'ptaCatalogue',
+      ].includes(capability) &&
       user.role === 'PARTENAIRE'
     )
       return false
@@ -198,7 +210,7 @@ export function authorization(session) {
     )
       return (
         !Array.isArray(user.permissions) ||
-        user.permissions.includes('business.read')
+        user.permissions.includes('partner.read')
       )
     if (actionCapabilities[capability] && Array.isArray(user.permissions))
       return actionCapabilities[capability].some((key) =>
@@ -206,6 +218,10 @@ export function authorization(session) {
       )
     return (
       capability === 'identity' ||
+      (['execution', 'ptaCatalogue'].includes(capability) &&
+        policy.capabilities.includes('business')) ||
+      (['partnerCatalogue', 'projectCatalogue'].includes(capability) &&
+        policy.capabilities.includes('catalog')) ||
       policy.capabilities.includes(capability) ||
       Boolean(legacyCapabilities[capability]?.includes(user.role))
     )

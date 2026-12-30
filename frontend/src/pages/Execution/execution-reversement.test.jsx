@@ -838,7 +838,10 @@ test('document permission denial hides attachment access and restoring it restor
   rerender(
     <ReversementRequestReview
       request={request}
-      detail={{ id: 'activity', permissions: ['document.read'] }}
+      detail={{
+        id: 'activity',
+        permissions: ['document.read', 'document.download'],
+      }}
     />,
   )
   expect(

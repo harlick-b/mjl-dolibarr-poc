@@ -38,7 +38,7 @@ def close_activity_execution(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, *credentials, permission="business.read", mutation=True
+            db, auth, *credentials, permission="execution.read", mutation=True
         )
         item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
@@ -103,7 +103,7 @@ def record_task_execution(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, *credentials, permission="business.read", mutation=True
+            db, auth, *credentials, permission="execution.read", mutation=True
         )
         item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
@@ -155,6 +155,12 @@ def record_task_execution(
         )
         if weighted_task and body.execution_completed != completed:
             raise AuthError(422, "execution_progress_inconsistent")
+        if "actual_spent" not in body.model_fields_set:
+            body.actual_spent = (
+                str(operation.actual_spent)
+                if operation.actual_spent is not None
+                else None
+            )
         current_progress = manual_task_progress(
             operation.manual_progress_basis_points,
             completed=operation.execution_completed,
@@ -174,7 +180,10 @@ def record_task_execution(
         ):
             raise AuthError(409, reason)
         rights = permissions_for(db, actor)
-        if not (rights.allows("execution.progress") or rights.allows("expense.record")):
+        expense_action = (
+            "expense.record" if operation.actual_spent is None else "expense.correct"
+        )
+        if not (rights.allows("execution.progress") or rights.allows(expense_action)):
             raise AuthError(403, "business_forbidden")
         progress_changed = (
             (manual_progress or 0) != (current_progress or 0)
@@ -185,7 +194,7 @@ def record_task_execution(
             int(body.actual_spent) if body.actual_spent is not None else None
         ) != operation.actual_spent
         if (progress_changed and not rights.allows("execution.progress")) or (
-            expense_changed and not rights.allows("expense.record")
+            expense_changed and not rights.allows(expense_action)
         ):
             raise AuthError(403, "business_forbidden")
         if not rights.allows("execution.progress"):
@@ -272,7 +281,7 @@ def record_subtask_execution(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, *credentials, permission="business.read", mutation=True
+            db, auth, *credentials, permission="execution.read", mutation=True
         )
         item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
@@ -324,6 +333,10 @@ def record_subtask_execution(
         completed = manual_progress == 10000
         if body.execution_completed != completed:
             raise AuthError(422, "execution_progress_inconsistent")
+        if "actual_spent" not in body.model_fields_set:
+            body.actual_spent = (
+                str(child.actual_spent) if child.actual_spent is not None else None
+            )
         current_progress = manual_task_progress(
             child.manual_progress_basis_points,
             completed=child.execution_completed,
@@ -339,7 +352,10 @@ def record_subtask_execution(
         ):
             raise AuthError(409, reason)
         rights = permissions_for(db, actor)
-        if not (rights.allows("execution.progress") or rights.allows("expense.record")):
+        expense_action = (
+            "expense.record" if child.actual_spent is None else "expense.correct"
+        )
+        if not (rights.allows("execution.progress") or rights.allows(expense_action)):
             raise AuthError(403, "business_forbidden")
         progress_changed = (
             (manual_progress or 0) != (current_progress or 0)
@@ -350,7 +366,7 @@ def record_subtask_execution(
             int(body.actual_spent) if body.actual_spent is not None else None
         ) != child.actual_spent
         if (progress_changed and not rights.allows("execution.progress")) or (
-            expense_changed and not rights.allows("expense.record")
+            expense_changed and not rights.allows(expense_action)
         ):
             raise AuthError(403, "business_forbidden")
         if not rights.allows("execution.progress"):

@@ -148,7 +148,7 @@ def decide(
             db,
             auth,
             *credentials,
-            permission="business.read",
+            permission="finance.read",
             mutation=True,
         )
         item = get_activity(db, identifier, actor=actor)
@@ -265,7 +265,7 @@ def cancel(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, *credentials, permission="finance.cancel_request", mutation=True
+            db, auth, *credentials, permission="repayment.cancel_request", mutation=True
         )
         item = get_activity(db, identifier, actor=actor)
         db.refresh(item, with_for_update=True)

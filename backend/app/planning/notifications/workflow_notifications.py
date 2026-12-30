@@ -48,7 +48,7 @@ def _record(
             db,
             activity,
             revision.submitter_id,
-            permission="expense.correction_propose"
+            permission="expense_correction.edit"
             if revision.snapshot.get("expense_correction")
             else "planning.submit",
         )
@@ -291,7 +291,7 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
                 db,
                 activity,
                 revision.submitter_id,
-                permission="expense.correction_propose"
+                permission="expense_correction.edit"
                 if revision.snapshot.get("expense_correction")
                 else "planning.submit",
             )
@@ -312,7 +312,7 @@ def deliver_workflow_notification(auth: AuthService, identifier: str) -> str | N
                 return "skipped"
         if (
             recipient
-            and permissions_for(db, recipient).allows("business.read")
+            and permissions_for(db, recipient).allows("activity.read")
             and activity
             and revision
         ):

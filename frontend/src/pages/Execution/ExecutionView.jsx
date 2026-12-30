@@ -35,7 +35,7 @@ export function ExecutionView({
   const session = useGetUser()
   const params = useParams({ strict: false })
   if (session.isPending) return <ExecutionLoading screen={screen} />
-  if (!authorization(session.data).can('business'))
+  if (!authorization(session.data).can('execution'))
     return <AccessDeniedState role={session.data?.user?.role} />
   return (
     <ExecutionWorkspace
@@ -54,7 +54,7 @@ function ExecutionWorkspace({
   session,
   onDenied,
   embedded = false,
-  section = 'combined',
+  section: requestedSection = 'combined',
 }) {
   const { api } = useAPI()
   const client = useQueryClient()
@@ -76,7 +76,15 @@ function ExecutionWorkspace({
       ...current,
       [key]: cursorFrom(link, path),
     }))
-  const financeSection = section !== 'realization'
+  const canReadFinance =
+    !Array.isArray(session.user.permissions) ||
+    session.user.permissions.includes('finance.read')
+  const section =
+    Array.isArray(session.user.permissions) &&
+    !session.user.permissions.includes('execution.read')
+      ? 'finance'
+      : requestedSection
+  const financeSection = canReadFinance && section !== 'realization'
   const generation = useRef(0)
   const controller = useRef(null)
   const reversementUpload = useReversementEvidenceUpload({
@@ -137,7 +145,8 @@ function ExecutionWorkspace({
       ),
       onDenied,
     ),
-    enabled: screen === 'detail' && Boolean(params.activityId),
+    enabled:
+      canReadFinance && screen === 'detail' && Boolean(params.activityId),
   })
   const zeroSpending = useQuery({
     ...executionQuery(
@@ -155,10 +164,10 @@ function ExecutionWorkspace({
       onDenied,
     ),
     enabled:
+      canReadFinance &&
       screen === 'detail' &&
       Boolean(params.activityId) &&
-      (section === 'realization' ||
-        (detail.data?.works_completed && detail.data?.spending_total === '0')),
+      (financeSection || section === 'realization'),
   })
   const virements = useQuery({
     ...executionQuery(
@@ -418,10 +427,7 @@ function ExecutionWorkspace({
             detail,
             finance,
             funding,
-            ...(detail.data?.works_completed &&
-            detail.data?.spending_total === '0'
-              ? [zeroSpending]
-              : []),
+            zeroSpending,
             virements,
             ...(virementRequestId ? [selectedVirement] : []),
             ...(selectedVirement.data?.reversement ? [reversementHistory] : []),
@@ -471,6 +477,7 @@ function ExecutionWorkspace({
         <RefreshIndicator active={list.isFetching} />
         {readError}
         <ExecutionList
+          permissions={session.user.permissions}
           ptaId={params.ptaId}
           filters={filters}
           onFilterChange={(values) => {

@@ -4,7 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.controllers.authentication import AuthService
+from app.auth.authorization import permissions_for
+from app.controllers.authentication import AuthError, AuthService
 from app.core.branding import APP_SLUG
 from app.planning.core.service import (
     locked_read,
@@ -33,8 +34,14 @@ def build_annual_pta_export(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(
-            db, auth, *credentials, permission="business.export", mutation=True
+            db, auth, *credentials, permission="pta.export", mutation=True
         )
+        rights = permissions_for(db, actor)
+        if not all(
+            rights.allows(key)
+            for key in ("execution.read", "expense.read", "finance.read")
+        ):
+            raise AuthError(403, "business_forbidden")
         data = annual_pta_export_data(
             db,
             identifier,

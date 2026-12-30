@@ -11,12 +11,14 @@ from app.audit.filters import (
     significant_history_condition,
 )
 from app.audit.presentation import projected_rows
-from app.audit.vocabulary import ACTION_LABELS, BUSINESS_ACTIONS
+from app.audit.vocabulary import ACTION_LABELS
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.service import Cursor, page_rows, principal
 from app.query.audit_filter_options import (
     authorized_history_actions,
+    readable_business_actions,
     visible_audit_condition,
 )
 
@@ -51,7 +53,9 @@ def history_page(
             activity = get_activity(db, activity_id, shared=True)
             require_activity_visible(db, activity, actor)
         actions = (
-            BUSINESS_ACTIONS if activity_id else authorized_history_actions(db, actor)
+            readable_business_actions(db, actor)
+            if activity_id
+            else authorized_history_actions(db, actor)
         )
         if not actions:
             raise AuthError(403, "business_forbidden")
@@ -82,7 +86,7 @@ def history_page(
                 )
             )
         if actor.role != "ADMIN_PLATEFORME":
-            base_conditions.append(visible_audit_condition(actor))
+            base_conditions.append(visible_audit_condition(db, actor))
         conditions: list[Any] = list(base_conditions)
         if marker:
             try:
@@ -133,6 +137,8 @@ def history_page(
             rows,
             include_actor_role=bool(activity_id),
             human_details=True,
+            can_read_expenses=actor.role == "ADMIN_PLATEFORME"
+            or permissions_for(db, actor).allows("expense.read"),
             submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
         )
         if activity_id:

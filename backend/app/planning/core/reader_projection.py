@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -25,7 +25,19 @@ def submitted_field(name: str) -> ColumnElement[str]:
     )
 
 
-def visible_state(actor_id: str) -> ColumnElement[str]:
+def visible_state(actor_id: str, *, can_read_finance: bool) -> ColumnElement[str]:
+    if not can_read_finance:
+        return case(
+            (
+                func.jsonb_typeof(Activity.amendment_expense_facts) == "object",
+                "approved",
+            ),
+            (
+                oversight_actor(actor_id) & (Activity.state == "amendment_draft"),
+                "approved",
+            ),
+            else_=Activity.state,
+        )
     return case(
         (oversight_actor(actor_id) & (Activity.state == "amendment_draft"), "approved"),
         else_=Activity.state,

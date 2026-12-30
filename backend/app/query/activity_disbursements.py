@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import DisbursementRequest
 from app.planning.core.service import Cursor, get_activity, is_assigned_agent, principal
@@ -23,7 +24,7 @@ def retrieve_activity_disbursement(
     request_id: str,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         result = output(
             db, exact_request(db, item.id, request_id), actor.role, actor.id
@@ -39,7 +40,9 @@ def retrieve_activity_disbursement_attachment(
     request_id: str,
 ) -> AttachmentDownload:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="document.read")
+        actor = principal(db, auth, session_id, permission="document.download")
+        if not permissions_for(db, actor).allows("finance.read"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor, shared=True)
         return attachment_download(exact_request(db, item.id, request_id))
 
@@ -52,7 +55,7 @@ def list_activity_disbursements(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "disbursement-requests", item.id, limit)
         marker, direction = cursor.decode(token)

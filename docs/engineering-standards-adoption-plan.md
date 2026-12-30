@@ -156,3 +156,22 @@ French labels and a separate confirmation. React owns only the temporary choice
 and confirmation; its future S5 host owns Query search/pagination/mutation and
 RestClient, authorization, conflict refresh and success feedback. No route or
 permission-management framework is introduced by the prepared modal.
+
+### Permission split — mixed read responses (December 30)
+
+The approved catalogue split reuses the S1–S4 evaluator and query/controller
+seams. Shared execution responses disclose `readable_sections`; unavailable
+physical, expense and finance values are `null`, never fabricated zero values.
+Execution context can authorize physical **or** financial consultation, while
+mutations retain their independent action, assignment and workflow safeguards.
+React suppresses denied sections and their requests/actions. Document metadata
+and byte delivery (including previews) use separate permissions; financial
+attachments follow the same rule. History filtering occurs before pagination,
+including financial corrections recorded under existing Activity event names;
+cursor totals use that same authorized set. PTA metadata remains readable without
+activity access, with nullable child summaries/plans. State filters use the same
+financial-read projection as detail responses. React excludes denied child queries
+from both fetching and loading-state dependencies.
+Frozen migrations map stored grants/exceptions rather than effective privileges,
+and refuse a lossy downgrade. These are adaptations of the approved API/UI
+contracts, not new workflows or an authorization for S5 screens.

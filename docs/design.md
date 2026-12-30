@@ -11,6 +11,13 @@ demo content, duplicated labels without a user purpose, or facts the application
 does not hold. Explanations must come from the actual workflow state and identify
 the person or decision expected when that helps the reader act.
 
+Approved exception for role administration (2026-12-30): display the stable role
+key only in the role permissions page header, labelled « Identifiant du rôle »,
+read-only with « Copier », alongside the role title and actual user count. Use
+only the header of `docs/inspiration/users/role-header-role-id.png`; the rest of
+that image does not supersede other references. Do not expose the key in other
+screens or use it instead of the human-readable role name.
+
 Client meeting refinement (2026-12-24; phases 1 and 2 implemented, verification in the meeting plan): do not combine
 context labels or sentences with `·`. Omit context already clear from the page;
 where needed, use a meaningful label or sentence. Remove redundant subtitles,

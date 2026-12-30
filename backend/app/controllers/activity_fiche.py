@@ -28,7 +28,13 @@ def build_activity_fiche(
 ) -> ActivityFiche:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id, permission="business.export")
+        actor = principal(db, auth, session_id, permission="activity.export")
+        rights = permissions_for(db, actor)
+        if not all(
+            rights.allows(key)
+            for key in ("execution.read", "expense.read", "finance.read")
+        ):
+            raise AuthError(403, "business_forbidden")
         activity = get_activity(db, identifier, actor=actor, shared=True)
         if not activity.approved_revision_id:
             raise AuthError(409, "fiche_unavailable")
@@ -84,7 +90,13 @@ def build_activity_fiche_xlsx(
 ) -> ActivityFiche:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id, permission="business.export")
+        actor = principal(db, auth, session_id, permission="activity.export")
+        rights = permissions_for(db, actor)
+        if not all(
+            rights.allows(key)
+            for key in ("execution.read", "expense.read", "finance.read")
+        ):
+            raise AuthError(403, "business_forbidden")
         activity = get_activity(db, identifier, actor=actor, shared=True)
         if not activity.approved_revision_id:
             raise AuthError(409, "fiche_unavailable")

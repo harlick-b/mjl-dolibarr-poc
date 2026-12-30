@@ -16,12 +16,18 @@ import { appTitle } from '@/data/Branding'
 
 export function ExecutionList({
   result,
+  permissions,
   onPage,
   embedded = false,
   filters = {},
   onFilterChange,
   ptaId,
 }) {
+  const canReadExecution =
+    !permissions || permissions.includes('execution.read')
+  const canReadExpense = !permissions || permissions.includes('expense.read')
+  const canReadFinance =
+    canReadExpense && (!permissions || permissions.includes('finance.read'))
   const filtered = Boolean(
     filters.q || filters.state || filters.agent || filters.from || filters.to,
   )
@@ -35,11 +41,22 @@ export function ExecutionList({
     ['reversal', filterText.reversal],
     ['ready', filterText.ready],
     ['closed', filterText.closed],
-  ].map(([value, label]) => ({ value, label }))
-  const quickStates = ['ongoing', 'review', 'reversal'].map((value) => ({
-    value,
-    label: filterText[value],
-  }))
+  ]
+    .filter(
+      ([value]) =>
+        (canReadExecution || !['ongoing', 'physical'].includes(value)) &&
+        (canReadFinance ||
+          !['review', 'transfer', 'reversal', 'ready'].includes(value)),
+    )
+    .map(([value, label]) => ({ value, label }))
+  const quickStates = (
+    canReadFinance ? ['ongoing', 'review', 'reversal'] : ['ongoing']
+  )
+    .filter((value) => canReadExecution || value !== 'ongoing')
+    .map((value) => ({
+      value,
+      label: filterText[value],
+    }))
   return (
     <section className="grid gap-5">
       <Helmet>
@@ -78,11 +95,21 @@ export function ExecutionList({
             {rows.length > 0 && (
               <thead className="bg-background border-b border-border">
                 <tr>
-                  {strings.listColumns.map((label) => (
-                    <th key={label} className="px-3 py-3 align-top font-medium">
-                      {label}
-                    </th>
-                  ))}
+                  {strings.listColumns
+                    .filter(
+                      (_, index) =>
+                        (index !== 2 || canReadExecution) &&
+                        (index !== 3 || canReadExpense) &&
+                        (index !== 5 || canReadFinance),
+                    )
+                    .map((label) => (
+                      <th
+                        key={label}
+                        className="px-3 py-3 align-top font-medium"
+                      >
+                        {label}
+                      </th>
+                    ))}
                 </tr>
               </thead>
             )}
@@ -99,7 +126,10 @@ export function ExecutionList({
                       <td className="min-w-0 px-3 py-3">
                         <Link
                           className="block break-words font-medium text-primary"
-                          {...activityLocation(row, 'realization')}
+                          {...activityLocation(
+                            row,
+                            canReadExecution ? 'realization' : 'finance',
+                          )}
                           title={row.name}
                         >
                           {row.name}
@@ -114,48 +144,54 @@ export function ExecutionList({
                           au {formatDate(row.planned_end)}
                         </small>
                       </td>
-                      <td className="px-3 py-3">
-                        <strong>
-                          {row.works_completed
-                            ? strings.completedLabel
-                            : strings.ongoingLabel}
-                        </strong>
-                        <small className="block mt-1 text-muted-foreground">
-                          {row.completed_tasks ?? 0} / {row.task_count ?? 0}{' '}
-                          {(row.task_count ?? 0) > 1
-                            ? 'tâches terminées'
-                            : 'tâche terminée'}
-                        </small>
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <strong className="whitespace-nowrap">
-                          {row.spending_total === null
-                            ? strings.notProvided
-                            : formatXof(row.spending_total)}
-                        </strong>
-                        <small className="block mt-1 text-muted-foreground">
-                          {strings.formatString(strings.authorizedAmount, {
-                            amount: formatXof(row.approved_allocation),
-                          })}
-                        </small>
-                        {!row.works_completed && (
+                      {canReadExecution && (
+                        <td className="px-3 py-3">
+                          <strong>
+                            {row.works_completed
+                              ? strings.completedLabel
+                              : strings.ongoingLabel}
+                          </strong>
                           <small className="block mt-1 text-muted-foreground">
-                            {strings.partialSpending}
+                            {row.completed_tasks ?? 0} / {row.task_count ?? 0}{' '}
+                            {(row.task_count ?? 0) > 1
+                              ? 'tâches terminées'
+                              : 'tâche terminée'}
                           </small>
-                        )}
-                      </td>
+                        </td>
+                      )}
+                      {canReadExpense && (
+                        <td className="px-3 py-3 text-right">
+                          <strong className="whitespace-nowrap">
+                            {row.spending_total === null
+                              ? strings.notProvided
+                              : formatXof(row.spending_total)}
+                          </strong>
+                          <small className="block mt-1 text-muted-foreground">
+                            {strings.formatString(strings.authorizedAmount, {
+                              amount: formatXof(row.approved_allocation),
+                            })}
+                          </small>
+                          {!row.works_completed && (
+                            <small className="block mt-1 text-muted-foreground">
+                              {strings.partialSpending}
+                            </small>
+                          )}
+                        </td>
+                      )}
                       <td className="px-3 py-3">
                         <AgentNames activityId={row.id} names={row.agents} />
                       </td>
-                      <td className="px-3 py-3">
-                        <StatusBadge variant={administrativeStatus.variant}>
-                          {
-                            strings.executionAdministrativeStatuses[
-                              administrativeStatus.code
-                            ]
-                          }
-                        </StatusBadge>
-                      </td>
+                      {canReadFinance && (
+                        <td className="px-3 py-3">
+                          <StatusBadge variant={administrativeStatus.variant}>
+                            {
+                              strings.executionAdministrativeStatuses[
+                                administrativeStatus.code
+                              ]
+                            }
+                          </StatusBadge>
+                        </td>
+                      )}
                       <td className="px-3 py-3 text-right">
                         <Button
                           asChild
@@ -163,7 +199,12 @@ export function ExecutionList({
                           size="sm"
                           className="min-w-24 whitespace-nowrap"
                         >
-                          <Link {...activityLocation(row, 'realization')}>
+                          <Link
+                            {...activityLocation(
+                              row,
+                              canReadExecution ? 'realization' : 'finance',
+                            )}
+                          >
                             {strings.followUp}
                           </Link>
                         </Button>

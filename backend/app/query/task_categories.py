@@ -11,7 +11,7 @@ def list_task_categories(
     auth: AuthService, session_id: str | None, limit: int, cursor: str | None
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="activity.read")
         permissions = permissions_for(db, actor)
         return list_rows(
             db,

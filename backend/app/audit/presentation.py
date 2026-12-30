@@ -53,6 +53,7 @@ def public_changes(
     operation_type_labels: dict[str, str] | None = None,
     *,
     human_activity: bool = False,
+    can_read_expenses: bool = True,
 ) -> list[dict[str, str | None]]:
     facts = (
         row.business if isinstance(row.business, dict) and row.business else row.details
@@ -80,6 +81,8 @@ def public_changes(
             before[key], after[key] = facts[old_key], facts[new_key]
     result = []
     for key, label in CHANGE_FIELDS.items():
+        if key == "actual_spent" and not can_read_expenses:
+            continue
         old, new = before.get(key), after.get(key)
         if old != new and all(
             value is None or isinstance(value, (str, int, bool)) for value in (old, new)
@@ -357,6 +360,7 @@ def projected_rows(
     include_actor_role: bool = False,
     human_details: bool = False,
     submitted_only: bool = False,
+    can_read_expenses: bool = True,
 ) -> list[dict[str, Any]]:
     submitted_names: dict[str, str] = {}
     if submitted_only:
@@ -503,7 +507,7 @@ def projected_rows(
         expense_snapshot = revision_snapshots.get(str(revision.get("id", "")), {})
         expense_facts = expense_snapshot.get("expense_correction")
         expense_changes = []
-        if isinstance(expense_facts, dict):
+        if can_read_expenses and isinstance(expense_facts, dict):
             expense_changes = [
                 {
                     "field": f"Dépense - {change['name']}",
@@ -538,6 +542,7 @@ def projected_rows(
                     identity_labels,
                     operation_type_labels,
                     human_activity=include_actor_role or human_details,
+                    can_read_expenses=can_read_expenses,
                 )
                 + expense_changes
                 if not (

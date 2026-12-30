@@ -115,7 +115,16 @@ export function PartnerPortalView({ screen = 'projects' }) {
   const session = useGetUser()
   const user = session.data?.user
   const permitted = authorization(session.data).can('partner')
-  const canExport = authorization(session.data).can('partnerExport')
+  const canRead = (key) =>
+    !Array.isArray(session.data?.user?.permissions) ||
+    session.data.user.permissions.includes(key)
+  const reportSections = [
+    'execution.read',
+    'expense.read',
+    'finance.read',
+  ].every(canRead)
+  const canExport = canRead('pta.export') && reportSections
+  const canExportActivity = canRead('activity.export') && reportSections
   const [downloadGuard] = useState(() => new DownloadGuard())
   const [ficheScope, setFicheScope] = useState(() => new AbortController())
   const [cursors, setCursors] = useState({
@@ -494,20 +503,24 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   {strings.ptaLabel} {selectedPta.year}
                 </h2>
                 <div className="grid gap-4 p-5">
-                  <p className="text-sm">
-                    {selectedPta.metrics.physical.approved_activities}{' '}
-                    {strings.approvedActivities} · {selectedProject.name}
-                  </p>
+                  {selectedPta.metrics.physical && (
+                    <p className="text-sm">
+                      {selectedPta.metrics.physical.approved_activities}{' '}
+                      {strings.approvedActivities} · {selectedProject.name}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      disabled={csvExport.isPending}
-                      aria-busy={csvExport.isPending}
-                      onClick={() => csvExport.mutate(selectedPta.id)}
-                    >
-                      {csvExport.isPending
-                        ? strings.partnerPtaCsvPending
-                        : strings.partnerPtaCsv}
-                    </Button>
+                    {canExport && (
+                      <Button
+                        disabled={csvExport.isPending}
+                        aria-busy={csvExport.isPending}
+                        onClick={() => csvExport.mutate(selectedPta.id)}
+                      >
+                        {csvExport.isPending
+                          ? strings.partnerPtaCsvPending
+                          : strings.partnerPtaCsv}
+                      </Button>
+                    )}
                     <Button asChild variant="outline">
                       <Link
                         to={Urls.partner}
@@ -683,13 +696,15 @@ export function PartnerPortalView({ screen = 'projects' }) {
                     csvExport.error?.name !== 'AbortError' && (
                       <p role="alert">{strings.partnerPtaCsvFailed}</p>
                     )}
-                  <p>
-                    {strings.formatString(strings.closedActivitiesSummary, {
-                      closed: selectedPta.metrics.physical.closed_activities,
-                      approved:
-                        selectedPta.metrics.physical.approved_activities,
-                    })}
-                  </p>
+                  {selectedPta.metrics.physical && (
+                    <p>
+                      {strings.formatString(strings.closedActivitiesSummary, {
+                        closed: selectedPta.metrics.physical.closed_activities,
+                        approved:
+                          selectedPta.metrics.physical.approved_activities,
+                      })}
+                    </p>
+                  )}
                 </div>
                 {ptaRows.length > 1 && (
                   <label>
@@ -733,27 +748,31 @@ export function PartnerPortalView({ screen = 'projects' }) {
                 }
               />
               <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_280px),_1fr))] gap-6 [&_article]:border [&_article]:border-border [&_article]:rounded-panel [&_article]:p-6 [&_h3]:m-0 [&_h3]:text-navy [&_h3]:text-[15px] [&_h3]:font-semibold [&_strong]:block [&_strong]:mt-3 [&_strong]:text-navy [&_strong]:text-[2rem] [&_strong]:leading-[1.2] [&_p]:mt-3 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:text-muted-foreground [&_p]:text-sm">
-                <article>
-                  <h3>{strings.physicalProgress}</h3>
-                  <strong>
-                    {selectedPta.metrics.physical.closed_activities} /{' '}
-                    {selectedPta.metrics.physical.approved_activities}
-                  </strong>
-                  <p>{strings.closedAndApprovedActivities}</p>
-                </article>
-                <article>
-                  <h3>{strings.financialExecution}</h3>
-                  <strong>
-                    {formatXof(selectedPta.metrics.financial.closed_spending)}
-                  </strong>
-                  <p>
-                    {strings.formatString(strings.approvedAmountSummary, {
-                      amount: formatXof(
-                        selectedPta.metrics.financial.approved_allocation,
-                      ),
-                    })}
-                  </p>
-                </article>
+                {selectedPta.metrics.physical && (
+                  <article>
+                    <h3>{strings.physicalProgress}</h3>
+                    <strong>
+                      {selectedPta.metrics.physical.closed_activities} /{' '}
+                      {selectedPta.metrics.physical.approved_activities}
+                    </strong>
+                    <p>{strings.closedAndApprovedActivities}</p>
+                  </article>
+                )}
+                {selectedPta.metrics.financial && (
+                  <article>
+                    <h3>{strings.financialExecution}</h3>
+                    <strong>
+                      {formatXof(selectedPta.metrics.financial.closed_spending)}
+                    </strong>
+                    <p>
+                      {strings.formatString(strings.approvedAmountSummary, {
+                        amount: formatXof(
+                          selectedPta.metrics.financial.approved_allocation,
+                        ),
+                      })}
+                    </p>
+                  </article>
+                )}
               </div>
               <h3>{strings.approvedActivitiesTitle}</h3>
               {activities.isError ? (
@@ -842,7 +861,7 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   <h2 id="partner-detail">{detail.data.name}</h2>
                   <p>{detail.data.description}</p>
                 </div>
-                {canExport && (
+                {canExportActivity && (
                   <ProtectedFilePreview
                     key={detail.data.id}
                     path={ApiUrls.partnerPortalActivityFiche(detail.data.id)}
@@ -945,6 +964,10 @@ export function PartnerPortalView({ screen = 'projects' }) {
                 user.permissions.includes('document.read')) && (
                 <PartnerDocuments
                   key={`${user.id}:${detail.data.id}`}
+                  canDownload={
+                    !Array.isArray(user.permissions) ||
+                    user.permissions.includes('document.download')
+                  }
                   activityId={detail.data.id}
                   userId={user.id}
                   cursor={cursors.documentCursor}

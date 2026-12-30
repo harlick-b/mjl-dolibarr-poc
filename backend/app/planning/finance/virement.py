@@ -465,7 +465,9 @@ def outputs(
                 "approved_revision_id": source.approved_revision_id,
                 "amount": str(financial.amount),
                 "observation": financial.observation,
-                "attachment": attachment_output(financial),
+                "attachment": attachment_output(financial)
+                if rights.allows("document.read")
+                else None,
                 "state": financial.state,
                 "submitter_id": financial.submitter_id,
                 "submitter_name": actors.get(

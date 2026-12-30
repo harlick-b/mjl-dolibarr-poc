@@ -32,12 +32,12 @@ SUPERVISOR = frozenset(("AGENT_VERIFICATEUR",))
 VALIDATOR = frozenset(("VALIDATEUR_DEFINITIF",))
 ADMIN = frozenset(("ADMIN_PLATEFORME",))
 
-# Baseline reviewed against business-rules.md and the phase 4 catalogue.
-_DEFINITIONS = (
+# Action catalogue approved in the December 30 permission-splitting plan.
+_DEFINITIONS: tuple[Permission, ...] = (
     Permission(
-        "business.read",
-        "Consulter Partenaires, Projets, PTA et activités",
-        "Consultation",
+        "partner.read",
+        "Consulter les partenaires",
+        "Partenaires",
         READERS,
         READERS,
         (),
@@ -47,22 +47,112 @@ _DEFINITIONS = (
         ),
     ),
     Permission(
-        "partner.manage",
-        "Créer/modifier les organismes partenaires",
+        "project.read",
+        "Consulter les projets",
+        "Projets",
+        READERS,
+        READERS,
+        ("partner.read",),
+        (
+            "Portée de profil ; brouillon initial limité au "
+            "créateur/affectés, aucun brouillon non soumis pour G/O/P."
+        ),
+    ),
+    Permission(
+        "pta.read",
+        "Consulter les PTA",
+        "PTA",
+        READERS,
+        READERS,
+        ("project.read",),
+        (
+            "Portée de profil ; brouillon initial limité au "
+            "créateur/affectés, aucun brouillon non soumis pour G/O/P."
+        ),
+    ),
+    Permission(
+        "activity.read",
+        "Consulter les activités et leur programmation",
+        "Programmation",
+        READERS,
+        READERS,
+        ("pta.read",),
+        (
+            "Portée de profil ; brouillon initial limité au "
+            "créateur/affectés, aucun brouillon non soumis pour G/O/P."
+        ),
+    ),
+    Permission(
+        "execution.read",
+        "Consulter les réalisations",
+        "Réalisation",
+        READERS,
+        READERS,
+        ("activity.read",),
+        (
+            "Portée de profil ; brouillon initial limité au "
+            "créateur/affectés, aucun brouillon non soumis pour G/O/P."
+        ),
+    ),
+    Permission(
+        "expense.read",
+        "Consulter les dépenses",
+        "Dépenses",
+        READERS,
+        READERS,
+        ("execution.read",),
+        (
+            "Portée de profil ; brouillon initial limité au "
+            "créateur/affectés, aucun brouillon non soumis pour G/O/P."
+        ),
+    ),
+    Permission(
+        "finance.read",
+        "Consulter les demandes et règlements financiers",
+        "Demandes financières",
+        READERS,
+        READERS,
+        ("activity.read",),
+        (
+            "Portée de profil ; brouillon initial limité au "
+            "créateur/affectés, aucun brouillon non soumis pour G/O/P."
+        ),
+    ),
+    Permission(
+        "partner.create",
+        "Créer un partenaire",
         "Partenaires",
         VALIDATOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; aucune désactivation nouvelle."),
+        ("partner.read",),
+        "Lecture du module ; aucune désactivation nouvelle.",
     ),
     Permission(
-        "project.manage",
-        "Créer/modifier un Projet",
+        "partner.edit",
+        "Modifier un partenaire",
+        "Partenaires",
+        VALIDATOR,
+        OPERATIONAL,
+        ("partner.read",),
+        "Lecture du module ; aucune désactivation nouvelle.",
+    ),
+    Permission(
+        "project.create",
+        "Créer un projet",
         "Projets",
         VALIDATOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; Partenaire immuable, un Projet actif."),
+        ("project.read",),
+        "Lecture du module ; Partenaire immuable, un Projet actif.",
+    ),
+    Permission(
+        "project.edit",
+        "Modifier un projet",
+        "Projets",
+        VALIDATOR,
+        OPERATIONAL,
+        ("project.read",),
+        "Lecture du module ; Partenaire immuable, un Projet actif.",
     ),
     Permission(
         "project.close",
@@ -70,17 +160,26 @@ _DEFINITIONS = (
         "Projets",
         VALIDATOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; aucun dossier inachevé, jamais réouvrir."),
+        ("project.read",),
+        "Lecture du module ; aucun dossier inachevé, jamais réouvrir.",
     ),
     Permission(
-        "pta.manage",
-        "Créer/modifier un PTA",
+        "pta.create",
+        "Créer un PTA",
         "PTA",
         frozenset(("AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF")),
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; Projet/année fixes."),
+        ("pta.read",),
+        "Lecture du module ; Projet/année fixes.",
+    ),
+    Permission(
+        "pta.edit",
+        "Modifier un PTA",
+        "PTA",
+        frozenset(("AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF")),
+        OPERATIONAL,
+        ("pta.read",),
+        "Lecture du module ; Projet/année fixes.",
     ),
     Permission(
         "category.create",
@@ -88,8 +187,8 @@ _DEFINITIONS = (
         "Programmation",
         frozenset(("AGENT_SAISIE", "VALIDATEUR_DEFINITIF")),
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; pas une contribution à l’activité."),
+        ("activity.read",),
+        "Lecture du module ; pas une contribution à l’activité.",
     ),
     Permission(
         "activity.create",
@@ -97,18 +196,18 @@ _DEFINITIONS = (
         "Programmation",
         OPERATIONAL,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; PTA existant ; fiche seule sans contribution au contenu."),
+        ("activity.read",),
+        "Lecture du module ; PTA existant ; fiche seule sans contribution au contenu.",
     ),
     Permission(
         "activity.assign",
         "Gérer les responsables de l’activité",
-        "Affectations",
+        "Programmation",
         frozenset(("AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF")),
         OPERATIONAL,
-        ("business.read",),
+        ("activity.read",),
         (
-            "`business.read` ; responsables éligibles à l’action et au "
+            "Lecture du module ; responsables éligibles à l’action et au "
             "périmètre, conserver au moins un responsable."
         ),
     ),
@@ -118,11 +217,11 @@ _DEFINITIONS = (
         "Programmation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("activity.read",),
         (
-            "`business.read` ; affectation, état éditable, contribution "
-            "tracée ; retrait d’items non commencés selon révision, "
-            "jamais suppression globale d’activité."
+            "Lecture du module ; affectation, état éditable, contribution "
+            "tracée ; retrait d’items non commencés selon révision, jamais "
+            "suppression globale d’activité."
         ),
     ),
     Permission(
@@ -131,9 +230,9 @@ _DEFINITIONS = (
         "Programmation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("activity.read",),
         (
-            "`business.read` ; affectation, complétude et équilibre ; "
+            "Lecture du module ; affectation, complétude et équilibre ; "
             "soumission rend contributeur."
         ),
     ),
@@ -144,7 +243,7 @@ _DEFINITIONS = (
         AGENT,
         OPERATIONAL,
         ("planning.edit",),
-        ("`planning.edit` ; préserver baseline, raison et gel financier."),
+        "Modification de programmation ; préserver baseline, raison et gel financier.",
     ),
     Permission(
         "planning.transfer",
@@ -152,8 +251,8 @@ _DEFINITIONS = (
         "Programmation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, même Projet, dates et PTA existants."),
+        ("activity.read",),
+        "Lecture du module ; affectation, même Projet, dates et PTA existants.",
     ),
     Permission(
         "planning.withdraw",
@@ -161,8 +260,8 @@ _DEFINITIONS = (
         "Programmation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, ni exécution ni traitement financier."),
+        ("activity.read",),
+        "Lecture du module ; affectation, ni exécution ni traitement financier.",
     ),
     Permission(
         "planning.cancel_request",
@@ -170,47 +269,47 @@ _DEFINITIONS = (
         "Programmation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("activity.read",),
         (
-            "`business.read` ; affectation, demande annulable et motif, "
+            "Lecture du module ; affectation, demande annulable et motif, "
             "preuves conservées."
         ),
     ),
     Permission(
         "planning.prevalidate",
         "Prévalider la programmation et ses demandes",
-        "Prévalidation",
+        "Programmation",
         SUPERVISOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; étape et non-contribution, exception de fiche initiale."),
+        ("activity.read",),
+        "Lecture du module ; étape et non-contribution, exception de fiche initiale.",
     ),
     Permission(
         "planning.return_first",
         "Retourner la programmation au premier examen",
-        "Prévalidation",
+        "Programmation",
         SUPERVISOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; mêmes restrictions d’éligibilité que le premier examen."),
+        ("activity.read",),
+        "Lecture du module ; mêmes restrictions d’éligibilité que le premier examen.",
     ),
     Permission(
         "planning.approve",
         "Valider définitivement la programmation et ses demandes",
-        "Validation",
+        "Programmation",
         VALIDATOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; réviseur distinct du prévalidateur et non- contributeur."),
+        ("activity.read",),
+        "Lecture du module ; réviseur distinct du prévalidateur et non- contributeur.",
     ),
     Permission(
         "planning.return_final",
         "Retourner la programmation à l’examen final",
-        "Validation",
+        "Programmation",
         VALIDATOR,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; mêmes restrictions d’éligibilité que l’examen final."),
+        ("activity.read",),
+        "Lecture du module ; mêmes restrictions d’éligibilité que l’examen final.",
     ),
     Permission(
         "execution.progress",
@@ -218,152 +317,245 @@ _DEFINITIONS = (
         "Réalisation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, version approuvée et date de début atteinte."),
+        ("execution.read",),
+        "Lecture du module ; affectation, version approuvée et date de début atteinte.",
     ),
     Permission(
         "expense.record",
-        "Enregistrer/corriger les dépenses non figées",
+        "Enregistrer une dépense",
         "Dépenses",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("expense.read",),
         (
-            "`business.read` ; affectation, exact XOF, motif de "
-            "correction et gel respecté."
+            "Lecture du module ; affectation, exact XOF, motif de correction "
+            "et gel respecté."
         ),
     ),
     Permission(
-        "expense.correction_propose",
-        "Préparer/soumettre une correction financière examinée",
+        "expense.correct",
+        "Corriger une dépense non figée",
         "Dépenses",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("expense.read",),
         (
-            "`business.read` ; affectation, avant virement effectif, "
+            "Lecture du module ; affectation, exact XOF, motif de correction "
+            "et gel respecté."
+        ),
+    ),
+    Permission(
+        "expense_correction.edit",
+        "Préparer une correction financière examinée",
+        "Dépenses",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation, avant virement effectif, "
+            "plafonds et auteurs figés."
+        ),
+    ),
+    Permission(
+        "expense_correction.submit",
+        "Soumettre cette correction",
+        "Dépenses",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation, avant virement effectif, "
             "plafonds et auteurs figés."
         ),
     ),
     Permission(
         "funding.request",
         "Demander un financement complémentaire",
-        "Financement",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, incrément positif lié à révision approuvée."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; affectation, incrément positif lié à révision approuvée.",
     ),
     Permission(
         "disbursement.request",
         "Demander un décaissement",
-        "Décaissements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, dépenses finales et solde disponibles."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; affectation, dépenses finales et solde disponibles.",
     ),
     Permission(
         "transfer.request",
         "Demander un virement",
-        "Virements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, décaissement approuvé disponible."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; affectation, décaissement approuvé disponible.",
     ),
     Permission(
         "transfer.declare",
         "Déclarer le virement externe",
-        "Virements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("finance.read", "expense.read"),
         (
-            "`business.read` ; affectation, montant approuvé exact ; "
-            "aucun paiement bancaire exécuté."
+            "Lecture du module ; affectation, montant approuvé exact ; aucun "
+            "paiement bancaire exécuté."
         ),
     ),
     Permission(
         "transfer.correct_declaration",
         "Corriger date/note de virement",
-        "Virements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, motif, avant Reversement/clôture."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; affectation, motif, avant Reversement/clôture.",
     ),
     Permission(
         "repayment.request",
         "Demander le Reversement calculé",
-        "Reversements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; responsabilité actuelle ou à la clôture, montant serveur."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; responsabilité actuelle ou à la clôture, montant serveur.",
     ),
     Permission(
         "repayment.declare",
         "Déclarer le Reversement externe",
-        "Reversements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("finance.read", "expense.read"),
         (
-            "`business.read` ; approbation, responsable actuel/de clôture "
-            "; après clôture permis."
+            "Lecture du module ; approbation, responsable actuel/de clôture ;"
+            " après clôture permis."
         ),
     ),
     Permission(
         "repayment.correct_declaration",
         "Corriger date/note de Reversement",
-        "Reversements",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; motif, responsabilité conservée après clôture."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; motif, responsabilité conservée après clôture.",
     ),
     Permission(
         "zero_spending.declare",
         "Soumettre une déclaration de dépense nulle",
-        "Finance",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
-        ("`business.read` ; affectation, tâches terminées et zéro explicite."),
+        ("finance.read", "expense.read"),
+        "Lecture du module ; affectation, tâches terminées et zéro explicite.",
     ),
     Permission(
-        "finance.cancel_request",
-        "Annuler une demande financière annulable",
-        "Finance",
+        "funding.cancel_request",
+        "Annuler : financement complémentaire",
+        "Demandes financières",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("finance.read", "expense.read"),
         (
-            "`business.read` ; affectation ou exception Reversement, "
-            "motif, état autorisé."
+            "Lecture du module ; affectation ou exception Reversement, motif,"
+            " état autorisé."
+        ),
+    ),
+    Permission(
+        "disbursement.cancel_request",
+        "Annuler : décaissement",
+        "Demandes financières",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation ou exception Reversement, motif,"
+            " état autorisé."
+        ),
+    ),
+    Permission(
+        "transfer.cancel_request",
+        "Annuler : virement",
+        "Demandes financières",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation ou exception Reversement, motif,"
+            " état autorisé."
+        ),
+    ),
+    Permission(
+        "repayment.cancel_request",
+        "Annuler : reversement",
+        "Demandes financières",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation ou exception Reversement, motif,"
+            " état autorisé."
+        ),
+    ),
+    Permission(
+        "zero_spending.cancel_request",
+        "Annuler : dépense nulle",
+        "Demandes financières",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation ou exception Reversement, motif,"
+            " état autorisé."
+        ),
+    ),
+    Permission(
+        "expense_correction.cancel_request",
+        "Annuler : correction financière",
+        "Dépenses",
+        AGENT,
+        OPERATIONAL,
+        ("finance.read", "expense.read"),
+        (
+            "Lecture du module ; affectation ou exception Reversement, motif,"
+            " état autorisé."
         ),
     ),
     Permission(
         "activity.close",
         "Clore l’activité",
-        "Clôture",
+        "Réalisation",
         AGENT,
         OPERATIONAL,
-        ("business.read",),
+        ("execution.read", "expense.read", "finance.read"),
         (
-            "`business.read` ; affectation et contrôles financiers ; "
+            "Lecture du module ; affectation et contrôles financiers ; "
             "Reversement non bloquant."
         ),
     ),
     Permission(
         "document.read",
-        "Consulter/télécharger les pièces autorisées",
+        "Consulter la liste et les informations des pièces",
         "Documents",
         READERS,
         READERS,
-        ("business.read",),
-        ("`business.read` ; provenance, état parent, retrait et Partenaire."),
+        ("activity.read",),
+        "Lecture du module ; provenance, état parent, retrait et Partenaire.",
+    ),
+    Permission(
+        "document.download",
+        "Ouvrir ou télécharger le contenu d’une pièce",
+        "Documents",
+        READERS,
+        READERS,
+        ("document.read",),
+        "Lecture du module ; provenance, état parent, retrait et Partenaire.",
     ),
     Permission(
         "document.upload",
@@ -371,10 +563,10 @@ _DEFINITIONS = (
         "Documents",
         OPERATIONAL,
         OPERATIONAL,
-        ("business.read",),
+        ("activity.read",),
         (
-            "`business.read` ; affectation pour travail d’exécution, état "
-            "; exception Reversement post-clôture."
+            "Lecture du module ; affectation pour travail d’exécution, état ;"
+            " exception Reversement post-clôture."
         ),
     ),
     Permission(
@@ -384,7 +576,7 @@ _DEFINITIONS = (
         frozenset(("AGENT_SAISIE", "VALIDATEUR_DEFINITIF")),
         OPERATIONAL,
         ("document.read",),
-        ("`document.read` ; motif, état et auteur ; pas de restauration."),
+        "`document.read` ; motif, état et auteur ; pas de restauration.",
     ),
     Permission(
         "document.withdraw_any",
@@ -393,7 +585,7 @@ _DEFINITIONS = (
         VALIDATOR,
         OPERATIONAL,
         ("document.read",),
-        ("`document.read` ; motif, retrait après clôture selon règle de preuve."),
+        "`document.read` ; motif, retrait après clôture selon règle de preuve.",
     ),
     Permission(
         "history.activity_read",
@@ -417,15 +609,15 @@ _DEFINITIONS = (
                 "VALIDATEUR_DEFINITIF",
             )
         ),
-        ("business.read",),
+        ("activity.read",),
         (
-            "`business.read` ; projection filtrée par version/périmètre. "
+            "Lecture du module ; projection filtrée par version/périmètre. "
             "PTF exclu de cet historique interne."
         ),
     ),
     Permission(
         "history.business_global",
-        "Consulter/exporter les événements métier de l’audit global autorisé",
+        "Consulter l’historique métier global autorisé",
         "Historique",
         frozenset(
             (
@@ -445,31 +637,79 @@ _DEFINITIONS = (
                 "VALIDATEUR_DEFINITIF",
             )
         ),
-        ("business.read",),
+        ("activity.read",),
         (
-            "Pour M/G/O : `business.read` et portée correspondante ; V "
-            "garde sa projection restreinte. ADM conserve son audit "
-            "global immuable sans dépendance à `business.read` ni accès "
-            "aux pages métier."
+            "Pour M/G/O : Lecture du module et portée correspondante ; V "
+            "garde sa projection restreinte. ADM conserve son audit global "
+            "immuable sans dépendance à Lecture du module ni accès aux pages "
+            "métier."
         ),
     ),
     Permission(
-        "business.export",
-        "Exporter PTA/Fiche/rapports autorisés",
-        "Exports",
-        READERS,
-        READERS,
-        ("business.read",),
-        ("`business.read` ; même périmètre et données admissibles que la lecture."),
+        "history.business_export",
+        "Exporter cet historique",
+        "Historique",
+        frozenset(
+            (
+                "ADMIN_PLATEFORME",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
+                "VALIDATEUR_DEFINITIF",
+            )
+        ),
+        frozenset(
+            (
+                "ADMIN_PLATEFORME",
+                "AGENT_SAISIE",
+                "AGENT_VERIFICATEUR",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
+                "VALIDATEUR_DEFINITIF",
+            )
+        ),
+        ("history.business_global",),
+        (
+            "Pour M/G/O : Lecture du module et portée correspondante ; V "
+            "garde sa projection restreinte. ADM conserve son audit global "
+            "immuable sans dépendance à Lecture du module ni accès aux pages "
+            "métier."
+        ),
     ),
     Permission(
-        "dashboard.read",
-        "Consulter les synthèses autorisées",
+        "pta.export",
+        "Exporter un PTA / rapport annuel",
+        "PTA",
+        READERS,
+        READERS,
+        ("pta.read",),
+        "Lecture du module ; même périmètre et données admissibles que la lecture.",
+    ),
+    Permission(
+        "activity.export",
+        "Exporter une fiche activité",
+        "Programmation",
+        READERS,
+        READERS,
+        ("activity.read",),
+        "Lecture du module ; même périmètre et données admissibles que la lecture.",
+    ),
+    Permission(
+        "dashboard.execution_read",
+        "Consulter les synthèses de programmation et réalisation",
         "Tableau de bord",
         READERS,
         READERS,
-        ("business.read",),
-        ("`business.read` ; filtrer avant agrégation, pas de nouveaux indicateurs."),
+        ("execution.read",),
+        "Lecture du module ; filtrer avant agrégation, pas de nouveaux indicateurs.",
+    ),
+    Permission(
+        "dashboard.finance_read",
+        "Consulter les synthèses financières",
+        "Tableau de bord",
+        READERS,
+        READERS,
+        ("finance.read", "expense.read"),
+        "Lecture du module ; filtrer avant agrégation, pas de nouveaux indicateurs.",
     ),
     Permission(
         "accounts.read",
@@ -478,7 +718,7 @@ _DEFINITIONS = (
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
         (),
-        ("Admission et plafond ; G ne modifie rien."),
+        "Admission et plafond ; G ne modifie rien.",
     ),
     Permission(
         "accounts.manage",
@@ -487,10 +727,7 @@ _DEFINITIONS = (
         ADMIN,
         ADMIN,
         ("accounts.read",),
-        (
-            "`accounts.read` ; cible protégée, auto-modification, version "
-            "et affectations."
-        ),
+        "`accounts.read` ; cible protégée, auto-modification, version et affectations.",
     ),
     Permission(
         "roles.manage",
@@ -499,7 +736,7 @@ _DEFINITIONS = (
         ADMIN,
         ADMIN,
         ("accounts.read",),
-        ("`accounts.read` ; Admin immuable, native/custom et impact."),
+        "`accounts.read` ; Admin immuable, native/custom et impact.",
     ),
     Permission(
         "permissions.manage",
@@ -508,7 +745,7 @@ _DEFINITIONS = (
         ADMIN,
         ADMIN,
         ("accounts.read",),
-        ("`accounts.read` ; aucun Admin cible, plafond et dépendances."),
+        "`accounts.read` ; aucun Admin cible, plafond et dépendances.",
     ),
     Permission(
         "accounts.link_partner",
@@ -517,16 +754,25 @@ _DEFINITIONS = (
         ADMIN,
         ADMIN,
         ("accounts.read",),
-        ("`accounts.read` ; profil PTF, audit, zéro données sans lien."),
+        "`accounts.read` ; profil PTF, audit, zéro données sans lien.",
     ),
     Permission(
         "history.administration_read",
-        "Consulter/exporter l’historique administratif autorisé",
+        "Consulter l’historique administratif",
         "Historique",
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
         frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
         (),
-        ("Aucun secret, projection autorisée ; pas d’édition."),
+        "Aucun secret, projection autorisée ; pas d’édition.",
+    ),
+    Permission(
+        "history.administration_export",
+        "Exporter cet historique",
+        "Historique",
+        frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
+        frozenset(("ADMIN_PLATEFORME", "GARDE_DES_SCEAUX")),
+        ("history.administration_read",),
+        "Aucun secret, projection autorisée ; pas d’édition.",
     ),
 )
 # The six financial workflows have independent grants at each review stage.
@@ -534,10 +780,10 @@ _DEFINITIONS += tuple(
     Permission(
         f"{kind}.{action}",
         f"{label} : {name}",
-        "Finance",
+        "Demandes financières",
         defaults,
         OPERATIONAL,
-        ("business.read",),
+        ("finance.read", "expense.read"),
         "Étape requise, auteurs financiers exclus et réviseurs distincts.",
     )
     for kind, name in (

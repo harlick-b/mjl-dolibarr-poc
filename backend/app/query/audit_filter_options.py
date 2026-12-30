@@ -2,7 +2,7 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.audit.filters import (
@@ -14,7 +14,7 @@ from app.audit.vocabulary import BUSINESS_ACTIONS, visible_actions
 from app.auth.authorization import permissions_for
 from app.auth.models import Audit, AuthorizedUser, User
 from app.controllers.authentication import AuthService
-from app.planning.core.models import Activity, AnnualPTA, Project
+from app.planning.core.models import Activity, ActivityRevision, AnnualPTA, Project
 from app.planning.core.reader_projection import (
     OVERSIGHT,
     submitted_field,
@@ -30,7 +30,7 @@ from app.planning.core.service import (
 FilterKind = Literal["actor", "activity", "project", "action"]
 
 
-def visible_audit_condition(actor: AuthorizedUser) -> ColumnElement[bool]:
+def visible_audit_condition(db: Session, actor: AuthorizedUser) -> ColumnElement[bool]:
     """Exclude events linked to an Activity draft hidden from this actor."""
     condition = (
         ~select(Activity.id)
@@ -41,6 +41,36 @@ def visible_audit_condition(actor: AuthorizedUser) -> ColumnElement[bool]:
         )
         .exists()
     )
+
+    if actor.role != "ADMIN_PLATEFORME" and not permissions_for(db, actor).allows(
+        "finance.read"
+    ):
+        condition &= (
+            ~select(ActivityRevision.id)
+            .where(
+                ActivityRevision.id == Audit.business["revision"]["id"].as_string(),
+                ActivityRevision.snapshot["expense_correction"].astext.is_not(None),
+            )
+            .exists()
+        )
+        opening = aliased(Audit)
+        condition &= (
+            ~select(opening.id)
+            .where(
+                opening.target == Audit.target,
+                opening.action == "activity.amendment_open",
+                opening.business["amendment"]["correction_amount"].astext.is_not(None),
+                opening.business["amendment"]["id"].astext.in_(
+                    [
+                        Audit.business["amendment"]["id"].astext,
+                        Audit.business["before"]["amendment_id"].astext,
+                        Audit.business["after"]["amendment_id"].astext,
+                        Audit.business["revision"]["amendment_id"].astext,
+                    ]
+                ),
+            )
+            .exists()
+        )
 
     if actor.role in OVERSIGHT:
         condition &= ~Audit.action.in_(
@@ -60,20 +90,62 @@ def visible_audit_condition(actor: AuthorizedUser) -> ColumnElement[bool]:
     return condition
 
 
-def authorized_history_actions(db: Session, actor: AuthorizedUser) -> tuple[str, ...]:
+def readable_business_actions(db: Session, actor: AuthorizedUser) -> tuple[str, ...]:
+    rights = permissions_for(db, actor)
+    modules = {
+        "partner": "partner.read",
+        "project": "project.read",
+        "pta": "pta.read",
+        "activity": "activity.read",
+        "operation_type": "activity.read",
+        "operation": "execution.read",
+        "subtask": "execution.read",
+        "document": "document.read",
+        "funding": "finance.read",
+        "disbursement": "finance.read",
+        "virement": "finance.read",
+        "virement_confirmation": "finance.read",
+        "reversement": "finance.read",
+        "zero_spending": "finance.read",
+    }
+    return tuple(
+        action
+        for action in BUSINESS_ACTIONS
+        if action.split(".")[0] in modules
+        and rights.allows(modules[action.split(".")[0]])
+    )
+
+
+def authorized_history_actions(
+    db: Session, actor: AuthorizedUser, *, export: bool = False
+) -> tuple[str, ...]:
     rights = permissions_for(db, actor)
     if actor.role == "ADMIN_PLATEFORME":
         return BUSINESS_ACTIONS
-    business = (
-        visible_actions("VALIDATEUR_DEFINITIF")
-        if actor.role == "VALIDATEUR_DEFINITIF"
-        else tuple(action for action in BUSINESS_ACTIONS if "." in action)
-    )
+    business = readable_business_actions(db, actor)
+    if actor.role == "VALIDATEUR_DEFINITIF":
+        business = tuple(
+            action for action in business if action in visible_actions(actor.role)
+        )
     administration = tuple(action for action in BUSINESS_ACTIONS if "." not in action)
     return tuple(
         dict.fromkeys(
-            (business if rights.allows("history.business_global") else ())
-            + (administration if rights.allows("history.administration_read") else ())
+            (
+                business
+                if rights.allows(
+                    "history.business_export" if export else "history.business_global"
+                )
+                else ()
+            )
+            + (
+                administration
+                if rights.allows(
+                    "history.administration_export"
+                    if export
+                    else "history.administration_read"
+                )
+                else ()
+            )
         )
     )
 
@@ -133,7 +205,7 @@ def filter_options_page(
                     significant_history_condition(),
                     Audit.actor == model.id,
                     *(
-                        [visible_audit_condition(actor)]
+                        [visible_audit_condition(db, actor)]
                         if actor.role != "ADMIN_PLATEFORME"
                         else []
                     ),
@@ -170,7 +242,7 @@ def filter_options_page(
                         significant_history_condition(),
                         activity_match(),
                         *(
-                            [visible_audit_condition(actor)]
+                            [visible_audit_condition(db, actor)]
                             if actor.role != "ADMIN_PLATEFORME"
                             else []
                         ),

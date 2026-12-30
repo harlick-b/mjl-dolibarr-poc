@@ -14,6 +14,7 @@ import { usePartnerDocuments } from '@/hooks/usePartnerDocuments'
 export function PartnerDocuments({
   activityId,
   userId,
+  canDownload = true,
   cursor,
   changeCursor,
   onDenied,
@@ -72,33 +73,35 @@ export function PartnerDocuments({
                   {new Intl.NumberFormat('fr-FR').format(file.size)} octets
                 </small>
               </span>
-              <div className="flex gap-2 items-end flex-wrap">
-                {['image/png', 'image/jpeg'].includes(file.media_type) && (
-                  <ProtectedFilePreview
-                    path={ApiUrls.partnerPortalActivityDocumentPreview(
+              {canDownload && (
+                <div className="flex gap-2 items-end flex-wrap">
+                  {['image/png', 'image/jpeg'].includes(file.media_type) && (
+                    <ProtectedFilePreview
+                      path={ApiUrls.partnerPortalActivityDocumentPreview(
+                        activityId,
+                        file.id,
+                      )}
+                      title={file.name}
+                      onDenied={denyFile}
+                      download={false}
+                      scope={deliveryScope}
+                      errorMessage={strings.sharedFileUnavailable}
+                    >
+                      {common.preview}
+                    </ProtectedFilePreview>
+                  )}
+                  <ProtectedDownload
+                    path={ApiUrls.partnerPortalActivityDocumentDownload(
                       activityId,
                       file.id,
                     )}
-                    title={file.name}
                     onDenied={denyFile}
-                    download={false}
                     scope={deliveryScope}
-                    errorMessage={strings.sharedFileUnavailable}
                   >
-                    {common.preview}
-                  </ProtectedFilePreview>
-                )}
-                <ProtectedDownload
-                  path={ApiUrls.partnerPortalActivityDocumentDownload(
-                    activityId,
-                    file.id,
-                  )}
-                  onDenied={denyFile}
-                  scope={deliveryScope}
-                >
-                  {common.download}
-                </ProtectedDownload>
-              </div>
+                    {common.download}
+                  </ProtectedDownload>
+                </div>
+              )}
             </li>
           ))}
         </ul>

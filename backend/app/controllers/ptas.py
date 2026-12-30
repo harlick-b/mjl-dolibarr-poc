@@ -22,7 +22,7 @@ def create_pta(
             auth,
             credentials[0],
             credentials[1],
-            permission="pta.manage",
+            permission="pta.create",
             mutation=True,
         )
         project = get_project(db, project_id, lock=True)
@@ -74,7 +74,7 @@ def update_pta(
             auth,
             credentials[0],
             credentials[1],
-            permission="pta.manage",
+            permission="pta.edit",
             mutation=True,
         )
         item = db.get(AnnualPTA, identifier, with_for_update=True)

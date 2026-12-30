@@ -2,9 +2,10 @@ from typing import Any, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Activity, ActivityRevision, OperationType
@@ -17,6 +18,7 @@ from app.planning.core.service import (
     snapshot_projection,
     structural_content,
 )
+from app.query.audit_filter_options import visible_audit_condition
 
 
 def amendment_audits(
@@ -98,7 +100,7 @@ def amendment_detail(
     except ValueError:
         raise AuthError(404, "amendment_not_found") from None
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, secret, permission="business.read")
+        actor = principal(db, auth, secret, permission="activity.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         submitted = None
         if actor.role in OVERSIGHT:
@@ -115,6 +117,12 @@ def amendment_detail(
             if not submitted:
                 raise AuthError(404, "amendment_not_found")
         opened, cancelled = amendment_audits(db, item, amendment_id)
+        if not permissions_for(db, actor).allows("finance.read") and not db.scalar(
+            select(Audit.id).where(
+                Audit.id == opened.id, visible_audit_condition(db, actor)
+            )
+        ):
+            raise AuthError(404, "amendment_not_found")
         opened_business = cast(dict[str, Any], opened.business)
         cancelled_business = (
             cast(dict[str, Any], cancelled.business) if cancelled else None
@@ -187,6 +195,10 @@ def activity_revisions(
         for revision in db.scalars(
             select(ActivityRevision).where(ActivityRevision.activity_id == item.id)
         ):
+            if revision.snapshot.get("expense_correction") and not permissions_for(
+                db, actor
+            ).allows("finance.read"):
+                continue
             payload = revision_item(db, revision, include_snapshot=False)
             history.append(
                 {
@@ -222,6 +234,7 @@ def activity_revisions(
             else db.scalars(
                 select(Audit).where(
                     Audit.target == item.id,
+                    visible_audit_condition(db, actor),
                     Audit.action.in_(
                         [
                             "activity.amendment_open",
@@ -296,6 +309,7 @@ def activity_revisions(
             }[row["kind"]]
             return (row["occurred_at"], source, row["id"])
 
+        total = len(history)
         history.sort(key=history_key, reverse=True)
         marker_key = None
         if marker:
@@ -314,36 +328,6 @@ def activity_revisions(
             ]
         if direction == "previous":
             history.reverse()
-        total = (
-            len(history)
-            if marker_key is None
-            else (
-                db.scalar(
-                    select(func.count())
-                    .select_from(ActivityRevision)
-                    .where(ActivityRevision.activity_id == item.id)
-                )
-                or 0
-            )
-            + (
-                db.scalar(
-                    select(func.count())
-                    .select_from(Audit)
-                    .where(
-                        Audit.target == item.id,
-                        Audit.action.in_(
-                            [
-                                "activity.amendment_open",
-                                "activity.amendment_cancel",
-                                "activity.withdrawal_cancel",
-                                "activity.transfer_cancel",
-                            ]
-                        ),
-                    )
-                )
-                or 0
-            )
-        )
         more = len(history) > limit
         rows = history[:limit]
         if direction == "previous":
@@ -389,6 +373,12 @@ def activity_revision_detail(
                 ActivityRevision.activity_id == item.id,
             )
         )
-        if not revision:
+        if not revision or (
+            revision.snapshot.get("expense_correction")
+            and not permissions_for(db, actor).allows("finance.read")
+        ):
             raise AuthError(404, "revision_not_found")
-        return revision_item(db, revision)
+        result = revision_item(db, revision)
+        if not permissions_for(db, actor).allows("expense.read"):
+            result["snapshot"].pop("expense_correction", None)
+        return result

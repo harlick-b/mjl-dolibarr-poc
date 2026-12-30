@@ -34,14 +34,14 @@ def test_pta_permission_changes_apply_to_existing_session_and_each_page(planning
         db.execute(
             text(
                 "INSERT INTO auth_permission_exception (user_id, permission, "
-                "effect) VALUES (:user, 'business.read', 'deny')"
+                "effect) VALUES (:user, 'partner.read', 'deny')"
             ),
             {"user": user_id},
         )
     for path in paths:
         response = client.get(path)
         assert response.status_code == 403, response.text
-        assert response.json()["code"] == "permission_denied"
+        assert response.json()["code"] == "business_forbidden"
         assert "data" not in response.json()
     assert client.get("/api/v1/auth/session").status_code == 200
     with planning["auth"].engine.begin() as db:
@@ -56,7 +56,7 @@ def test_pta_permission_changes_apply_to_existing_session_and_each_page(planning
         db.execute(
             text(
                 "DELETE FROM auth_role_permission "
-                "WHERE role_id='AGENT_SAISIE' AND permission='business.read'"
+                "WHERE role_id='AGENT_SAISIE' AND permission='partner.read'"
             )
         )
     assert client.get(paths[0]).status_code == 403
@@ -64,7 +64,7 @@ def test_pta_permission_changes_apply_to_existing_session_and_each_page(planning
         db.execute(
             text(
                 "INSERT INTO auth_permission_exception VALUES "
-                "(:user, 'business.read', 'allow')"
+                "(:user, 'partner.read', 'allow')"
             ),
             {"user": user_id},
         )

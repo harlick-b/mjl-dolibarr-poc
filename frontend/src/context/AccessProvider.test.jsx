@@ -543,10 +543,30 @@ test('StrictMode effect replay keeps the access coordinator usable', async () =>
 test('successful protected requests refresh changed permissions without signing out', async () => {
   const queryClient = new QueryClient()
   const initial = verifiedSession()
-  initial.user.permissions = ['business.read']
+  initial.user.permissions = [
+    'partner.read',
+    'project.read',
+    'pta.read',
+    'activity.read',
+    'execution.read',
+    'expense.read',
+    'finance.read',
+  ]
   const updated = {
     ...initial,
-    user: { ...initial.user, permissions: ['business.read', 'planning.edit'] },
+    user: {
+      ...initial.user,
+      permissions: [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        'planning.edit',
+      ],
+    },
   }
   const readSession = vi
     .fn()
@@ -563,7 +583,18 @@ test('successful protected requests refresh changed permissions without signing 
   expect(coordinator.getSnapshot().status).toBe('verified')
   readSession.mockResolvedValue({
     ...updated,
-    user: { ...updated.user, permissions: ['business.read'] },
+    user: {
+      ...updated.user,
+      permissions: [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+      ],
+    },
   })
   coordinator.requestSucceeded('/api/v1/ptas/')
   await vi.waitFor(() =>
@@ -577,7 +608,15 @@ test('successful protected requests refresh changed permissions without signing 
 test('permission refresh coalesces requests and cannot reopen access after logout', async () => {
   const queryClient = new QueryClient()
   const initial = verifiedSession()
-  initial.user.permissions = ['business.read']
+  initial.user.permissions = [
+    'partner.read',
+    'project.read',
+    'pta.read',
+    'activity.read',
+    'execution.read',
+    'expense.read',
+    'finance.read',
+  ]
   let release
   const readSession = vi
     .fn()
@@ -596,7 +635,19 @@ test('permission refresh coalesces requests and cannot reopen access after logou
   coordinator.holdLogout(initial.csrf)
   release({
     ...initial,
-    user: { ...initial.user, permissions: ['business.read', 'planning.edit'] },
+    user: {
+      ...initial.user,
+      permissions: [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        'planning.edit',
+      ],
+    },
   })
   await act(async () => {
     await Promise.resolve()

@@ -188,6 +188,9 @@ const PartnerEditAction = ({
 export function PartnersPage() {
   const { api } = useAPI()
   const { user, session, can } = useAccess()
+  const canEdit =
+    !Array.isArray(user.permissions) ||
+    user.permissions.includes('partner.edit')
   const client = useQueryClient()
   const [cursor, setCursor] = useState('')
   const [creating, setCreating] = useState(false)
@@ -354,7 +357,7 @@ export function PartnersPage() {
                 })
                 createdId = created.data.id
                 setCreatedPartner({ id: createdId, logo_version: 1 })
-                if (logo?.size) await uploadLogo(createdId, logo, 1)
+                if (canEdit && logo?.size) await uploadLogo(createdId, logo, 1)
                 setCreating(false)
                 setCreatedPartner(null)
               } catch (problem) {
@@ -391,10 +394,12 @@ export function PartnersPage() {
                 maxLength="200"
               />
             </label>
-            <label>
-              Logo (PNG ou JPEG)
-              <input name="logo" type="file" accept="image/png,image/jpeg" />
-            </label>
+            {canEdit && (
+              <label>
+                Logo (PNG ou JPEG)
+                <input name="logo" type="file" accept="image/png,image/jpeg" />
+              </label>
+            )}
             <label>
               {strings.description}
               <textarea

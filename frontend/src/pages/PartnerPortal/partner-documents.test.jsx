@@ -19,34 +19,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('Validator sharing sends a version, refreshes the list, and never queues offline changes', async () => {
-  let shared = false
-  let version = 0
-  let deny = false
+test('historical sharing metadata does not restore disabled sharing controls', async () => {
   const api = {
-    request: vi.fn(async (_path, options = {}) => {
-      if (options.method === 'PATCH') {
-        expect(options.body).toEqual({
-          shared: !shared,
-          expected_version: version,
-        })
-        expect(options.csrf).toBe('csrf')
-        if (deny) throw Object.assign(new Error('stale'), { status: 409 })
-        shared = options.body.shared
-        version += 1
-        return { shared, version }
-      }
-      return list([
+    request: vi.fn().mockResolvedValue(
+      list([
         {
           id: 'file',
           name: 'rapport.pdf',
           media_type: 'application/pdf',
-          partner_shared: shared,
-          sharing_version: version,
-          allowed_actions: [shared ? 'unshare' : 'share'],
+          partner_shared: true,
+          sharing_version: 1,
+          allowed_actions: ['unshare'],
         },
-      ])
-    }),
+      ]),
+    ),
   }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -66,46 +52,13 @@ test('Validator sharing sends a version, refreshes the list, and never queues of
       </RestClientProvider>
     </QueryClientProvider>,
   )
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Partager avec le Partenaire' }),
-  )
+  expect(await screen.findByText('rapport.pdf')).toBeVisible()
   expect(
-    await screen.findByRole('button', { name: 'Arrêter le partage' }),
-  ).toBeEnabled()
-  deny = true
-  fireEvent.click(screen.getByRole('button', { name: 'Arrêter le partage' }))
+    screen.queryByRole('button', { name: /Partager|Arrêter le partage/ }),
+  ).not.toBeInTheDocument()
   expect(
-    await screen.findByText(/Le partage n’a pas été confirmé/),
-  ).toBeVisible()
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Arrêter le partage' }),
-    ).toBeEnabled(),
-  )
-  deny = false
-  fireEvent.click(screen.getByRole('button', { name: 'Arrêter le partage' }))
-  await waitFor(() =>
-    expect(
-      screen.getByRole('button', { name: 'Partager avec le Partenaire' }),
-    ).toBeEnabled(),
-  )
-  const before = api.request.mock.calls.filter(
-    ([, options]) => options?.method === 'PATCH',
-  ).length
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Partager avec le Partenaire' }),
-  )
-  await waitFor(() => expect(client.isMutating()).toBe(0))
-  expect(
-    api.request.mock.calls.filter(([, options]) => options?.method === 'PATCH'),
-  ).toHaveLength(before)
-  expect(
-    client
-      .getMutationCache()
-      .getAll()
-      .every((mutation) => !mutation.state.isPaused),
-  ).toBe(true)
+    api.request.mock.calls.some(([, options]) => options?.method === 'PATCH'),
+  ).toBe(false)
 })
 
 function portalFixture(binary, permissions) {
@@ -480,8 +433,21 @@ test.each([false, true])(
   'PTF detail respects document/export permission grants: %s',
   async (granted) => {
     const permissions = [
-      'business.read',
-      ...(granted ? ['document.read', 'business.export'] : []),
+      'partner.read',
+      'project.read',
+      'pta.read',
+      'activity.read',
+      'execution.read',
+      'expense.read',
+      'finance.read',
+      ...(granted
+        ? [
+            'document.read',
+            'document.download',
+            'pta.export',
+            'activity.export',
+          ]
+        : []),
     ]
     const fetch = portalFixture(vi.fn(), permissions)
     vi.stubGlobal('fetch', fetch)

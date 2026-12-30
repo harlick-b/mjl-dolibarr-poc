@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-28. SIGRE is under development. Implemented code is not, by
+Updated 2026-12-30. SIGRE is under development. Implemented code is not, by
 itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
@@ -123,7 +123,24 @@ Its authorized host page, CTA and API connection belong to S5, so the associatio
 workflow is not yet available in the app. New profiles remain unavailable through public provisioning; PTF standard login
 remains closed until S5. Migration 0065 preserves legacy files without making up provenance;
 five adjacent test failures reproduce on committed S3 (see the meeting plan).
-S5–S6 are not authorized here.
+S5–S6 implementation is not authorized here. The December 30 planning update in
+the meeting plan records the supplied administration references, creation from
+scratch without a profile selector, shared confirmations and a proposed action
+catalogue split before S5. The user approved that separate 70 → 91 permission
+implementation lot. Its migration, action consumers and filtered read projections
+are implemented in the working tree. The requested follow-up review corrected
+revision totals, hidden financial state filters, PTA child-data isolation,
+project/PTA navigation/loading and finance-only agent options. Both independent
+reviewers closed their findings. The latest focused backend run had 10 passes
+and one fixture failure, then the corrected workflow passed its focused rerun;
+the final reader-access regression run passed all 6 tests.
+The latest UI run has 62 passes, 2 baseline failures and 4 existing skips; the
+new restricted project/PTA cases pass. Build and changed-file lint/format checks
+pass. Two earlier dashboard fixture failures and the two current project-denial
+UI failures reproduce on committed HEAD; mypy still reports 88 baseline errors,
+with none introduced by this lot. Full commands, prior runs and candidate hashes
+are in the plan; no full-suite success is claimed.
+S5 administration screens remain outside this implementation lot.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

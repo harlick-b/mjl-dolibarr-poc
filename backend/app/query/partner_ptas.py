@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.partner_portal.access import partner_principal
 from app.partner_portal.visibility import visible_pta
@@ -18,7 +19,7 @@ def list_partner_ptas(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(db, auth, secret, permission="pta.read")
         project = db.get(Project, project_id)
         if (
             not project
@@ -26,6 +27,7 @@ def list_partner_ptas(
             or project.partner_id != partner.id
         ):
             raise AuthError(404, "portal_resource_not_found")
+        rights = permissions_for(db, actor)
         cutoff = cutoff_value(db, None)
         return list_rows(
             db,
@@ -37,7 +39,14 @@ def list_partner_ptas(
             limit,
             cursor,
             lambda item, _role: partner_pta_item(
-                item, annual_metrics_data(db, item, cutoff)
+                item,
+                annual_metrics_data(
+                    db,
+                    item,
+                    cutoff,
+                    physical=rights.allows("execution.read"),
+                    financial=rights.allows("expense.read"),
+                ),
             ),
             where=(
                 AnnualPTA.context_id == CONTEXT,

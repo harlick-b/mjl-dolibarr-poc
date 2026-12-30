@@ -40,7 +40,7 @@ def test_sql_candidates_obey_denial_dependencies_admission_and_admin_ceiling(aut
                 )
             db.add(
                 PermissionException(
-                    user_id=users[1].id, permission="business.read", effect="deny"
+                    user_id=users[1].id, permission="partner.read", effect="deny"
                 )
             )
             db.flush()
@@ -104,7 +104,7 @@ def test_grouped_candidates_preserve_other_grants_and_mixed_profile_ceilings(aut
             )
             db.add(
                 PermissionException(
-                    user_id=users[3].id, permission="business.read", effect="deny"
+                    user_id=users[3].id, permission="partner.read", effect="deny"
                 )
             )
             for user in users[3:]:

@@ -85,13 +85,13 @@ def submit_activity(
             auth,
             secret,
             csrf,
-            permission="business.read",
+            permission="activity.read",
             mutation=True,
         )
         item = get_activity(db, identifier, actor=actor, lock=True)
         require_agent_assignment(db, item.id, actor, required=True)
         submit_permission = (
-            "expense.correction_propose"
+            "expense_correction.submit"
             if item.amendment_expense_facts
             else "planning.submit"
         )
@@ -330,7 +330,7 @@ def decide_activity(
             auth,
             secret,
             csrf,
-            permission="business.read",
+            permission="activity.read",
             mutation=True,
         )
         preview = get_activity(db, identifier, actor=actor)

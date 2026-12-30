@@ -617,7 +617,9 @@ def _output(
         "approved_revision_id": request.approved_revision_id,
         "amount": str(request.amount),
         "observation": request.observation,
-        "attachment": attachment_output(request),
+        "attachment": attachment_output(request)
+        if rights.allows("document.read")
+        else None,
         "state": request.state,
         "submitter_id": request.submitter_id,
         "submitter_name": actors.get(request.submitter_id, "Utilisateur indisponible"),

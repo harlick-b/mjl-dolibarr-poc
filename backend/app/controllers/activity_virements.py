@@ -142,7 +142,7 @@ def decide_activity_virement(
             db,
             auth,
             *credentials,
-            permission="business.read",
+            permission="finance.read",
             mutation=True,
         )
         item = get_activity_for_command(db, identifier, actor, assigned=False)
@@ -244,7 +244,7 @@ def cancel_activity_virement(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, *credentials, permission="finance.cancel_request", mutation=True
+            db, auth, *credentials, permission="transfer.cancel_request", mutation=True
         )
         item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:

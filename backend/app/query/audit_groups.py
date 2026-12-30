@@ -17,7 +17,7 @@ from app.audit.filters import (
 from app.audit.group_status import activity_status, status_label
 from app.audit.grouping import LABELS, group_identity
 from app.audit.presentation import projected_rows
-from app.audit.vocabulary import ACTION_LABELS, visible_actions
+from app.audit.vocabulary import ACTION_LABELS
 from app.auth.authorization import permissions_for
 from app.auth.models import Audit, AuthorizedUser
 from app.controllers.authentication import AuthError, AuthService
@@ -33,7 +33,10 @@ from app.planning.core.models import (
 )
 from app.planning.core.service import CONTEXT, Cursor, principal
 from app.planning.operations.execution import closed_reversement_statuses
-from app.query.audit_filter_options import visible_audit_condition
+from app.query.audit_filter_options import (
+    authorized_history_actions,
+    visible_audit_condition,
+)
 from app.query.audit_status_inputs import execution_read_facts
 
 Request = (
@@ -69,7 +72,7 @@ def _marker(
         raise AuthError(422, "cursor_invalid") from None
 
 
-def _events(actor: AuthorizedUser, filters: dict[str, str]) -> CTE:
+def _events(db: Session, actor: AuthorizedUser, filters: dict[str, str]) -> CTE:
     kind, identifier = group_identity()
     return (
         select(
@@ -79,9 +82,11 @@ def _events(actor: AuthorizedUser, filters: dict[str, str]) -> CTE:
             identifier,
         )
         .where(
-            *history_conditions(filters, ACTION_LABELS, visible_actions(actor.role)),
+            *history_conditions(
+                filters, ACTION_LABELS, authorized_history_actions(db, actor)
+            ),
             significant_history_condition(),
-            visible_audit_condition(actor),
+            visible_audit_condition(db, actor),
         )
         .cte("visible_events")
     )
@@ -217,10 +222,18 @@ def _page(
     }
 
 
-def _projection(db: Session, rows: list[RowMapping]) -> dict[int, dict[str, Any]]:
+def _projection(
+    db: Session, rows: list[RowMapping], actor: AuthorizedUser
+) -> dict[int, dict[str, Any]]:
     ids = [row["id"] for row in rows]
     audits = {row.id: row for row in db.scalars(select(Audit).where(Audit.id.in_(ids)))}
-    projected = projected_rows(db, [audits[key] for key in ids], human_details=True)
+    projected = projected_rows(
+        db,
+        [audits[key] for key in ids],
+        human_details=True,
+        can_read_expenses=actor.role == "ADMIN_PLATEFORME"
+        or permissions_for(db, actor).allows("expense.read"),
+    )
     return {row["id"]: row for row in projected}
 
 
@@ -244,7 +257,7 @@ def group_history_page(
         if not permissions_for(db, actor).allows("history.business_global"):
             raise AuthError(403, "business_forbidden")
         _validate(filters)
-        events = _events(actor, filters)
+        events = _events(db, actor, filters)
         partition = (events.c.record_type, events.c.record_id)
         ranked = select(
             events,
@@ -266,7 +279,7 @@ def group_history_page(
         rows, result = _page(
             db, auth, ranked, conditions, cursor, pagination, "/audit-groups/", filters
         )
-        projected = _projection(db, rows)
+        projected = _projection(db, rows, actor)
         activity_ids = {
             row["activity"]["id"] for row in projected.values() if row["activity"]
         }
@@ -330,8 +343,17 @@ def group_history_page(
             for row in rows
             if row["record_type"] == "activity" and row["record_id"] in activities
         ]
-        status_inputs = execution_read_facts(db, activity_rows)
-        closed_returns = closed_reversement_statuses(db, activity_rows)
+        rights = permissions_for(db, actor)
+        complete_status = all(
+            rights.allows(key)
+            for key in ("execution.read", "expense.read", "finance.read")
+        )
+        status_inputs = (
+            execution_read_facts(db, activity_rows) if complete_status else {}
+        )
+        closed_returns = (
+            closed_reversement_statuses(db, activity_rows) if complete_status else {}
+        )
         data = []
         for row in rows:
             kind, identifier = row["record_type"], row["record_id"]
@@ -354,12 +376,16 @@ def group_history_page(
             context = None
             if kind == "activity" and activity:
                 name, reference = activity.name, activity.reference
-                current_status = activity_status(
-                    db,
-                    activity,
-                    actor,
-                    status_inputs.get(activity.id),
-                    closed_returns.get(activity.id),
+                current_status = (
+                    activity_status(
+                        db,
+                        activity,
+                        actor,
+                        status_inputs.get(activity.id),
+                        closed_returns.get(activity.id),
+                    )
+                    if complete_status
+                    else None
                 )
                 context = {
                     key: getattr(activity, key)
@@ -372,6 +398,15 @@ def group_history_page(
                         "transfer_id",
                     )
                 }
+                if (
+                    not rights.allows("finance.read")
+                    and activity.amendment_expense_facts
+                ):
+                    context.update(
+                        state="approved",
+                        current_revision_id=activity.approved_revision_id,
+                        amendment_id=None,
+                    )
             elif kind == "pta" and pta:
                 name, reference = pta.name, str(pta.year)
             elif (kind, identifier) in requests:
@@ -413,7 +448,7 @@ def group_events_page(
         if not permissions_for(db, actor).allows("history.business_global"):
             raise AuthError(403, "business_forbidden")
         _validate({"record_type": record_type})
-        events = _events(actor, {})
+        events = _events(db, actor, {})
         cursor = Cursor(
             auth,
             "audit-group-events",
@@ -432,5 +467,5 @@ def group_events_page(
         )
         if not result["count"]:
             raise AuthError(404, "audit_group_not_found", "Dossier introuvable.")
-        projected = _projection(db, rows)
+        projected = _projection(db, rows, actor)
         return {**result, "data": [projected[row["id"]] for row in rows]}

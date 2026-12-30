@@ -742,7 +742,7 @@ def open_amendment(
             auth,
             secret,
             csrf,
-            permission="expense.correction_propose"
+            permission="expense_correction.edit"
             if body.expense_changes is not None
             else "planning.amend",
             mutation=True,
@@ -956,12 +956,12 @@ def cancel_amendment(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, secret, csrf, permission="business.read", mutation=True
+            db, auth, secret, csrf, permission="activity.read", mutation=True
         )
         item = get_activity(db, identifier, actor=actor, lock=True)
         require_agent_assignment(db, item.id, actor, required=True)
         permission = (
-            "finance.cancel_request"
+            "expense_correction.cancel_request"
             if item.amendment_expense_facts
             else "planning.cancel_request"
         )

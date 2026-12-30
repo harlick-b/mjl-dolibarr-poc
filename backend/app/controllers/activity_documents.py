@@ -244,7 +244,7 @@ def read_activity_document_content(
 ) -> ActivityDocumentContent:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id, permission="document.read")
+        actor = principal(db, auth, session_id, permission="document.download")
         activity_parent(db, activity_id, actor)
         item = db.get(ActivityDocument, document_id)
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:

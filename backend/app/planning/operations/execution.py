@@ -608,7 +608,9 @@ def execution_detail(
         select(text("(clock_timestamp() AT TIME ZONE 'Africa/Porto-Novo')::date"))
     )
     can_record = can_work and (
-        rights.allows("execution.progress") or rights.allows("expense.record")
+        rights.allows("execution.progress")
+        or rights.allows("expense.record")
+        or rights.allows("expense.correct")
     )
     can_mutate = can_record and reason is None
     can_start = today is not None and today >= approved_planned_start(revision)
@@ -678,11 +680,22 @@ def execution_detail(
                 assert child_progress is not None
                 child_weighted.append((child_weight, child_progress))
                 child_actions: list[str] = []
-                if can_mutate and (child.execution_started_at is not None or can_start):
+                if (
+                    can_mutate
+                    and (child.execution_started_at is not None or can_start)
+                    and (
+                        rights.allows("execution.progress")
+                        or rights.allows(
+                            "expense.record"
+                            if child.actual_spent is None
+                            else "expense.correct"
+                        )
+                    )
+                ):
                     child_actions.append("record")
                 if (
                     can_work
-                    and rights.allows("expense.record")
+                    and rights.allows("expense.correct")
                     and reason == "funding_required"
                     and financial is None
                     and zero_declaration is None
@@ -715,11 +728,19 @@ def execution_detail(
             not child_facts
             and can_mutate
             and (operation.execution_started_at is not None or can_start)
+            and (
+                rights.allows("execution.progress")
+                or rights.allows(
+                    "expense.record"
+                    if operation.actual_spent is None
+                    else "expense.correct"
+                )
+            )
         ):
             actions.append("record")
         if (
             can_work
-            and rights.allows("expense.record")
+            and rights.allows("expense.correct")
             and reason == "funding_required"
             and financial is None
             and zero_declaration is None
@@ -827,7 +848,7 @@ def execution_detail(
         and not blockers
     ):
         actions.append("close")
-    return {
+    result: dict[str, Any] = {
         "id": item.id,
         "reference": item.reference,
         "name": cast(str, revision.snapshot["name"]),
@@ -909,6 +930,58 @@ def execution_detail(
         },
         "allowed_actions": actions,
     }
+    # Response projections are shared by reads, list rows and mutation responses.
+    result["readable_sections"] = [
+        section
+        for section in ("execution", "expense", "finance")
+        if rights.allows(f"{section}.read")
+    ]
+    if not rights.allows("execution.read"):
+        for key in (
+            "progress",
+            "completed_tasks",
+            "works_completed",
+            "realization_status",
+            "closure_blockers",
+        ):
+            result[key] = None
+        for task in projected:
+            for row in (task, *task["subtasks"]):
+                for key in (
+                    "progress",
+                    "execution_started_at",
+                    "execution_completed",
+                    "execution_observation",
+                ):
+                    row[key] = None
+    if not rights.allows("expense.read"):
+        result["closure_blockers"] = None
+        result["spending_total"] = None
+        result["balance"] = None
+        result["realization_status"] = None
+        for task in result["tasks"]:
+            task["actual_spent"] = None
+            task["variance"] = None
+            for child in task.get("subtasks", []):
+                child["actual_spent"] = None
+    if not rights.allows("finance.read"):
+        for key in (
+            "disbursement_remaining_amount",
+            "required_reversement",
+            "reversement_status",
+            "virement_context",
+        ):
+            result[key] = None
+        result["realization_status"] = None
+        result["disbursement_can_submit"] = False
+        result["closure_blockers"] = None
+        # Processing reasons disclose the existence of a financial request.
+        result["pause_reason"] = None
+        result["execution_paused"] = False
+        result["mutation_unavailable_reason"] = (
+            "reviewer_read_only" if not can_record else None
+        )
+    return result
 
 
 def assert_never_started(db: Session, item: Activity) -> None:

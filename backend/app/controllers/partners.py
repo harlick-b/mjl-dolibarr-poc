@@ -24,7 +24,7 @@ def create_partner(
             auth,
             credentials[0],
             credentials[1],
-            permission="partner.manage",
+            permission="partner.create",
             mutation=True,
         )
         now = auth.now(db)
@@ -63,7 +63,7 @@ def update_partner(
             auth,
             credentials[0],
             credentials[1],
-            permission="partner.manage",
+            permission="partner.edit",
             mutation=True,
         )
         item = db.get(Partner, identifier, with_for_update=True)

@@ -12,7 +12,7 @@ def partner_principal(
     auth: AuthService,
     secret: str | None,
     *,
-    permission: str = "business.read",
+    permission: str = "activity.read",
 ) -> tuple[AuthorizedUser, Partner]:
     actor = auth.principal(
         db,

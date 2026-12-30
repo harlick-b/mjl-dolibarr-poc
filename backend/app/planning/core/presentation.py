@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import Date, and_, bindparam, func, or_, select, text
+from sqlalchemy import Date, and_, bindparam, func, literal, or_, select, text
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
@@ -85,7 +85,12 @@ def approved_plans(
 
 
 def annual_metrics_data(
-    db: Session, pta: AnnualPTA, cutoff: datetime
+    db: Session,
+    pta: AnnualPTA,
+    cutoff: datetime,
+    *,
+    physical: bool = True,
+    financial: bool = True,
 ) -> dict[str, Any]:
     plan = approved_plans(db, [(pta.project_id, pta.year)], cutoff)[
         (pta.project_id, pta.year)
@@ -93,7 +98,11 @@ def annual_metrics_data(
     realized = db.execute(
         select(
             func.count(func.distinct(Activity.id)).label("activity_count"),
-            func.coalesce(func.sum(Operation.actual_spent), 0).label("spending"),
+            (
+                func.coalesce(func.sum(Operation.actual_spent), 0)
+                if financial
+                else literal(None)
+            ).label("spending"),
         )
         .join(Operation, Operation.activity_id == Activity.id)
         .where(
@@ -108,16 +117,20 @@ def annual_metrics_data(
         "physical": {
             "closed_activities": int(realized.activity_count),
             "approved_activities": plan["activity_count"],
-        },
+        }
+        if physical
+        else None,
         "financial": {
             "closed_spending": str(realized.spending),
             "approved_allocation": plan["allocation"],
-        },
+        }
+        if financial
+        else None,
     }
 
 
 def planning_state_counts(
-    db: Session, pta_ids: list[str], actor_id: str
+    db: Session, pta_ids: list[str], actor_id: str, *, can_read_finance: bool
 ) -> dict[str, dict[str, int]]:
     counts: dict[str, dict[str, int]] = {}
     approved_start = sql_cast(
@@ -132,8 +145,9 @@ def planning_state_counts(
         .scalar_subquery(),
         Date,
     )
+    projected_state = visible_state(actor_id, can_read_finance=can_read_finance)
     for pta_id, state, count in db.execute(
-        select(AnnualPTA.id, visible_state(actor_id), func.count())
+        select(AnnualPTA.id, projected_state, func.count())
         .join(AnnualPTA, AnnualPTA.project_id == Activity.request_project_id)
         .where(
             AnnualPTA.id.in_(pta_ids),
@@ -151,7 +165,7 @@ def planning_state_counts(
             Activity.state != "withdrawn",
             visible_activity_condition(actor_id),
         )
-        .group_by(AnnualPTA.id, visible_state(actor_id))
+        .group_by(AnnualPTA.id, projected_state)
     ):
         counts.setdefault(pta_id, {})[state] = count
     return counts

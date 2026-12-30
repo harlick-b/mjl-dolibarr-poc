@@ -27,11 +27,30 @@ def test_activity_action_url_uses_the_approved_baseline_module():
 def test_activity_review_action_requires_the_eligible_review_stage():
     reviewer = evaluate_permissions(
         profile="VALIDATEUR_DEFINITIF",
-        grants={"business.read", "planning.approve"},
+        grants={
+            "partner.read",
+            "project.read",
+            "pta.read",
+            "activity.read",
+            "execution.read",
+            "expense.read",
+            "finance.read",
+            "planning.approve",
+        },
         exceptions={},
     )
     reader = evaluate_permissions(
-        profile="AGENT_SAISIE", grants={"business.read"}, exceptions={}
+        profile="AGENT_SAISIE",
+        grants={
+            "partner.read",
+            "project.read",
+            "pta.read",
+            "activity.read",
+            "execution.read",
+            "expense.read",
+            "finance.read",
+        },
+        exceptions={},
     )
     common = {
         "activity_id": "activity-1",

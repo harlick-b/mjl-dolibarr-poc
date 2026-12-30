@@ -259,6 +259,9 @@ export function ActivityDocuments({
   const opener = useRef(null)
   const focusFallback = useRef(null)
   const deliveryScope = useRef(new AbortController())
+  const canDownload =
+    !Array.isArray(user.permissions) ||
+    user.permissions.includes('document.download')
   const documentsOptions = planningQuery(
     api,
     user.id,
@@ -527,6 +530,7 @@ export function ActivityDocuments({
                 </span>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {!document.withdrawal &&
+                    canDownload &&
                     ['image/jpeg', 'image/png'].includes(
                       document.media_type,
                     ) && (
@@ -557,7 +561,7 @@ export function ActivityDocuments({
                         {common.preview}
                       </ProtectedFilePreview>
                     )}
-                  {!document.withdrawal && (
+                  {!document.withdrawal && canDownload && (
                     <ProtectedDownload
                       path={ApiUrls.activityDocumentDownload(
                         activityId,

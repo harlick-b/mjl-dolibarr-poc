@@ -105,8 +105,14 @@ def request_output(request, rows, names, rights, actor_id, *, can_manage, proces
         "submitter_id": request.submitter_id,
         "submitted_at": request.submitted_at.isoformat(),
         "observation": request.observation,
-        "attachment": attachment_output(request),
-        "snapshot": request.snapshot,
+        "attachment": attachment_output(request)
+        if rights.allows("document.read")
+        else None,
+        "snapshot": {
+            key: value
+            for key, value in request.snapshot.items()
+            if rights.allows("expense.read") or key not in {"spending", "operations"}
+        },
         "cancellation": {
             "actor_id": request.cancelled_by_id,
             "actor_name": names.get(

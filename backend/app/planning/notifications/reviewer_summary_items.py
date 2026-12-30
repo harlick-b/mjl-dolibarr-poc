@@ -60,7 +60,7 @@ def candidate_rows(
     db: Session, auth: AuthService, recipient: User
 ) -> list[dict[str, object]]:
     rights = permissions_for(db, recipient)
-    if recipient.role is None or not rights.allows("business.read"):
+    if recipient.role is None or not rights.allows("activity.read"):
         return []
     context = db.get(OwnershipContext, CONTEXT)
     rows = []

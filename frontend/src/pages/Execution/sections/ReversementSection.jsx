@@ -49,7 +49,7 @@ export function ReversementRequestReview({
       )}
       {request.attachment &&
         (!Array.isArray(detail.permissions) ||
-          detail.permissions.includes('document.read')) && (
+          detail.permissions.includes('document.download')) && (
           <a
             className="text-primary underline"
             href={ApiUrls.activityReversementAttachment(detail.id, request.id)}

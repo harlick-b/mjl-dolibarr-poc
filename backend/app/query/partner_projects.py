@@ -15,7 +15,7 @@ def list_partner_projects(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(db, auth, secret, permission="project.read")
         return list_rows(
             db,
             auth,

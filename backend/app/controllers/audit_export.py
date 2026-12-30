@@ -15,6 +15,7 @@ from app.audit.filters import (
 )
 from app.audit.presentation import projected_rows
 from app.audit.vocabulary import ACTION_LABELS
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
 from app.core.branding import APP_NAME, APP_SLUG
@@ -128,7 +129,7 @@ def create_audit_export(
             },
             mutation=True,
         )
-        actions = authorized_history_actions(db, actor)
+        actions = authorized_history_actions(db, actor, export=True)
         if not actions:
             raise AuthError(403, "business_forbidden")
         export_conditions = history_conditions(
@@ -139,7 +140,7 @@ def create_audit_export(
         )
         export_conditions.append(significant_history_condition())
         if actor.role != "ADMIN_PLATEFORME":
-            export_conditions.append(visible_audit_condition(actor))
+            export_conditions.append(visible_audit_condition(db, actor))
         selected = (
             select(Audit.id)
             .where(*export_conditions)
@@ -178,6 +179,8 @@ def create_audit_export(
                 db,
                 rows,
                 human_details=True,
+                can_read_expenses=actor.role == "ADMIN_PLATEFORME"
+                or permissions_for(db, actor).allows("expense.read"),
                 submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
             ),
             export_id,

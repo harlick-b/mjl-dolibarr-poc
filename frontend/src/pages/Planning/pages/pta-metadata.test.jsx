@@ -47,6 +47,7 @@ afterEach(() => {
 })
 function setup({
   role = 'AGENT_VERIFICATEUR',
+  permissions,
   existing = false,
   save,
   projects = [project],
@@ -70,7 +71,12 @@ function setup({
       body = {
         state: 'verified',
         csrf: 'csrf',
-        user: { id: 'reviewer', role, email: 'reviewer@example.test' },
+        user: {
+          id: 'reviewer',
+          role,
+          permissions,
+          email: 'reviewer@example.test',
+        },
         expires_at: new Date(Date.now() + 3600000).toISOString(),
       }
     else if (options.method === 'POST' || options.method === 'PUT') {
@@ -96,7 +102,10 @@ function setup({
                 ...pta,
                 project_name: project.name,
                 partner_name: 'UNICEF',
-                summary,
+                summary:
+                  permissions && !permissions.includes('activity.read')
+                    ? null
+                    : summary,
               },
             ]
           : [],
@@ -106,7 +115,10 @@ function setup({
         project: contextProject,
         year: pta?.year || 2027,
         pta,
-        summary,
+        summary:
+          permissions && !permissions.includes('activity.read')
+            ? null
+            : summary,
         allowed_actions: ['read'],
       }
     return new Response(JSON.stringify(body), {
@@ -481,4 +493,24 @@ test('dismissing a submitted PTA edit lets it settle and refreshes the owning pa
   expect(screen.getByLabelText('Nom du PTA *')).toHaveValue(
     'Enregistré après fermeture',
   )
+})
+
+test('PTA metadata and editing remain available without activity access', async () => {
+  const { fetcher } = setup({
+    existing: true,
+    permissions: ['partner.read', 'project.read', 'pta.read', 'pta.edit'],
+  })
+  const user = userEvent.setup()
+  await user.click(
+    await screen.findByRole('button', { name: 'Modifier le PTA' }),
+  )
+  expect(await screen.findByRole('dialog')).toBeVisible()
+  expect(
+    fetcher.mock.calls.some(([url]) => String(url).includes('/activities/')),
+  ).toBe(false)
+  expect(
+    fetcher.mock.calls.some(([url]) =>
+      String(url).includes('/activity-agents/'),
+    ),
+  ).toBe(false)
 })

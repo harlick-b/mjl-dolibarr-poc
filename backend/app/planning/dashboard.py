@@ -203,7 +203,7 @@ def dashboard_attention_data(
             )
         )
 
-    if rights.allows("planning.edit") or rights.allows("expense.correction_propose"):
+    if rights.allows("planning.edit") or rights.allows("expense_correction.edit"):
         for item in activities.values():
             if (
                 item.id in assigned

@@ -88,7 +88,7 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
         users = list(
             db.scalars(
                 select(User).where(
-                    permission_condition("business.read"),
+                    permission_condition("activity.read"),
                 )
             )
         )

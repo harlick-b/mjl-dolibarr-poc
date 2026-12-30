@@ -35,7 +35,7 @@ def mark_notification_read(
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
-            db, auth, *credentials, mutation=True, permission="business.read"
+            db, auth, *credentials, mutation=True, permission="activity.read"
         )
         item: Notification | None = db.get(
             ActivityReminder, identifier, with_for_update=True

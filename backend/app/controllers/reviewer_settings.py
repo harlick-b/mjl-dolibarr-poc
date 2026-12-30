@@ -1,6 +1,7 @@
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.controllers.projects import _project_supervisor_ids, _set_project_supervisors
@@ -30,7 +31,7 @@ def update_reviewer_settings(
             auth,
             credentials[0],
             credentials[1],
-            permission="project.manage",
+            permission="project.edit",
             mutation=True,
         )
         project = get_project(db, identifier, lock=True)
@@ -109,7 +110,12 @@ def update_reviewer_settings(
 
 def reviewer_options(auth: AuthService, credentials):
     with Session(auth.engine) as db, db.begin():
-        principal(db, auth, credentials[0], credentials[1], permission="project.manage")
+        actor = principal(
+            db, auth, credentials[0], credentials[1], permission="project.read"
+        )
+        rights = permissions_for(db, actor)
+        if not (rights.allows("project.create") or rights.allows("project.edit")):
+            raise AuthError(403, "business_forbidden")
         context = db.get(OwnershipContext, CONTEXT)
         if context is None:
             raise AuthError(409, "eligibility_unverified")

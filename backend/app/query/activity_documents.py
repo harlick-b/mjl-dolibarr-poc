@@ -46,7 +46,11 @@ def document_output(
     activity_state: str | None = None,
     assigned: bool = False,
 ) -> dict[str, Any]:
-    actions: list[str] = []
+    actions: list[str] = (
+        ["download"]
+        if rights and rights.allows("document.download") and withdrawal is None
+        else []
+    )
     if withdrawal is None and (
         rights
         and rights.allows("document.withdraw_any")

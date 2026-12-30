@@ -44,7 +44,7 @@ def test_predecessor_upgrade_preserves_accounts_and_seeds_historical_defaults(au
                     )
                 )
             )
-            assert {"business.read", "planning.edit", "repayment.declare"} <= grants
+            assert {"partner.read", "planning.edit", "repayment.declare"} <= grants
             assert "planning.approve" not in grants
             assert "roles.manage" not in grants
             assert (
@@ -78,7 +78,7 @@ def test_predecessor_upgrade_preserves_accounts_and_seeds_historical_defaults(au
             db.execute(
                 text(
                     "INSERT INTO auth_permission_exception VALUES "
-                    "(:id,'business.read','deny')"
+                    "(:id,'partner.read','deny')"
                 ),
                 {"id": user_id},
             )
@@ -92,10 +92,13 @@ def test_predecessor_upgrade_preserves_accounts_and_seeds_historical_defaults(au
             db.execute(
                 text(
                     "DELETE FROM auth_role_permission WHERE role_id='AGENT_SAISIE' AND "
-                    "permission='business.read'"
+                    "permission='partner.read'"
                 )
             )
-        with pytest.raises(RuntimeError, match="role permission decisions"):
+        with pytest.raises(
+            RuntimeError,
+            match="role.*individual permission decisions|role permission decisions",
+        ):
             command.downgrade(cfg, "0061_application_access")
     finally:
         engine.dispose()

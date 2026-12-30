@@ -49,7 +49,7 @@ def list_pta_activities(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="activity.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -88,14 +88,15 @@ def list_pta_activities(
                     Activity.reference.ilike(pattern),
                 )
             )
+        projected_state = visible_state(
+            actor.id, can_read_finance=permissions_for(db, actor).allows("finance.read")
+        )
         if state == "returned":
             base.append(
-                visible_state(actor.id).in_(
-                    ("returned_supervisor", "returned_validator")
-                )
+                projected_state.in_(("returned_supervisor", "returned_validator"))
             )
         elif state:
-            base.append(visible_state(actor.id) == state)
+            base.append(projected_state == state)
         if review == "mine":
             rights = permissions_for(db, actor)
             stages = []

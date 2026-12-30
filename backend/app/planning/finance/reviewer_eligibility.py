@@ -89,7 +89,7 @@ def financial_actions(
     if (
         responsible
         and state in {"submitted", "prevalidated"}
-        and rights.allows("finance.cancel_request")
+        and rights.allows(f"{kind}.cancel_request")
     ):
         result.append("cancel")
     if not processing or actor_id in excluded:

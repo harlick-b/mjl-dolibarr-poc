@@ -104,7 +104,7 @@ def create_project(
             auth,
             credentials[0],
             credentials[1],
-            permission="project.manage",
+            permission="project.create",
             mutation=True,
         )
         partner = db.get(Partner, body.partner_id, with_for_update=True)
@@ -189,7 +189,7 @@ def update_project(
             credentials[1],
             permission="project.close"
             if isinstance(body, ProjectClose)
-            else "project.manage",
+            else "project.edit",
             mutation=True,
         )
         item = get_project(db, identifier, lock=True)

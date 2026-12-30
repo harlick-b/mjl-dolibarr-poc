@@ -26,7 +26,7 @@ function resolveCurrentVirement(detail, result, selected, historicalPage) {
   if (selected) return selected
   const firstRequest = result?.data?.[0]
   return !historicalPage &&
-    !detail.virement_context.current_request_id &&
+    !detail.virement_context?.current_request_id &&
     firstRequest?.state === 'returned'
     ? firstRequest
     : null
@@ -67,6 +67,12 @@ export function ExecutionDetail({
   onZeroSpendingPage,
   onReversementPage,
 }) {
+  const canReadExecution =
+    !detail.readable_sections || detail.readable_sections.includes('execution')
+  const canReadFinance =
+    !detail.readable_sections || detail.readable_sections.includes('finance')
+  const canReadExpense =
+    !detail.readable_sections || detail.readable_sections.includes('expense')
   const tasks = detail.tasks ?? []
   const taskDetail = {
     ...detail,
@@ -286,7 +292,7 @@ export function ExecutionDetail({
             .
           </p>
         )}
-      {section !== 'finance' && (
+      {canReadExecution && section !== 'finance' && (
         <>
           <Panel className="gap-0 overflow-hidden p-0">
             <dl className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-6 px-6 py-5 max-[900px]:grid-cols-2 max-[520px]:grid-cols-1">
@@ -308,22 +314,26 @@ export function ExecutionDetail({
                   {taskDetail.completed_tasks} / {taskDetail.task_count}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Dépenses enregistrées
-                </dt>
-                <dd className="mt-1 text-lg font-semibold text-navy">
-                  {formatXof(detail.spending_total)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  Validation de la réalisation
-                </dt>
-                <dd className="mt-1 text-lg font-semibold text-navy">
-                  {validationLabel}
-                </dd>
-              </div>
+              {canReadExpense && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    Dépenses enregistrées
+                  </dt>
+                  <dd className="mt-1 text-lg font-semibold text-navy">
+                    {formatXof(detail.spending_total)}
+                  </dd>
+                </div>
+              )}
+              {canReadExpense && canReadFinance && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    Validation de la réalisation
+                  </dt>
+                  <dd className="mt-1 text-lg font-semibold text-navy">
+                    {validationLabel}
+                  </dd>
+                </div>
+              )}
             </dl>
             <ExecutionTasks
               key={detail.works_completed ? 'completed' : 'in-progress'}
@@ -410,7 +420,7 @@ export function ExecutionDetail({
           </Panel>
         </>
       )}
-      {section !== 'realization' && (
+      {canReadFinance && section !== 'realization' && (
         <Panel
           aria-labelledby="financial-situation-title"
           className="gap-0 overflow-hidden p-0"
@@ -500,7 +510,7 @@ export function ExecutionDetail({
           )}
         </Panel>
       )}
-      {section !== 'realization' && (
+      {canReadFinance && section !== 'realization' && (
         <>
           <Panel
             aria-labelledby="administrative-title"
@@ -772,7 +782,7 @@ export function ExecutionDetail({
           </Modal>
         </>
       )}
-      {section !== 'realization' && (
+      {canReadFinance && section !== 'realization' && (
         <Panel
           aria-labelledby="administrative-closure-title"
           className="gap-0 overflow-hidden p-0"

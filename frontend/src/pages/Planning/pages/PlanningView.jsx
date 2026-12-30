@@ -71,7 +71,13 @@ export function PlanningView({ screen }) {
   const session = useGetUser()
   const navigate = useNavigate()
   if (session.isPending) return <PlanningLoading screen={screen} />
-  if (!authorization(session.data).can('business'))
+  const capability =
+    screen === 'projects'
+      ? 'projectCatalogue'
+      : screen === 'pta'
+        ? 'ptaCatalogue'
+        : 'business'
+  if (!authorization(session.data).can(capability))
     return <AccessDeniedState role={session.data?.user?.role} />
   return (
     <Workspace
@@ -103,6 +109,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
   const source = activitySource(location.pathname)
   const navigate = useNavigate()
   const user = session.user
+  const canReadActivities = authorization(session).can('business')
   const [error, setError] = useState('')
   const [workflowReconciliation, setWorkflowReconciliation] = useState(null)
   const [cursors, setCursors] = useState({
@@ -270,7 +277,9 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     queryFn: () => api.request(ApiUrls.projectReviewerOptions),
     retry: false,
     enabled:
-      screen === 'projects' && authorization(session).can('projectManagement'),
+      screen === 'projects' &&
+      (authorization(session).can('projectManagement') ||
+        session?.user?.permissions?.includes('project.edit')),
   })
   const projectId = params.projectId
   const year = Number(params.year)
@@ -439,7 +448,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     from: search.from,
     to: search.to,
     calendar: calendarView,
-    enabled: screen === 'pta',
+    enabled: screen === 'pta' && canReadActivities,
     onDenied,
   })
   const taskCategories = useTaskCategories({
@@ -454,7 +463,11 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     screen === 'projects'
       ? [projects]
       : screen === 'pta'
-        ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
+        ? [
+            projects,
+            context,
+            ...(context.data?.pta?.id && canReadActivities ? [list] : []),
+          ]
         : screen === 'activityNew'
           ? [types, context]
           : [activity, ...(historyActive ? [revisions] : [])]
@@ -466,7 +479,9 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     (screen === 'pta' &&
       (projects.isPending ||
         context.isPending ||
-        (Boolean(context.data?.pta?.id) && list.isPending))) ||
+        (canReadActivities &&
+          Boolean(context.data?.pta?.id) &&
+          list.isPending))) ||
     (screen === 'activityNew' && context.isPending) ||
     (screen === 'activity' && activity.isPending)
   const submitProject = (
@@ -495,7 +510,11 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     screen === 'projects'
       ? [projects]
       : screen === 'pta'
-        ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
+        ? [
+            projects,
+            context,
+            ...(context.data?.pta?.id && canReadActivities ? [list] : []),
+          ]
         : screen === 'activityNew'
           ? [context]
           : [activity, ...(historyActive ? [revisions] : [])]
@@ -613,6 +632,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       )}
       {screen === 'pta' && (
         <PTA
+          canReadActivities={canReadActivities}
           activityFilters={displayedActivityFilters}
           reviewLabel={
             reviewMine

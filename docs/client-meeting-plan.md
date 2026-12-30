@@ -952,7 +952,8 @@ S5 n’est pas démarrée ; ce complément est préparé pour commit.
 
 ##### Préparation visuelle S5 — 30 décembre 2026
 
-Plan uniquement : les 17 captures de `docs/inspiration/users/` ont été inspectées.
+Plan uniquement : les 17 captures initiales de `docs/inspiration/users/`, puis
+les deux captures complémentaires décrites ci-dessous, ont été inspectées.
 Les skills visuels sont commités dans `276108ac`, le modal PTF dans `c22f7e56`.
 Aucun code S5 n’est livré ici. Les références guident la composition, jamais
 l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
@@ -973,8 +974,8 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
   visuelle. Avant sa réalisation, présenter une correspondance exhaustive ancien/
   nouveau catalogue, dépendances, migration des grants et exceptions, contrôles
   S1–S4 affectés et tests. Les images ne suffisent pas à définir ce contrat.
-  S5 utilise le catalogue courant tant que cette évolution n’est pas approuvée
-  et réalisée ; aucune fausse case indépendante pour un droit encore regroupé.
+  La proposition détaillée ci-dessous précède S5 ; aucune fausse case indépendante
+  ne représente un droit encore regroupé.
 - Inclure dans S5 les ajouts API pour filtre d’authentification, filtre d’admission
   et comptes par rôle avec lien vers la liste filtrée. `UserFilters` possède
   actuellement q/email/rôle/état ; les nouveaux filtres sont exécutés au serveur,
@@ -1005,30 +1006,60 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
 - Ne pas reproduire chevauchements des titres au défilement, dimensions rigides
   ou barre de sauvegarde masquant le contenu. Prévoir focus, clavier, mobile/zoom.
 
-**Actions et états sans référence dédiée dans ce lot.**
+**Références complémentaires et états déductibles — clarification utilisateur.**
 
-- Existants : renvoyer/révoquer l’invitation, désactiver le compte, modifier le rôle,
-  gérer l’admission et leurs confirmations. Conserver leurs dialogues existants ;
-  leur absence des captures ne supprime pas ces actions.
-- S5 prévus, non illustrés : restauration native, désactivation/réactivation d’un
-  rôle personnalisé, impact avant confirmation (droits et comptes concernés),
-  avertissement d’effacement des exceptions à la réaffectation. Présentation à
-  valider avant réalisation ; seules ces surfaces sont en attente.
-- Création manuelle : choix du profil non montré ; identifiant stable pour la DSI
-  non montré. Présenter ces compléments, sans exposer les codes dans les libellés
-  ordinaires. Les vues GS/Observateur/PTF, origine/limites du droit et dépendance
-  refusée n’ont pas d’état dédié : leur composition doit respecter leurs plafonds.
-- Aucun mobile, erreur, conflit, chargement ou rôle inactif dans ce lot. Réutiliser
-  les traitements communs et vérifier leur adaptation. La référence vide existe
-  séparément dans `docs/inspiration/empty/users-empty.png`. Modal PTF et confirmation
-  déjà couverts par l’échange précédent.
+- Les captures ajoutées `change-role-modal.png` et `disable-user.png` ont été
+  inspectées : elles montrent respectivement « Modifier le rôle » et « Gérer
+  l’accès », pas la restauration des permissions d’un rôle. Cette dernière est
+  annoncée par l’utilisateur mais n’a pas été localisée dans les 19 fichiers du
+  dossier ; ne pas prétendre l’avoir revue. Ce constat ne bloque pas le plan :
+  confirmation dérivable du composant partagé, référence à reprendre si localisée.
+- Renvoyer/révoquer une invitation, désactiver le compte et gérer l’admission
+  conservent leur comportement et leurs dialogues. Une capture « Gérer l’accès »
+  ne transforme pas la désactivation du compte en simple retrait d’admission.
+- Restauration native, désactivation/réactivation d’un rôle, impact de sauvegarde
+  et effacement des exceptions à la réaffectation sont déjà au périmètre. Leurs
+  confirmations sont déductibles des composants et références fournis : aucune
+  nouvelle maquette ni page d’impact n’est demandée.
+- Le choix manuel de profil est supprimé. Depuis zéro : rôle métier interne,
+  toutes les permissions métier décochées, aucun droit administratif. Une copie
+  conserve les frontières du rôle source ; Admin exclu. Ni rôle ni grant n’est
+  persisté avant la confirmation finale sur la page des permissions. Le sélecteur
+  de copie ne sert pas de sélecteur de profil au parcours depuis zéro.
+- L’identifiant est affiché uniquement dans l’en-tête de la page de permissions
+  du rôle, selon `docs/inspiration/users/role-header-role-id.png` inspecté le
+  30 décembre : titre du rôle, nombre réel d’utilisateurs, libellé « Identifiant
+  du rôle », valeur en lecture seule et action « Copier ». Copier la valeur
+  exacte, avec le retour de succès/échec partagé. Aucune saisie ou modification
+  de l’identifiant ; aucun affichage dans la liste, l’invitation, le modal de
+  création ou le panneau des permissions individuelles. Un rôle non sauvegardé
+  n’affiche pas d’identifiant fictif.
+  La valeur est la clé stable de correspondance Keycloak, par exemple
+  `sigre_agent_verificateur`, pas le code interne `AGENT_VERIFICATEUR` ni un UUID.
+  Les clés natives confirmées sont conservées ; la clé personnalisée est générée
+  lors de la création. Ce choix remplace la proposition de masquer totalement
+  l’identifiant. **Seul l’en-tête de cette image fait référence** : ignorer son
+  organisation des permissions, navigation latérale, compteurs de cases, pied de
+  page et commandes de démonstration. Les autres références restent applicables.
+- Vues GS/Observateur/PTF, origine/limites/dépendances, mobile, erreurs, conflit,
+  chargement et rôle inactif se déduisent des pages et règles partagées. Pas de
+  nouvelle capture exigée ; vérification des rendus lors de l’implémentation.
+  Le vide Utilisateurs existe dans `docs/inspiration/empty/users-empty.png`.
+- `components/shared/BusinessModal.jsx` fournit déjà le dialogue, le drawer,
+  focus/retour au déclencheur et blocage de fermeture pendant sauvegarde. Aucun
+  composant de confirmation partagé n’a été trouvé : PTF compose localement sa
+  confirmation et ActivityForm possède un `ConfirmRemoval` local. Prévoir un petit
+  `ConfirmationModal` sur BusinessModal (titre, contenu, annuler/confirmer, erreur,
+  attente, déclencheur), réutilisé pour les confirmations S5 et le lien PTF touché.
+  Le propriétaire conserve mutation et données ; aucune migration générale des
+  dialogues métier hors périmètre, aucune deuxième gestion du focus.
 
 **Trois étapes dans S5, sans ajouter de phases produit.**
 
 1. **Rôles de bout en bout** : API/données nécessaires, catalogue/projections,
    liste, consultation, création vide/copie et configuration ; audit atomique,
-   versions, dépendances, plafonds et impact. Lifecycle/restauration après validation
-   de leur présentation. Aucun changement de catalogue implicite.
+   versions, dépendances, plafonds et impact. Confirmations partagées dérivées des
+   références ; aucun changement de catalogue implicite.
 2. **Utilisateurs et exceptions** : liste/filtres/comptages, invitation et actions
    existantes, affectation S5, panneau individuel et droits effectifs, effacement
    transactionnel à la réaffectation ; brancher le modal PTF sur le use case existant
@@ -1046,11 +1077,347 @@ est page/size : ne pas convertir silencieusement son contrat pour copier le visu
 Présenter toute migration nécessaire avant exécution. Réutiliser RestClient/Query,
 les contrôles serveur et les composants ; pas de filtrage de la seule page chargée
 ni d’évaluateur de droits parallèle côté interface. La division des permissions
-est une évolution distincte à préciser avant de choisir son ordre avec S5 ; elle
-n’est pas une autorisation de l’implémenter maintenant.
+est proposée comme un lot préalable à S5 ci-dessous, soumis à revue du contrat ;
+elle n’est pas autorisée à l’implémentation par cette préparation documentaire.
 
 Vérification de cette préparation : diff, références et revue documentaire ; pas
 de suite runtime ni de comparaison avec une interface S5 encore absente.
+
+##### Proposition de division des permissions — à approuver avant réalisation
+
+**Principe.** Une permission représente une action métier complète, pas chaque
+bouton. « Modifier » puis « Enregistrer » utilisent le même droit ; une commande
+identique en liste et détail aussi. Recherche, filtre, pagination, annulation de
+formulaire et ouverture de modal ne deviennent pas des permissions. En revanche,
+consulter est une permission même sans CTA. Ce découpage conserve les workflows,
+les étapes de revue et toutes les actions actuelles ; aucune nouvelle soumission
+ou validation de réalisation n’est inventée à partir des captures.
+
+**Catalogue exact proposé.** Les clés ci-dessous servent à la revue technique,
+jamais de libellés affichés. Les droits conservés gardent leurs frontières et
+restrictions ; les droits divisés héritent des plafonds de leur source. État
+inspecté : `backend/app/auth/permissions.py` à `cc07d3e1`.
+
+| Permission actuelle | Cible proposée et libellé humain |
+| --- | --- |
+| `business.read` | `partner.read` — Consulter les partenaires<br>`project.read` — Consulter les projets<br>`pta.read` — Consulter les PTA<br>`activity.read` — Consulter les activités et leur programmation<br>`execution.read` — Consulter les réalisations<br>`expense.read` — Consulter les dépenses<br>`finance.read` — Consulter les demandes et règlements financiers |
+| `partner.manage` | `partner.create` — Créer un partenaire<br>`partner.edit` — Modifier un partenaire |
+| `project.manage` | `project.create` — Créer un projet<br>`project.edit` — Modifier un projet |
+| `project.close` | Conserver `project.close` — Clore un Projet |
+| `pta.manage` | `pta.create` — Créer un PTA<br>`pta.edit` — Modifier un PTA |
+| `category.create` | Conserver `category.create` — Créer une catégorie de tâche |
+| `activity.create` | Conserver `activity.create` — Créer une activité ou fiche initiale |
+| `activity.assign` | Conserver `activity.assign` — Gérer les responsables de l’activité |
+| `planning.edit` | Conserver `planning.edit` — Saisir/corriger le plan et gérer tâches/sous-tâches |
+| `planning.submit` | Conserver `planning.submit` — Soumettre le plan |
+| `planning.amend` | Conserver `planning.amend` — Proposer/modifier une révision approuvée |
+| `planning.transfer` | Conserver `planning.transfer` — Demander le transfert vers un PTA ultérieur |
+| `planning.withdraw` | Conserver `planning.withdraw` — Demander le retrait d’une activité |
+| `planning.cancel_request` | Conserver `planning.cancel_request` — Annuler une demande de modification/transfert/retrait |
+| `planning.prevalidate` | Conserver `planning.prevalidate` — Prévalider la programmation et ses demandes |
+| `planning.return_first` | Conserver `planning.return_first` — Retourner la programmation au premier examen |
+| `planning.approve` | Conserver `planning.approve` — Valider définitivement la programmation et ses demandes |
+| `planning.return_final` | Conserver `planning.return_final` — Retourner la programmation à l’examen final |
+| `execution.progress` | Conserver `execution.progress` — Enregistrer l’avancement physique |
+| `expense.record` | `expense.record` — Enregistrer une dépense<br>`expense.correct` — Corriger une dépense non figée |
+| `expense.correction_propose` | `expense_correction.edit` — Préparer une correction financière examinée<br>`expense_correction.submit` — Soumettre cette correction |
+| `funding.request` | Conserver `funding.request` — Demander un financement complémentaire |
+| `disbursement.request` | Conserver `disbursement.request` — Demander un décaissement |
+| `transfer.request` | Conserver `transfer.request` — Demander un virement |
+| `transfer.declare` | Conserver `transfer.declare` — Déclarer le virement externe |
+| `transfer.correct_declaration` | Conserver `transfer.correct_declaration` — Corriger date/note de virement |
+| `repayment.request` | Conserver `repayment.request` — Demander le Reversement calculé |
+| `repayment.declare` | Conserver `repayment.declare` — Déclarer le Reversement externe |
+| `repayment.correct_declaration` | Conserver `repayment.correct_declaration` — Corriger date/note de Reversement |
+| `zero_spending.declare` | Conserver `zero_spending.declare` — Soumettre une déclaration de dépense nulle |
+| `finance.cancel_request` | `funding.cancel_request` — Annuler : financement complémentaire<br>`disbursement.cancel_request` — Annuler : décaissement<br>`transfer.cancel_request` — Annuler : virement<br>`repayment.cancel_request` — Annuler : reversement<br>`zero_spending.cancel_request` — Annuler : dépense nulle<br>`expense_correction.cancel_request` — Annuler : correction financière |
+| `activity.close` | Conserver `activity.close` — Clore l’activité |
+| `document.read` | `document.read` — Consulter la liste et les informations des pièces<br>`document.download` — Ouvrir ou télécharger le contenu d’une pièce |
+| `document.upload` | Conserver `document.upload` — Ajouter une pièce ou correction documentaire |
+| `document.withdraw_own` | Conserver `document.withdraw_own` — Retirer sa propre pièce |
+| `document.withdraw_any` | Conserver `document.withdraw_any` — Retirer une pièce autorisée de tout auteur |
+| `history.activity_read` | Conserver `history.activity_read` — Consulter l’historique métier interne du dossier |
+| `history.business_global` | `history.business_global` — Consulter l’historique métier global autorisé<br>`history.business_export` — Exporter cet historique |
+| `business.export` | `pta.export` — Exporter un PTA / rapport annuel<br>`activity.export` — Exporter une fiche activité |
+| `dashboard.read` | `dashboard.execution_read` — Consulter les synthèses de programmation et réalisation<br>`dashboard.finance_read` — Consulter les synthèses financières |
+| `accounts.read` | Conserver `accounts.read` — Consulter les comptes sans secrets |
+| `accounts.manage` | Conserver `accounts.manage` — Inviter/gérer les comptes standard et leur admission/rôle |
+| `roles.manage` | Conserver `roles.manage` — Créer/configurer/restaurer/désactiver les rôles éligibles |
+| `permissions.manage` | Conserver `permissions.manage` — Gérer les exceptions standard/SSO |
+| `accounts.link_partner` | Conserver `accounts.link_partner` — Rattacher le compte PTF à son organisme |
+| `history.administration_read` | `history.administration_read` — Consulter l’historique administratif<br>`history.administration_export` — Exporter cet historique |
+| `funding.prevalidate` | Conserver `funding.prevalidate` — Prévalider : financement complémentaire |
+| `funding.return_first` | Conserver `funding.return_first` — Retourner au premier examen : financement complémentaire |
+| `funding.approve` | Conserver `funding.approve` — Valider définitivement : financement complémentaire |
+| `funding.return_final` | Conserver `funding.return_final` — Retourner à l’examen final : financement complémentaire |
+| `disbursement.prevalidate` | Conserver `disbursement.prevalidate` — Prévalider : décaissement |
+| `disbursement.return_first` | Conserver `disbursement.return_first` — Retourner au premier examen : décaissement |
+| `disbursement.approve` | Conserver `disbursement.approve` — Valider définitivement : décaissement |
+| `disbursement.return_final` | Conserver `disbursement.return_final` — Retourner à l’examen final : décaissement |
+| `transfer.prevalidate` | Conserver `transfer.prevalidate` — Prévalider : virement |
+| `transfer.return_first` | Conserver `transfer.return_first` — Retourner au premier examen : virement |
+| `transfer.approve` | Conserver `transfer.approve` — Valider définitivement : virement |
+| `transfer.return_final` | Conserver `transfer.return_final` — Retourner à l’examen final : virement |
+| `repayment.prevalidate` | Conserver `repayment.prevalidate` — Prévalider : reversement |
+| `repayment.return_first` | Conserver `repayment.return_first` — Retourner au premier examen : reversement |
+| `repayment.approve` | Conserver `repayment.approve` — Valider définitivement : reversement |
+| `repayment.return_final` | Conserver `repayment.return_final` — Retourner à l’examen final : reversement |
+| `zero_spending.prevalidate` | Conserver `zero_spending.prevalidate` — Prévalider : dépense nulle |
+| `zero_spending.return_first` | Conserver `zero_spending.return_first` — Retourner au premier examen : dépense nulle |
+| `zero_spending.approve` | Conserver `zero_spending.approve` — Valider définitivement : dépense nulle |
+| `zero_spending.return_final` | Conserver `zero_spending.return_final` — Retourner à l’examen final : dépense nulle |
+| `expense_correction.prevalidate` | Conserver `expense_correction.prevalidate` — Prévalider : correction de dépense |
+| `expense_correction.return_first` | Conserver `expense_correction.return_first` — Retourner au premier examen : correction de dépense |
+| `expense_correction.approve` | Conserver `expense_correction.approve` — Valider définitivement : correction de dépense |
+| `expense_correction.return_final` | Conserver `expense_correction.return_final` — Retourner à l’examen final : correction de dépense |
+
+Le catalogue courant contient 70 permissions ; cette proposition en
+contient 91. Les permissions administratives restent réservées/protégées,
+jamais proposées à un rôle métier depuis zéro. Le découpage de l’historique
+administratif conserve la lecture/export GS et l’autorité Admin immuable.
+
+**Regroupement visible par module, indépendant des clés techniques.**
+
+- Partenaires : partner.* ; Projets : project.* ; PTA : pta.*.
+- Programmation : activity.read/create/assign, category.create et planning.*,
+  y compris les quatre décisions de revue (pas de modules « Prévalidation » et
+  « Validation » séparés). activity.close reste dans Réalisation.
+- Réalisation : execution.*, activity.close ; Dépenses : expense.* et
+  expense_correction.* (préparation, soumission, annulation et quatre décisions).
+- Demandes financières : finance.read puis sous-groupes Financement, Décaissements,
+  Virements, Reversements et Dépense nulle, avec leurs commandes et décisions.
+- Documents : document.* ; Historique : history.* dans les plafonds permis ;
+  Tableau de bord : dashboard.* ; fiche exportable : activity.export dans Activités.
+- Administration : accounts.*, roles.manage et permissions.manage, consultation
+  des capacités protégées, pas des cases transférables aux rôles métier.
+
+**Ce qui reste volontairement ensemble.** planning.edit couvre la saisie du plan
+et ses tâches/sous-tâches ; planning.amend couvre la préparation d’une révision.
+Les décisions de programmation gardent leurs variantes de demande existantes.
+execution.progress couvre la saisie/correction de l’avancement. document.upload
+couvre ajout/correction documentaire. Les formats PDF/Excel/CSV d’un même rapport
+ne créent pas de permissions différentes. Les demandes financières soumises par
+une seule commande restent une action, sans inventer de brouillon. Ces choix
+évitent une permission par champ ou par bouton tout en séparant les commandes
+indépendantes existantes. La création et correction de dépense sont distinguées
+selon l’existence d’une déclaration, pas selon le montant zéro/non zéro.
+
+**Dépendances et données croisées — contrat proposé.**
+
+- project.read dépend de partner.read ; pta.read de project.read ; activity.read
+  de pta.read. execution.read et finance.read dépendent de activity.read ;
+  expense.read dépend de execution.read. Ce choix explicite conserve les chemins
+  de navigation actuels ; consulter les ancêtres n’autorise pas leurs mutations.
+- Les mutations Partenaire/Projet/PTA dépendent de la consultation du même module.
+  category.create, activity.create/assign et planning.* dépendent d’activity.read
+  (activity.create requiert donc la lecture du PTA via la chaîne). Les dépendances
+  métier existantes comme planning.amend → planning.edit sont conservées.
+- execution.progress dépend d’execution.read ; expense.record/correct dépendent
+  d’expense.read. Les droits expense_correction.* dépendent d’expense.read et
+  finance.read. Toutes les commandes et décisions des cinq autres familles
+  (funding.*, disbursement.*, transfer.*, repayment.*, zero_spending.* de la table,
+  y compris demande/déclaration, correction, annulation et quatre décisions de
+  revue lorsqu’elles existent) dépendent de finance.read et expense.read. Ce choix
+  permet de consulter le dossier financier sans détail des dépenses, mais exige
+  la lecture de ces preuves avant d’agir dessus ; aucun nouveau bouton n’en découle.
+  activity.close requiert
+  execution.read, expense.read et finance.read pour lire le bilan de clôture.
+- document.read dépend d’activity.read, puis de la lecture de son parent réel
+  (programmation, réalisation ou demande financière) contrôlée par ressource.
+  document.download dépend de document.read. Un aperçu transmet les octets : il
+  requiert lui aussi document.download ; aucune promesse de « voir sans pouvoir
+  enregistrer ». Upload garde les lectures du parent sans nouvelle dépendance à
+  document.read ; retrait dépend de document.read comme aujourd’hui. Auteur,
+  état et affectation restent contrôlés. La consultation seule montre les métadonnées
+  autorisées, pas le fichier. Les règles de retrait/partenaire ne changent pas.
+- Les historiques métier demandent activity.read puis filtrent chaque événement
+  selon son module ; leurs exports demandent aussi la lecture correspondante.
+  Admin garde sa projection immuable sans dépendance nouvelle aux pages métier.
+  GS garde l’historique administratif ; OBS/PTF n’y accèdent pas.
+- Les deux droits dashboard demandent respectivement execution.read et
+  finance.read + expense.read. Chaque bloc/chiffre est calculé uniquement avec
+  les lectures nécessaires, avant agrégation. Aucun indicateur nouveau.
+- pta.export et activity.export demandent la lecture de leur cible et des sections
+  obligatoires du rapport existant. Préserver les exclusions facultatives actuelles,
+  notamment la fiche sans documents quand document.read est refusé et les limites
+  d’historique : ne pas transformer ces exports actuellement possibles en refus.
+  Pour une section obligatoire couverte par une nouvelle lecture, refuser si cette
+  lecture manque plutôt que fabriquer un rapport trompeur. Les exports PTF gardent
+  leur projection et leurs sections existantes, pas celles du rapport interne.
+- Les projections mixtes Activity/PTA/Execution, historiques, notifications,
+  exports et pièces doivent appliquer les nouvelles lectures avant sérialisation.
+  Retirer finance.read ne doit pas laisser montants/détails de règlement dans un
+  autre écran ou email. Masquer le bloc concerné, pas fabriquer des zéros ; le
+  contrat API doit distinguer section interdite et section vide. Ce changement
+  est inclus dans la proposition, pas une simple retouche de checkbox.
+- Aucun grant implicite lors d’un clic. Si une dépendance manque, expliquer le
+  droit requis dans la ligne ; l’Admin le sélectionne explicitement. Une exception
+  Autoriser avec dépendance Refuser reste enregistrée mais non effective, avec
+  motif lisible. Aucun bouton ne contourne affectation, auteur, étape ou plafond.
+
+**Migration et compatibilité.**
+
+1. Pour chaque droit source divisé, copier son grant vers tous ses descendants ;
+   absence de grant reste absence. Reproduire chaque exception explicite Allow/
+   Deny vers tous les descendants, y compris quand elle était redondante. Ne pas
+   convertir en grants les droits seulement effectifs et ne pas inventer des
+   exceptions héritées. Les clés conservées restent inchangées.
+2. Recalculer les defaults natifs avec la même correspondance, préserver rôles,
+   profils, admission, affectations et plafonds. La restauration utilise ensuite
+   cette baseline migrée ; elle ne supprime pas les exceptions. Les audits passés
+   conservent leurs anciennes clés, avec libellés historiques interprétables.
+3. Attention aux dépendances ajoutées : une exception Allow ancienne pouvait
+   être bloquée par business.read. Le nouveau graphe ne doit ni l’activer ni
+   bloquer une action auparavant effective uniquement par migration. Comparer les
+   résultats avant/après pour les combinaisons de grants/denials réelles et les
+   dépendances, y compris l’exception Admin. Si une combinaison ne peut être
+   conservée, revoir le graphe avant livraison plutôt qu’accorder des droits.
+4. Effectuer migration et bascule des consommateurs ensemble, sans faire cohabiter
+   ancien business.read comme passe-partout et nouveaux droits. Les contraintes
+   sur clés, anciens clients et réponses de session doivent rester cohérents.
+   Aucun cache durable ni double moteur d’autorisation à introduire.
+5. Un rôle depuis zéro reste un rôle métier interne sans grants. Proposition
+   minimale : utiliser en interne le profil opérationnel AGENT_SAISIE déjà
+   compatible avec toutes les actions métier, sans ses defaults et sans exposer
+   ce choix à l’Admin. Vérifier ses portées avant adoption ; aucune nouvelle
+   catégorie visible. Les contrôles encore fondés sur les codes de rôle natifs
+   doivent résoudre le profil de référence pour les rôles personnalisés avant
+   leur ouverture (notamment portées GS/OBS/PTF et ajout documentaire) : une copie
+   ne doit jamais perdre son plafond à cause d’un nouvel identifiant.
+   Copie = profil source conservé, permissions indépendantes,
+   limites GS/OBS/PTF inchangées, aucun modèle Admin.
+
+**Autorisation et avancement — 30 décembre 2026.** Le découpage ci-dessus est
+approuvé et implémenté comme lot distinct ; les écrans S5 ne sont pas commencés.
+La migration `0066_action_permissions` porte le catalogue à 91 actions et copie
+les décisions stockées sans inventer de grants ; elle refuse un downgrade qui
+perdrait des choix divergents. API, notifications, sections/actions React et
+projections des lectures mixtes utilisent les nouvelles clés. Les refus de
+lecture masquent aussi les agrégats, pièces financières, corrections exposées
+via la programmation et leur historique ; les finances restent consultables sans
+lecture des réalisations. Les règles d’affectation, d’auteur et de validation
+restent obligatoires.
+
+La revue indépendante a fait corriger les pièces financières sans droit
+documentaire, les corrections visibles par l’historique, l’accès financier seul,
+les CTA d’export et le logo lors d’une création sans droit d’édition. Les contrôles affectés sont terminés. La revue indépendante finale a vérifié le
+candidat, les hashes et les résultats : aucun constat bloquant restant pour ce
+lot. Aucun déploiement ni acceptation utilisateur n’est revendiqué.
+
+Preuves sur PostgreSQL 14 UTF-8 jetable, bases par test avec teardown, et Node :
+
+- Depuis `backend`, `TEST_DATABASE_URL=<base jetable> .venv/bin/pytest -q
+  tests/webapi/test_execution_permissions.py::test_expense_correction_is_independent_from_programming_permissions
+  tests/webapi/ptas/test_permissions.py tests/webapi/test_split_permissions.py
+  tests/auth/permissions/test_split_migration.py` : **7 réussis**. Migration neuve
+  via les fixtures et montée depuis `0065`, choix explicites conservés, refus de
+  downgrade destructif ; métadonnées/documents et finances isolés.
+- Depuis `backend`, `TEST_DATABASE_URL=<base jetable> .venv/bin/pytest -q
+  tests/auth/permissions tests/webapi/test_execution_permissions.py
+  tests/webapi/test_reader_permissions.py tests/webapi/test_programming_permissions.py
+  tests/planning/test_activity_list_projection.py tests/webapi/audit_history
+  tests/webapi/audit_export` : **54 réussis**, deux avertissements (dépendance
+  Starlette et comparaison Alembic). Après la dernière correction du contexte
+  groupé, relance de `tests/webapi/test_execution_permissions.py::test_expense_correction_is_independent_from_programming_permissions
+  tests/webapi/audit_history/test_groups.py` : **6 réussis**. Ces résultats sont
+  des runs et relances ciblés, pas une suite globale du dépôt.
+- Depuis `frontend`, `npm run test:unit -- src/pages/AuditHistory
+  src/pages/Partners src/pages/Execution src/pages/Dashboard
+  src/pages/Planning/pages/planning-projects-ptas.test.jsx` : **131 réussis,
+  4 ignorés** (exports PTA déjà masqués). Après les derniers ajustements des
+  lectures financières et du CTA PTF, `npm run test:unit --
+  src/pages/Execution/execution-realization.test.jsx
+  src/pages/PartnerPortal/partner-documents.test.jsx` : **29 réussis**, dont
+  l’accès aux demandes sans lecture physique. Une fixture a été complétée pour
+  la lecture des déclarations sans dépense ; les tentatives échouées précédentes
+  ne constituent pas une preuve finale.
+- `npm run build` réussit (avertissement de taille du bundle conservé).
+  Ruff contrôle/format et ESLint des fichiers modifiés réussissent.
+- `.venv/bin/mypy` : **88 erreurs préexistantes**, contre 89 sur l’archive de
+  `cc07d3e1`, aucune nouvelle erreur après comparaison sans numéros de ligne.
+  Le contrôle global n’est donc pas vert.
+- La suite dashboard/historique intermédiaire a **30 réussites et 4 échecs** :
+  les refus PTA et corrections sont corrigés et retestés ; les deux tests
+  `test_dashboard_finance_uses_current_pta_execution_and_settlement_facts` et
+  `test_dashboard_attention_follows_existing_planning_review_roles` échouent
+  identiquement sur `cc07d3e1` (approbation de reversement manquante dans la
+  fixture et réviseur inéligible). Ils restent des limites connues hors lot.
+- Le premier run large permissions a été perturbé par un disque plein et la
+  chute du PostgreSQL temporaire (**30 réussites, 1 échec, 5 erreurs**). Il n’est
+  pas présenté comme une suite réussie ; le mauvais chemin documentaire a été
+  corrigé et les parcours affectés sont rejoués sur le cluster rétabli.
+
+Migration vérifiée, SHA-256 :
+`78cceeff1a7be037e212254e4fbb14ebef5d0d5669441b3b01d1c3a59b5f5f0f`.
+Candidat initial source/test vérifié : manifeste `/tmp/split-final-candidate.sha256`
+(98 fichiers backend/frontend modifiés ou nouveaux, triés, une ligne SHA-256 et
+chemin par fichier), empreinte du manifeste
+`b2e358d25775f6c0f7e52597ac73b4d72429d67e33cf9a250c30f905f70cc506`.
+Prettier des sources UI modifiées, `git diff --check` et liens locaux des guides
+modifiés vérifiés. Aucun parcours navigateur connecté ni recette client n’a été
+réalisé pour ce lot ; les quatre tests d’export masqués restent ignorés.
+
+**Revue complémentaire demandée — 30 décembre 2026.** Cinq constats corrigés :
+le total des révisions paginées utilise uniquement les événements autorisés ;
+les filtres d’état et résumés PTA utilisent la même projection que le détail
+lorsque les corrections financières sont masquées ; les métadonnées PTA restent
+lisibles sans exposer les résumés/agents des activités interdites ; la navigation
+Projet/PTA et les requêtes enfants suivent leurs propres droits (y compris
+l’attente de chargement) ; le filtre des agents reste disponible en lecture
+financière seule. Le contexte PTA renvoie `summary` et `approved_plan` à `null`
+sans lecture des activités. Aucun changement du périmètre PTF n’était nécessaire.
+Les deux revues indépendantes, exigences et standards, ont clos leurs constats
+après inspection des corrections et preuves, sans blocage restant.
+
+Preuves complémentaires sur le candidat corrigé, sans assimiler une relance
+ciblée à une suite globale réussie :
+
+- Depuis `backend`, `TEST_DATABASE_URL=<base jetable> .venv/bin/pytest -q
+  tests/webapi/test_execution_permissions.py::test_expense_correction_is_independent_from_programming_permissions
+  tests/webapi/test_split_permissions.py tests/webapi/ptas
+  tests/planning/test_activity_list_projection.py` : **10 réussis, 1 échec de
+  fixture** (`placement_year` absent de la projection de préparation). Après
+  correction de la fixture, relance du premier test seul : **1 réussi**,
+  couvrant aussi les compteurs, filtres et résumés masqués.
+- Depuis `backend`, `TEST_DATABASE_URL=<base jetable> .venv/bin/pytest -q
+  tests/webapi/test_reader_permissions.py` : **6 réussis**, un avertissement
+  de dépendance Starlette. Les portées GS/Observateur/PTF restent vérifiées.
+- Depuis `frontend`, `npm run test:unit --
+  src/pages/Planning/pages/planning-projects-ptas.test.jsx
+  src/pages/Planning/pages/pta-metadata.test.jsx src/context/AccessProvider.test.jsx` :
+  **62 réussis, 2 échecs, 4 ignorés**. Les deux cas `denied Project reads`
+  (403/404) échouent aussi sur l’archive de `cc07d3e1` ; ils restent hors lot.
+  Les deux nouveaux parcours sans lecture d’activité réussissent également
+  dans une relance ciblée (`-t 'without activity access'`, 38 cas non sélectionnés).
+- `npm run build`, Ruff contrôle/format, ESLint et Prettier des fichiers
+  modifiés réussissent. `.venv/bin/mypy` reste à **88 erreurs**, aucune nouvelle
+  par comparaison avec les 89 diagnostics du HEAD sans numéros de ligne.
+
+Candidat corrigé : manifeste `/tmp/split-review-candidate.sha256`, **102 fichiers**
+source/test backend/frontend, même méthode que ci-dessus ; SHA-256 du manifeste
+`ac2e8f6c10cd17e369258ddbc09e67779b79909bc893ff7178aedac4efc1cc3f`.
+La migration est inchangée ; sa preuve de compatibilité ci-dessus reste applicable.
+
+La leçon utile pour S5 : afficher séparément les permissions ne suffit pas ; les
+réponses composites et les contrôles de navigation doivent suivre les mêmes
+lectures autorisées. Les formulaires S5 se brancheront sur ce catalogue, sans
+réintroduire les anciennes clés regroupées.
+
+**Ordre et preuves proposés.** Réaliser le découpage comme lot distinct avant
+les formulaires S5 pour éviter de livrer puis remanier les cases. Son approbation
+porte sur catalogue/dépendances/projections ; pas sur une refonte des workflows.
+Seams : auth/permissions et authorization (évaluateur + prédicat SQL), modèles/
+migration ; query et controllers Partenaires/Projets/PTA/Activity/Execution/Finance/
+Documents/Audit ; rapports internes/PTF, dashboard et notifications ; allowed_actions,
+helpers de navigation et lectures React. Réutiliser les seams S1–S4.
+
+Vérifier sur PostgreSQL jetable migration neuve et depuis 0065, grants et exceptions
+avant/après, refus API direct, protections et affectations, droits de création/
+correction distincts, lectures mixtes et octets des pièces, agrégats/exports/email,
+parcours après changement sans reconnexion. Les anciennes assertions S1–S4 sont
+adaptées aux nouvelles clés avec conservation des résultats métier, pas remplacées
+par tests de cases cochées. L’Admin S5 doit ensuite démontrer ces résultats via
+l’interface. Revue indépendante du lot puis de S5 ; preuves du candidat ci-dessus.
 
 #### S6 — Keycloak et clôture du cycle
 

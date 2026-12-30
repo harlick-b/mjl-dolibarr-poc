@@ -26,7 +26,7 @@ def list_partners(
             },
         )
         permissions = permissions_for(db, actor)
-        if actor.role != "ADMIN_PLATEFORME" and not permissions.allows("business.read"):
+        if actor.role != "ADMIN_PLATEFORME" and not permissions.allows("partner.read"):
             raise AuthError(403, "business_forbidden")
         result = list_rows(
             db,

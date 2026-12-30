@@ -42,7 +42,7 @@ Notification = (
 def notification_permission_condition(
     model: type[Notification], rights: EffectivePermissions
 ) -> ColumnElement[bool]:
-    if not rights.allows("business.read"):
+    if not rights.allows("activity.read"):
         return false()
     responsible = any(rights.allows(action) for action in RESPONSIBILITY_ACTIONS)
     if model is ActivityAssignmentNotification:
@@ -60,9 +60,7 @@ def notification_permission_condition(
             and_(
                 model.stage == "agent",
                 or_(
-                    and_(
-                        correction, literal(rights.allows("expense.correction_propose"))
-                    ),
+                    and_(correction, literal(rights.allows("expense_correction.edit"))),
                     and_(~correction, literal(responsible)),
                 ),
             ),
@@ -319,7 +317,7 @@ def list_notifications(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
-        actor = principal(db, auth, session_id, permission="business.read")
+        actor = principal(db, auth, session_id, permission="activity.read")
         if actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR", "PARTENAIRE"}:
             raise AuthError(403, "business_forbidden")
         rights = permissions_for(db, actor)

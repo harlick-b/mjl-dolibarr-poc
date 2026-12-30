@@ -114,11 +114,11 @@ def test_expense_correction_is_independent_from_programming_permissions(planning
 
     activity, source = approved_disbursement(planning)
     path = f"/api/v1/activities/{activity['id']}"
-    grant(planning, "agent", "expense.correction_propose", "deny")
+    grant(planning, "agent", "expense_correction.edit", "deny")
     frozen = planning["agent"].get(path + "/").json()
     assert "open_amendment" not in frozen["allowed_actions"]
     assert frozen["expense_correction_context"] is None
-    grant(planning, "agent", "expense.correction_propose")
+    grant(planning, "agent", "expense_correction.edit")
     grant(planning, "agent", "planning.amend", "deny")
     grant(planning, "agent", "planning.submit", "deny")
     opened = post(
@@ -162,6 +162,80 @@ def test_expense_correction_is_independent_from_programming_permissions(planning
         },
     )
     assert reviewed.status_code == 201, reviewed.text
+
+    first_page = planning["agent"].get(path + "/revisions/?limit=1").json()
+    assert first_page["next"]
+    grant(planning, "agent", "finance.read", "deny")
+    later_page = planning["agent"].get(first_page["next"])
+    assert later_page.status_code == 200, later_page.text
+    assert later_page.json()["count"] == 1
+    activity_list = f"/api/v1/ptas/{activity['pta_id']}/activities/"
+    hidden_state = planning["agent"].get(activity_list + "?state=prevalidated")
+    assert hidden_state.status_code == 200, hidden_state.text
+    assert hidden_state.json()["count"] == 0
+    approved_list = planning["agent"].get(activity_list + "?state=approved")
+    assert approved_list.status_code == 200, approved_list.text
+    assert activity["id"] in {row["id"] for row in approved_list.json()["data"]}
+    context = planning["agent"].get(
+        f"/api/v1/projects/{activity['project_id']}/ptas/{opened.json()['placement_year']}/"
+    )
+    assert context.status_code == 200, context.text
+    assert context.json()["summary"]["review"] == 0
+    assert context.json()["summary"]["approved"] == 1
+    history = planning["agent"].get(path + "/history/")
+    assert history.status_code == 200, history.text
+    assert not any(
+        row["revision_id"] == submitted.json()["id"] for row in history.json()["data"]
+    )
+    revision = planning["agent"].get(path + f"/revisions/{submitted.json()['id']}/")
+    assert revision.status_code == 404, revision.text
+    detail = planning["agent"].get(path + "/")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["amendment"] is None
+    assert detail.json()["current_revision_id"] == activity["approved_revision_id"]
+    assert detail.json()["current_revision_number"] == 1
+    amendment_id = opened.json()["amendment"]["id"]
+    amendment = planning["agent"].get(path + f"/amendments/{amendment_id}/")
+    assert amendment.status_code == 404, amendment.text
+    revisions = planning["agent"].get(path + "/revisions/")
+    assert revisions.status_code == 200, revisions.text
+    assert not any(
+        row.get("amendment_id") == amendment_id for row in revisions.json()["data"]
+    )
+
+    grant(planning, "validator", "finance.read", "deny")
+    groups = planning["validator"].get("/api/v1/audit-groups/?record_type=activity")
+    assert groups.status_code == 200, groups.text
+    group = next(
+        row for row in groups.json()["data"] if row["record_id"] == activity["id"]
+    )
+    assert group["activity_context"]["amendment_id"] is None
+    assert group["activity_context"]["state"] == "approved"
+
+    grant(planning, "agent", "finance.read")
+    current = planning["agent"].get(path + "/").json()
+    cancelled = post(
+        planning["agent"],
+        path + f"/amendments/{amendment_id}/cancellation/",
+        {
+            "expected_version": current["version"],
+            "expected_approved_revision_id": current["approved_revision_id"],
+            "reason": "Conserver la dépense initiale",
+        },
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    grant(planning, "agent", "finance.read", "deny")
+    revisions = planning["agent"].get(path + "/revisions/")
+    assert revisions.status_code == 200, revisions.text
+    assert not any(
+        row.get("amendment_id") == amendment_id for row in revisions.json()["data"]
+    )
+    history = planning["agent"].get(path + "/history/")
+    assert history.status_code == 200, history.text
+    assert not any(
+        row["action"] in {"activity.amendment_open", "activity.amendment_cancel"}
+        for row in history.json()["data"]
+    )
 
 
 def test_financial_only_responsible_can_handle_repayment_after_closure(planning):

@@ -833,7 +833,16 @@ test.each([
       const response = await baseFetch(url, options)
       if (!String(url).includes('/auth/session')) return response
       const session = await response.json()
-      session.user.permissions = ['business.read', ...permissions]
+      session.user.permissions = [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        ...permissions,
+      ]
       return new Response(JSON.stringify(session))
     })
     vi.stubGlobal('fetch', fetch)
@@ -849,3 +858,15 @@ test.each([
     })
   },
 )
+
+test('project editing remains available without activity access', async () => {
+  const user = userEvent.setup()
+  renderProjectsForClosure({
+    permissions: ['partner.read', 'project.read', 'project.edit'],
+  })
+  await user.click(await screen.findByRole('button', { name: 'Modifier' }))
+  expect(await screen.findByRole('dialog')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Créer un projet' }),
+  ).not.toBeInTheDocument()
+})

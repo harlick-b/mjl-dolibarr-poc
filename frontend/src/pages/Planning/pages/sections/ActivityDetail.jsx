@@ -96,13 +96,16 @@ export function ActivityDetail({
   onDocumentPage,
   onHistoryPage,
 }) {
-  const section =
-    !item.approved_revision_id &&
-    ['realization', 'finance'].includes(requestedSection)
-      ? 'programming'
-      : requestedSection
   const canRead = (action) =>
     !Array.isArray(user.permissions) || user.permissions.includes(action)
+  const section =
+    ['realization', 'finance'].includes(requestedSection) &&
+    (!item.approved_revision_id ||
+      !canRead(
+        requestedSection === 'realization' ? 'execution.read' : 'finance.read',
+      ))
+      ? 'programming'
+      : requestedSection
   const historyEvents = activityRegisterEvents(revisions || [])
   const [editing, setEditing] = useState(false)
   const assignmentOpener = useRef(null)
@@ -126,7 +129,9 @@ export function ActivityDetail({
         throw error
       }
     },
-    enabled: Boolean(item.approved_revision_id),
+    enabled:
+      Boolean(item.approved_revision_id) &&
+      (canRead('execution.read') || canRead('finance.read')),
     retry: false,
   })
   const taskCategories = useTaskCategories({
@@ -372,36 +377,45 @@ export function ActivityDetail({
                   {strings.programmingApproved}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  {strings.physicalExecution}
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {physicalExecutionLabel(execution)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  {strings.realizationValidation}
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {execution
-                    ? executionStrings.realizationValidationStates[
-                        execution.realization_status
-                      ] || strings.notSubmitted
-                    : '-'}
-                </dd>
-              </div>
-              {administrativeSituation && (
+              {canRead('execution.read') && (
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {strings.administrativeSituation}
+                    {strings.physicalExecution}
                   </dt>
                   <dd className="mt-1 font-medium">
-                    {administrativeSituation}
+                    {physicalExecutionLabel(execution)}
                   </dd>
                 </div>
               )}
+              {['execution.read', 'expense.read', 'finance.read'].every(
+                canRead,
+              ) && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {strings.realizationValidation}
+                  </dt>
+                  <dd className="mt-1 font-medium">
+                    {execution
+                      ? executionStrings.realizationValidationStates[
+                          execution.realization_status
+                        ] || strings.notSubmitted
+                      : '-'}
+                  </dd>
+                </div>
+              )}
+              {['execution.read', 'expense.read', 'finance.read'].every(
+                canRead,
+              ) &&
+                administrativeSituation && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      {strings.administrativeSituation}
+                    </dt>
+                    <dd className="mt-1 font-medium">
+                      {administrativeSituation}
+                    </dd>
+                  </div>
+                )}
             </dl>
           )}
           {item.approved_revision_id && executionSummary.isError && (
@@ -466,9 +480,13 @@ export function ActivityDetail({
             )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {item.approved_revision_id && canRead('business.export') && (
-            <ActivityFicheDownload activityId={item.id} onDenied={onDenied} />
-          )}
+          {item.approved_revision_id &&
+            canRead('activity.export') &&
+            ['execution.read', 'expense.read', 'finance.read'].every(
+              canRead,
+            ) && (
+              <ActivityFicheDownload activityId={item.id} onDenied={onDenied} />
+            )}
         </div>
       </div>
       {item.execution_paused && (
@@ -533,19 +551,25 @@ export function ActivityDetail({
           [
             ['realization', strings.realizationTab],
             ['finance', strings.financeTab],
-          ].map(([tab, label]) => {
-            const destination = activityLocation(item, tab)
-            return (
-              <Link
-                key={tab}
-                className={`border-b-2 px-1 py-2.5 ${section === tab ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
-                {...destination}
-                activeOptions={{ exact: true, includeHash: true }}
-              >
-                {label}
-              </Link>
+          ]
+            .filter(([tab]) =>
+              canRead(
+                tab === 'realization' ? 'execution.read' : 'finance.read',
+              ),
             )
-          })}
+            .map(([tab, label]) => {
+              const destination = activityLocation(item, tab)
+              return (
+                <Link
+                  key={tab}
+                  className={`border-b-2 px-1 py-2.5 ${section === tab ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
+                  {...destination}
+                  activeOptions={{ exact: true, includeHash: true }}
+                >
+                  {label}
+                </Link>
+              )
+            })}
         {[
           ...(canRead('history.activity_read')
             ? [['history', strings.historyTab]]

@@ -38,6 +38,11 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
   Agent, Supervisor and Validator profiles may receive any existing business
   action, never administrative actions, subject to assignment/authorship/workflow
   safeguards. Profile compatibility is not the historical default grant set.
+  Creating from scratch opens the permission editor with all business permissions
+  unchecked, without asking for a reference profile. It creates an ordinary internal
+  business role; account/role administration remains reserved for Admin. Creating
+  from an existing role preserves its source boundaries and independent permissions;
+  Admin cannot be copied. Creation completes only on the final permission-page save.
   Copies are independent. Native roles cannot be deleted/deactivated; configurable
   ones can be restored to their approved defaults. Admin is immutable, cannot be
   used as a custom-role template/profile and has no individual exceptions.

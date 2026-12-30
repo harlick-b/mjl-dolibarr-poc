@@ -334,3 +334,8 @@ implementation boundaries; [README](../README.md) owns setup.
 - Protected-reader projections must cover search predicates and filter-option
   counts as well as returned labels. Sanitizing a detail or export after querying
   live draft fields still discloses unpublished values through matches and totals.
+
+- When filtering audit visibility, inspect the persisted normalized facts, not
+  only the controller's input payload. Cover cancellation and grouped context as
+  well as event rows; otherwise a hidden request can still reveal its identity
+  or current state through a related read.

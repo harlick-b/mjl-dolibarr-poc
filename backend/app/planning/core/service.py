@@ -352,15 +352,11 @@ def allowed(
     review_kind = "expense_correction" if expense_correction else "planning"
     actions = ["read"]
     if resource in {"partner", "project", "type"}:
-        manage = {
-            "partner": "partner.manage",
-            "project": "project.manage",
-            "type": "category.create",
-        }[resource]
-        if rights.allows(manage):
+        create = "category.create" if resource == "type" else f"{resource}.create"
+        if rights.allows(create):
             actions.append("create")
-            if resource != "type":
-                actions.append("edit")
+        if resource != "type" and rights.allows(f"{resource}.edit"):
+            actions.append("edit")
         if (
             resource == "project"
             and state == "active"
@@ -386,7 +382,7 @@ def allowed(
         if not expense_correction and rights.allows("planning.edit"):
             actions.append("edit")
         if rights.allows(
-            "expense.correction_propose" if expense_correction else "planning.submit"
+            "expense_correction.submit" if expense_correction else "planning.submit"
         ):
             actions.append("submit")
     if state == "approved":
@@ -396,12 +392,13 @@ def allowed(
             ("request_transfer", "planning.transfer"),
         ):
             if rights.allows(permission) or (
-                action == "open_amendment"
-                and rights.allows("expense.correction_propose")
+                action == "open_amendment" and rights.allows("expense_correction.edit")
             ):
                 actions.append(action)
     if amendment and rights.allows(
-        "finance.cancel_request" if expense_correction else "planning.cancel_request"
+        "expense_correction.cancel_request"
+        if expense_correction
+        else "planning.cancel_request"
     ):
         actions.append("cancel_amendment")
     if withdrawal and state not in {"withdrawn", "closed"}:
@@ -694,7 +691,7 @@ def activity_item(
         if (
             not expense_correction_available(db, item)
             or not permissions
-            or not permissions.allows("expense.correction_propose")
+            or not permissions.allows("expense_correction.edit")
         ):
             actions = [action for action in actions if action != "open_amendment"]
     if item.amendment_expense_facts:
@@ -707,7 +704,7 @@ def activity_item(
                 for action in actions
                 if action not in {"prevalidate", "approve", "return"}
             ]
-    result = {
+    result: dict[str, Any] = {
         "id": item.id,
         "pta_id": item.pta_id,
         "project_id": item.request_project_id,
@@ -824,13 +821,31 @@ def activity_item(
                     "original_spending_amount": None,
                     "correction_amount": None,
                 }
+    if (
+        permissions
+        and not permissions.allows("finance.read")
+        and item.amendment_expense_facts
+    ):
+        result.update(
+            state="approved",
+            amendment=None,
+            candidate=None,
+            correction=None,
+            current_revision_id=item.approved_revision_id,
+            execution_paused=False,
+        )
+    if permissions and not permissions.allows("expense.read"):
+        if result["amendment"]:
+            result["amendment"].update(
+                expense_items=[], original_spending_amount=None, correction_amount=None
+            )
     if presentation:
         from app.planning.finance.expense_correction import correction_context
 
         result["expense_correction_context"] = (
             correction_context(db, item)
             if permissions
-            and permissions.allows("expense.correction_propose")
+            and permissions.allows("expense_correction.edit")
             and actor_id in agent_ids
             else None
         )
@@ -855,9 +870,9 @@ def activity_item(
                     User.full_name,
                 )
                 .join(User, User.id == ActivityRevision.submitter_id)
-                .where(ActivityRevision.id == item.current_revision_id)
+                .where(ActivityRevision.id == result["current_revision_id"])
             ).one_or_none()
-            if item.current_revision_id
+            if result["current_revision_id"]
             else None
         )
         latest_decision_actor = (
@@ -867,14 +882,17 @@ def activity_item(
                     ActivityRevisionDecision,
                     ActivityRevisionDecision.actor_id == User.id,
                 )
-                .where(ActivityRevisionDecision.revision_id == item.current_revision_id)
+                .where(
+                    ActivityRevisionDecision.revision_id
+                    == result["current_revision_id"]
+                )
                 .order_by(
                     ActivityRevisionDecision.decided_at.desc(),
                     ActivityRevisionDecision.id.desc(),
                 )
                 .limit(1)
             ).one_or_none()
-            if item.current_revision_id
+            if result["current_revision_id"]
             else None
         )
         context = db.execute(

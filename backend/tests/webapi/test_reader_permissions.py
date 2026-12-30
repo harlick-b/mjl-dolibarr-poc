@@ -110,9 +110,10 @@ def test_gs_accounts_and_observer_boundaries_and_immediate_read_denial(planning)
     grant(planning, "agent2", "history.activity_read", "deny")
     assert client.get(f"/api/v1/activities/{item['id']}/history/").status_code == 403
     assert client.get(f"/api/v1/activities/{item['id']}/revisions/").status_code == 403
-    grant(planning, "agent2", "business.export", "deny")
+    grant(planning, "agent2", "activity.export", "deny")
     assert client.get(f"/api/v1/activities/{item['id']}/fiche.pdf").status_code == 403
-    grant(planning, "agent2", "dashboard.read", "deny")
+    grant(planning, "agent2", "dashboard.execution_read", "deny")
+    grant(planning, "agent2", "dashboard.finance_read", "deny")
     assert client.get(f"/api/v1/ptas/{item['pta_id']}/dashboard/").status_code == 403
 
 
