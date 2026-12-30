@@ -273,10 +273,16 @@ disposable rehearsal requires HTTPS, a strong private authentication key, privat
 PostgreSQL 17, an explicit disposable-data acknowledgment and a container-local
 test mailbox. Real VM modes forbid that mailbox and currently require approved
 SMTP settings retrieved from Vault. Nginx overwrites the VM client-address header and FastAPI trusts
-it only when the socket caller exactly matches Nginx's configured private Compose
-address. The VM Vault adapter targets the client's PostgreSQL database with
-`verify-full`, an explicit read-only CA bundle and the `public` schema boundary.
-Staging retains its existing configuration. This does not approve public ingress,
+it only when the socket caller exactly matches Nginx's fixed private Compose
+address, owned by the deployment rather than Vault. The ministry release uses
+internal HTTP behind ministry-managed public HTTPS. SIGRE publishes port 8080 for
+the ministry proxy handoff; the ministry handles the public HTTPS route. Original
+visitor IP forwarding is not enabled; arbitrary forwarded headers remain ignored.
+For PostgreSQL, SIGRE generally recommends TLS with server verification. The ministry
+has confirmed `DB_SSLMODE=disable` for this VM, and the candidate follows that
+setting without a CA-file dependency. This leaves PostgreSQL traffic unencrypted;
+this deployment follows the ministry's managed VM/database configuration. Staging
+retains its existing configuration. This does not approve public ingress,
 real data, a provider/region, certificate custody, live email, backups or
 production operation; SEC-E1 through SEC-E6 remain open as applicable.
 

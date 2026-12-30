@@ -12,7 +12,6 @@ from sqlalchemy.engine import URL
 
 from app.core.vault_client import VaultAppRoleClient
 from app.core.vm_settings import (
-    POSTGRES_CA_PATH,
     VMSettings,
     load_vm_settings,
 )
@@ -91,8 +90,8 @@ def _port(record: Mapping[str, Any], key: str) -> int:
 def _database_url(record: Mapping[str, Any]) -> str:
     if _text(record, "DB_SCHEMA") != "public":
         raise ValueError
-    sslmode = _text(record, "DB_SSLMODE").lower()
-    if sslmode != "verify-full":
+    sslmode = _text(record, "DB_SSLMODE").strip().lower()
+    if sslmode != "disable":
         raise ValueError
     url = URL.create(
         "postgresql+psycopg",
@@ -101,19 +100,23 @@ def _database_url(record: Mapping[str, Any]) -> str:
         host=_text(record, "DB_HOST"),
         port=_port(record, "DB_PORT"),
         database=_text(record, "DB_NAME"),
-        query={"sslmode": sslmode, "sslrootcert": POSTGRES_CA_PATH},
+        query={"sslmode": sslmode},
     )
     return url.render_as_string(hide_password=False)
 
 
 def _smtp(record: Mapping[str, Any]) -> dict[str, object]:
     tls = _text(record, "MAIL_USE_TLS").strip().lower()
+    port = _port(record, "MAIL_PORT")
+    # Ministry boolean text on its submission port means STARTTLS, never plaintext.
     security = {"starttls": "starttls", "ssl": "ssl"}.get(tls)
+    if tls == "true" and port == 587:
+        security = "starttls"
     if security is None:
         raise ValueError
     return {
         "host": _text(record, "MAIL_HOST"),
-        "port": _port(record, "MAIL_PORT"),
+        "port": port,
         "security": security,
         "username": _text(record, "MAIL_USERNAME"),
         "password": _text(record, "MAIL_PASSWORD"),
@@ -143,7 +146,6 @@ def _application(record: Mapping[str, Any]) -> dict[str, object]:
         "environment": _text(record, "environment"),
         "app_base_url": _text(record, "app_base_url"),
         "auth_key": _text(record, "auth_key"),
-        "gateway_address": _text(record, "gateway_address"),
     }
 
 

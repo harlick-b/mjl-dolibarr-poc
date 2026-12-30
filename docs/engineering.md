@@ -175,14 +175,21 @@ containing only Vault connection details and AppRole credentials. No service-set
 file/environment fallback is permitted. Runtime database credentials
 are distinct from privileged migration/context/Admin credentials. Startup never
 runs those operator actions. The application factory and jobs accept explicit
-settings; `AppMain.vm` fails closed until Vault retrieval is implemented.
+settings; `AppMain.vm` fails closed if Vault retrieval or validation fails.
 
 VM Nginx overwrites `X-MJL-Client-IP` from its observed connection address and
 clears generic forwarded-address headers. FastAPI trusts it only when the socket
-caller exactly matches the configured gateway; other callers retain their socket
-address. The current VM database validator still enforces `postgres:5432`; adapting
-it to the client database and its TLS requirements is planned, not implemented. Actual public
-routing and any upstream gateway require separate verification.
+caller exactly matches the deployment-owned gateway address `192.168.240.254`;
+other callers retain their socket address. This identity is no longer supplied
+by Vault. The ministry release gateway uses internal HTTP on port 8080 behind
+ministry-managed public HTTPS. Public origins and secure cookies remain HTTPS;
+upstream client-IP trust is not inferred from arbitrary forwarded headers.
+The VM gateway publishes its HTTP port on VM interfaces for the ministry handoff.
+Original visitor addresses are not trusted from arbitrary headers. The VM database adapter follows
+the ministry-confirmed `DB_SSLMODE=disable`; the PostgreSQL connection is therefore
+not encrypted by TLS. SIGRE's general security recommendation remains verified TLS
+where the database service supports it. Actual public routing remains subject to
+the ministry's HTTPS proxy follow-up.
 
 The user transfers versioned Docker archives through VPN/SSH. A `preprod` push
 prepares candidates only. Follow the [VM guide](../deploy/vm/README.md) for the

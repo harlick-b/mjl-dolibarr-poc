@@ -6,7 +6,6 @@ This contract covers database/auth/SMTP/storage, not full deployment readiness.
 
 import re
 from collections.abc import Mapping
-from ipaddress import IPv4Address
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
@@ -26,7 +25,9 @@ from sqlalchemy.exc import ArgumentError
 from app.auth.policy import Policy, normalize_email
 from app.planning.operations.document_storage import MinioSettings
 
-POSTGRES_CA_PATH = "/run/secrets/mjl-postgres-ca.crt"
+# Deployment-owned identity of the gateway on the private Compose network.
+# Keep aligned with deploy/vm/compose.vm.vault.example.yaml; never supplied by Vault.
+VM_GATEWAY_ADDRESS = "192.168.240.254"
 
 
 class SMTPSettings(BaseModel):
@@ -198,7 +199,6 @@ class VMSettings(BaseModel):
     database_url: SecretStr
     app_base_url: str
     auth_key: SecretStr
-    gateway_address: str
     smtp: SMTPSettings
     storage: ObjectStorageSettings
     keycloak: KeycloakSettings
@@ -215,11 +215,10 @@ class VMSettings(BaseModel):
             or not url.database
             or not url.username
             or not url.password
-            or set(url.query) != {"sslmode", "sslrootcert"}
-            or url.query.get("sslmode") != "verify-full"
-            or url.query.get("sslrootcert") != POSTGRES_CA_PATH
+            or set(url.query) != {"sslmode"}
+            or url.query.get("sslmode") != "disable"
         ):
-            raise ValueError("Expected a client PostgreSQL database with approved TLS")
+            raise ValueError("Expected the ministry PostgreSQL connection mode")
         return value
 
     @field_validator("app_base_url")
@@ -247,19 +246,6 @@ class VMSettings(BaseModel):
         if not re.fullmatch(r"[a-f0-9]{64,}", value.get_secret_value()):
             raise ValueError("Invalid authentication key")
         return value
-
-    @field_validator("gateway_address")
-    @classmethod
-    def validate_gateway(cls, value: str) -> str:
-        address = IPv4Address(value)
-        if (
-            not address.is_private
-            or address.is_loopback
-            or address.is_unspecified
-            or address.is_multicast
-        ):
-            raise ValueError("Expected a private gateway address")
-        return str(address)
 
     def auth_policy(self) -> Policy:
         """Adapt validated values to the existing auth/mail policy, without IO."""
@@ -289,7 +275,7 @@ class VMSettings(BaseModel):
             ),
             email_from=self.smtp.sender,
             email_reply_to=self.smtp.reply_to,
-            vm_gateway_address=self.gateway_address,
+            vm_gateway_address=VM_GATEWAY_ADDRESS,
             lifecycle_database=make_url(self.database_url.get_secret_value()).database,
             recovery_fixture="VM",
             recovery_seconds=600,

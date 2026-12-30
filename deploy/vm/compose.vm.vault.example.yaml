@@ -4,16 +4,12 @@ services:
   backend:
     image: mjl-backend:REPLACE_WITH_RELEASE
     command: ["uvicorn", "AppMain.vm:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--no-access-log"]
+    extra_hosts:
+      - "mail.justice.bj:172.17.57.96"
     volumes:
       - type: bind
         source: /etc/mjl/sigre-vault-bootstrap
         target: /run/secrets/mjl-vault-bootstrap
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /etc/mjl/tls/postgres-ca.crt
-        target: /run/secrets/mjl-postgres-ca.crt
         read_only: true
         bind:
           create_host_path: false
@@ -43,25 +39,15 @@ services:
       edge:
     volumes:
       - type: bind
-        source: /etc/mjl/tls/fullchain.pem
-        target: /run/secrets/mjl-tls.crt
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /etc/mjl/tls/privkey.pem
-        target: /run/secrets/mjl-tls.key
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
         source: /var/lib/mjl-maintenance
         target: /run/mjl-maintenance
         read_only: true
         bind:
           create_host_path: false
     ports:
-      - "127.0.0.1:8443:8443"
+      # The ministry reverse proxy connects to this internal HTTP port.
+      # This is a host publication setting, not a Vault application setting.
+      - "${MJL_VM_BIND_ADDRESS:-0.0.0.0}:8080:8080"
     restart: unless-stopped
     logging:
       driver: json-file

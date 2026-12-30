@@ -162,3 +162,15 @@ boundary and in the editor. Preserve the API's decimal string contract and stric
 integer form validation; fractional values must not be rounded into valid input.
 Routed regression checks cover task and subtask weights and the actual
 submission/version-refresh flow. No new standard exception is needed.
+
+
+### Ministry deployment compatibility — 30 December 2026
+
+Reuse the Vault settings adapter and existing SMTP transport; accept ministry
+text `"true"` only as STARTTLS on port 587, retaining explicit encrypted modes.
+The fixed private Compose gateway identity is deployment-owned rather than a
+ministry Vault field. Keep generic forwarding trust disabled and preserve public
+HTTPS origins, cookie/CSRF protections and callback routing behind internal HTTP.
+Share gateway request handling between explicit legacy TLS and ministry HTTP
+build targets; staging and business API/UI contracts are unchanged. No new
+API/UI standard exception or data migration is introduced.

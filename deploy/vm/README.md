@@ -24,41 +24,65 @@ docker image inspect mjl-backend:<release> --format '{{.Id}} {{.Architecture}}'
 docker image inspect mjl-gateway:<release> --format '{{.Id}} {{.Architecture}}'
 ```
 
-Compare the printed IDs with the release inventory before any compose command.
+Compare identifiers of the same type: Docker versions may expose the image config
+digest or the manifest digest as `.Id`. Verify archive checksums and compare the
+matching digest in the inventory; a config/manifest difference is not corruption.
 PostgreSQL is supplied by the client and is not part of this package.
 Copying the directory over SSH is acceptable; the operator must verify the
 checksum after copying. The placeholder tags in the inactive compose template
 are not a release identity and must be replaced by the versioned backend and
 gateway tags recorded in that inventory.
 
-Do not start the package until the client provisions the application Vault record
-and the operator verifies the release. The backend fails closed when the
-bootstrap file or any fixed Vault record is missing. Migrations, TLS setup,
-public routing, Keycloak activation and combined backup setup remain
-operator/client integration steps.
+Do not start the package until the user has verified the application Vault record
+and release package. The backend fails closed when the
+bootstrap file or any fixed Vault record is missing. Migrations, ministry proxy routing, Keycloak activation and combined backup setup
+remain later operator/integration steps.
 
 Before starting, create `/etc/mjl/sigre-vault-bootstrap` with owner UID 10001
-and mode `0600`. Install the client-approved certificate and key as
-`/etc/mjl/tls/fullchain.pem` and `/etc/mjl/tls/privkey.pem`, readable by Docker
-for the gateway, and create `/var/lib/mjl-maintenance` as a root-owned read-only
-directory. The Compose template mounts these paths; it does not create or supply
-them; missing paths cause Compose to fail rather than create empty directories.
-Install the approved PostgreSQL CA certificate bundle at
-`/etc/mjl/tls/postgres-ca.crt`, readable by UID 10001 and not writable by that
-account. The container mounts it read-only at `/run/secrets/mjl-postgres-ca.crt`.
-This is public trust material, not a private key. The client must supply the
-appropriate CA chain; no database TLS bypass or environment override is supported.
-The backend joins a private application network and an outbound network for the
-client services, without publishing its API port. Confirm the private subnet is
-compatible with the VM routes before activation. Nginx has its own edge network
-to support Docker port forwarding; the published address remains loopback-only.
+and mode `0600`. Create `/var/lib/mjl-maintenance` as a root-owned read-only
+directory. Public HTTPS and certificates are ministry-managed; this package
+serves internal HTTP on port 8080 and does not mount a website certificate/key.
+The Compose template does not create missing bind-mount source directories.
+The ministry's confirmed database mode is `DB_SSLMODE=disable`. PostgreSQL
+traffic from SIGRE therefore has no TLS encryption; the Compose package does not
+require or mount a PostgreSQL CA file. The security guide retains verified TLS as
+SIGRE's general recommendation, while this deployment follows the ministry's
+provided setting. The backend joins a private application network and an outbound network for the
+client services, without publishing its API port. Nginx has its own edge network
+to support Docker port forwarding. The gateway publishes port 8080 on the VM's
+interfaces for the ministry's internal proxy handoff; `MJL_VM_BIND_ADDRESS` can
+select a specific host interface if required by the deployment procedure. This is
+a host publication setting, not an application setting. Confirm port availability,
+then communicate port 8080 to the ministry for its proxy follow-up.
+
+The ministry proxy must preserve the public Host (`pprod-finex.justice.bj`), Origin,
+cookies and the complete `/auth/callback` path/query, and support the 30 MiB file
+limit (gateway request allowance: 31 MiB). Keep `app_base_url` and Keycloak callback
+on public HTTPS. Generic forwarded headers are cleared by SIGRE's gateway;
+Uvicorn still uses `--no-proxy-headers`. The gateway supplies its observed peer
+address, trusted by the backend only from the fixed application-network gateway
+`192.168.240.254`. This deployment-owned constant replaces the Vault parameter.
+Do not change that Compose IP without updating the code contract and tests.
+With the current configuration, when traffic arrives through a proxy, abuse limits
+group requests by the observed proxy address; original visitor IP
+forwarding is **not** configured or claimed verified. No arbitrary header trust
+is enabled to work around this limitation. Same-origin upstream redirects are
+made relative, preserving browser HTTPS. Secure cookies remain policy-driven.
+
+Only the backend needs the supplied SMTP host mapping
+`mail.justice.bj:172.17.57.96`. Scheduled jobs must use the same mapping when their
+separate deployment is implemented. Do not modify the VM's `/etc/hosts`.
+The default `frontend/Dockerfile.vm` target is `gateway-http`; the existing local
+rehearsal `compose.vm.yaml` explicitly selects `gateway-tls`, preserving its TLS
+certificate mounts and port 8443. Neither rehearsal nor staging is the ministry
+activation procedure.
 
 ## Settings contract
 
 `backend/app/core/vm_settings.py` validates the following normalized mapping for
 the Vault adapter. This is an internal Python contract, not a config file
 to install on the VM or a committed secret. The adapter reads the confirmed
-`database`, `mail`, `minio` and proposed `application` records under the configured
+`database`, `mail`, `minio`, `keycloak` and `application` records under the configured
 root. See the [client handoff](../../docs/vault-client-handoff.md) for exact fields.
 The web factory is wired; scheduled-job CLI integration remains deferred.
 The VM entry point fails closed until its protected bootstrap file and fixed
@@ -68,12 +92,11 @@ starts the server through `uvicorn AppMain.vm:create_app --factory`.
 | Field | Required value |
 | --- | --- |
 | `environment` | `vm-preprod` or `vm-production` |
-| `database_url` | Runtime PostgreSQL credentials; explicit client host/port/name, `sslmode=verify-full` and fixed `sslrootcert=/run/secrets/mjl-postgres-ca.crt`. `DB_SCHEMA` must be `public`. Not an operator/migration credential. |
+| `database_url` | Runtime PostgreSQL credentials; explicit client host/port/name and ministry-confirmed `sslmode=disable`. `DB_SCHEMA` must be `public`. Not an operator/migration credential. |
 | `app_base_url` | HTTPS origin, without credentials, path, query or fragment |
 | `auth_key` | At least 64 lowercase hexadecimal characters, generated securely |
-| `gateway_address` | Private IPv4 address assigned to Nginx on the application network |
 | `smtp.host`, `smtp.port` | Mail server host and integer port 1–65535 |
-| `smtp.security` | `MAIL_USE_TLS` must explicitly specify `starttls` or `ssl` (TLS-on-connect); ambiguous boolean text and plaintext are rejected |
+| `smtp.security` | `MAIL_USE_TLS` accepts `starttls` or `ssl` (TLS-on-connect). Ministry text `"true"` on port 587 maps to STARTTLS; it never falls back to plaintext. `"true"` on other ports and `"false"` are rejected |
 | `smtp.sender`, `smtp.reply_to` | Valid sender and optional reply address |
 | `smtp.username`, `smtp.password` | Both required by the current VM Vault mapping |
 | `storage.backend` | `minio` for the explicit VM application factory; PostgreSQL storage remains staging’s default |
@@ -82,7 +105,9 @@ starts the server through `uvicorn AppMain.vm:create_app --factory`.
 | `storage.secure` | `true`; TLS certificate verification is required for VM settings |
 | `storage.connect_timeout_seconds`, `storage.read_timeout_seconds`, `storage.max_retries` | Bounded transport values: greater than zero through 60 seconds, greater than zero through 300 seconds and 0–3 retries |
 
-The boundary rejects missing required values and unknown fields. The VM loader
+The normalized boundary rejects missing required values and unknown fields.
+The Vault adapter selects the documented fields and ignores obsolete
+`application.gateway_address`; the ministry can remove it without replacement. The VM loader
 reads only the protected Vault bootstrap file; it never reads application
 settings from environment variables. `auth_policy()` supplies the existing SMTP/login
 policy without contacting services; callers must not log or serialize that policy
@@ -91,6 +116,36 @@ integration is implemented locally; live ministry verification remains pending. 
 can select the validated MinIO adapter, while the default remains PostgreSQL for
 staging. Validation alone does not prove credentials work, bucket versioning or
 service reachability, and does not establish deployment readiness.
+
+## Read-only checks while deployment is pending
+
+`check_services.py` can run inside the already-loaded `20261228-a014a1a2` image.
+From the operator workstation, stream the local script to the VM over SSH; this
+does not create a persistent script file on the VM:
+
+```sh
+ssh "$SSH_TARGET" 'ss -ltn "( sport = :8080 )"'
+CHECK_SERVICES_B64="$(base64 < deploy/vm/check_services.py | tr -d '\n')"
+ssh -t "$SSH_TARGET" "printf '%s' '$CHECK_SERVICES_B64' | base64 -d | sudo docker run --rm -i --pull never \
+  --add-host mail.justice.bj:172.17.57.96 \
+  --mount type=bind,src=/etc/mjl/sigre-vault-bootstrap,dst=/run/secrets/mjl-vault-bootstrap,readonly \
+  mjl-backend:20261228-a014a1a2 python - all"
+```
+
+These checks do not start SIGRE, alter Vault/VM configuration, connect to the
+database, authenticate to SMTP, send email, or access/write/delete MinIO objects.
+They authenticate to Vault (token issuance/audit are expected), validate the
+updated application fields, test SMTP DNS/verified TLS with the temporary host
+mapping, and independently inspect bucket existence and versioning. Service
+checks continue after another fails. Replace `all` with `application`, `smtp` or
+`minio` to rerun only a changed service. No raw exception or setting values print.
+A prior `AccessDenied` is not proof of denied object access. With no stored files
+and no write-test authorization, upload/download/version retrieval remain untested.
+Default Docker networking results do not prove the final Compose route; repeat
+relevant read-only checks on that route during later authorized activation.
+The application now accepts the ministry's `DB_SSLMODE=disable` setting. This
+mode leaves the PostgreSQL connection unencrypted; the general TLS recommendation
+is documented separately in the security guide.
 
 ## Release and activation boundary
 
@@ -102,8 +157,7 @@ VM to download images. Staging continues through its existing Render workflow.
 Install-only means verified archives loaded with services stopped. This template
 requires release tags, protected mounts and client configuration before use.
 The client manages Vault, PostgreSQL, MinIO and
-Keycloak. The application now reads its VM configuration through the Vault
-adapter. All VM
+Keycloak. The application reads its VM configuration through the Vault adapter. All VM
 application settings and secrets come from Vault. The 2026-12-16 decision permits
 a protected bootstrap `.env` with Vault connection details and AppRole credentials
 only, and selects the client-prepared database instead of the packaged PostgreSQL

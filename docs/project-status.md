@@ -1,8 +1,31 @@
 # Project status
 
-Updated 2026-12-28. Implemented code is not production acceptance.
+Updated 2026-12-30. Implemented code is not production acceptance.
 [Business rules](business-rules.md), [engineering](engineering.md) and
 [security](security.md) own requirements. [README](../README.md) owns setup.
+
+## Current deployment follow-up — 30 December 2026
+
+The ministry response is incorporated in the [current deployment strategy](production-cicd-plan.md#current-deployment-strategy--30-december-2026).
+It requests SMTP host mapping, internal HTTP on available port 8080 behind its
+HTTPS proxy, removal of the supplied `gateway_address` dependency, and retests of
+updated `auth_key` and MinIO permissions. The uncommitted `preprod` candidate based
+on `2cff1d76` implements SMTP compatibility, the internal HTTP gateway and removal
+of the Vault gateway dependency. A read-only service diagnostic is provided.
+Focused verification passed: 72 host tests (one deselected), 71 container tests
+including the host-stalled case, and one disposable gateway integration test.
+Independent source reviews found no blocking defects; documentation findings were
+corrected. These checks use current source/configuration with existing runtime
+images; no rebuilt image, post-reply VM result or activation is claimed.
+The user has now authorized adapting SIGRE to the ministry-confirmed
+`DB_SSLMODE=disable`; the candidate omits the PostgreSQL CA mount. PostgreSQL
+traffic is unencrypted, and SIGRE's general verified-TLS recommendation remains
+documented. The latest user restriction permits **read-only VM checks only**,
+including MinIO; no upload/download-version test involving writes is authorized.
+Prior Keycloak discovery passed but real SSO login remains untested. New ministry
+assurances are not service test results. Historical evidence below retains its
+original candidate/date scope; the current candidate still needs final focused
+checks, rebuilt-image checks and live handoff steps.
 
 ## Current product boundary
 
@@ -70,16 +93,19 @@ read-only probes on the VM. Screenshots confirm AppRole authentication, the
 scoped listing and all child reads succeeded. Only field names/types were shown.
 Application settings (environment, origin, auth key and trusted Nginx address)
 were not present in those initial records. On 28 December the user confirmed
-that the application record has since been added. Its values/connectivity have
-not been verified in this integration session. The additional application-record contract is
-implemented and tested locally; the updated handoff/email provide its exact
-configuration and key-generation instructions for client provisioning/read access.
-Live startup still requires checking the supplied record through the application.
+that the application record has since been added. Its current values/connectivity
+have not yet been checked by the new release candidate. The application-record
+contract is implemented and locally tested; the read-only service diagnostic can
+check its shape without printing values. Live startup still needs to use the
+release candidate and verify the supplied record.
 The local Vault mapping adapter and fail-closed VM startup wiring are implemented.
-Review corrections enforce PostgreSQL `verify-full` with a read-only CA mount,
-explicit SMTP security modes and separate backend outbound/gateway edge networks.
-The package contains backend/gateway only. The client handoff and email draft now
-describe the proposed application record and remaining database trust/SMTP inputs.
+Earlier review corrections enforced PostgreSQL `verify-full`; the current preprod
+candidate now follows the ministry-confirmed `disable` mode and no longer requires
+a PostgreSQL CA mount. Explicit SMTP security modes and separate backend
+gateway/outbound networks remain.
+The package contains backend/gateway only. The handoff and email draft now reflect
+the ministry's confirmed settings and reserve the port 8080 proxy handoff for
+after deployment.
 Local disposable verification and artifact identities are recorded in the
 [current plan](production-cicd-plan.md); they do not establish client-service
 connectivity or production readiness. Client application-record verification,

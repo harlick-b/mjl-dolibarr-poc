@@ -27,10 +27,9 @@ def settings_payload():
     # Disposable values, never a runtime configuration source.
     return {
         "environment": "vm-preprod",
-        "database_url": "postgresql+psycopg://runtime:disposable@postgres:5432/mjl_test_settings?sslmode=verify-full&sslrootcert=/run/secrets/mjl-postgres-ca.crt",
+        "database_url": "postgresql+psycopg://runtime:disposable@postgres:5432/mjl_test_settings?sslmode=disable",
         "app_base_url": "https://app.example.com",
         "auth_key": "a" * 64,
-        "gateway_address": "192.168.240.254",
         "storage": {"backend": "postgres"},
         "smtp": {
             "host": "smtp.example.com",
@@ -68,6 +67,9 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
     assert policy.mailbox is None and policy.resend_api_key is None
     assert policy.lifecycle_database == "mjl_test_settings"
     assert policy.vm_gateway_address == "192.168.240.254"
+    assert make_url(settings.database_url.get_secret_value()).query == {
+        "sslmode": "disable"
+    }
     assert settings.keycloak.client_id == "sigre_backend"
     assert settings.keycloak.realm == "Justice"
     assert (
@@ -95,7 +97,20 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
         engine.dispose()
 
 
-def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
+@pytest.mark.parametrize(
+    "mail_tls,mail_port,expected_security",
+    [
+        ("starttls", 587, "starttls"),
+        ("true", 587, "starttls"),
+        ("ssl", 465, "ssl"),
+        ("true", 465, None),
+        ("false", 587, None),
+    ],
+)
+@pytest.mark.parametrize("legacy_gateway", [None, "obsolete-gateway-host"])
+def test_vault_loader_maps_keycloak_record_without_exposing_secret(
+    monkeypatch, mail_tls, mail_port, expected_security, legacy_gateway
+):
     class FakeVault:
         def __enter__(self):
             return self
@@ -111,7 +126,7 @@ def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
                     "DB_PASSWORD": "db-password",
                     "DB_PORT": 5432,
                     "DB_SCHEMA": "public",
-                    "DB_SSLMODE": "verify-full",
+                    "DB_SSLMODE": "disable",
                     "DB_USER": "mjl-runtime",
                 }
             if path.endswith("/mail"):
@@ -119,9 +134,9 @@ def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
                     "MAIL_FROM_ADDRESS": "SIGRE <noreply@example.com>",
                     "MAIL_HOST": "smtp.example.com",
                     "MAIL_PASSWORD": "mail-password",
-                    "MAIL_PORT": 587,
+                    "MAIL_PORT": mail_port,
                     "MAIL_USERNAME": "mailer",
-                    "MAIL_USE_TLS": "starttls",
+                    "MAIL_USE_TLS": mail_tls,
                 }
             if path.endswith("/minio"):
                 return {
@@ -136,7 +151,7 @@ def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
                     "environment": "vm-preprod",
                     "app_base_url": "https://app.example.com",
                     "auth_key": "a" * 64,
-                    "gateway_address": "192.168.240.254",
+                    **({"gateway_address": legacy_gateway} if legacy_gateway else {}),
                 }
             if path.endswith("/keycloak"):
                 return {
@@ -158,7 +173,13 @@ def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
             "VAULT_SECRET_ID": "secret-id",
         },
     )
+    if expected_security is None:
+        with pytest.raises(RuntimeError, match="VM Vault settings are unavailable"):
+            load_vm_settings_from_vault(client_factory=lambda **_kwargs: FakeVault())
+        return
     settings = load_vm_settings_from_vault(client_factory=lambda **_kwargs: FakeVault())
+    assert settings.auth_policy().vm_gateway_address == "192.168.240.254"
+    assert settings.auth_policy().smtp_security == expected_security
     assert settings.keycloak.url == "https://authenticate.justice.bj"
     assert settings.keycloak.client_id == "sigre_backend"
     assert "keycloak-secret" not in repr(settings)
@@ -170,7 +191,7 @@ def test_vault_loader_maps_keycloak_record_without_exposing_secret(monkeypatch):
         ("database_url", "not-a-url-with-secret"),
         (
             "database_url",
-            "postgresql+psycopg://runtime:secret@public.example.com:5432/db?sslmode=disable",
+            "postgresql+psycopg://runtime:secret@public.example.com:5432/db?sslmode=verify-full&sslrootcert=/run/secrets/mjl-postgres-ca.crt",
         ),
         ("app_base_url", "http://app.example.com"),
         ("app_base_url", "https://app.example.com:99999"),

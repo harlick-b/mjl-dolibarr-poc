@@ -10,6 +10,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile.vm
+      target: gateway-tls
     ports:
       - "${MJL_VM_BIND_ADDRESS:-127.0.0.1}:${MJL_VM_HTTPS_PORT:-8443}:8443"
     volumes:
