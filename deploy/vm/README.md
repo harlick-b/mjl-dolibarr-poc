@@ -6,37 +6,41 @@ settings from the protected Vault bootstrap mount and client-managed PostgreSQL;
 the package remains stopped until activation is authorized.
 
 The VM must have Docker Engine and Docker Compose v2 installed by the client
-operator. Confirm that the host is `linux/amd64` before loading images. Prepare
-a versioned directory containing this compose template, the two image archives
-(`backend-linux-amd64.tar` and `gateway-linux-amd64.tar`) and a `SHA256SUMS` file. The release inventory must
-record each archive checksum, image ID and `linux/amd64` architecture. Do not
-pull images from a registry on the VM.
+operator. Confirm that the host is `linux/amd64` before loading images. Use the
+manual release helpers described below to create a versioned directory containing
+this Compose file, the two image archives, `RELEASE.txt`, checksums and
+`deploy-release.sh`. The inventory records each image ID and `linux/amd64`
+architecture. Do not pull images from a registry on the VM.
 
-Example operator sequence after a release package is prepared:
+After pushing the selected branch, prepare the release on the developer device:
 
-```text
-sha256sum -c SHA256SUMS
-docker version
-docker compose version
-docker load --input backend-linux-amd64.tar
-docker load --input gateway-linux-amd64.tar
-docker image inspect mjl-backend:<release> --format '{{.Id}} {{.Architecture}}'
-docker image inspect mjl-gateway:<release> --format '{{.Id}} {{.Architecture}}'
+```sh
+./scripts/prepare-vm-release.sh preprod   # or: prod
 ```
 
-Compare identifiers of the same type: Docker versions may expose the image config
-digest or the manifest digest as `.Id`. Verify archive checksums and compare the
-matching digest in the inventory; a config/manifest difference is not corruption.
-PostgreSQL is supplied by the client and is not part of this package.
-Copying the directory over SSH is acceptable; the operator must verify the
-checksum after copying. The placeholder tags in the inactive compose template
-are not a release identity and must be replaced by the versioned backend and
-gateway tags recorded in that inventory.
+The helper prints the bundle checksum and two `scp` commands. Run them manually
+after connecting to the VM. Then, on the VM, verify the copied archive before
+extracting and running the packaged helper:
 
-Do not start the package until the user has verified the application Vault record
-and release package. The backend fails closed when the
-bootstrap file or any fixed Vault record is missing. Migrations, ministry proxy routing, Keycloak activation and combined backup setup
-remain later operator/integration steps.
+```sh
+cd /tmp
+sha256sum -c sigre-<release>.tar.gz.sha256
+tar -xzf sigre-<release>.tar.gz
+cd <release-directory>
+sudo ./deploy-release.sh
+```
+
+The package contains the exact Compose file and image IDs for that release.
+PostgreSQL is supplied by the client and is not part of the package.
+
+The backend fails closed when the bootstrap file or any fixed Vault record is
+missing. The release helper checks the selected Vault environment, applies
+Alembic migrations using the Vault database settings, starts the two services,
+and checks readiness. It briefly stops both SIGRE services before migration so
+the old app cannot write while the schema changes; this causes a short outage.
+If migration fails, SIGRE remains stopped for investigation and the helper does
+not revert the database. It does not create an account or send email. It does not
+back up or roll back PostgreSQL and does not remove the previous VM images.
 
 Before starting, create `/etc/mjl/sigre-vault-bootstrap` with owner UID 10001
 and mode `0600`. Create `/var/lib/mjl-maintenance` as a root-owned read-only
@@ -117,46 +121,36 @@ can select the validated MinIO adapter, while the default remains PostgreSQL for
 staging. Validation alone does not prove credentials work, bucket versioning or
 service reachability, and does not establish deployment readiness.
 
-## Read-only checks while deployment is pending
+## Earlier read-only checks
 
-The local release directory contains a one-off `check_services.py` diagnostic;
-it is not application tooling in the repository. It can run inside the already-
-loaded `20261228-a014a1a2` image. From the operator workstation, stream it to
-the VM over SSH; this does not create a persistent VM file:
-
-```sh
-ssh "$SSH_TARGET" 'ss -ltn "( sport = :8080 )"'
-RELEASE_DIR=/tmp/sigre-release-20261230-970011fb
-CHECK_SERVICES_B64="$(base64 < "$RELEASE_DIR/check_services.py" | tr -d '\n')"
-ssh -t "$SSH_TARGET" "printf '%s' '$CHECK_SERVICES_B64' | base64 -d | sudo docker run --rm -i --pull never \
-  --add-host mail.justice.bj:172.17.57.96 \
-  --mount type=bind,src=/etc/mjl/sigre-vault-bootstrap,dst=/run/secrets/mjl-vault-bootstrap,readonly \
-  mjl-backend:20261228-a014a1a2 python - all"
-```
-
-These checks do not start SIGRE, alter Vault/VM configuration, connect to the
-database, authenticate to SMTP, send email, or access/write/delete MinIO objects.
-They authenticate to Vault (token issuance/audit are expected), validate the
-updated application fields, test SMTP DNS/verified TLS with the temporary host
-mapping, and independently inspect bucket existence and versioning. Service
-checks continue after another fails. Replace `all` with `application`, `smtp` or
-`minio` to rerun only a changed service. No raw exception or setting values print.
-A prior `AccessDenied` is not proof of denied object access. With no stored files
-and no write-test authorization, upload/download/version retrieval remain untested.
-Default Docker networking results do not prove the final Compose route; repeat
-relevant read-only checks on that route during later authorized activation.
-The application now accepts the ministry's `DB_SSLMODE=disable` setting. This
-mode leaves the PostgreSQL connection unencrypted; the general TLS recommendation
-is documented separately in the security guide.
+Before activation, one-off read-only VM checks confirmed SMTP STARTTLS, Keycloak
+discovery and PostgreSQL login. Bucket metadata checks returned `AccessDenied`;
+the ministry separately confirmed SIGRE read/write access, and no MinIO object
+operation was attempted. Those checks and limits are recorded in the
+[deployment plan](../../docs/production-cicd-plan.md). The replacement app is now
+running internally on port 8080. It follows the ministry's `DB_SSLMODE=disable`
+setting, so PostgreSQL traffic is unencrypted; the general TLS recommendation
+remains documented separately in the security guide.
 
 ## Release and activation boundary
 
-The user transfers a versioned package through VPN/SSH. A `preprod` push prepares
-candidates through GitHub checks and image publication; it does not deploy to the
-VM. Private GHCR publication is a build artifact path, not a requirement for the
-VM to download images. Staging continues through its existing Render workflow.
+The user transfers a versioned package through VPN/SSH. Pushes do not trigger
+these helpers: the operator runs `scripts/prepare-vm-release.sh preprod` or
+`scripts/prepare-vm-release.sh prod` manually after pushing. The optional GitHub
+release-candidate job is off unless the repository Actions variable
+`SIGRE_RELEASE_CANDIDATE_ENABLED` is exactly `true`; unset or any other value
+keeps image publication and candidate packaging off. The normal test workflow
+still runs. This switch does not deploy to the VM. The helper requires
+a clean checkout on the matching branch and an exact match with that branch's
+current `origin` tip. It builds two `linux/amd64` images, creates the offline
+package, then prunes only the named release builder's cache and removes only
+older SIGRE release images (including the earlier date-and-commit tag format)
+that no Docker container uses. It also checks both exact archives with the same
+pinned Trivy HIGH/CRITICAL gate used by CI. It leaves other Docker projects,
+builders and images alone. Staging continues through its existing Render workflow.
 
-Install-only means verified archives loaded with services stopped. This template
+Earlier VM handoffs only loaded verified archives with services stopped. The
+current release helper also applies migrations and starts SIGRE. This template
 requires release tags, protected mounts and client configuration before use.
 The client manages Vault, PostgreSQL, MinIO and
 Keycloak. The application reads its VM configuration through the Vault adapter. All VM
@@ -167,12 +161,25 @@ container. The VM Compose package has no local PostgreSQL service. See the
 [updated plan](../../docs/production-cicd-plan.md).
 No service-setting environment or file fallback is permitted.
 
-Before activation, complete the [remaining integration plan](../../docs/production-cicd-plan.md):
-Vault retrieval and restart behavior, separate runtime and migration credentials, TLS and
-routing, SMTP delivery, Keycloak enforcement, combined backup/restore and release
-verification. Migrations and first-Admin creation are explicit future operator
-steps, never startup actions. The first Admin recipient is still unknown;
-`noreply-finex@justice.bj` is the proposed sender, not an Admin identity.
+From the local repository, run the preparation helper after the relevant `preprod`
+or `prod` commit is pushed. It prints a checksum and `scp` commands for the user
+to run for the archive and its checksum file. On the VM, the user verifies that
+outer checksum, extracts the archive and runs `sudo ./deploy-release.sh` from the
+extracted release directory. The helper
+asks before changing services, verifies its included files and image identities,
+checks the Vault environment, applies migrations and starts the app. It retains
+the prior images for manual recovery; it does not revert the database. It never
+initiates SSH, changes ministry infrastructure, creates the first Admin or sends
+an invitation. The first Admin and public HTTPS route remain separate follow-up
+steps after the app is reachable through the ministry proxy.
+Review the release's pending migration changes before running the helper; it
+applies the code's migration head but cannot decide whether a future schema change
+is backward-compatible. The helper does not create an extra database backup.
+
+The Compose file keeps local Docker logs with rotation (`10 MB`, three files) for
+each service. An operator can inspect recent service output with
+`sudo docker compose --project-name sigre-preprod --file compose.yaml logs --tail=100`.
+The helper does not add a separate log collector or change ministry logging policy.
 
 ## Recovery and monitoring
 

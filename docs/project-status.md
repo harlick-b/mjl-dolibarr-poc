@@ -19,7 +19,8 @@ The current Vault `auth_key` is canonical Base64 for 32 bytes; the loaded Decemb
 30 image rejected it because it accepted only lowercase hexadecimal. The local
 validator now accepts either secure representation and converts Base64 only at
 SIGRE's internal policy boundary. The replacement is built and locally checked;
-transfer and a repeat key check on the VM remain. The current `preprod` source candidate
+the user later transferred it, started the app, and reported both services healthy
+with HTTP 200 on port 8080. The current `preprod` source candidate
 is commit `2eedf35b` (full SHA recorded by Git); it includes the ministry Base64
 auth-key compatibility on top of the already-built December 30 package source
 `970011fb7ae92b96285951cc3592a6e4ce11dd7b`. That initial package implements
@@ -38,17 +39,29 @@ images after loading it. Replacement images built from `2eedf35b` are in
 `/tmp/sigre-release-20261230-2eedf35b`; architecture/revision labels, migration
 head, a synthetic Base64 key, Compose syntax and gateway Nginx syntax passed
 local checks, and both exact archives passed the pinned scan with zero
-HIGH/CRITICAL findings. The replacement package has not been transferred or
-loaded; SIGRE has not been activated. Real SSO login and object-level MinIO
-operations remain untested.
+HIGH/CRITICAL findings. The user later transferred and loaded the package,
+applied migrations through `0065_vm_attachment_limit` and started Compose; the
+reported result was healthy backend and gateway with HTTP 200 on port 8080.
+Public proxy access and real SSO login remain unverified. The first Admin has not
+been invited. Object-level MinIO operations remain untested.
 
 SIGRE now follows the ministry-confirmed `DB_SSLMODE=disable`; PostgreSQL traffic
 is unencrypted, and SIGRE's general verified-TLS recommendation remains
-documented. The latest user restriction permits **read-only VM checks only**,
-including MinIO; no upload/download-version test involving writes is authorized.
+documented. MinIO object writes are not authorized and were not attempted.
 Historical evidence below retains its original candidate/date scope. Port 8080
-is available; the ministry will handle its proxy follow-up after the port is
-communicated. Service acceptance follows application activation.
+is listening; the ministry will handle proxy follow-up. Service acceptance
+through the public URL remains pending.
+
+The manual ministry-VM release helpers are now in the `preprod` worktree:
+`scripts/prepare-vm-release.sh` packages the matching pushed `preprod` or `prod`
+branch, and the package includes `deploy-release.sh` to migrate, start and check
+the two services on the VM. Neither helper runs on push or starts SSH. The
+GitHub candidate build/publication job is separately off unless the repository
+Actions variable `SIGRE_RELEASE_CANDIDATE_ENABLED` is exactly `true`; ordinary
+CI tests remain enabled. The local helper limits cleanup to its dedicated Buildx
+cache and unused images bearing its own release-tag format. Static syntax and
+diff checks passed; no release build or VM deployment was run for this review.
+Its contract is in the [VM deployment guide](../deploy/vm/README.md).
 
 ## Current product boundary
 
@@ -79,13 +92,12 @@ communicated. Service acceptance follows application activation.
 
 ## VM delivery boundary
 
-The committed install-only handoff can be copied over VPN/SSH and its versioned
-Docker images loaded with services stopped. User screenshots now confirm the
-archives were verified and all three images
-loaded on the client VM, with no containers running. This establishes installation
-only; no live application or client-service verification has completed. See the
+The user transferred the replacement two-image package over VPN/SSH, applied the
+database migrations through `0065_vm_attachment_limit`, and started Compose.
+Their output showed both services healthy and HTTP 200 on port 8080. Public proxy
+routing, a real login and first Admin invitation remain pending. See the
 [VM guide](../deploy/vm/README.md) and [remaining plan](production-cicd-plan.md).
-`preprod` pushes prepare candidates, not VM deployments. Staging keeps
+`preprod` pushes do not run the manual release helpers. Staging keeps
 Render/Supabase/Resend and PostgreSQL file storage. Documentation should travel
 with changes through branch promotion; this cleanup does not merge branches.
 
@@ -93,7 +105,7 @@ Implemented locally:
 
 - Explicit Vault-shaped settings validation and VM application composition, with
   no application environment fallback; SMTP transport and settings-driven jobs
-  and operator functions. Startup fails closed until Vault retrieval exists.
+  and operator functions. Startup fails closed if Vault retrieval fails.
 - MinIO adapters for Activity documents, financial attachments and Partner logos,
   immutable version references, fresh read authorization and outage protection.
 - Fresh/restored PostgreSQL 17 whole-schema fingerprints; disposable actual-app
@@ -116,25 +128,26 @@ read-only probes on the VM. Screenshots confirm AppRole authentication, the
 scoped listing and all child reads succeeded. Only field names/types were shown.
 Application settings (environment, origin, auth key and trusted Nginx address)
 were not present in those initial records. On 28 December the user confirmed
-that the application record has since been added. Its current values/connectivity
-have not yet been checked by the new release candidate. The application-record
-contract is implemented and locally tested; the read-only service diagnostic can
-check its shape without printing values. Live startup still needs to use the
-release candidate and verify the supplied record.
+that the application record has since been added. The replacement image later
+consumed it successfully: the user reported the backend and gateway healthy with
+HTTP 200 on port 8080. This confirms internal startup, but not public proxy access
+or an end-to-end user login. The application-record contract is implemented and
+locally tested; the one-off read-only service diagnostic is no longer the current
+runbook.
 The local Vault mapping adapter and fail-closed VM startup wiring are implemented.
 Earlier review corrections enforced PostgreSQL `verify-full`; the current preprod
 candidate now follows the ministry-confirmed `disable` mode and no longer requires
 a PostgreSQL CA mount. Explicit SMTP security modes and separate backend
 gateway/outbound networks remain.
-The package contains backend/gateway only. The handoff and email draft now reflect
-the ministry's confirmed settings and reserve the port 8080 proxy handoff for
-after deployment.
+The package contains backend/gateway only. The handoff and email draft reflect
+the ministry's confirmed settings; port 8080 is running internally and awaits the
+ministry's proxy follow-up.
 Local disposable verification and artifact identities are recorded in the
 [current plan](production-cicd-plan.md); they do not establish client-service
-connectivity or production readiness. Client application-record verification,
-live startup verification and the independent Keycloak login integration,
-combined operational backups, Vault-based scheduling and client-connected
-SMTP/storage checks remain unfinished. The first Admin recipient is unknown.
+connectivity or production readiness. Public proxy access, an independent
+Keycloak login, SMTP delivery, MinIO object operations, combined operational
+backups and Vault-based scheduling remain unfinished. The first Admin recipient
+is unknown.
 Backup targets are 24 hours / 30 days / four hours, on the VM only. Small local
 recovery timings do not establish production capacity or recovery time.
 
@@ -156,11 +169,12 @@ This remains separate from corrected return emails and reviewer summaries.
 ## External readiness
 
 VPN/SSH/sudo access and outbound HTTPS were demonstrated by the user. Domains and
-sender have been supplied, but live DNS, TLS, public routing and mail delivery are
-unverified. Docker Engine 29.10.2 and Compose 5.8.1 are installed according to
-user output. Client service registration,
-Vault integration, storage residency, security-log retention, first Admin identity,
-alert recipient and backup pause agreement remain unresolved.
+sender have been supplied. Vault-backed application startup is now demonstrated,
+and SIGRE answers internally on port 8080. Public proxy routing, user login and
+mail delivery remain unverified. Docker Engine 29.10.2 and Compose 5.8.1 are
+installed according to user output. Storage residency, security-log retention,
+first Admin identity, alert recipient and backup pause agreement remain
+unresolved.
 
 Sensitive data and public activation require the relevant hosting/security
 approvals, candidate verification and tested combined restore. Existing legacy

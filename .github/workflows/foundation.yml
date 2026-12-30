@@ -98,7 +98,10 @@ jobs:
         run: docker compose down --volumes --remove-orphans
 
   publish-production-images:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/preprod'
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/preprod' &&
+      vars.SIGRE_RELEASE_CANDIDATE_ENABLED == 'true'
     needs: foundation
     runs-on: ubuntu-latest
     timeout-minutes: 45
