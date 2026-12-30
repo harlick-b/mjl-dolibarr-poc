@@ -392,9 +392,10 @@ Le retrait d’admission arrête notifications/emails métier ; les mails néces
 
 ### E. Besoins des interfaces et validation visuelle ultérieure
 
-Aucune disposition finale ni prototype n’est choisi ici. Des captures et un
-prototype HTML interactif devront être validés avant réalisation des écrans ;
-réutiliser tokens, composants partagés et règles de design.
+Les captures fournies le 30 décembre définissent les références de composition
+Utilisateurs/Rôles/Permissions ; voir la préparation visuelle S5 pour leur mapping
+et les états manquants. Aucun prototype HTML supplémentaire n’est requis par cette
+préparation. Réutiliser tokens, composants partagés et règles de design.
 
 - **Utilisateurs** : source d’identité, admission, rôle/source d’affectation,
   permissions effectives et exceptions, Partenaire. Standard administrable selon
@@ -948,6 +949,108 @@ S5 n’est pas démarrée ; ce complément est préparé pour commit.
   même rôle avec une exception différente, invitations en attente/inactivité,
   concurrence, audit et protections Admin/GS/Observateur/PTF vérifiés ; revue
   indépendante. Le catalogue et les contrôles sont prêts pour le raccordement.
+
+##### Préparation visuelle S5 — 30 décembre 2026
+
+Plan uniquement : les 17 captures de `docs/inspiration/users/` ont été inspectées.
+Les skills visuels sont commités dans `276108ac`, le modal PTF dans `c22f7e56`.
+Aucun code S5 n’est livré ici. Les références guident la composition, jamais
+l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
+
+| Surface | Captures locales | Application prévue |
+| --- | --- | --- |
+| Utilisateurs, filtres et menu | `users-list.png`, `users-list-filtered.png`, `users-list-possible-CTA.png` | Onglets Administration, identité, source, rôle/partenaire, accès et commandes autorisées. Préserver état du compte et invitations. |
+| Invitation | `user-add-edit-modal.png` | Conserver Prénoms/Nom séparés et le contrat existant ; le nom du fichier n’autorise pas l’édition d’identité. |
+| Rôles | `role-list.png`, `admin-role.png`, `agent-role.png`, `superviseur-role.png`, `custom-role.png` | Liste réelle, consultation Admin, configuration par groupes/recherche ; aucune donnée d’exemple à créer. |
+| Création vide/copie | `add-role-modal.png`, `create-new-role.png`, `create-new-role-2.png` | Brouillon puis configuration, création seulement à la confirmation finale. « Modifier les informations » revient au brouillon ; pas de nouvelle édition de rôle sauvegardé. |
+| Exceptions | `user-permission-drawer.png`, `user-permission-colapse-drawer.png`, `user-permission-changed-drawer.png`, `user-permission-custom-drawer.png`, `user-permission-drawer-admin.png` | Panneau latéral, recherche/filtre des exceptions, trois choix, résultat/origine, sauvegarde explicite ; Admin sans commande de mutation. |
+
+**Décisions utilisateur pendant cette préparation.**
+
+- Planifier séparément la division des permissions illustrées : aujourd’hui
+  `business.read` regroupe Partenaires/Projets/PTA/activités et `pta.manage`
+  création/modification. Ne pas effectuer cette évolution sous couvert de copie
+  visuelle. Avant sa réalisation, présenter une correspondance exhaustive ancien/
+  nouveau catalogue, dépendances, migration des grants et exceptions, contrôles
+  S1–S4 affectés et tests. Les images ne suffisent pas à définir ce contrat.
+  S5 utilise le catalogue courant tant que cette évolution n’est pas approuvée
+  et réalisée ; aucune fausse case indépendante pour un droit encore regroupé.
+- Inclure dans S5 les ajouts API pour filtre d’authentification, filtre d’admission
+  et comptes par rôle avec lien vers la liste filtrée. `UserFilters` possède
+  actuellement q/email/rôle/état ; les nouveaux filtres sont exécutés au serveur,
+  avant pagination. Compter les comptes affectés de tous états, sans compter deux
+  fois leur invitation ; les invitations en attente restent aussi un verrou
+  distinct pour désactiver un rôle. Accès accordé/retiré reste distinct de
+  compte en attente/actif/inactif.
+- Omettre la description facultative du rôle. Conserver le libellé et l’identifiant
+  stable nécessaires aux rôles personnalisés. Pas d’édition de métadonnées d’un
+  rôle sauvegardé déduite de « Modifier les informations ».
+
+**Différences intentionnelles et réutilisation.**
+
+- Conserver renvoi/révocation des invitations, désactivation du compte, changement
+  de rôle et retrait/restauration de l’admission, avec leurs protections. Ne pas
+  ajouter de réactivation de compte. Aucun contrôle local d’identité/admission/
+  rôle SSO ; exceptions locales permises. GS consulte sans mutation ; Admin est
+  immuable. Les cases d’exemple ne limitent pas les actions métier compatibles
+  des profils opérationnels et ne remplacent pas le catalogue serveur complet.
+- `design.md` et `engineering-standards-ui.md` priment sur pixels et textes.
+  Réutiliser BusinessModal, BusinessForm, Button, Select, Breadcrumbs, Pagination
+  et états communs selon leur contrat ; examiner les primitives existantes avant
+  le panneau latéral, sans nouveau système générique de formulaires.
+- Aide uniquement utile au choix courant, sans sous-titre répétitif ni code brut.
+  Erreurs rouges associées sous les champs après soumission, résumé bref, saisies
+  préservées après échec. Ne pas supprimer les avertissements de décision utiles.
+  Le lien PTF conserve sa confirmation séparée déjà approuvée.
+- Ne pas reproduire chevauchements des titres au défilement, dimensions rigides
+  ou barre de sauvegarde masquant le contenu. Prévoir focus, clavier, mobile/zoom.
+
+**Actions et états sans référence dédiée dans ce lot.**
+
+- Existants : renvoyer/révoquer l’invitation, désactiver le compte, modifier le rôle,
+  gérer l’admission et leurs confirmations. Conserver leurs dialogues existants ;
+  leur absence des captures ne supprime pas ces actions.
+- S5 prévus, non illustrés : restauration native, désactivation/réactivation d’un
+  rôle personnalisé, impact avant confirmation (droits et comptes concernés),
+  avertissement d’effacement des exceptions à la réaffectation. Présentation à
+  valider avant réalisation ; seules ces surfaces sont en attente.
+- Création manuelle : choix du profil non montré ; identifiant stable pour la DSI
+  non montré. Présenter ces compléments, sans exposer les codes dans les libellés
+  ordinaires. Les vues GS/Observateur/PTF, origine/limites du droit et dépendance
+  refusée n’ont pas d’état dédié : leur composition doit respecter leurs plafonds.
+- Aucun mobile, erreur, conflit, chargement ou rôle inactif dans ce lot. Réutiliser
+  les traitements communs et vérifier leur adaptation. La référence vide existe
+  séparément dans `docs/inspiration/empty/users-empty.png`. Modal PTF et confirmation
+  déjà couverts par l’échange précédent.
+
+**Trois étapes dans S5, sans ajouter de phases produit.**
+
+1. **Rôles de bout en bout** : API/données nécessaires, catalogue/projections,
+   liste, consultation, création vide/copie et configuration ; audit atomique,
+   versions, dépendances, plafonds et impact. Lifecycle/restauration après validation
+   de leur présentation. Aucun changement de catalogue implicite.
+2. **Utilisateurs et exceptions** : liste/filtres/comptages, invitation et actions
+   existantes, affectation S5, panneau individuel et droits effectifs, effacement
+   transactionnel à la réaffectation ; brancher le modal PTF sur le use case existant
+   via une API publique protégée. Contrat source SSO vérifié localement, sans
+   raccordement réel ni déploiement dans cette session.
+3. **Ouverture et revue intégrée** : grant/refus sur les parcours S1–S4 sans
+   reconnexion, restauration conservant les exceptions, réaffectation les effaçant,
+   invitations/inactivité, audit et concurrence ; plafonds Admin/GS/OBS/PTF et
+   partenaire lié/non lié. Comparer les rendus aux références desktop puis vérifier
+   mobile, clavier et zoom. Agent indépendant sans édition, corrections et retour
+   au même réviseur ; preuves du candidat et mise à jour de ce plan/statut.
+
+Les nouvelles listes suivent le contrat cursor 60/100. La liste comptes actuelle
+est page/size : ne pas convertir silencieusement son contrat pour copier le visuel.
+Présenter toute migration nécessaire avant exécution. Réutiliser RestClient/Query,
+les contrôles serveur et les composants ; pas de filtrage de la seule page chargée
+ni d’évaluateur de droits parallèle côté interface. La division des permissions
+est une évolution distincte à préciser avant de choisir son ordre avec S5 ; elle
+n’est pas une autorisation de l’implémenter maintenant.
+
+Vérification de cette préparation : diff, références et revue documentaire ; pas
+de suite runtime ni de comparaison avec une interface S5 encore absente.
 
 #### S6 — Keycloak et clôture du cycle
 
