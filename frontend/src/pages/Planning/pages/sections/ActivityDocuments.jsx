@@ -1,3 +1,4 @@
+import { attachmentError } from '@/helpers/attachments'
 import { BusinessForm } from '@/components/shared/BusinessForm'
 import { Modal } from '@/components/shared/BusinessModal'
 import { EmptyContent } from '@/components/shared/EmptyContent'
@@ -258,6 +259,9 @@ export function ActivityDocuments({
   const opener = useRef(null)
   const focusFallback = useRef(null)
   const deliveryScope = useRef(new AbortController())
+  const canDownload =
+    !Array.isArray(user.permissions) ||
+    user.permissions.includes('document.download')
   const documentsOptions = planningQuery(
     api,
     user.id,
@@ -407,52 +411,6 @@ export function ActivityDocuments({
       }
     },
   })
-  const sharing = useMutation({
-    retry: false,
-    networkMode: 'always',
-    mutationFn: (document) => {
-      if (!navigator.onLine) throw new TypeError('Offline')
-      return api.request(
-        ApiUrls.activityDocumentSharing(activityId, document.id),
-        {
-          method: 'PATCH',
-          csrf,
-          body: {
-            shared: !document.partner_shared,
-            expected_version: document.sharing_version,
-          },
-        },
-      )
-    },
-    onSuccess: async (_result, document) => {
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: ['planning', user.id, 'documents', activityId],
-        }),
-        client.invalidateQueries({
-          queryKey: ['planning', user.id, 'activity-history', activityId],
-        }),
-        client.invalidateQueries({ queryKey: ['audit-history'] }),
-      ])
-      toast.success(
-        document.partner_shared
-          ? strings.documentSharingStopped
-          : strings.documentShared,
-      )
-    },
-    onError: async (error) => {
-      if (error.status === 401) onDenied()
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: ['planning', user.id, 'documents', activityId],
-        }),
-        client.invalidateQueries({
-          queryKey: ['planning', user.id, 'activity-history', activityId],
-        }),
-        client.invalidateQueries({ queryKey: ['audit-history'] }),
-      ])
-    },
-  })
   const denyDocument = async (id) => {
     setDeniedDocuments((ids) => [...ids, id])
     const queryKey = ['planning', user.id, 'documents', activityId]
@@ -471,9 +429,12 @@ export function ActivityDocuments({
     )
   }
   const canUpload =
-    user.role === 'AGENT_VERIFICATEUR' ||
-    user.role === 'VALIDATEUR_DEFINITIF' ||
-    (user.role === 'AGENT_SAISIE' && assigned)
+    (Array.isArray(user.permissions)
+      ? user.permissions.includes('document.upload')
+      : ['AGENT_SAISIE', 'AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'].includes(
+          user.role,
+        )) &&
+    (user.role !== 'AGENT_SAISIE' || assigned)
   const uploadNotice = uploadUncertain && (
     <div role="alert">
       <p>{strings.uploadUncertain}</p>
@@ -531,7 +492,6 @@ export function ActivityDocuments({
       {deniedDocuments.length > 0 && (
         <p role="alert">{strings.documentUnavailable}</p>
       )}
-      {sharing.isError && <p role="alert">{strings.sharingFailed}</p>}
       {documents.isError && <p role="alert">Les pièces sont indisponibles.</p>}
       {documents.isPending ? (
         <LoadingPlaceholder label={common.documentsLoading} />
@@ -555,22 +515,22 @@ export function ActivityDocuments({
                     <strong className="block break-words text-[0.8125rem] font-semibold">
                       {document.name}
                     </strong>
-                    {document.partner_shared && (
-                      <small className="text-muted-foreground">
-                        {strings.sharedWithPartner} ·{' '}
-                      </small>
-                    )}
                     <small className="text-muted-foreground">
                       {document.withdrawal
-                        ? `${strings.withdrawnAttachment} · ${document.withdrawal.reason}`
+                        ? `${strings.withdrawnAttachment} : ${document.withdrawal.reason}`
                         : formatDateTime(document.uploaded_at)}
-                      {document.withdrawal?.replacement_document_name &&
-                        ` · ${strings.replacedBy} ${document.withdrawal.replacement_document_name}`}
+                      {document.withdrawal?.replacement_document_name && (
+                        <span className="block">
+                          {strings.replacedBy}{' '}
+                          {document.withdrawal.replacement_document_name}
+                        </span>
+                      )}
                     </small>
                   </span>
                 </span>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {!document.withdrawal &&
+                    canDownload &&
                     ['image/jpeg', 'image/png'].includes(
                       document.media_type,
                     ) && (
@@ -601,7 +561,7 @@ export function ActivityDocuments({
                         {common.preview}
                       </ProtectedFilePreview>
                     )}
-                  {!document.withdrawal && (
+                  {!document.withdrawal && canDownload && (
                     <ProtectedDownload
                       path={ApiUrls.activityDocumentDownload(
                         activityId,
@@ -616,24 +576,6 @@ export function ActivityDocuments({
                     >
                       {common.download}
                     </ProtectedDownload>
-                  )}
-                  {(document.allowed_actions?.includes('share') ||
-                    document.allowed_actions?.includes('unshare')) && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={
-                        blocked ||
-                        sharing.isPending ||
-                        documents.isFetching ||
-                        documents.isError
-                      }
-                      onClick={() => sharing.mutate(document)}
-                    >
-                      {document.partner_shared
-                        ? strings.stopPartnerSharing
-                        : strings.shareWithPartner}
-                    </Button>
                   )}
                   {document.allowed_actions?.includes('withdraw') && (
                     <DocumentWithdrawalAction
@@ -673,20 +615,9 @@ export function ActivityDocuments({
               setUploadError(strings.attachmentRequiredError)
               return false
             }
-            if (
-              !['application/pdf', 'image/jpeg', 'image/png'].includes(
-                uploadFile.type,
-              )
-            ) {
-              setUploadError(strings.attachmentTypeError)
-              return false
-            }
-            if (uploadFile.size <= 0 || uploadFile.size > 20 * 1024 * 1024) {
-              setUploadError(
-                uploadFile.size > 20 * 1024 * 1024
-                  ? strings.attachmentSizeError
-                  : strings.attachmentRequiredError,
-              )
+            const fileError = attachmentError(uploadFile)
+            if (fileError) {
+              setUploadError(fileError)
               return false
             }
             if (!uploadUncertain && !documents.isFetching && !documents.isError)
@@ -705,6 +636,7 @@ export function ActivityDocuments({
             chooseLabel={strings.chooseFile}
             emptyLabel={strings.noFileSelected}
             file={uploadFile}
+            error={uploadError}
             name="attachment"
             accept="application/pdf,image/jpeg,image/png"
             required

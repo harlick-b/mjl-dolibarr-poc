@@ -6,6 +6,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -46,7 +47,12 @@ def list_ptas(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="pta.read")
+        permissions = permissions_for(db, actor)
+        if not permissions.allows("pta.read"):
+            raise AuthError(
+                403, "permission_denied", "Vous n’avez pas accès à ces PTA."
+            )
         if project_id:
             get_project(db, project_id)
         cursor = Cursor(auth, "project-ptas", project_id or CONTEXT, limit)
@@ -110,16 +116,30 @@ def list_ptas(
                 )
             ).all()
         )
-        plans = approved_plans(
-            db, [(row.project_id, row.year) for row in rows], auth.now(db)
+        can_read_activities = permissions.allows("activity.read")
+        plans = (
+            approved_plans(
+                db, [(row.project_id, row.year) for row in rows], auth.now(db)
+            )
+            if can_read_activities
+            else {}
         )
-        counts = planning_state_counts(db, [row.id for row in rows], actor.id)
+        counts = (
+            planning_state_counts(
+                db,
+                [row.id for row in rows],
+                actor.id,
+                can_read_finance=permissions.allows("finance.read"),
+            )
+            if can_read_activities
+            else {}
+        )
         return {
             "object": "list",
             "count": total,
             "data": [
                 {
-                    **pta_list_item(row, actor.role),
+                    **pta_list_item(row, actor.role, permissions=permissions),
                     "project_name": project_rows[row.project_id].name,
                     "project_state": project_rows[row.project_id].state,
                     "partner_name": partner_names.get(
@@ -128,7 +148,9 @@ def list_ptas(
                     "summary": planning_summary(
                         counts.get(row.id, {}),
                         plans[(row.project_id, row.year)]["allocation"],
-                    ),
+                    )
+                    if can_read_activities
+                    else None,
                 }
                 for row in rows
             ],
@@ -151,7 +173,12 @@ def retrieve_pta_context(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="pta.read")
+        permissions = permissions_for(db, actor)
+        if not permissions.allows("pta.read"):
+            raise AuthError(
+                403, "permission_denied", "Vous n’avez pas accès à ces PTA."
+            )
         project = get_project(db, project_id)
         if not 2000 <= year <= 2200:
             raise AuthError(422, "input_invalid")
@@ -161,8 +188,22 @@ def retrieve_pta_context(
             )
         )
         cutoff = cutoff_value(db, as_of)
-        plan = approved_plans(db, [(project.id, year)], cutoff)[(project.id, year)]
-        counts = planning_state_counts(db, [pta.id] if pta else [], actor.id)
+        can_read_activities = permissions.allows("activity.read")
+        plan = (
+            approved_plans(db, [(project.id, year)], cutoff)[(project.id, year)]
+            if can_read_activities
+            else None
+        )
+        counts = (
+            planning_state_counts(
+                db,
+                [pta.id] if pta else [],
+                actor.id,
+                can_read_finance=permissions.allows("finance.read"),
+            )
+            if can_read_activities
+            else {}
+        )
         return {
             "project": {
                 "id": project.id,
@@ -174,13 +215,18 @@ def retrieve_pta_context(
                 ),
             },
             "year": year,
-            "pta": None if not pta else pta_item(pta, actor.role),
+            "pta": None
+            if not pta
+            else pta_item(pta, actor.role, permissions=permissions),
             "allowed_actions": ["read"]
             + (
                 ["create_activity"]
                 if pta
-                and actor.role
-                in {"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
+                and permissions.allows("activity.create")
+                and (
+                    permissions.allows("planning.edit")
+                    or permissions.allows("activity.assign")
+                )
                 and project.state == "active"
                 else []
             ),
@@ -188,7 +234,9 @@ def retrieve_pta_context(
             "summary": planning_summary(
                 counts.get(pta.id, {}) if pta else {},
                 plan["allocation"],
-            ),
+            )
+            if plan is not None
+            else None,
         }
 
 
@@ -199,11 +247,18 @@ def retrieve_pta_metrics(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="pta.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
-        return annual_metrics_data(db, pta, cutoff_value(db, None))
+        rights = permissions_for(db, actor)
+        physical = rights.allows("dashboard.execution_read")
+        financial = rights.allows("dashboard.finance_read")
+        if not (physical or financial):
+            raise AuthError(403, "business_forbidden")
+        return annual_metrics_data(
+            db, pta, cutoff_value(db, None), physical=physical, financial=financial
+        )
 
 
 def retrieve_pta_dashboard(
@@ -213,15 +268,24 @@ def retrieve_pta_dashboard(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="pta.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
-        metrics = annual_metrics_data(db, pta, cutoff_value(db, None))
+        rights = permissions_for(db, actor)
+        physical = rights.allows("dashboard.execution_read")
+        financial = rights.allows("dashboard.finance_read")
+        if not (physical or financial):
+            raise AuthError(403, "business_forbidden")
+        metrics = annual_metrics_data(
+            db, pta, cutoff_value(db, None), physical=physical, financial=financial
+        )
         return {
             **metrics,
-            "finance": dashboard_finance_data(db, pta, metrics),
-            "attention": dashboard_attention_data(db, pta, actor),
+            "finance": dashboard_finance_data(db, pta, metrics) if financial else None,
+            "attention": dashboard_attention_data(db, pta, actor)
+            if actor.role_profile not in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+            else {"count": 0, "items": []},
         }
 
 
@@ -235,7 +299,7 @@ def list_pta_activity_agents(
     selected: UUID | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="activity.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")

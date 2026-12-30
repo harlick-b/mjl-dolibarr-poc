@@ -22,7 +22,7 @@ def list_partner_activity_documents(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(db, auth, secret, permission="document.read")
         visible_activity(db, partner, activity_id)
         cursor = Cursor(auth, "partner_documents", f"{actor.id}:{activity_id}", limit)
         marker, direction = cursor.decode(token)

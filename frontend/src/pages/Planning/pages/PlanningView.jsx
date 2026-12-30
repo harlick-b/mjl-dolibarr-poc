@@ -18,7 +18,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Navigate,
   Link,
   useLocation,
   useNavigate,
@@ -72,7 +71,13 @@ export function PlanningView({ screen }) {
   const session = useGetUser()
   const navigate = useNavigate()
   if (session.isPending) return <PlanningLoading screen={screen} />
-  if (!authorization(session.data).can('business'))
+  const capability =
+    screen === 'projects'
+      ? 'projectCatalogue'
+      : screen === 'pta'
+        ? 'ptaCatalogue'
+        : 'business'
+  if (!authorization(session.data).can(capability))
     return <AccessDeniedState role={session.data?.user?.role} />
   return (
     <Workspace
@@ -104,6 +109,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
   const source = activitySource(location.pathname)
   const navigate = useNavigate()
   const user = session.user
+  const canReadActivities = authorization(session).can('business')
   const [error, setError] = useState('')
   const [workflowReconciliation, setWorkflowReconciliation] = useState(null)
   const [cursors, setCursors] = useState({
@@ -270,18 +276,51 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     queryKey: [ApiUrls.projectReviewerOptions, user.id],
     queryFn: () => api.request(ApiUrls.projectReviewerOptions),
     retry: false,
-    enabled: screen === 'projects' && user.role === 'VALIDATEUR_DEFINITIF',
+    enabled:
+      screen === 'projects' &&
+      (authorization(session).can('projectManagement') ||
+        session?.user?.permissions?.includes('project.edit')),
   })
   const projectId = params.projectId
   const year = Number(params.year)
+  const redirectToPta =
+    screen === 'activityNew' &&
+    (!authorization(session).can('planningEdit') ||
+      !authorization(session).can('activityCreate'))
+  useEffect(() => {
+    if (!redirectToPta) return
+    void navigate({
+      to: Urls.pta,
+      params: { projectId, year: String(year) },
+      replace: true,
+    })
+  }, [navigate, redirectToPta, projectId, year])
+  const denyPtaContext = useCallback(() => {
+    denyWorkspace()
+    // Keep the failing observer alive to publish the denied state.
+    const otherPlanning = {
+      queryKey: ['planning', user.id],
+      predicate: (query) =>
+        JSON.stringify(query.queryKey) !==
+        JSON.stringify(['planning', user.id, 'pta', projectId, year]),
+    }
+    void client.cancelQueries(otherPlanning)
+    client.removeQueries(otherPlanning)
+    void client.cancelQueries({ queryKey: [ApiUrls.ptas, user.id] })
+    client.removeQueries({ queryKey: [ApiUrls.ptas, user.id] })
+    onContextDenied()
+  }, [denyWorkspace, client, user.id, projectId, year, onContextDenied])
   const context = useQuery({
-    ...planningQuery(
-      api,
-      user.id,
-      ['pta', projectId, year],
-      `/projects/${projectId}/ptas/${year}/`,
-      screen === 'pta' ? onContextDenied : onDenied,
-    ),
+    queryKey: ['planning', user.id, 'pta', projectId, year],
+    queryFn: (queryContext) =>
+      planningQuery(
+        api,
+        user.id,
+        ['pta', projectId, year],
+        `/projects/${projectId}/ptas/${year}/`,
+        screen === 'pta' ? denyPtaContext : onDenied,
+      ).queryFn(queryContext),
+    retry: false,
     enabled:
       ['pta', 'activityNew'].includes(screen) && Boolean(projectId && year),
   })
@@ -316,7 +355,9 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
   const historyActive =
     screen === 'activity' &&
     Boolean(params.activityId) &&
-    requestedSection === 'history'
+    requestedSection === 'history' &&
+    (!Array.isArray(user.permissions) ||
+      user.permissions.includes('history.activity_read'))
   const revisions = useActivityHistory({
     userId: user.id,
     activityId: params.activityId,
@@ -364,14 +405,16 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     })
   }, [activity.data, activityRouteMismatch, canonicalSection, navigate])
   const calendarView = search.view === 'calendar'
+  const reviewFirst = authorization(session).can('reviewFirst')
+  const reviewFinal = authorization(session).can('reviewFinal')
   const reviewerState =
-    user.role === 'AGENT_VERIFICATEUR'
+    reviewFirst && !reviewFinal
       ? 'submitted'
-      : user.role === 'VALIDATEUR_DEFINITIF'
+      : reviewFinal && !reviewFirst
         ? 'prevalidated'
         : ''
   const reviewMine = Boolean(
-    reviewerState && search.review === 'mine' && !search.state,
+    (reviewFirst || reviewFinal) && search.review === 'mine' && !search.state,
   )
   const effectiveState = reviewMine ? reviewerState : search.state
   const effectiveAgent = search.agent
@@ -405,15 +448,14 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     from: search.from,
     to: search.to,
     calendar: calendarView,
-    enabled: screen === 'pta',
+    enabled: screen === 'pta' && canReadActivities,
     onDenied,
   })
   const taskCategories = useTaskCategories({
     userId: user.id,
     csrf: session.csrf,
     cursor: cursors.type,
-    enabled:
-      screen === 'activityNew' && !authorization(session).can('ptaManagement'),
+    enabled: screen === 'activityNew' && !redirectToPta,
     onDenied,
   })
   const types = taskCategories.query
@@ -421,7 +463,11 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     screen === 'projects'
       ? [projects]
       : screen === 'pta'
-        ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
+        ? [
+            projects,
+            context,
+            ...(context.data?.pta?.id && canReadActivities ? [list] : []),
+          ]
         : screen === 'activityNew'
           ? [types, context]
           : [activity, ...(historyActive ? [revisions] : [])]
@@ -433,7 +479,9 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     (screen === 'pta' &&
       (projects.isPending ||
         context.isPending ||
-        (Boolean(context.data?.pta?.id) && list.isPending))) ||
+        (canReadActivities &&
+          Boolean(context.data?.pta?.id) &&
+          list.isPending))) ||
     (screen === 'activityNew' && context.isPending) ||
     (screen === 'activity' && activity.isPending)
   const submitProject = (
@@ -462,10 +510,20 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
     screen === 'projects'
       ? [projects]
       : screen === 'pta'
-        ? [projects, context, ...(context.data?.pta?.id ? [list] : [])]
+        ? [
+            projects,
+            context,
+            ...(context.data?.pta?.id && canReadActivities ? [list] : []),
+          ]
         : screen === 'activityNew'
           ? [context]
           : [activity, ...(historyActive ? [revisions] : [])]
+  if (
+    screen === 'pta' &&
+    context.isError &&
+    [403, 404].includes(context.error?.status)
+  )
+    return <AccessDeniedState role={user.role} />
   if (
     primaryQueries.some(
       (query) =>
@@ -479,14 +537,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       </RetryableError>
     )
   if (primaryPending) return <PageLoading title={labels[screen]} />
-  if (screen === 'activityNew' && authorization(session).can('ptaManagement'))
-    return (
-      <Navigate
-        to={Urls.pta}
-        params={{ projectId, year: String(year) }}
-        replace
-      />
-    )
+  if (redirectToPta) return <PageLoading title={strings.annualPlan} />
 
   if (
     screen === 'activityNew' &&
@@ -522,7 +573,7 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       {screen === 'projects' && (
         <Projects
           result={projects.data}
-          canCreate={user.role === 'VALIDATEUR_DEFINITIF'}
+          canCreate={authorization(session).can('projectManagement')}
           onSubmit={submitProject}
           onProjectPage={(link) => setCursor('project', link, '/projects/')}
           onEdit={(
@@ -581,12 +632,15 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
       )}
       {screen === 'pta' && (
         <PTA
+          canReadActivities={canReadActivities}
           activityFilters={displayedActivityFilters}
           reviewLabel={
             reviewMine
-              ? user.role === 'AGENT_VERIFICATEUR'
-                ? strings.awaitingPrevalidation
-                : strings.awaitingFinalValidation
+              ? !reviewerState
+                ? strings.reviewCount
+                : reviewerState === 'submitted'
+                  ? strings.awaitingPrevalidation
+                  : strings.awaitingFinalValidation
               : ''
           }
           onDenied={denyWorkspace}
@@ -626,9 +680,16 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
               <h1 className="text-2xl font-semibold text-navy">
                 {strings.addActivityToPta}
               </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {context.data?.project.name} · PTA {year}
-              </p>
+              <dl className="mt-2 grid gap-1 text-sm text-muted-foreground">
+                <div>
+                  <dt className="sr-only">{strings.projectLabel}</dt>
+                  <dd>{context.data?.project.name}</dd>
+                </div>
+                <div>
+                  <dt className="sr-only">{strings.ptaYear}</dt>
+                  <dd>PTA {year}</dd>
+                </div>
+              </dl>
             </div>
             <Button asChild variant="outline">
               <Link to={Urls.pta} params={{ projectId, year: String(year) }}>
@@ -639,7 +700,11 @@ function Workspace({ screen, session, onDenied, onContextDenied }) {
           <ActivityForm
             year={context.data?.year}
             projectId={projectId}
-            onCreateType={taskCategories.create}
+            onCreateType={
+              authorization(session).can('categoryCreate')
+                ? taskCategories.create
+                : undefined
+            }
             types={types.data || []}
             typeResult={types.data}
             onTypePage={(link) => setCursor('type', link, '/task-categories/')}

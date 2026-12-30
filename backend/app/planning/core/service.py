@@ -12,7 +12,9 @@ from sqlalchemy import Date, and_, func, or_, select, text, true
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.authorization import permissions_for
+from app.auth.models import AuthorizedUser, User
+from app.auth.permissions import CATALOGUE, EffectivePermissions, evaluate_permissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -132,11 +134,21 @@ def principal(
     roles: set[str] = BUSINESS_ROLES,
     mutation: bool = False,
     read_only: bool = True,
-) -> User:
+    permission: str | None = None,
+) -> AuthorizedUser:
     actor = auth.principal(
-        db, secret, csrf=csrf, mutation=mutation, read_only=read_only, roles=roles
+        db,
+        secret,
+        csrf=csrf,
+        mutation=mutation,
+        read_only=read_only,
+        roles=(BUSINESS_ROLES | {"GARDE_DES_SCEAUX", "OBSERVATEUR", "ADMIN_PLATEFORME"})
+        if permission
+        else roles,
     )
     auth.environment_verified(db)
+    if permission and not permissions_for(db, actor).allows(permission):
+        raise AuthError(403, "business_forbidden")
     return actor
 
 
@@ -181,7 +193,9 @@ def get_activity(
     return item
 
 
-def get_activity_for_command(db: Session, identifier: str, actor: User) -> Activity:
+def get_activity_for_command(
+    db: Session, identifier: str, actor: User, *, assigned: bool | None = None
+) -> Activity:
     item = get_activity(db, identifier, actor=actor)
     project = db.scalar(
         select(Project)
@@ -192,7 +206,8 @@ def get_activity_for_command(db: Session, identifier: str, actor: User) -> Activ
     if not project:
         raise AuthError(404, "activity_not_found")
     db.refresh(item, with_for_update=True)
-    require_agent_assignment(db, item.id, actor)
+    if assigned is not False:
+        require_agent_assignment(db, item.id, actor, required=bool(assigned))
     return item
 
 
@@ -238,8 +253,6 @@ def is_closure_agent(
 def can_manage_reversement(
     db: Session, item: Activity, role: str, actor_id: str | None, *, lock: bool = False
 ) -> bool:
-    if role != "AGENT_SAISIE":
-        return False
     return is_assigned_agent(db, item.id, actor_id) or is_closure_agent(
         db, item, actor_id, lock=lock
     )
@@ -257,10 +270,22 @@ def visible_activity_condition(actor_id: str) -> Any:
         )
         .exists()
     )
-    return or_(Activity.state != "draft", Activity.creator_id == actor_id, assigned)
+    from app.planning.core.reader_projection import oversight_actor
+
+    protected = oversight_actor(actor_id)
+    return or_(
+        protected & Activity.current_revision_id.is_not(None),
+        ~protected
+        & or_(Activity.state != "draft", Activity.creator_id == actor_id, assigned),
+    )
 
 
 def require_activity_visible(db: Session, item: Activity, actor: User) -> None:
+    if (
+        actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+        and not item.current_revision_id
+    ):
+        raise AuthError(404, "activity_not_found")
     if (
         item.state == "draft"
         and item.creator_id != actor.id
@@ -269,9 +294,11 @@ def require_activity_visible(db: Session, item: Activity, actor: User) -> None:
         raise AuthError(404, "activity_not_found")
 
 
-def require_agent_assignment(db: Session, activity_id: str, actor: User) -> None:
+def require_agent_assignment(
+    db: Session, activity_id: str, actor: User, *, required: bool = False
+) -> None:
     # Command callers hold the mutation lock until commit, including reassignment.
-    if actor.role == "AGENT_SAISIE" and not is_assigned_agent(
+    if (required or actor.role_profile == "AGENT_SAISIE") and not is_assigned_agent(
         db, activity_id, actor.id
     ):
         raise AuthError(403, "activity_assignment_required")
@@ -313,70 +340,93 @@ def allowed(
     amendment: bool = False,
     withdrawal: bool = False,
     transfer: bool = False,
+    permissions: EffectivePermissions | None = None,
+    expense_correction: bool = False,
 ) -> list[str]:
+    # Untouched consumers retain native defaults until their slice is migrated.
+    rights = permissions or evaluate_permissions(
+        profile=role,
+        grants={key for key, item in CATALOGUE.items() if role in item.defaults},
+        exceptions={},
+    )
+    review_kind = "expense_correction" if expense_correction else "planning"
     actions = ["read"]
-    if role == "VALIDATEUR_DEFINITIF" and resource in {"partner", "type", "project"}:
-        actions.append("create")
-    if role == "VALIDATEUR_DEFINITIF" and resource in {"partner", "project"}:
-        actions.append("edit")
-    if role == "AGENT_SAISIE" and resource == "type":
-        actions.append("create")
-    if role == "VALIDATEUR_DEFINITIF" and resource == "project" and state == "active":
-        actions.append("close")
-    if role == "AGENT_SAISIE" and resource == "pta" and state == "active":
-        actions.append("create_activity")
+    if resource in {"partner", "project", "type"}:
+        create = "category.create" if resource == "type" else f"{resource}.create"
+        if rights.allows(create):
+            actions.append("create")
+        if resource != "type" and rights.allows(f"{resource}.edit"):
+            actions.append("edit")
+        if (
+            resource == "project"
+            and state == "active"
+            and rights.allows("project.close")
+        ):
+            actions.append("close")
+        return actions
     if (
-        role == "AGENT_SAISIE"
-        and resource == "activity"
-        and not withdrawal
+        resource == "pta"
+        and state == "active"
+        and rights.allows("activity.create")
+        and (rights.allows("planning.edit") or rights.allows("activity.assign"))
+    ):
+        actions.append("create_activity")
+    if resource != "activity":
+        return actions
+    if (
+        not withdrawal
         and not transfer
         and state
-        in {
-            "draft",
-            "amendment_draft",
-            "returned_supervisor",
-            "returned_validator",
-        }
+        in {"draft", "amendment_draft", "returned_supervisor", "returned_validator"}
     ):
-        actions.extend(["edit", "submit"])
-    if role == "AGENT_SAISIE" and resource == "activity" and state == "approved":
-        actions.extend(["open_amendment", "request_withdrawal", "request_transfer"])
-    if role == "AGENT_SAISIE" and resource == "activity" and amendment:
+        if not expense_correction and rights.allows("planning.edit"):
+            actions.append("edit")
+        if rights.allows(
+            "expense_correction.submit" if expense_correction else "planning.submit"
+        ):
+            actions.append("submit")
+    if state == "approved":
+        for action, permission in (
+            ("open_amendment", "planning.amend"),
+            ("request_withdrawal", "planning.withdraw"),
+            ("request_transfer", "planning.transfer"),
+        ):
+            if rights.allows(permission) or (
+                action == "open_amendment" and rights.allows("expense_correction.edit")
+            ):
+                actions.append(action)
+    if amendment and rights.allows(
+        "expense_correction.cancel_request"
+        if expense_correction
+        else "planning.cancel_request"
+    ):
         actions.append("cancel_amendment")
-    if (
-        role == "AGENT_SAISIE"
-        and resource == "activity"
-        and withdrawal
-        and state not in {"withdrawn", "closed"}
-    ):
-        actions.append("cancel_withdrawal")
-        if state in {"returned_supervisor", "returned_validator"}:
+    if withdrawal and state not in {"withdrawn", "closed"}:
+        if rights.allows("planning.cancel_request"):
+            actions.append("cancel_withdrawal")
+        if state in {"returned_supervisor", "returned_validator"} and rights.allows(
+            "planning.withdraw"
+        ):
             actions.append("request_withdrawal")
-    if role == "AGENT_SAISIE" and resource == "activity" and transfer:
-        actions.append("cancel_transfer")
-        if state in {"returned_supervisor", "returned_validator"}:
+    if transfer:
+        if rights.allows("planning.cancel_request"):
+            actions.append("cancel_transfer")
+        if state in {"returned_supervisor", "returned_validator"} and rights.allows(
+            "planning.transfer"
+        ):
             actions.append("request_transfer")
-    if (
-        role in {"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"}
-        and resource == "activity"
-        and state not in {"withdrawn", "closed"}
-    ):
+    if state not in {"withdrawn", "closed"} and rights.allows("activity.assign"):
         actions.append("assign_agents")
-    if (
-        role == "AGENT_VERIFICATEUR"
-        and resource == "activity"
-        and state == "submitted"
-        and not contributor
-    ):
-        actions.extend(["prevalidate", "return"])
-    if (
-        role == "VALIDATEUR_DEFINITIF"
-        and resource == "activity"
-        and state == "prevalidated"
-        and not contributor
-        and not prevalidator
-    ):
-        actions.extend(["approve", "return"])
+    if not contributor and state == "submitted":
+        if rights.allows(f"{review_kind}.prevalidate"):
+            actions.append("prevalidate")
+        if rights.allows(f"{review_kind}.return_first"):
+            actions.append("return")
+    if not contributor and not prevalidator and state == "prevalidated":
+        if rights.allows(f"{review_kind}.approve"):
+            actions.append("approve")
+        if rights.allows(f"{review_kind}.return_final"):
+            actions.append("return")
     return actions
 
 
@@ -418,6 +468,7 @@ def activity_item(
     actor_id: str | None = None,
     *,
     presentation: bool = False,
+    permissions: EffectivePermissions | None = None,
 ) -> dict[str, Any]:
     operations = list(
         db.scalars(
@@ -580,6 +631,10 @@ def activity_item(
         ):
             facts = cast(dict[str, Any], request_revision.snapshot["transfer"])
             transfer = {**facts, "current_revision_id": request_revision.id}
+    if permissions is None and actor_id is not None:
+        actor = db.get(User, actor_id)
+        if actor is not None:
+            permissions = permissions_for(db, actor)
     actions = allowed(
         role,
         resource="activity",
@@ -589,6 +644,8 @@ def activity_item(
         amendment=item.amendment_id is not None,
         withdrawal=item.withdrawal_id is not None,
         transfer=item.transfer_id is not None,
+        permissions=permissions,
+        expense_correction=bool(item.amendment_expense_facts),
     )
     if "submit" in actions:
         try:
@@ -601,8 +658,18 @@ def activity_item(
             assert_types(db, normalized)
         except AuthError:
             actions = [action for action in actions if action != "submit"]
-    if role == "AGENT_SAISIE" and actor_id not in agent_ids:
-        actions = ["read"]
+    if actor_id not in agent_ids:
+        assigned_actions = {
+            "edit",
+            "submit",
+            "open_amendment",
+            "cancel_amendment",
+            "request_withdrawal",
+            "cancel_withdrawal",
+            "request_transfer",
+            "cancel_transfer",
+        }
+        actions = [action for action in actions if action not in assigned_actions]
     if has_execution:
         # A withdrawal abandons an activity that has not started. A transfer
         # may still move the whole activity while preserving recorded work.
@@ -614,8 +681,18 @@ def activity_item(
         financial_freeze_reason,
     )
 
+    if (
+        not expense_correction_available(db, item)
+        and permissions
+        and not permissions.allows("planning.amend")
+    ):
+        actions = [action for action in actions if action != "open_amendment"]
     if financial_freeze_reason(db, item.id):
-        if not expense_correction_available(db, item):
+        if (
+            not expense_correction_available(db, item)
+            or not permissions
+            or not permissions.allows("expense_correction.edit")
+        ):
             actions = [action for action in actions if action != "open_amendment"]
     if item.amendment_expense_facts:
         actions = [action for action in actions if action != "edit"]
@@ -627,7 +704,7 @@ def activity_item(
                 for action in actions
                 if action not in {"prevalidate", "approve", "return"}
             ]
-    result = {
+    result: dict[str, Any] = {
         "id": item.id,
         "pta_id": item.pta_id,
         "project_id": item.request_project_id,
@@ -723,10 +800,55 @@ def activity_item(
             else None
         ),
     }
+    from app.planning.core.reader_projection import OVERSIGHT
+
+    if (db.get_one(User, actor_id).role_profile if actor_id else role) in OVERSIGHT:
+        submitted = db.get(ActivityRevision, item.current_revision_id)
+        if not submitted:
+            raise AuthError(404, "activity_not_found")
+        safe_plan = snapshot_projection(submitted.snapshot)
+        result.update(safe_plan)
+        result["allowed_actions"] = ["read"]
+        if item.state == "amendment_draft":
+            result.update(state="approved", amendment=None, candidate=None)
+        else:
+            result["candidate"] = safe_plan if item.amendment_id else None
+            if item.amendment_id:
+                result["amendment"] = {
+                    "id": submitted.snapshot.get("amendment_id"),
+                    "reason": submitted.snapshot.get("amendment_reason", ""),
+                    "expense_items": [],
+                    "original_spending_amount": None,
+                    "correction_amount": None,
+                }
+    if (
+        permissions
+        and not permissions.allows("finance.read")
+        and item.amendment_expense_facts
+    ):
+        result.update(
+            state="approved",
+            amendment=None,
+            candidate=None,
+            correction=None,
+            current_revision_id=item.approved_revision_id,
+            execution_paused=False,
+        )
+    if permissions and not permissions.allows("expense.read"):
+        if result["amendment"]:
+            result["amendment"].update(
+                expense_items=[], original_spending_amount=None, correction_amount=None
+            )
     if presentation:
         from app.planning.finance.expense_correction import correction_context
 
-        result["expense_correction_context"] = correction_context(db, item)
+        result["expense_correction_context"] = (
+            correction_context(db, item)
+            if permissions
+            and permissions.allows("expense_correction.edit")
+            and actor_id in agent_ids
+            else None
+        )
         agents = list(
             db.execute(
                 select(User.id, User.email, User.full_name)
@@ -748,9 +870,9 @@ def activity_item(
                     User.full_name,
                 )
                 .join(User, User.id == ActivityRevision.submitter_id)
-                .where(ActivityRevision.id == item.current_revision_id)
+                .where(ActivityRevision.id == result["current_revision_id"])
             ).one_or_none()
-            if item.current_revision_id
+            if result["current_revision_id"]
             else None
         )
         latest_decision_actor = (
@@ -760,14 +882,17 @@ def activity_item(
                     ActivityRevisionDecision,
                     ActivityRevisionDecision.actor_id == User.id,
                 )
-                .where(ActivityRevisionDecision.revision_id == item.current_revision_id)
+                .where(
+                    ActivityRevisionDecision.revision_id
+                    == result["current_revision_id"]
+                )
                 .order_by(
                     ActivityRevisionDecision.decided_at.desc(),
                     ActivityRevisionDecision.id.desc(),
                 )
                 .limit(1)
             ).one_or_none()
-            if item.current_revision_id
+            if result["current_revision_id"]
             else None
         )
         context = db.execute(

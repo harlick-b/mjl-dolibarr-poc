@@ -1,5 +1,11 @@
 # Documentation fonctionnelle de SIGRE
 
+Mise à jour phase 3 (28 décembre 2026) : toutes les pièces jointes sont limitées
+à 30 Mio par fichier. Les comptes, accès portail et actions de partage Partenaire
+sont désactivés. Les organismes du catalogue « Partenaires » et leurs Projets
+restent utilisables. Les éventuelles descriptions du portail ci-dessous sont
+historiques, pas des fonctions actuellement disponibles.
+
 **Public : lecteurs métier, équipes de sécurité et de test - Version du 8 décembre 2026.**
 
 ## 1. Objet et organisation de l’application
@@ -32,25 +38,25 @@ SIGRE enregistre des demandes et des déclarations : **il n’effectue aucun pai
 
 **Organisme de soutien → Projet → PTA annuel → Activité → Tâche → Sous-tâche éventuelle.**
 
-| Notion | Définition et lien avec les autres données |
-| --- | --- |
-| Organisme de soutien | Organisation externe enregistrée dans « Partenaires ». Il s’agit d’une donnée de référence, distincte d’un compte utilisateur. |
-| Projet | Ensemble rattaché définitivement à un organisme. Il peut couvrir plusieurs années ; un organisme a au plus un projet actif à la fois. |
-| PTA | « Planification des activités sur l’année ». Il rassemble les activités d’un projet pour une année civile. Un seul PTA existe par projet et année. |
-| Activité | Dossier portant une programmation, un budget, des Agents responsables, des tâches, des demandes, des décisions et des pièces justificatives. |
-| Tâche | Travail prévu dans une activité, avec une catégorie, un montant, une pondération et des dates. Elle reste le niveau de consolidation financière. |
-| Sous-tâche | Décomposition facultative d’une tâche. Un seul niveau existe ; la catégorie est héritée de la tâche. |
-| Catégorie | Type de tâche choisi dans un référentiel commun. |
-| Affectation | Désignation d’un ou plusieurs Agents responsables d’une activité ; elle conditionne leurs droits d’action. |
-| Brief | Première description créée par un Superviseur ou un Validateur, avant que les Agents complètent les tâches et le budget. |
-| Version soumise | Copie conservée des informations présentées aux contrôleurs. Elle ne se modifie plus après soumission. |
-| Version approuvée | Programmation autorisée après les deux étapes de contrôle. Une proposition de modification ne la remplace qu’après sa propre approbation. |
-| Prévalidation | Première décision favorable, prise par un Superviseur éligible ; elle attend encore la validation définitive. |
-| Retour en correction | Décision motivée demandant aux Agents de reprendre le dossier puis de le soumettre de nouveau. |
-| Financement complémentaire | Autorisation distincte portant sur une augmentation approuvée du budget. |
-| Décaissement | Autorisation administrative d’un montant fondé sur les dépenses finales enregistrées. |
-| Virement | Autorisation distincte portant sur un décaissement approuvé ; sa confirmation atteste ensuite une opération externe déclarée. |
-| Reversement | Déclaration du retour externe du montant des fonds non utilisés, calculé par SIGRE. |
+| Notion                     | Définition et lien avec les autres données                                                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Organisme de soutien       | Organisation externe enregistrée dans « Partenaires ». Il s’agit d’une donnée de référence, distincte d’un compte utilisateur.                     |
+| Projet                     | Ensemble rattaché définitivement à un organisme. Il peut couvrir plusieurs années ; un organisme a au plus un projet actif à la fois.              |
+| PTA                        | « Planification des activités sur l’année ». Il rassemble les activités d’un projet pour une année civile. Un seul PTA existe par projet et année. |
+| Activité                   | Dossier portant une programmation, un budget, des Agents responsables, des tâches, des demandes, des décisions et des pièces justificatives.       |
+| Tâche                      | Travail prévu dans une activité, avec une catégorie, un montant, une pondération et des dates. Elle reste le niveau de consolidation financière.   |
+| Sous-tâche                 | Décomposition facultative d’une tâche. Un seul niveau existe ; la catégorie est héritée de la tâche.                                               |
+| Catégorie                  | Type de tâche choisi dans un référentiel commun.                                                                                                   |
+| Affectation                | Désignation d’un ou plusieurs Agents responsables d’une activité ; elle conditionne leurs droits d’action.                                         |
+| Brief                      | Première description créée par un Superviseur ou un Validateur, avant que les Agents complètent les tâches et le budget.                           |
+| Version soumise            | Copie conservée des informations présentées aux contrôleurs. Elle ne se modifie plus après soumission.                                             |
+| Version approuvée          | Programmation autorisée après les deux étapes de contrôle. Une proposition de modification ne la remplace qu’après sa propre approbation.          |
+| Prévalidation              | Première décision favorable, prise par un Superviseur éligible ; elle attend encore la validation définitive.                                      |
+| Retour en correction       | Décision motivée demandant aux Agents de reprendre le dossier puis de le soumettre de nouveau.                                                     |
+| Financement complémentaire | Autorisation distincte portant sur une augmentation approuvée du budget.                                                                           |
+| Décaissement               | Autorisation administrative d’un montant fondé sur les dépenses finales enregistrées.                                                              |
+| Virement                   | Autorisation distincte portant sur un décaissement approuvé ; sa confirmation atteste ensuite une opération externe déclarée.                      |
+| Reversement                | Déclaration du retour externe du montant des fonds non utilisés, calculé par SIGRE.                                                                |
 
 ### Montants et pourcentages
 
@@ -60,12 +66,12 @@ Les pondérations et l’avancement saisis sont des pourcentages entiers, sans d
 
 ## 2. Profils, visibilité et responsabilités
 
-| Profil | Responsabilité principale | Point d’entrée habituel |
-| --- | --- | --- |
-| Agent de saisie | Préparer et soumettre les activités affectées, renseigner leur réalisation, demander les autorisations financières, déclarer le règlement et clôturer. | « Tableau de bord », « Prévisions (PTA) », « Réalisation ». |
-| Agent superviseur et prévalidateur | Créer des PTA et des briefs, affecter des Agents et effectuer le premier contrôle. | « Tableau de bord », « Prévisions (PTA) », « Réalisation ». |
-| Validateur définitif | Effectuer le contrôle final, gérer les organismes et projets, créer des PTA et briefs, gérer les affectations et l’administration des pièces. | Espaces métier, « Partenaires », « Projets », « Historique ». |
-| Admin technique | Inviter et gérer les comptes, consulter et exporter l’historique global. | « Utilisateurs » et « Historique ». |
+| Profil                             | Responsabilité principale                                                                                                                              | Point d’entrée habituel                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Agent de saisie                    | Préparer et soumettre les activités affectées, renseigner leur réalisation, demander les autorisations financières, déclarer le règlement et clôturer. | « Tableau de bord », « Prévisions (PTA) », « Réalisation ».   |
+| Agent superviseur et prévalidateur | Créer des PTA et des briefs, affecter des Agents et effectuer le premier contrôle.                                                                     | « Tableau de bord », « Prévisions (PTA) », « Réalisation ».   |
+| Validateur définitif               | Effectuer le contrôle final, gérer les organismes et projets, créer des PTA et briefs, gérer les affectations et l’administration des pièces.          | Espaces métier, « Partenaires », « Projets », « Historique ». |
+| Admin technique                    | Inviter et gérer les comptes, consulter et exporter l’historique global.                                                                               | « Utilisateurs » et « Historique ».                           |
 
 Chaque compte possède un seul rôle. « Agent », « Superviseur » et « Validateur » désignent les trois profils métier ci-dessus. L’Admin technique n’a pas de droit de préparation, d’exécution ou de validation métier. Il peut lire les références d’organismes nécessaires à la gestion des accès, sans obtenir l’accès aux activités ou à leurs pièces.
 
@@ -90,21 +96,21 @@ L’absence de contrôleur éligible ne permet pas de sauter une étape. Les con
 
 ## 3. Navigation et comportements communs
 
-| Écran ou rubrique | Informations et actions principales |
-| --- | --- |
-| « Tableau de bord » | Choisir le projet et le PTA, lire les indicateurs, le suivi financier et « À votre attention ». |
-| « Prévisions (PTA) » | Trouver les PTA, consulter leur synthèse, préparer les activités et examiner leur programmation. |
-| « Réalisation » | Consulter les activités approuvées, renseigner les travaux et accéder au parcours financier. |
-| « Programmation » | Lire la description, les dates, le budget, les tâches, les responsables et les décisions de programmation d’une activité. |
-| « Réalisation » dans l’activité | Lire ou renseigner l’avancement et les dépenses, selon le rôle et l’état. |
-| « Finance » | Consulter, soumettre ou examiner les demandes ; déclarer les règlements et vérifier la clôture. |
-| « Pièces justificatives » | Lister, ajouter, télécharger, prévisualiser ou administrer les documents selon les droits. |
-| « Historique » dans l’activité | Comprendre les actions et corrections du dossier. |
-| « Partenaires » et « Projets » | Gérer les organismes et les projets, pour le Validateur. |
-| « Utilisateurs » | Inviter des utilisateurs et administrer les accès, pour l’Admin technique. |
-| « Historique » global | Consulter, filtrer et exporter les événements accessibles au profil. |
-| « Notifications » | Ouvrir ses avis et gérer leur lecture. |
-| « Mon profil » | Consulter son identité et modifier ses prénoms et son nom. |
+| Écran ou rubrique               | Informations et actions principales                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| « Tableau de bord »             | Choisir le projet et le PTA, lire les indicateurs, le suivi financier et « À votre attention ».                           |
+| « Prévisions (PTA) »            | Trouver les PTA, consulter leur synthèse, préparer les activités et examiner leur programmation.                          |
+| « Réalisation »                 | Consulter les activités approuvées, renseigner les travaux et accéder au parcours financier.                              |
+| « Programmation »               | Lire la description, les dates, le budget, les tâches, les responsables et les décisions de programmation d’une activité. |
+| « Réalisation » dans l’activité | Lire ou renseigner l’avancement et les dépenses, selon le rôle et l’état.                                                 |
+| « Finance »                     | Consulter, soumettre ou examiner les demandes ; déclarer les règlements et vérifier la clôture.                           |
+| « Pièces justificatives »       | Lister, ajouter, télécharger, prévisualiser ou administrer les documents selon les droits.                                |
+| « Historique » dans l’activité  | Comprendre les actions et corrections du dossier.                                                                         |
+| « Partenaires » et « Projets »  | Gérer les organismes et les projets, pour le Validateur.                                                                  |
+| « Utilisateurs »                | Inviter des utilisateurs et administrer les accès, pour l’Admin technique.                                                |
+| « Historique » global           | Consulter, filtrer et exporter les événements accessibles au profil.                                                      |
+| « Notifications »               | Ouvrir ses avis et gérer leur lecture.                                                                                    |
+| « Mon profil »                  | Consulter son identité et modifier ses prénoms et son nom.                                                                |
 
 Les liens de contexte et le fil d’Ariane permettent de revenir au PTA ou à la liste concernée. Une activité disposant d’une programmation approuvée se consulte dans l’espace de réalisation, y compris pour retrouver sa programmation et son historique.
 
@@ -128,19 +134,19 @@ Une connexion Internet est nécessaire pour consulter les données à jour et en
 
 ### Champs et règles de gestion
 
-| Objet et champ | Saisie et caractère obligatoire | Modification et effets |
-| --- | --- | --- |
-| Organisme - « Nom » | Obligatoire, 1 à 200 caractères après suppression des espaces aux extrémités. | Création et modification par le Validateur. |
-| Organisme - « Description » | Facultative, 4 000 caractères maximum. | Modifiable par le Validateur ; vide signifie non renseignée. |
-| Projet - organisme de rattachement | Obligatoire à la création, parmi les organismes disponibles. | Définitif après création. |
-| Projet - « Nom » | Obligatoire, 200 caractères maximum. | Modifiable par le Validateur. |
-| Projet - référence et « État » | Affichés par SIGRE ; état « Actif » ou « Clôturé ». | L’état change par la clôture, pas par un sélecteur libre. |
-| PTA - « Projet » | Obligatoire ; projet actif à la création. | Non modifiable ensuite. |
-| PTA - « Année » | Entier de 2000 à 2200 ; année courante proposée à la création. | Non modifiable ; un seul PTA pour le projet et l’année. |
-| PTA - « Nom du PTA » | Obligatoire, 200 caractères maximum. | Modifiable par Superviseur ou Validateur. |
-| PTA - « Description » | Facultative, 4 000 caractères maximum. | Modifiable par Superviseur ou Validateur. |
-| Catégorie - libellé | Obligatoire, 200 caractères maximum. | Création autorisée aux Agents et Validateurs ; sélection dans la programmation des tâches. |
-| Catégorie - description | Facultative, 4 000 caractères maximum. | Enregistrée avec la catégorie. |
+| Objet et champ                     | Saisie et caractère obligatoire                                               | Modification et effets                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Organisme - « Nom »                | Obligatoire, 1 à 200 caractères après suppression des espaces aux extrémités. | Création et modification par le Validateur.                                                |
+| Organisme - « Description »        | Facultative, 4 000 caractères maximum.                                        | Modifiable par le Validateur ; vide signifie non renseignée.                               |
+| Projet - organisme de rattachement | Obligatoire à la création, parmi les organismes disponibles.                  | Définitif après création.                                                                  |
+| Projet - « Nom »                   | Obligatoire, 200 caractères maximum.                                          | Modifiable par le Validateur.                                                              |
+| Projet - référence et « État »     | Affichés par SIGRE ; état « Actif » ou « Clôturé ».                           | L’état change par la clôture, pas par un sélecteur libre.                                  |
+| PTA - « Projet »                   | Obligatoire ; projet actif à la création.                                     | Non modifiable ensuite.                                                                    |
+| PTA - « Année »                    | Entier de 2000 à 2200 ; année courante proposée à la création.                | Non modifiable ; un seul PTA pour le projet et l’année.                                    |
+| PTA - « Nom du PTA »               | Obligatoire, 200 caractères maximum.                                          | Modifiable par Superviseur ou Validateur.                                                  |
+| PTA - « Description »              | Facultative, 4 000 caractères maximum.                                        | Modifiable par Superviseur ou Validateur.                                                  |
+| Catégorie - libellé                | Obligatoire, 200 caractères maximum.                                          | Création autorisée aux Agents et Validateurs ; sélection dans la programmation des tâches. |
+| Catégorie - description            | Facultative, 4 000 caractères maximum.                                        | Enregistrée avec la catégorie.                                                             |
 
 Le Validateur crée l’organisme puis son projet. Un second projet actif pour le même organisme est refusé. Le Superviseur ou le Validateur utilise « Créer un PTA » pour ouvrir l’année de planification. L’application ne crée pas automatiquement de PTA lorsqu’une activité est ajoutée ou transférée.
 
@@ -160,15 +166,15 @@ Le Superviseur ou le Validateur utilise « Créer une activité » : il saisit l
 
 ### Champs de l’activité
 
-| Champ | Brouillon | Avant soumission |
-| --- | --- | --- |
-| « Intitulé de l’activité » | Obligatoire, 200 caractères maximum. | Obligatoire. |
-| Objet / « Description / Instructions » | Facultatif, 4 000 caractères maximum. | Reste facultatif. |
-| « Date de début » | Peut être absente ; si renseignée, année du PTA. | Obligatoire. |
-| « Date de fin » | Peut être absente ; si les deux dates existent, fin non antérieure au début. | Obligatoire ; peut dépasser l’année du PTA. |
-| « Montant prévu de l’activité (F CFA) » | Peut être absent ; entier positif ou nul lorsqu’il est saisi. | Obligatoire, exactement réparti entre les tâches, y compris pour un budget nul. |
-| « Agents responsables » | Agent créateur automatiquement affecté, ou sélection d’Agents actifs lors du brief. | Au moins un responsable ; géré par Superviseur ou Validateur. |
-| Référence, créateur, auteur de soumission, décisions | Affichés par SIGRE lorsqu’ils existent. | Non saisis comme du contenu de programmation. |
+| Champ                                                | Brouillon                                                                           | Avant soumission                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| « Intitulé de l’activité »                           | Obligatoire, 200 caractères maximum.                                                | Obligatoire.                                                                    |
+| Objet / « Description / Instructions »               | Facultatif, 4 000 caractères maximum.                                               | Reste facultatif.                                                               |
+| « Date de début »                                    | Peut être absente ; si renseignée, année du PTA.                                    | Obligatoire.                                                                    |
+| « Date de fin »                                      | Peut être absente ; si les deux dates existent, fin non antérieure au début.        | Obligatoire ; peut dépasser l’année du PTA.                                     |
+| « Montant prévu de l’activité (F CFA) »              | Peut être absent ; entier positif ou nul lorsqu’il est saisi.                       | Obligatoire, exactement réparti entre les tâches, y compris pour un budget nul. |
+| « Agents responsables »                              | Agent créateur automatiquement affecté, ou sélection d’Agents actifs lors du brief. | Au moins un responsable ; géré par Superviseur ou Validateur.                   |
+| Référence, créateur, auteur de soumission, décisions | Affichés par SIGRE lorsqu’ils existent.                                             | Non saisis comme du contenu de programmation.                                   |
 
 Dans le formulaire complet de l’Agent, la fin proposée est trois mois calendaires après le début. Le jour est conservé s’il existe, sinon ramené au dernier jour du mois. Cette proposition est modifiable et ne remplace pas une fin choisie manuellement.
 
@@ -176,13 +182,13 @@ Dans le formulaire complet de l’Agent, la fin proposée est trois mois calenda
 
 « Ajouter une tâche » et « Ajouter une sous-tâche » ouvrent des éditeurs dédiés. Une activité comporte au plus 100 tâches et une tâche au plus 100 sous-tâches.
 
-| Champ | Règle de saisie | Contrôle à la soumission |
-| --- | --- | --- |
-| Nom / intitulé | Obligatoire pour enregistrer l’élément ; 200 caractères maximum. | Reste obligatoire. |
-| Description | Facultative ; 4 000 caractères maximum. | Reste facultative. |
-| « Catégorie » | Peut rester à compléter sur une tâche en brouillon. Sous-tâche : héritée, non choisie séparément. | Obligatoire pour chaque tâche. |
-| « Montant prévu » | Entier positif ou nul dès l’enregistrement de l’élément ; vide ne signifie pas zéro. | Somme exacte au niveau du parent. |
-| « Pondération » | Peut être absente ou incomplète en brouillon ; entier entre 0 et 100 %. | Strictement positive ; total exact de 100 % entre éléments du même parent. |
+| Champ                            | Règle de saisie                                                                                                  | Contrôle à la soumission                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Nom / intitulé                   | Obligatoire pour enregistrer l’élément ; 200 caractères maximum.                                                 | Reste obligatoire.                                                                                            |
+| Description                      | Facultative ; 4 000 caractères maximum.                                                                          | Reste facultative.                                                                                            |
+| « Catégorie »                    | Peut rester à compléter sur une tâche en brouillon. Sous-tâche : héritée, non choisie séparément.                | Obligatoire pour chaque tâche.                                                                                |
+| « Montant prévu »                | Entier positif ou nul dès l’enregistrement de l’élément ; vide ne signifie pas zéro.                             | Somme exacte au niveau du parent.                                                                             |
+| « Pondération »                  | Peut être absente ou incomplète en brouillon ; entier entre 0 et 100 %.                                          | Strictement positive ; total exact de 100 % entre éléments du même parent.                                    |
 | Dates prévues de début et de fin | Peuvent être absentes en brouillon. Les dates renseignées doivent être cohérentes entre elles et avec le parent. | Obligatoires ; période de la tâche dans celle de l’activité, période de la sous-tâche dans celle de la tâche. |
 
 En brouillon, le total des montants des enfants ne dépasse pas le montant du parent, et la somme de leurs pondérations ne dépasse pas 100 %. À la soumission, les tâches totalisent exactement le montant de l’activité et 100 % ; les sous-tâches, lorsqu’elles existent, totalisent exactement le montant de leur tâche et 100 %.
@@ -197,13 +203,13 @@ La soumission conserve une version des informations à examiner. Les Agents ne p
 
 ## 6. Examiner la programmation et traiter les corrections
 
-| Situation affichée | Qui agit ? | Actions et résultat |
-| --- | --- | --- |
-| « Brouillon » | Agent affecté | Compléter puis soumettre. |
-| « Soumise pour prévalidation » / « À prévalider » | Superviseur éligible | « Prévalider » transmet au Validateur ; un retour motivé rend la correction aux Agents. |
-| « Validation définitive attendue » / « À valider définitivement » | Validateur éligible distinct | « Valider définitivement » approuve la programmation ; un retour motivé va directement aux Agents. |
-| « Correction demandée par le Superviseur » ou par le Validateur définitif | Agent affecté | Lire le motif, reprendre le dossier et le soumettre de nouveau. |
-| « Validée définitivement » | Agent affecté | Accéder à la réalisation, sous réserve des dates et des blocages applicables. |
+| Situation affichée                                                        | Qui agit ?                   | Actions et résultat                                                                                |
+| ------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| « Brouillon »                                                             | Agent affecté                | Compléter puis soumettre.                                                                          |
+| « Soumise pour prévalidation » / « À prévalider »                         | Superviseur éligible         | « Prévalider » transmet au Validateur ; un retour motivé rend la correction aux Agents.            |
+| « Validation définitive attendue » / « À valider définitivement »         | Validateur éligible distinct | « Valider définitivement » approuve la programmation ; un retour motivé va directement aux Agents. |
+| « Correction demandée par le Superviseur » ou par le Validateur définitif | Agent affecté                | Lire le motif, reprendre le dossier et le soumettre de nouveau.                                    |
+| « Validée définitivement »                                                | Agent affecté                | Accéder à la réalisation, sous réserve des dates et des blocages applicables.                      |
 
 Le contrôleur consulte les informations soumises et la chronologie avant de décider. Un motif est obligatoire pour un retour ; les commentaires et motifs acceptent au plus 4 000 caractères. Les décisions et les informations examinées restent conservées avec leurs auteurs et leurs dates.
 
@@ -223,11 +229,11 @@ La proposition doit comporter un changement réel pour être soumise. Elle repas
 
 Ces deux parcours concernent une activité approuvée. Une modification en cours doit d’abord être résolue. La demande suspend l’activité et suit les deux contrôles. Le retrait exige l’absence de toute réalisation physique ou financière, même une dépense explicitement renseignée à zéro, et de tout traitement financier. Le transfert reste possible après démarrage et conserve les réalisations et les décisions financières déjà approuvées.
 
-| Action | Informations à fournir | Effet après approbation définitive |
-| --- | --- | --- |
-| « Demander un retrait » | Motif obligatoire, 4 000 caractères maximum. | Retrait définitif, fin des affectations, exclusion des indicateurs courants. L’historique reste consultable. |
-| « Demander un transfert » | PTA de destination, motif obligatoire ; nouvelles dates de l’activité et des tâches/sous-tâches concernées. | Même activité placée dans un PTA d’une année ultérieure du même projet, avec ses montants, identités et décisions approuvées conservés. |
-| Annuler une demande en attente | Motif obligatoire. | Abandon de la demande ; conservation de son historique. |
+| Action                         | Informations à fournir                                                                                      | Effet après approbation définitive                                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| « Demander un retrait »        | Motif obligatoire, 4 000 caractères maximum.                                                                | Retrait définitif, fin des affectations, exclusion des indicateurs courants. L’historique reste consultable.                            |
+| « Demander un transfert »      | PTA de destination, motif obligatoire ; nouvelles dates de l’activité et des tâches/sous-tâches concernées. | Même activité placée dans un PTA d’une année ultérieure du même projet, avec ses montants, identités et décisions approuvées conservés. |
+| Annuler une demande en attente | Motif obligatoire.                                                                                          | Abandon de la demande ; conservation de son historique.                                                                                 |
 
 L’Agent sélectionne explicitement un PTA existant d’une année ultérieure du même projet. Avant toute réalisation, il peut modifier le début et la fin de l’activité. Dès qu’une réalisation existe, le début de l’activité est conservé. Les éléments terminés conservent leurs dates ; les éléments commencés mais non terminés conservent leur début et reçoivent une nouvelle date de fin saisie par l’Agent. Aucune date n’est calculée automatiquement. Les périodes des sous-tâches restent comprises dans celles de leurs tâches, et celles des tâches dans la période de l’activité. Le transfert ne modifie ni les montants ni la structure des tâches.
 
@@ -241,13 +247,13 @@ Après retour d’une demande de retrait, l’Agent reprend son motif ; après r
 
 Depuis « Réalisation », l’Agent affecté ouvre l’activité approuvée puis utilise « Renseigner ». La première saisie effective de réalisation enregistre automatiquement le démarrage ; il n’y a pas de bouton séparé pour démarrer. La date de début prévue de l’activité doit être atteinte. Le démarrage enregistré ne se modifie pas librement.
 
-| Champ ou information | Tâche sans sous-tâches | Tâche avec sous-tâches |
-| --- | --- | --- |
-| Avancement | Pourcentage entier saisi entre 0 et 100 % ; 100 % correspond à la fin physique. | Calculé à partir des avancements des sous-tâches et de leurs pondérations. |
-| Réalisation d’une sous-tâche | Sans objet. | Pourcentage entier entre 0 et 100 %, avec avancement intermédiaire possible. |
-| Dépense enregistrée | Montant saisi sur la tâche, zéro explicite possible. | Montants saisis sur les sous-tâches et consolidés une seule fois au niveau de la tâche. |
-| Observation | Facultative, 4 000 caractères maximum. | Facultative sur chaque saisie concernée. |
-| Motif de correction | Requis lors de la modification d’une réalisation déjà enregistrée ; 4 000 caractères maximum. | Même principe pour une sous-tâche. |
+| Champ ou information         | Tâche sans sous-tâches                                                                        | Tâche avec sous-tâches                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Avancement                   | Pourcentage entier saisi entre 0 et 100 % ; 100 % correspond à la fin physique.               | Calculé à partir des avancements des sous-tâches et de leurs pondérations.              |
+| Réalisation d’une sous-tâche | Sans objet.                                                                                   | Pourcentage entier entre 0 et 100 %, avec avancement intermédiaire possible.            |
+| Dépense enregistrée          | Montant saisi sur la tâche, zéro explicite possible.                                          | Montants saisis sur les sous-tâches et consolidés une seule fois au niveau de la tâche. |
+| Observation                  | Facultative, 4 000 caractères maximum.                                                        | Facultative sur chaque saisie concernée.                                                |
+| Motif de correction          | Requis lors de la modification d’une réalisation déjà enregistrée ; 4 000 caractères maximum. | Même principe pour une sous-tâche.                                                      |
 
 Le total dépensé d’une tâche à sous-tâches reste inconnu tant qu’une dépense enfant manque. Le total de l’activité n’est pas considéré comme complet tant que toutes les dépenses nécessaires ne sont pas connues.
 
@@ -257,12 +263,12 @@ Les activités plus anciennes déjà approuvées sans pondération restent consu
 
 ### Situations de réalisation
 
-| Situation | Sens |
-| --- | --- |
-| « Non démarrée » | Aucune réalisation enregistrée. |
-| « En cours » | Réalisation commencée, travaux non entièrement terminés. |
-| « Terminée, en attente de validation » | Travaux terminés, mais validation financière encore attendue. |
-| « Validée » | Décaissement approuvé ou déclaration sans dépense approuvée ; la clôture reste une action distincte. |
+| Situation                              | Sens                                                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| « Non démarrée »                       | Aucune réalisation enregistrée.                                                                      |
+| « En cours »                           | Réalisation commencée, travaux non entièrement terminés.                                             |
+| « Terminée, en attente de validation » | Travaux terminés, mais validation financière encore attendue.                                        |
+| « Validée »                            | Décaissement approuvé ou déclaration sans dépense approuvée ; la clôture reste une action distincte. |
 
 La réalisation peut être bloquée par une modification soumise à l’examen, un retrait ou transfert en cours, un gel financier, une déclaration sans dépense ou un financement complémentaire requis. Pendant un blocage lié au financement, une correction motivée d’un montant déjà saisi peut être autorisée sans augmentation de dépense ni progression supplémentaire. Elle peut résoudre un dépassement dû à une erreur de saisie, mais ne supprime pas un complément dû pour une augmentation budgétaire approuvée.
 
@@ -272,13 +278,13 @@ La réalisation peut être bloquée par une modification soumise à l’examen, 
 
 Une hausse du budget nécessite deux autorisations distinctes : l’approbation de la programmation révisée, puis celle du complément financier. « Demander le financement complémentaire » reprend le montant calculé par SIGRE pour l’augmentation approuvée ; l’Agent ne saisit pas librement ce montant. Les travaux n’ont pas besoin d’être terminés pour engager ce parcours.
 
-| Information | Provenance |
-| --- | --- |
-| Budget précédent et budget révisé | Versions approuvées de programmation. |
-| Complément | Différence positive entre les deux budgets, liée à la révision concernée. |
-| Demandeur et date | Enregistrés lors de la soumission. |
-| Décisions et motif de retour | Saisis par les contrôleurs aux deux étapes. |
-| Motif d’annulation | Obligatoire si l’Agent annule une demande en attente. |
+| Information                       | Provenance                                                                |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| Budget précédent et budget révisé | Versions approuvées de programmation.                                     |
+| Complément                        | Différence positive entre les deux budgets, liée à la révision concernée. |
+| Demandeur et date                 | Enregistrés lors de la soumission.                                        |
+| Décisions et motif de retour      | Saisis par les contrôleurs aux deux étapes.                               |
+| Motif d’annulation                | Obligatoire si l’Agent annule une demande en attente.                     |
 
 Le Superviseur « Prévalide le complément » ou le retourne ; le Validateur l’approuve ou le retourne après prévalidation. Une annulation ou un retour conserve le besoin de financement. Chaque augmentation reste due : 100 000 → 120 000 → 150 000 F CFA nécessite des compléments de 20 000 et 30 000 F CFA. Une baisse ultérieure ou une correction de dépense n’efface pas silencieusement cette obligation.
 
@@ -294,22 +300,22 @@ Si la dépense a été mal saisie et reste modifiable, l’Agent enregistre une 
 
 Les demandes n’ont pas d’état Brouillon : « Faire la demande » lance immédiatement l’examen. Une seule demande de décaissement et une seule demande de virement peuvent être en cours d’examen à la fois pour une activité. Plusieurs demandes successives et partielles sont possibles.
 
-| Champ | Demande de décaissement | Demande de virement |
-| --- | --- | --- |
-| Montant total demandé | Entier positif, au plus les dépenses finales restant à autoriser. Toutes les tâches approuvées doivent être terminées et chiffrées. | Entier positif, au plus le montant encore disponible sur le décaissement approuvé concerné. |
-| Observation | Facultative, 4 000 caractères maximum. | Même règle. |
-| Pièce justificative | Un fichier facultatif PDF, JPEG ou PNG, 20 Mio maximum. | Même règle. |
-| Demandeur, date, état et décisions | Enregistrés et affichés par SIGRE. | Nouvelle chaîne de décisions, distincte de celle du décaissement. |
+| Champ                              | Demande de décaissement                                                                                                             | Demande de virement                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Montant total demandé              | Entier positif, au plus les dépenses finales restant à autoriser. Toutes les tâches approuvées doivent être terminées et chiffrées. | Entier positif, au plus le montant encore disponible sur le décaissement approuvé concerné. |
+| Observation                        | Facultative, 4 000 caractères maximum.                                                                                              | Même règle.                                                                                 |
+| Pièce justificative                | Un fichier facultatif PDF, JPEG ou PNG, 30 Mio maximum.                                                                             | Même règle.                                                                                 |
+| Demandeur, date, état et décisions | Enregistrés et affichés par SIGRE.                                                                                                  | Nouvelle chaîne de décisions, distincte de celle du décaissement.                           |
 
 Le montant, l’observation et la pièce de la demande deviennent immuables dès la soumission. La pièce attachée à une demande est distincte des documents généraux de l’activité et n’est pas remplacée au cours de l’examen.
 
-| État de la demande | Suite possible |
-| --- | --- |
-| Soumise / « À prévalider » | Superviseur éligible : prévalidation ou retour motivé. |
-| Prévalidée / « À valider » | Validateur éligible distinct : autorisation ou retour motivé. |
-| Retournée | L’ancienne demande reste dans l’historique ; correction autorisée et nouvelle demande avec deux nouveaux contrôles. |
-| Annulée | L’Agent a abandonné la demande avec un motif ; historique conservé. |
-| Approuvée | Montant autorisé définitif ; poursuite vers l’étape suivante. |
+| État de la demande         | Suite possible                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Soumise / « À prévalider » | Superviseur éligible : prévalidation ou retour motivé.                                                              |
+| Prévalidée / « À valider » | Validateur éligible distinct : autorisation ou retour motivé.                                                       |
+| Retournée                  | L’ancienne demande reste dans l’historique ; correction autorisée et nouvelle demande avec deux nouveaux contrôles. |
+| Annulée                    | L’Agent a abandonné la demande avec un motif ; historique conservé.                                                 |
+| Approuvée                  | Montant autorisé définitif ; poursuite vers l’étape suivante.                                                       |
 
 Un retour n’exige pas d’annuler la demande retournée avant d’en soumettre une nouvelle. Une demande approuvée ne peut plus être annulée librement ni réécrite. Le parcours de correction des dépenses ci-dessous peut toutefois annuler les virements non effectués, même approuvés. Un retour de virement ne modifie jamais le décaissement déjà approuvé.
 
@@ -325,12 +331,12 @@ Le brouillon ne change pas les dépenses approuvées. Avant sa soumission, les d
 
 Après autorisation du virement, l’Agent utilise « Confirmer le virement effectué ». Il confirme une opération réellement effectuée hors de SIGRE.
 
-| Champ | Règle |
-| --- | --- |
-| Montant réellement viré | Exactement le montant de l’autorisation concernée, repris par l’application ; pas de saisie d’un montant alternatif. |
-| Date effective du virement | Obligatoire, date valide au plus égale au jour courant au Bénin. |
-| Note / référence | Facultative, 4 000 caractères maximum. |
-| Motif de correction | Obligatoire pour changer la date ou la note déjà enregistrée ; 4 000 caractères maximum. |
+| Champ                      | Règle                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Montant réellement viré    | Exactement le montant de l’autorisation concernée, repris par l’application ; pas de saisie d’un montant alternatif. |
+| Date effective du virement | Obligatoire, date valide au plus égale au jour courant au Bénin.                                                     |
+| Note / référence           | Facultative, 4 000 caractères maximum.                                                                               |
+| Motif de correction        | Obligatoire pour changer la date ou la note déjà enregistrée ; 4 000 caractères maximum.                             |
 
 Chaque virement approuvé doit être confirmé. Une correction conserve les déclarations précédentes ; elle ne change pas le montant autorisé. Les corrections s’arrêtent au reversement ou à la clôture.
 
@@ -340,14 +346,14 @@ Chaque virement approuvé doit être confirmé. Une correction conserve les déc
 
 L’Agent soumet d’abord une demande pour le montant calculé, avec une observation et une pièce PDF, JPEG ou PNG facultatives. Le Superviseur prévalide, puis un Validateur distinct approuve ; un retour exige un motif et permet de déposer une nouvelle demande. L’Agent peut annuler une demande encore en attente avec un motif. Les faits soumis et les décisions restent conservés. Seule l’approbation définitive permet de renseigner le reversement effectué. La demande, son examen et la déclaration restent possibles après clôture de l’activité ou du projet.
 
-| Champ | Règle |
-| --- | --- |
-| Montant exact à reverser | Calculé par SIGRE, déclaré intégralement en une fois. Aucun fractionnement ni autre activité bénéficiaire. |
-| Date du reversement | Obligatoire ; pas dans le futur, ni avant l’approbation de la demande ou la date du virement confirmé auquel la déclaration est rattachée. |
-| Référence ou commentaire | Facultatif, 4 000 caractères maximum. |
-| Confirmation du montant exact | L’Agent confirme que le montant affiché a été effectivement reversé hors de SIGRE. |
-| Pièce de l’activité | Facultative ; son échec de dépôt n’annule pas un reversement déjà enregistré. |
-| Motif de correction | Obligatoire pour corriger la date ou la note, y compris après clôture ; montant inchangé. |
+| Champ                         | Règle                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Montant exact à reverser      | Calculé par SIGRE, déclaré intégralement en une fois. Aucun fractionnement ni autre activité bénéficiaire.                                 |
+| Date du reversement           | Obligatoire ; pas dans le futur, ni avant l’approbation de la demande ou la date du virement confirmé auquel la déclaration est rattachée. |
+| Référence ou commentaire      | Facultatif, 4 000 caractères maximum.                                                                                                      |
+| Confirmation du montant exact | L’Agent confirme que le montant affiché a été effectivement reversé hors de SIGRE.                                                         |
+| Pièce de l’activité           | Facultative ; son échec de dépôt n’annule pas un reversement déjà enregistré.                                                              |
+| Motif de correction           | Obligatoire pour corriger la date ou la note, y compris après clôture ; montant inchangé.                                                  |
 
 Si le montant calculé est zéro, aucun reversement n’est à déclarer. Un reversement déclaré conserve ses versions de correction dans l’historique. Les copies de pièces et les notes n’entraînent aucun mouvement bancaire.
 
@@ -376,16 +382,16 @@ Pour une activité sans dépense, sauf correction des dépenses à zéro déjà 
 
 Les documents généraux sont rattachés à l’activité et se consultent dans « Pièces justificatives », pas dans le formulaire de réalisation d’une tâche. Ils restent facultatifs pour soumettre ou clôturer.
 
-| Information ou contrôle | Fonctionnement |
-| --- | --- |
-| Fichier | PDF, JPEG ou PNG ; taille maximale 20 Mio. |
-| Nom affiché | Nom valide, 200 caractères maximum, sans chemin de dossier ni caractères de contrôle. |
-| Type réel | L’application vérifie que l’extension, le type annoncé et le contenu réel correspondent. Un fichier renommé artificiellement est refusé. |
-| Métadonnées | Nom, type, taille, auteur et date de dépôt ; statut de retrait selon les droits. |
-| Original | Contenu et métadonnées conservés sans réécriture ; une correction utilise une nouvelle pièce. |
-| Consultation | Téléchargement protégé ; aperçu des images JPEG/PNG uniquement, pas d’aperçu PDF. |
-| Motif de retrait | Obligatoire, 4 000 caractères maximum. |
-| « Pièce corrigée » | Nouvelle pièce facultative liée à celle qui est retirée. |
+| Information ou contrôle | Fonctionnement                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Fichier                 | PDF, JPEG ou PNG ; taille maximale 30 Mio.                                                                                               |
+| Nom affiché             | Nom valide, 200 caractères maximum, sans chemin de dossier ni caractères de contrôle.                                                    |
+| Type réel               | L’application vérifie que l’extension, le type annoncé et le contenu réel correspondent. Un fichier renommé artificiellement est refusé. |
+| Métadonnées             | Nom, type, taille, auteur et date de dépôt ; statut de retrait selon les droits.                                                         |
+| Original                | Contenu et métadonnées conservés sans réécriture ; une correction utilise une nouvelle pièce.                                            |
+| Consultation            | Téléchargement protégé ; aperçu des images JPEG/PNG uniquement, pas d’aperçu PDF.                                                        |
+| Motif de retrait        | Obligatoire, 4 000 caractères maximum.                                                                                                   |
+| « Pièce corrigée »      | Nouvelle pièce facultative liée à celle qui est retirée.                                                                                 |
 
 Les trois profils métier peuvent déposer une pièce sur une activité accessible ; un Agent doit être actuellement affecté. Un Agent peut retirer uniquement sa propre pièce, avant clôture et tant qu’il reste affecté. Un Superviseur ne retire aucune pièce, même celle qu’il a déposée. Le Validateur peut retirer toute pièce, y compris après clôture.
 
@@ -397,16 +403,16 @@ Le retrait conserve l’historique mais bloque les nouveaux téléchargements et
 
 Le « Tableau de bord » se lit pour le projet et le PTA sélectionnés. Les indicateurs portent sur le PTA entier et ses informations approuvées, indépendamment des filtres et pages des listes. Les activités retirées sont exclues. Après transfert, l’activité compte dans chaque PTA couvert par sa période approuvée. Le budget et les dépenses ne sont pas répartis par année : l’indicateur pluriannuel signale le risque de double comptage lors de l’addition des totaux annuels.
 
-| Donnée affichée | Définition |
-| --- | --- |
-| « Exécution physique » | Activités clôturées / activités approuvées × 100. Ce n’est pas la moyenne des avancements des tâches. |
-| « Exécution financière » | Dépenses finales des activités clôturées / budget approuvé du PTA × 100. |
-| « Budget approuvé du PTA » | Total des montants approuvés du périmètre courant. |
-| « Dépenses renseignées » | Dépenses connues, accompagnées du nombre de tâches renseignées ; une information partielle n’est pas présentée comme un total final complet. |
-| « Dépenses des activités clôturées » | Dépenses finales des seules activités clôturées. |
-| « Restant à reverser » | Reversement encore dû selon les bases financières disponibles. |
-| « Reversement confirmé » | Reversements déclarés dans l’application ; ce libellé ne signifie pas un contrôle bancaire par SIGRE. |
-| « À votre attention » | Dossiers demandant une action correspondant au rôle : brouillons, corrections, examens, autorisations ou reversements. Un nombre limité de raccourcis est affiché avec le total concerné. |
+| Donnée affichée                      | Définition                                                                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| « Exécution physique »               | Activités clôturées / activités approuvées × 100. Ce n’est pas la moyenne des avancements des tâches.                                                                                     |
+| « Exécution financière »             | Dépenses finales des activités clôturées / budget approuvé du PTA × 100.                                                                                                                  |
+| « Budget approuvé du PTA »           | Total des montants approuvés du périmètre courant.                                                                                                                                        |
+| « Dépenses renseignées »             | Dépenses connues, accompagnées du nombre de tâches renseignées ; une information partielle n’est pas présentée comme un total final complet.                                              |
+| « Dépenses des activités clôturées » | Dépenses finales des seules activités clôturées.                                                                                                                                          |
+| « Restant à reverser »               | Reversement encore dû selon les bases financières disponibles.                                                                                                                            |
+| « Reversement confirmé »             | Reversements déclarés dans l’application ; ce libellé ne signifie pas un contrôle bancaire par SIGRE.                                                                                     |
+| « À votre attention »                | Dossiers demandant une action correspondant au rôle : brouillons, corrections, examens, autorisations ou reversements. Un nombre limité de raccourcis est affiché avec le total concerné. |
 
 Avec 2 activités clôturées sur 10 approuvées, l’exécution physique du PTA est 20 %. Avec 200 000 F CFA de dépenses clôturées pour 1 000 000 F CFA de budget approuvé, son exécution financière est 20 %.
 
@@ -424,15 +430,15 @@ Une sauvegarde sans changement ne crée pas un événement métier supplémentai
 
 ### 11.3 Notifications
 
-| Événement | Destinataires | Canal |
-| --- | --- | --- |
-| Nouvelle affectation par un contrôleur ou réaffectation | Nouveaux Agents affectés actifs. | Notification et une tentative d’email. |
-| Soumission de programmation, modification, retrait ou transfert | Superviseurs actifs éligibles à l’examen. | Notification et récapitulatif pour le destinataire désigné et éligible, selon les conditions ci-dessous. |
-| Prévalidation de ces dossiers | Validateurs actifs alors éligibles. | Notification et récapitulatif pour le destinataire désigné et éligible, selon les conditions ci-dessous. |
-| Soumission puis prévalidation d’une demande financière | Contrôleurs éligibles à chaque étape. | Notification et récapitulatif pour le destinataire désigné et éligible, selon les conditions ci-dessous. |
-| Retour en correction | Agents responsables actifs. | Notification pour chacun ; un seul courriel au soumissionnaire s’il est encore Agent actif et responsable, sinon à l’Agent actif dont l’affectation continue est la plus ancienne. Motif inclus. |
-| Approbation définitive | Agents affectés actifs. | Notification dans l’application uniquement. |
-| Relance d’échéance | Agents affectés aux activités éligibles. | Notification et une tentative d’email lors du traitement des relances. |
+| Événement                                                       | Destinataires                             | Canal                                                                                                                                                                                            |
+| --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nouvelle affectation par un contrôleur ou réaffectation         | Nouveaux Agents affectés actifs.          | Notification et une tentative d’email.                                                                                                                                                           |
+| Soumission de programmation, modification, retrait ou transfert | Superviseurs actifs éligibles à l’examen. | Notification et récapitulatif pour le destinataire désigné et éligible, selon les conditions ci-dessous.                                                                                         |
+| Prévalidation de ces dossiers                                   | Validateurs actifs alors éligibles.       | Notification et récapitulatif pour le destinataire désigné et éligible, selon les conditions ci-dessous.                                                                                         |
+| Soumission puis prévalidation d’une demande financière          | Contrôleurs éligibles à chaque étape.     | Notification et récapitulatif pour le destinataire désigné et éligible, selon les conditions ci-dessous.                                                                                         |
+| Retour en correction                                            | Agents responsables actifs.               | Notification pour chacun ; un seul courriel au soumissionnaire s’il est encore Agent actif et responsable, sinon à l’Agent actif dont l’affectation continue est la plus ancienne. Motif inclus. |
+| Approbation définitive                                          | Agents affectés actifs.                   | Notification dans l’application uniquement.                                                                                                                                                      |
+| Relance d’échéance                                              | Agents affectés aux activités éligibles.  | Notification et une tentative d’email lors du traitement des relances.                                                                                                                           |
 
 Les contrôleurs reçoivent un récapitulatif des dossiers restant à traiter, y compris les anciennes demandes encore en attente, au lieu de courriels individuels d’examen. Le traitement est prévu du lundi au vendredi à partir de 8 h, heure de Porto-Novo. Seuls les destinataires désignés et éligibles le reçoivent ; une désignation absente ou invalide ne provoque aucun envoi à d’autres personnes. Les anciens avis individuels ne sont pas renvoyés.
 
@@ -448,13 +454,13 @@ Chaque personne ne lit que ses notifications. L’Admin technique ne dispose pas
 
 ### 11.4 Documents et exports produits
 
-| Sortie | Contenu et usage |
-| --- | --- |
-| « Fiche récapitulative » | PDF ou Excel produit à la demande pour une activité ayant une version approuvée : programmation, tâches, réalisation, règlement, chronologie, références des pièces et date de génération. Disponible après clôture ou retrait. |
-| « Exporter le PTA en CSV » | Activités du périmètre annuel approuvé, identité et référence, dates approuvées, état courant, allocation, dépenses finales, virements confirmés, reversement requis et déclaré, dates de règlement et de clôture. |
-| « Rapport de travail Excel » | Synthèse annuelle et feuille « Activités » : référence, nom, dates approuvées, état, budget, dépense finale et surplus reversé. |
-| « Rapport de travail PDF » | Rapport annuel de travail présentant la synthèse et les faits annuels du même périmètre. |
-| Export CSV de l’« Historique » | Événements accessibles au profil et correspondant au périmètre demandé ; l’événement de génération ne s’inclut pas lui-même. |
+| Sortie                         | Contenu et usage                                                                                                                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| « Fiche récapitulative »       | PDF ou Excel produit à la demande pour une activité ayant une version approuvée : programmation, tâches, réalisation, règlement, chronologie, références des pièces et date de génération. Disponible après clôture ou retrait. |
+| « Exporter le PTA en CSV »     | Activités du périmètre annuel approuvé, identité et référence, dates approuvées, état courant, allocation, dépenses finales, virements confirmés, reversement requis et déclaré, dates de règlement et de clôture.              |
+| « Rapport de travail Excel »   | Synthèse annuelle et feuille « Activités » : référence, nom, dates approuvées, état, budget, dépense finale et surplus reversé.                                                                                                 |
+| « Rapport de travail PDF »     | Rapport annuel de travail présentant la synthèse et les faits annuels du même périmètre.                                                                                                                                        |
+| Export CSV de l’« Historique » | Événements accessibles au profil et correspondant au périmètre demandé ; l’événement de génération ne s’inclut pas lui-même.                                                                                                    |
 
 Un clic sur « Fiche récapitulative » télécharge le PDF. La flèche adjacente ouvre le choix « PDF » ou « Excel ». Les deux formats comprennent un espace de signature manuscrite pour l’Agent de saisie, le Superviseur et le Validateur, identifiés à partir de la programmation approuvée. Cet espace ne constitue pas une signature électronique ni une nouvelle validation. La rubrique des pièces est omise lorsqu’elle est vide. Les dates sont présentées pour la lecture humaine ; les horodatages utilisent l’heure de Porto-Novo.
 
@@ -468,13 +474,13 @@ Le CSV utilise des en-têtes français et un séparateur point-virgule. Les cell
 
 L’Admin technique ouvre « Utilisateurs », recherche ou filtre les comptes par rôle, puis utilise « Inviter un utilisateur ».
 
-| Champ ou information | Règle |
-| --- | --- |
-| Prénom et nom de famille | Obligatoires pour une nouvelle invitation ; 100 caractères maximum pour chaque champ et 200 pour le nom complet assemblé. |
-| Adresse email | 254 caractères maximum ; identifie le compte et reçoit les invitations et codes. L’adresse est normalisée pour éviter plusieurs identités dues à la casse ou aux espaces. |
-| Rôle | Un seul profil : Agent de saisie, Superviseur, Validateur, Partenaire ou Admin technique. Un Admin peut inviter un autre Admin. |
-| État du compte | En attente d’activation, actif ou désactivé ; conséquence du parcours, pas choix libre par l’utilisateur. |
-| Invitation | Suivi de l’envoi et actions « Renvoyer » ou « Révoquer » lorsque l’invitation est encore éligible. |
+| Champ ou information     | Règle                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prénom et nom de famille | Obligatoires pour une nouvelle invitation ; 100 caractères maximum pour chaque champ et 200 pour le nom complet assemblé.                                                 |
+| Adresse email            | 254 caractères maximum ; identifie le compte et reçoit les invitations et codes. L’adresse est normalisée pour éviter plusieurs identités dues à la casse ou aux espaces. |
+| Rôle                     | Un seul profil : Agent de saisie, Superviseur, Validateur, Partenaire ou Admin technique. Un Admin peut inviter un autre Admin.                                           |
+| État du compte           | En attente d’activation, actif ou désactivé ; conséquence du parcours, pas choix libre par l’utilisateur.                                                                 |
+| Invitation               | Suivi de l’envoi et actions « Renvoyer » ou « Révoquer » lorsque l’invitation est encore éligible.                                                                        |
 
 L’invitation dure sept jours et ne sert qu’une fois. Seule l’invitation courante, délivrée et non expirée permet de définir le mot de passe et d’activer le compte. Un renvoi éligible remplace l’ancienne preuve ; une révocation est définitive et ne se contourne pas en recréant la même identité en attente.
 
@@ -484,16 +490,16 @@ La modification du rôle d’un compte existant et la désactivation des comptes
 
 La connexion comprend l’adresse email et le mot de passe, puis la saisie du code reçu par email dans « Vérification ». Le code doit être conservé tel quel, y compris ses éventuels zéros initiaux. La définition ou la récupération du mot de passe ne connecte pas automatiquement l’utilisateur.
 
-| Élément | Conditions |
-| --- | --- |
-| Mot de passe | De 12 à 128 caractères ; au moins une majuscule, une minuscule, un chiffre et un symbole autre qu’un espace ; confirmation identique. Les espaces ne sont pas supprimés silencieusement du mot de passe. |
-| Code de connexion | Valable dix minutes ; cinq essais ; verrouillage de dix minutes après épuisement. |
-| « Renvoyer le code » | Au plus trois renvois, espacés d’au moins 60 secondes. |
-| Phase avant session | Contexte de vérification limité à 15 minutes. |
-| Échecs de mot de passe | Dix par compte en 15 minutes ; limitation des requêtes d’authentification à 120 par adresse IP et minute. |
-| Lien de récupération | Valable dix minutes ; pas de remplacement ni de prolongation tant qu’une preuve valide existe. |
-| Demandes de récupération | Au plus trois par email en dix minutes et vingt par adresse IP par minute. |
-| Sessions | Plusieurs appareils possibles ; maximum de 24 heures par session et délai maximal d’inactivité de 24 heures. Le rafraîchissement automatique n’entretient pas l’activité utilisateur. |
+| Élément                  | Conditions                                                                                                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mot de passe             | De 12 à 128 caractères ; au moins une majuscule, une minuscule, un chiffre et un symbole autre qu’un espace ; confirmation identique. Les espaces ne sont pas supprimés silencieusement du mot de passe. |
+| Code de connexion        | Valable dix minutes ; cinq essais ; verrouillage de dix minutes après épuisement.                                                                                                                        |
+| « Renvoyer le code »     | Au plus trois renvois, espacés d’au moins 60 secondes.                                                                                                                                                   |
+| Phase avant session      | Contexte de vérification limité à 15 minutes.                                                                                                                                                            |
+| Échecs de mot de passe   | Dix par compte en 15 minutes ; limitation des requêtes d’authentification à 120 par adresse IP et minute.                                                                                                |
+| Lien de récupération     | Valable dix minutes ; pas de remplacement ni de prolongation tant qu’une preuve valide existe.                                                                                                           |
+| Demandes de récupération | Au plus trois par email en dix minutes et vingt par adresse IP par minute.                                                                                                                               |
+| Sessions                 | Plusieurs appareils possibles ; maximum de 24 heures par session et délai maximal d’inactivité de 24 heures. Le rafraîchissement automatique n’entretient pas l’activité utilisateur.                    |
 
 « Mot de passe oublié ? » produit une réponse neutre, sans révéler si le compte existe, est éligible ou si l’email a échoué. Les comptes métier actifs et les Admins invités peuvent récupérer leur mot de passe. Le premier Admin, créé par le bootstrap opérateur, en est exclu. Le changement de mot de passe invalide toutes les sessions et codes en attente, puis un avis de changement est tenté.
 
@@ -507,12 +513,12 @@ Une session expirée impose une nouvelle connexion. La déconnexion ferme l’ac
 
 Cette section récapitule les droits par action. Les conditions de visibilité, d’affectation et d’indépendance décrites en section 2 restent applicables à chaque ligne.
 
-| Abréviation | Profil |
-| --- | --- |
-| AS | Agent de saisie |
-| SP | Agent superviseur et prévalidateur |
-| VD | Validateur définitif |
-| AT | Admin technique |
+| Abréviation | Profil                             |
+| ----------- | ---------------------------------- |
+| AS          | Agent de saisie                    |
+| SP          | Agent superviseur et prévalidateur |
+| VD          | Validateur définitif               |
+| AT          | Admin technique                    |
 
 - **Oui** : droit accordé sur les dossiers accessibles, sous les conditions de la ligne.
 - **Affecté** : Agent actuellement responsable de l’activité.
@@ -521,116 +527,116 @@ Cette section récapitule les droits par action. Les conditions de visibilité, 
 
 ### Accès au compte et administration
 
-| Action | AS | SP | VD | AT | Conditions et limites |
-| --- | --- | --- | --- | --- | --- |
-| Se connecter, se déconnecter | Oui | Oui | Oui | Oui | Compte actif ; mot de passe puis code reçu par email. |
-| Consulter « Mon profil », modifier ses prénoms et son nom | Oui | Oui | Oui | Oui | Uniquement son propre profil ; adresse email et rôle non modifiables dans cet écran. |
-| Demander la récupération de son mot de passe | Oui | Oui | Oui | Oui | Pour l’Admin invité, preuve temporaire et réponse neutre ; aucun accès automatique après changement. Le premier Admin de bootstrap reste exclu. |
-| Consulter et filtrer « Utilisateurs » et les invitations | Non | Non | Non | Oui | Accès administratif, distinct des affectations métier. |
-| « Inviter un utilisateur » | Non | Non | Non | Oui | Identité nominative, email et rôle autorisé, y compris Admin technique. |
-| « Renvoyer » une invitation | Non | Non | Non | Oui | Invitation encore éligible ; la nouvelle preuve remplace la précédente. |
-| « Révoquer » une invitation | Non | Non | Non | Oui | Révocation définitive ; recréer l’identité en attente ne doit pas la contourner. |
-| Modifier le rôle d’un compte existant | Non | Non | Non | Non | Fonction désactivée ; le rôle initial est choisi lors de l’invitation. |
-| « Désactiver » un compte | Non | Non | Non | Oui | Compte métier ordinaire actif ; pas son propre compte ni un compte Admin. Conservation de l’identité et de l’historique ; les affectations actives doivent être résolues au préalable. |
-| Réactiver ou réinviter un compte désactivé | Non | Non | Non | Non | Parcours non ouvert. Le cycle de vie des Admins est limité à l’invitation ; aucun changement de rôle ni désactivation. |
-| Choisir librement un autre rôle pour sa session | Non | Non | Non | Non | Aucun cumul ni bascule libre de profil. |
+| Action                                                    | AS  | SP  | VD  | AT  | Conditions et limites                                                                                                                                                                  |
+| --------------------------------------------------------- | --- | --- | --- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Se connecter, se déconnecter                              | Oui | Oui | Oui | Oui | Compte actif ; mot de passe puis code reçu par email.                                                                                                                                  |
+| Consulter « Mon profil », modifier ses prénoms et son nom | Oui | Oui | Oui | Oui | Uniquement son propre profil ; adresse email et rôle non modifiables dans cet écran.                                                                                                   |
+| Demander la récupération de son mot de passe              | Oui | Oui | Oui | Oui | Pour l’Admin invité, preuve temporaire et réponse neutre ; aucun accès automatique après changement. Le premier Admin de bootstrap reste exclu.                                        |
+| Consulter et filtrer « Utilisateurs » et les invitations  | Non | Non | Non | Oui | Accès administratif, distinct des affectations métier.                                                                                                                                 |
+| « Inviter un utilisateur »                                | Non | Non | Non | Oui | Identité nominative, email et rôle autorisé, y compris Admin technique.                                                                                                                |
+| « Renvoyer » une invitation                               | Non | Non | Non | Oui | Invitation encore éligible ; la nouvelle preuve remplace la précédente.                                                                                                                |
+| « Révoquer » une invitation                               | Non | Non | Non | Oui | Révocation définitive ; recréer l’identité en attente ne doit pas la contourner.                                                                                                       |
+| Modifier le rôle d’un compte existant                     | Non | Non | Non | Non | Fonction désactivée ; le rôle initial est choisi lors de l’invitation.                                                                                                                 |
+| « Désactiver » un compte                                  | Non | Non | Non | Oui | Compte métier ordinaire actif ; pas son propre compte ni un compte Admin. Conservation de l’identité et de l’historique ; les affectations actives doivent être résolues au préalable. |
+| Réactiver ou réinviter un compte désactivé                | Non | Non | Non | Non | Parcours non ouvert. Le cycle de vie des Admins est limité à l’invitation ; aucun changement de rôle ni désactivation.                                                                 |
+| Choisir librement un autre rôle pour sa session           | Non | Non | Non | Non | Aucun cumul ni bascule libre de profil.                                                                                                                                                |
 
 ### Consultation, référentiels et PTA
 
-| Action | AS | SP | VD | AT | Conditions et limites |
-| --- | --- | --- | --- | --- | --- |
-| Consulter le « Tableau de bord » métier, « Prévisions (PTA) » et « Réalisation » | Oui | Oui | Oui | Non | Respect de la visibilité des activités, notamment des brouillons initiaux. |
-| Consulter les projets, PTA, activités, tâches et sous-tâches accessibles | Oui | Oui | Oui | Non | Les anciens projets restent consultables ; la lecture ne vaut pas autorisation d’agir. |
-| Utiliser les écrans de gestion « Partenaires » et « Projets » | Non | Non | Oui | Non | Les autres profils métier peuvent lire les références nécessaires dans les parcours PTA. |
-| Créer un organisme dans « Partenaires » ; modifier son nom ou sa description | Non | Non | Oui | Non | Description facultative, limitée à 4 000 caractères. |
-| Désactiver un organisme | Non | Non | Non | Non | Fonction non ouverte. |
-| Créer un projet | Non | Non | Oui | Non | Au plus un projet actif par organisme. |
-| Modifier le nom d’un projet | Non | Non | Oui | Non | Son organisme de rattachement reste fixe. |
-| Clôturer un projet | Non | Non | Oui | Non | Projet vide ou ne contenant que des activités clôturées ou retirées. |
-| Rouvrir un projet clôturé ou changer son rattachement | Non | Non | Non | Non | Pas de parcours de réouverture ou de déplacement. |
-| Créer un PTA | Non | Oui | Oui | Non | Un seul PTA par projet et année ; projet actif. |
-| Modifier le nom ou la description d’un PTA | Non | Oui | Oui | Non | Projet et année non modifiables. |
-| Créer une « Catégorie » de tâche | Oui | Non | Oui | Non | Nom obligatoire, description facultative ; création distincte de la sauvegarde d’activité. |
-| Configurer les Superviseurs du projet et les destinataires des courriels | Non | Non | Oui | Non | Dans « Projets » ; destinataire Validateur commun à tous les projets. |
+| Action                                                                           | AS  | SP  | VD  | AT  | Conditions et limites                                                                      |
+| -------------------------------------------------------------------------------- | --- | --- | --- | --- | ------------------------------------------------------------------------------------------ |
+| Consulter le « Tableau de bord » métier, « Prévisions (PTA) » et « Réalisation » | Oui | Oui | Oui | Non | Respect de la visibilité des activités, notamment des brouillons initiaux.                 |
+| Consulter les projets, PTA, activités, tâches et sous-tâches accessibles         | Oui | Oui | Oui | Non | Les anciens projets restent consultables ; la lecture ne vaut pas autorisation d’agir.     |
+| Utiliser les écrans de gestion « Partenaires » et « Projets »                    | Non | Non | Oui | Non | Les autres profils métier peuvent lire les références nécessaires dans les parcours PTA.   |
+| Créer un organisme dans « Partenaires » ; modifier son nom ou sa description     | Non | Non | Oui | Non | Description facultative, limitée à 4 000 caractères.                                       |
+| Désactiver un organisme                                                          | Non | Non | Non | Non | Fonction non ouverte.                                                                      |
+| Créer un projet                                                                  | Non | Non | Oui | Non | Au plus un projet actif par organisme.                                                     |
+| Modifier le nom d’un projet                                                      | Non | Non | Oui | Non | Son organisme de rattachement reste fixe.                                                  |
+| Clôturer un projet                                                               | Non | Non | Oui | Non | Projet vide ou ne contenant que des activités clôturées ou retirées.                       |
+| Rouvrir un projet clôturé ou changer son rattachement                            | Non | Non | Non | Non | Pas de parcours de réouverture ou de déplacement.                                          |
+| Créer un PTA                                                                     | Non | Oui | Oui | Non | Un seul PTA par projet et année ; projet actif.                                            |
+| Modifier le nom ou la description d’un PTA                                       | Non | Oui | Oui | Non | Projet et année non modifiables.                                                           |
+| Créer une « Catégorie » de tâche                                                 | Oui | Non | Oui | Non | Nom obligatoire, description facultative ; création distincte de la sauvegarde d’activité. |
+| Configurer les Superviseurs du projet et les destinataires des courriels         | Non | Non | Oui | Non | Dans « Projets » ; destinataire Validateur commun à tous les projets.                      |
 
 ### Programmation, affectations et modifications
 
-| Action | AS | SP | VD | AT | Conditions et limites |
-| --- | --- | --- | --- | --- | --- |
-| Créer une activité dans un PTA existant | Oui | Oui | Oui | Non | AS : espace complet et affectation automatique à lui-même. SP/VD : création d’un brief avec intitulé et au moins un Agent actif. |
-| Consulter un brouillon initial | Oui, sous condition | Oui, sous condition | Oui, sous condition | Non | Seulement son créateur et les Agents actuellement affectés. Le rôle de contrôle ne donne pas accès à tous les brouillons. |
-| Compléter ou corriger la programmation, les tâches et sous-tâches | Affecté | Non | Non | Non | Brouillon ou correction autorisée ; pas de modification directe d’une version approuvée. |
-| Enregistrer un brouillon incomplet | Affecté | Non | Non | Non | Intitulé seul possible pour l’activité ; chaque tâche/sous-tâche enregistrée a un nom et un montant entier positif ou nul. |
-| Retirer un élément de brouillon | Affecté | Non | Non | Non | Confirmation et conservation de l’historique ; une tâche déjà soumise ne peut pas être supprimée par ce mécanisme. |
-| Soumettre ou resoumettre la programmation | Affecté | Non | Non | Non | Dates, catégories, pondérations et budgets complets ; nouvelle version conservée sans modification ultérieure. |
-| « Modifier les responsables » | Non | Oui | Oui | Non | Activité accessible, ni clôturée ni retirée ; garder au moins un Agent, sélectionner des Agents actifs. |
-| Prévalider la programmation ou la retourner avec un motif | Non | Éligible | Non | Non | Première étape seulement. |
-| Valider définitivement la programmation ou la retourner avec un motif | Non | Non | Éligible | Non | Après prévalidation par une autre personne ; retour directement aux Agents. |
-| « Demander une modification », préparer et soumettre la révision | Affecté | Non | Non | Non | Activité approuvée ; changement réel nécessaire et respect des blocages financiers. |
-| « Annuler la modification » | Affecté | Non | Non | Non | Motif obligatoire ; restauration de la version approuvée et conservation de l’historique. |
-| Prévalider ou retourner une modification | Non | Éligible | Non | Non | Mêmes exclusions que pour la programmation initiale. |
-| Approuver définitivement ou retourner une modification | Non | Non | Éligible | Non | Après prévalidation ; aucune réécriture de la version précédemment approuvée. |
-| « Demander un retrait » | Affecté | Non | Non | Non | Activité approuvée, sans réalisation physique ou financière ni traitement financier ; aucune modification en cours. |
-| « Demander un transfert » | Affecté | Non | Non | Non | Activité approuvée, même démarrée ; aucune modification en cours. PTA ultérieur du même projet et tous les PTA annuels couverts existants. |
-| Annuler une demande de retrait ou de transfert en attente | Affecté | Non | Non | Non | Motif obligatoire. |
-| Prévalider ou retourner un retrait ou un transfert | Non | Éligible | Non | Non | Première étape du contrôle. |
-| Approuver définitivement ou retourner un retrait ou un transfert | Non | Non | Éligible | Non | Transfert vers un PTA existant, d’une année ultérieure, du même projet. |
-| Choisir manuellement le statut d’une activité ; restaurer une activité retirée | Non | Non | Non | Non | Les états résultent des actions ; retrait définitif. |
+| Action                                                                         | AS                  | SP                  | VD                  | AT  | Conditions et limites                                                                                                                      |
+| ------------------------------------------------------------------------------ | ------------------- | ------------------- | ------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Créer une activité dans un PTA existant                                        | Oui                 | Oui                 | Oui                 | Non | AS : espace complet et affectation automatique à lui-même. SP/VD : création d’un brief avec intitulé et au moins un Agent actif.           |
+| Consulter un brouillon initial                                                 | Oui, sous condition | Oui, sous condition | Oui, sous condition | Non | Seulement son créateur et les Agents actuellement affectés. Le rôle de contrôle ne donne pas accès à tous les brouillons.                  |
+| Compléter ou corriger la programmation, les tâches et sous-tâches              | Affecté             | Non                 | Non                 | Non | Brouillon ou correction autorisée ; pas de modification directe d’une version approuvée.                                                   |
+| Enregistrer un brouillon incomplet                                             | Affecté             | Non                 | Non                 | Non | Intitulé seul possible pour l’activité ; chaque tâche/sous-tâche enregistrée a un nom et un montant entier positif ou nul.                 |
+| Retirer un élément de brouillon                                                | Affecté             | Non                 | Non                 | Non | Confirmation et conservation de l’historique ; une tâche déjà soumise ne peut pas être supprimée par ce mécanisme.                         |
+| Soumettre ou resoumettre la programmation                                      | Affecté             | Non                 | Non                 | Non | Dates, catégories, pondérations et budgets complets ; nouvelle version conservée sans modification ultérieure.                             |
+| « Modifier les responsables »                                                  | Non                 | Oui                 | Oui                 | Non | Activité accessible, ni clôturée ni retirée ; garder au moins un Agent, sélectionner des Agents actifs.                                    |
+| Prévalider la programmation ou la retourner avec un motif                      | Non                 | Éligible            | Non                 | Non | Première étape seulement.                                                                                                                  |
+| Valider définitivement la programmation ou la retourner avec un motif          | Non                 | Non                 | Éligible            | Non | Après prévalidation par une autre personne ; retour directement aux Agents.                                                                |
+| « Demander une modification », préparer et soumettre la révision               | Affecté             | Non                 | Non                 | Non | Activité approuvée ; changement réel nécessaire et respect des blocages financiers.                                                        |
+| « Annuler la modification »                                                    | Affecté             | Non                 | Non                 | Non | Motif obligatoire ; restauration de la version approuvée et conservation de l’historique.                                                  |
+| Prévalider ou retourner une modification                                       | Non                 | Éligible            | Non                 | Non | Mêmes exclusions que pour la programmation initiale.                                                                                       |
+| Approuver définitivement ou retourner une modification                         | Non                 | Non                 | Éligible            | Non | Après prévalidation ; aucune réécriture de la version précédemment approuvée.                                                              |
+| « Demander un retrait »                                                        | Affecté             | Non                 | Non                 | Non | Activité approuvée, sans réalisation physique ou financière ni traitement financier ; aucune modification en cours.                        |
+| « Demander un transfert »                                                      | Affecté             | Non                 | Non                 | Non | Activité approuvée, même démarrée ; aucune modification en cours. PTA ultérieur du même projet et tous les PTA annuels couverts existants. |
+| Annuler une demande de retrait ou de transfert en attente                      | Affecté             | Non                 | Non                 | Non | Motif obligatoire.                                                                                                                         |
+| Prévalider ou retourner un retrait ou un transfert                             | Non                 | Éligible            | Non                 | Non | Première étape du contrôle.                                                                                                                |
+| Approuver définitivement ou retourner un retrait ou un transfert               | Non                 | Non                 | Éligible            | Non | Transfert vers un PTA existant, d’une année ultérieure, du même projet.                                                                    |
+| Choisir manuellement le statut d’une activité ; restaurer une activité retirée | Non                 | Non                 | Non                 | Non | Les états résultent des actions ; retrait définitif.                                                                                       |
 
 ### Réalisation, demandes financières et clôture
 
-| Action | AS | SP | VD | AT | Conditions et limites |
-| --- | --- | --- | --- | --- | --- |
-| Renseigner l’avancement et les dépenses | Affecté | Non | Non | Non | Programmation approuvée, date de début prévue atteinte, aucune suspension applicable. |
-| Corriger une dépense enregistrée | Affecté | Non | Non | Non | Motif et historique ; respecter les gels financiers. Une correction ne supprime pas à elle seule une obligation de financement. |
-| Proposer une « Correction des dépenses » après décaissement approuvé | Affecté | Non | Non | Non | Avant tout virement confirmé et clôture ; total non augmenté ; motif obligatoire. |
-| Prévalider ou retourner une correction des dépenses | Non | Éligible | Non | Non | Exclusions financières ; les virements annulés à la soumission restent annulés. |
-| Approuver ou retourner une correction des dépenses | Non | Non | Éligible | Non | Après prévalidation ; anciennes décisions conservées, nouvelles demandes de virement nécessaires si le total corrigé reste positif. |
-| « Demander le financement complémentaire » | Affecté | Non | Non | Non | Augmentation budgétaire approuvée ; complément calculé par SIGRE, distinct de la révision du budget. |
-| Prévalider ou retourner le complément | Non | Éligible | Non | Non | Exclusions financières décrites en section 2. |
-| Approuver ou retourner le complément | Non | Non | Éligible | Non | Après prévalidation par une autre personne. |
-| Annuler une demande de complément en attente | Affecté | Non | Non | Non | Motif ; l’obligation de financement ne disparaît pas. |
-| Soumettre une « Demande de décaissement » | Affecté | Non | Non | Non | Toutes les tâches approuvées terminées et dépenses finales connues ; montant positif dans la limite du solde de dépenses à autoriser. |
-| Soumettre une « Demande de virement » | Affecté | Non | Non | Non | Montant positif dans la limite du décaissement approuvé encore disponible. |
-| Joindre une observation ou un fichier à une demande | Affecté | Non | Non | Non | Observation et un fichier facultatifs, PDF/JPEG/PNG ; faits figés dès la soumission. |
-| Consulter une demande, ses décisions et sa pièce jointe | Oui | Oui | Oui | Non | Activité accessible ; la pièce de demande est distincte des documents généraux de l’activité. |
-| Prévalider ou retourner un décaissement ou un virement | Non | Éligible | Non | Non | Nouvelle chaîne pour chaque demande. |
-| Autoriser ou retourner un décaissement ou un virement | Non | Non | Éligible | Non | Après prévalidation ; motif obligatoire pour le retour. |
-| Annuler un décaissement ou un virement en attente | Affecté | Non | Non | Non | Motif ; impossible après approbation. |
-| Modifier une demande déjà soumise ou une décision définitive | Non | Non | Non | Non | Après retour, déposer une nouvelle demande ; les faits d’origine restent conservés. |
-| « Confirmer le virement effectué » | Affecté | Non | Non | Non | Montant exact approuvé, date effective et note facultative ; déclaration d’une opération externe. |
-| Corriger la date ou la note du virement effectué | Affecté | Non | Non | Non | Motif ; interdit après reversement ou clôture, montant inchangé. |
-| Soumettre ou annuler une demande de reversement en attente | Affecté | Non | Non | Non | Règlement rapproché et montant positif calculé ; motif pour annuler. Possible après clôture. |
-| Prévalider ou retourner une demande de reversement | Non | Éligible | Non | Non | Première étape ; traitement suspendu pendant l’examen d’un transfert. |
-| Approuver ou retourner une demande de reversement | Non | Non | Éligible | Non | Après prévalidation par une autre personne ; traitement suspendu pendant l’examen d’un transfert. |
-| « Renseigner le reversement » | Affecté | Non | Non | Non | Demande approuvée ; montant exact intégral dû, une seule déclaration, avant ou après clôture. |
-| « Corriger le reversement » : date ou note | Affecté | Non | Non | Non | Motif ; possible après clôture, montant inchangé. |
-| Soumettre une « Déclaration sans dépense » | Affecté | Non | Non | Non | Toutes les tâches terminées avec zéro explicitement enregistré ; motif obligatoire. |
-| Prévalider ou retourner une déclaration sans dépense | Non | Éligible | Non | Non | Exclusions financières ; un retour permet une nouvelle déclaration. |
-| Valider ou retourner une déclaration sans dépense | Non | Non | Éligible | Non | Après prévalidation ; base exacte de la déclaration contrôlée. |
-| Annuler une déclaration sans dépense | Affecté | Non | Non | Non | Seulement en attente, avec un motif ; historique conservé. |
-| « Clôturer l’activité » | Affecté | Non | Non | Non | Travaux terminés et toutes les conditions de règlement satisfaites ; pas de validation supplémentaire. |
-| Rouvrir une activité clôturée ou saisir librement sa date de clôture | Non | Non | Non | Non | Clôture définitive et datée par SIGRE. |
-| Exécuter une opération bancaire depuis SIGRE | Non | Non | Non | Non | SIGRE conserve les demandes et déclarations ; il n’effectue aucun mouvement bancaire. |
+| Action                                                               | AS      | SP       | VD       | AT  | Conditions et limites                                                                                                                 |
+| -------------------------------------------------------------------- | ------- | -------- | -------- | --- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Renseigner l’avancement et les dépenses                              | Affecté | Non      | Non      | Non | Programmation approuvée, date de début prévue atteinte, aucune suspension applicable.                                                 |
+| Corriger une dépense enregistrée                                     | Affecté | Non      | Non      | Non | Motif et historique ; respecter les gels financiers. Une correction ne supprime pas à elle seule une obligation de financement.       |
+| Proposer une « Correction des dépenses » après décaissement approuvé | Affecté | Non      | Non      | Non | Avant tout virement confirmé et clôture ; total non augmenté ; motif obligatoire.                                                     |
+| Prévalider ou retourner une correction des dépenses                  | Non     | Éligible | Non      | Non | Exclusions financières ; les virements annulés à la soumission restent annulés.                                                       |
+| Approuver ou retourner une correction des dépenses                   | Non     | Non      | Éligible | Non | Après prévalidation ; anciennes décisions conservées, nouvelles demandes de virement nécessaires si le total corrigé reste positif.   |
+| « Demander le financement complémentaire »                           | Affecté | Non      | Non      | Non | Augmentation budgétaire approuvée ; complément calculé par SIGRE, distinct de la révision du budget.                                  |
+| Prévalider ou retourner le complément                                | Non     | Éligible | Non      | Non | Exclusions financières décrites en section 2.                                                                                         |
+| Approuver ou retourner le complément                                 | Non     | Non      | Éligible | Non | Après prévalidation par une autre personne.                                                                                           |
+| Annuler une demande de complément en attente                         | Affecté | Non      | Non      | Non | Motif ; l’obligation de financement ne disparaît pas.                                                                                 |
+| Soumettre une « Demande de décaissement »                            | Affecté | Non      | Non      | Non | Toutes les tâches approuvées terminées et dépenses finales connues ; montant positif dans la limite du solde de dépenses à autoriser. |
+| Soumettre une « Demande de virement »                                | Affecté | Non      | Non      | Non | Montant positif dans la limite du décaissement approuvé encore disponible.                                                            |
+| Joindre une observation ou un fichier à une demande                  | Affecté | Non      | Non      | Non | Observation et un fichier facultatifs, PDF/JPEG/PNG ; faits figés dès la soumission.                                                  |
+| Consulter une demande, ses décisions et sa pièce jointe              | Oui     | Oui      | Oui      | Non | Activité accessible ; la pièce de demande est distincte des documents généraux de l’activité.                                         |
+| Prévalider ou retourner un décaissement ou un virement               | Non     | Éligible | Non      | Non | Nouvelle chaîne pour chaque demande.                                                                                                  |
+| Autoriser ou retourner un décaissement ou un virement                | Non     | Non      | Éligible | Non | Après prévalidation ; motif obligatoire pour le retour.                                                                               |
+| Annuler un décaissement ou un virement en attente                    | Affecté | Non      | Non      | Non | Motif ; impossible après approbation.                                                                                                 |
+| Modifier une demande déjà soumise ou une décision définitive         | Non     | Non      | Non      | Non | Après retour, déposer une nouvelle demande ; les faits d’origine restent conservés.                                                   |
+| « Confirmer le virement effectué »                                   | Affecté | Non      | Non      | Non | Montant exact approuvé, date effective et note facultative ; déclaration d’une opération externe.                                     |
+| Corriger la date ou la note du virement effectué                     | Affecté | Non      | Non      | Non | Motif ; interdit après reversement ou clôture, montant inchangé.                                                                      |
+| Soumettre ou annuler une demande de reversement en attente           | Affecté | Non      | Non      | Non | Règlement rapproché et montant positif calculé ; motif pour annuler. Possible après clôture.                                          |
+| Prévalider ou retourner une demande de reversement                   | Non     | Éligible | Non      | Non | Première étape ; traitement suspendu pendant l’examen d’un transfert.                                                                 |
+| Approuver ou retourner une demande de reversement                    | Non     | Non      | Éligible | Non | Après prévalidation par une autre personne ; traitement suspendu pendant l’examen d’un transfert.                                     |
+| « Renseigner le reversement »                                        | Affecté | Non      | Non      | Non | Demande approuvée ; montant exact intégral dû, une seule déclaration, avant ou après clôture.                                         |
+| « Corriger le reversement » : date ou note                           | Affecté | Non      | Non      | Non | Motif ; possible après clôture, montant inchangé.                                                                                     |
+| Soumettre une « Déclaration sans dépense »                           | Affecté | Non      | Non      | Non | Toutes les tâches terminées avec zéro explicitement enregistré ; motif obligatoire.                                                   |
+| Prévalider ou retourner une déclaration sans dépense                 | Non     | Éligible | Non      | Non | Exclusions financières ; un retour permet une nouvelle déclaration.                                                                   |
+| Valider ou retourner une déclaration sans dépense                    | Non     | Non      | Éligible | Non | Après prévalidation ; base exacte de la déclaration contrôlée.                                                                        |
+| Annuler une déclaration sans dépense                                 | Affecté | Non      | Non      | Non | Seulement en attente, avec un motif ; historique conservé.                                                                            |
+| « Clôturer l’activité »                                              | Affecté | Non      | Non      | Non | Travaux terminés et toutes les conditions de règlement satisfaites ; pas de validation supplémentaire.                                |
+| Rouvrir une activité clôturée ou saisir librement sa date de clôture | Non     | Non      | Non      | Non | Clôture définitive et datée par SIGRE.                                                                                                |
+| Exécuter une opération bancaire depuis SIGRE                         | Non     | Non      | Non      | Non | SIGRE conserve les demandes et déclarations ; il n’effectue aucun mouvement bancaire.                                                 |
 
 ### Pièces justificatives, historique, exports et notifications
 
-| Action | AS | SP | VD | AT | Conditions et limites |
-| --- | --- | --- | --- | --- | --- |
-| Lister et télécharger les « Pièces justificatives » de l’activité | Oui | Oui | Oui | Non | Activité accessible ; nouvelle autorisation à chaque livraison. |
-| Prévisualiser une image | Oui | Oui | Oui | Non | JPEG/PNG uniquement ; pas de prévisualisation PDF. |
-| « Ajouter une pièce » | Affecté | Oui | Oui | Non | Activité accessible ; affectation courante obligatoire pour un Agent ; PDF/JPEG/PNG, 20 Mio maximum. |
-| « Retirer la pièce » avec un motif, avant clôture | Affecté, fichier personnel | Non | Oui | Non | VD : tout fichier ; retrait logique avec historique, pas d’effacement des faits. |
-| Retirer une pièce après clôture | Non | Non | Oui | Non | Motif obligatoire. |
-| Ajouter une « Pièce corrigée » liée à un retrait | Affecté, fichier personnel | Non | Oui | Non | Nouveau fichier, sous réserve du droit d’ajout ; pas de modification des octets d’origine. |
-| Restaurer une pièce retirée ou réécrire son contenu | Non | Non | Non | Non | Retrait définitif ; une correction utilise une nouvelle pièce. |
-| Consulter l’« Historique » d’une activité | Oui | Oui | Oui | Non | Même périmètre de lecture que l’activité. |
-| Consulter et exporter l’« Historique » global | Non | Non | Oui | Oui | VD : événements de PTA, activités, validations et finances. AT : ensemble des événements métier exposés, y compris l’administration des accès. |
-| Télécharger la « Fiche récapitulative » en PDF ou Excel | Oui | Oui | Oui | Non | Version approuvée existante ; reste disponible après retrait ou clôture. |
-| Exporter le PTA en CSV et les rapports annuels Excel/PDF | Oui | Oui | Oui | Non | Données autorisées et complètes du périmètre demandé ; rapports de travail. |
-| Consulter ses « Notifications » et les marquer comme lues | Oui | Oui | Oui | Non | Uniquement ses propres notifications ; aucun accès général à la boîte d’autrui. |
-| Recevoir les avis d’affectation, correction et échéance | Affecté | Non | Non | Non | Selon l’événement et l’affectation active ; pas de relance automatique répétée. |
-| Recevoir une notification d’examen | Non | Éligible | Éligible | Non | Au stade où la personne peut agir ; le lien ne confère aucun droit supplémentaire. |
+| Action                                                            | AS                         | SP       | VD       | AT  | Conditions et limites                                                                                                                          |
+| ----------------------------------------------------------------- | -------------------------- | -------- | -------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lister et télécharger les « Pièces justificatives » de l’activité | Oui                        | Oui      | Oui      | Non | Activité accessible ; nouvelle autorisation à chaque livraison.                                                                                |
+| Prévisualiser une image                                           | Oui                        | Oui      | Oui      | Non | JPEG/PNG uniquement ; pas de prévisualisation PDF.                                                                                             |
+| « Ajouter une pièce »                                             | Affecté                    | Oui      | Oui      | Non | Activité accessible ; affectation courante obligatoire pour un Agent ; PDF/JPEG/PNG, 30 Mio maximum.                                           |
+| « Retirer la pièce » avec un motif, avant clôture                 | Affecté, fichier personnel | Non      | Oui      | Non | VD : tout fichier ; retrait logique avec historique, pas d’effacement des faits.                                                               |
+| Retirer une pièce après clôture                                   | Non                        | Non      | Oui      | Non | Motif obligatoire.                                                                                                                             |
+| Ajouter une « Pièce corrigée » liée à un retrait                  | Affecté, fichier personnel | Non      | Oui      | Non | Nouveau fichier, sous réserve du droit d’ajout ; pas de modification des octets d’origine.                                                     |
+| Restaurer une pièce retirée ou réécrire son contenu               | Non                        | Non      | Non      | Non | Retrait définitif ; une correction utilise une nouvelle pièce.                                                                                 |
+| Consulter l’« Historique » d’une activité                         | Oui                        | Oui      | Oui      | Non | Même périmètre de lecture que l’activité.                                                                                                      |
+| Consulter et exporter l’« Historique » global                     | Non                        | Non      | Oui      | Oui | VD : événements de PTA, activités, validations et finances. AT : ensemble des événements métier exposés, y compris l’administration des accès. |
+| Télécharger la « Fiche récapitulative » en PDF ou Excel           | Oui                        | Oui      | Oui      | Non | Version approuvée existante ; reste disponible après retrait ou clôture.                                                                       |
+| Exporter le PTA en CSV et les rapports annuels Excel/PDF          | Oui                        | Oui      | Oui      | Non | Données autorisées et complètes du périmètre demandé ; rapports de travail.                                                                    |
+| Consulter ses « Notifications » et les marquer comme lues         | Oui                        | Oui      | Oui      | Non | Uniquement ses propres notifications ; aucun accès général à la boîte d’autrui.                                                                |
+| Recevoir les avis d’affectation, correction et échéance           | Affecté                    | Non      | Non      | Non | Selon l’événement et l’affectation active ; pas de relance automatique répétée.                                                                |
+| Recevoir une notification d’examen                                | Non                        | Éligible | Éligible | Non | Au stade où la personne peut agir ; le lien ne confère aucun droit supplémentaire.                                                             |
 
 ## 14. Parcours illustrés
 
@@ -678,26 +684,26 @@ Une activité approuvée n’a pas démarré et n’a aucun traitement financier
 
 Pour comprendre une autorisation, il faut combiner le profil, la visibilité de l’activité, l’affectation courante, l’étape et les contributions antérieures. Le rôle seul ne suffit pas. La matrice se lit avec les conditions détaillées des sections précédentes.
 
-| Situation à examiner | Résultat fonctionnel |
-| --- | --- |
-| Agent non affecté à une activité soumise | Lecture possible ; modification, réalisation, demandes et dépôt de pièces refusés. |
-| Accès au brouillon initial d’un autre créateur sans affectation | Contenu non accessible, y compris par son adresse directe ou ses documents. |
-| Retrait d’affectation alors qu’un formulaire reste ouvert | Ancien droit d’action inutilisable lors de l’enregistrement suivant. |
-| Réaffectation d’une activité clôturée ou retirée | Refus. |
-| Contrôleur créateur du seul brief | Contrôle possible au bon stade, sous réserve des autres exclusions. |
-| Ancien contributeur devenu contrôleur | Exclusion conservée sur le dossier concerné. |
-| Validation finale avant prévalidation, ou par la même personne | Refus ; deux étapes et deux personnes distinctes. |
-| Double soumission ou décision sur une version dépassée | Aucune décision supplémentaire appliquée sur une base périmée ; relecture de l’état courant. |
-| Programmation incomplète ou répartitions déséquilibrées | Brouillon possible dans ses limites ; soumission refusée. |
-| Dépassement du montant prévu d’une tâche, sans dépassement du budget de l’activité | Pas d’insuffisance de financement déclenchée par ce seul écart. |
-| Dépenses enregistrées dépassant le budget approuvé de l’activité | Saisie conservée ; poursuite bloquée tant que le dépassement persiste ou qu’un complément reste dû. Une correction motivée peut résoudre une erreur de saisie ; l’historique est conservé. |
-| Réalisation pendant un gel de programmation ou financier | Refus selon le blocage ; correction limitée pendant une insuffisance de financement comme décrit en section 8. |
-| Retour d’un virement après décaissement approuvé | Décaissement conservé ; nouvelle demande de virement et deux nouveaux contrôles. |
-| Clôture avec reliquat non réglé, dépense inconnue ou déclaration zéro requise non approuvée | Refus, même avec un avancement de 100 %. |
-| Déclaration d’une date de règlement future | Refus. |
-| Téléchargement ou aperçu d’une pièce retirée | Refus ; l’ancienne adresse ne rétablit pas l’accès. |
-| Notification d’autrui, historique ou export hors de ses droits | Accès refusé ; les filtres ne donnent pas de droits supplémentaires. |
-| Changement de rôle, désactivation ou changement de mot de passe | Anciennes sessions et codes en attente invalidés. |
-| Dépense absente, dépense nulle et grand montant | Valeurs distinctes, sans arrondi financier ni zéro inventé. |
+| Situation à examiner                                                                        | Résultat fonctionnel                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent non affecté à une activité soumise                                                    | Lecture possible ; modification, réalisation, demandes et dépôt de pièces refusés.                                                                                                         |
+| Accès au brouillon initial d’un autre créateur sans affectation                             | Contenu non accessible, y compris par son adresse directe ou ses documents.                                                                                                                |
+| Retrait d’affectation alors qu’un formulaire reste ouvert                                   | Ancien droit d’action inutilisable lors de l’enregistrement suivant.                                                                                                                       |
+| Réaffectation d’une activité clôturée ou retirée                                            | Refus.                                                                                                                                                                                     |
+| Contrôleur créateur du seul brief                                                           | Contrôle possible au bon stade, sous réserve des autres exclusions.                                                                                                                        |
+| Ancien contributeur devenu contrôleur                                                       | Exclusion conservée sur le dossier concerné.                                                                                                                                               |
+| Validation finale avant prévalidation, ou par la même personne                              | Refus ; deux étapes et deux personnes distinctes.                                                                                                                                          |
+| Double soumission ou décision sur une version dépassée                                      | Aucune décision supplémentaire appliquée sur une base périmée ; relecture de l’état courant.                                                                                               |
+| Programmation incomplète ou répartitions déséquilibrées                                     | Brouillon possible dans ses limites ; soumission refusée.                                                                                                                                  |
+| Dépassement du montant prévu d’une tâche, sans dépassement du budget de l’activité          | Pas d’insuffisance de financement déclenchée par ce seul écart.                                                                                                                            |
+| Dépenses enregistrées dépassant le budget approuvé de l’activité                            | Saisie conservée ; poursuite bloquée tant que le dépassement persiste ou qu’un complément reste dû. Une correction motivée peut résoudre une erreur de saisie ; l’historique est conservé. |
+| Réalisation pendant un gel de programmation ou financier                                    | Refus selon le blocage ; correction limitée pendant une insuffisance de financement comme décrit en section 8.                                                                             |
+| Retour d’un virement après décaissement approuvé                                            | Décaissement conservé ; nouvelle demande de virement et deux nouveaux contrôles.                                                                                                           |
+| Clôture avec reliquat non réglé, dépense inconnue ou déclaration zéro requise non approuvée | Refus, même avec un avancement de 100 %.                                                                                                                                                   |
+| Déclaration d’une date de règlement future                                                  | Refus.                                                                                                                                                                                     |
+| Téléchargement ou aperçu d’une pièce retirée                                                | Refus ; l’ancienne adresse ne rétablit pas l’accès.                                                                                                                                        |
+| Notification d’autrui, historique ou export hors de ses droits                              | Accès refusé ; les filtres ne donnent pas de droits supplémentaires.                                                                                                                       |
+| Changement de rôle, désactivation ou changement de mot de passe                             | Anciennes sessions et codes en attente invalidés.                                                                                                                                          |
+| Dépense absente, dépense nulle et grand montant                                             | Valeurs distinctes, sans arrondi financier ni zéro inventé.                                                                                                                                |
 
 Ces situations décrivent les résultats du fonctionnement présenté, sans constituer un procès-verbal de tests. Les informations sensibles et les droits sont contrôlés lors de chaque accès et de chaque action, y compris lorsqu’une adresse est utilisée directement au lieu du menu.

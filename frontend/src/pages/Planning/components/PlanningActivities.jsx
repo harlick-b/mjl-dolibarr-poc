@@ -84,7 +84,7 @@ export function PlanningActivities({
         dates
         disabled={!ptaId}
       />
-      <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-3">
         <span className="text-[0.8125rem]">
           {result?.count || 0}{' '}
           {(result?.count || 0) > 1
@@ -117,15 +117,7 @@ export function PlanningActivities({
         />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-240 table-fixed text-left text-[0.8125rem] leading-5">
-            <colgroup>
-              <col className="w-[28%]" />
-              <col className="w-[15%]" />
-              <col className="w-[16%]" />
-              <col className="w-[16%]" />
-              <col className="w-[17%]" />
-              <col className="w-[8%]" />
-            </colgroup>
+          <table className="w-full table-auto text-left text-[0.8125rem] leading-5 [&_th]:align-top [&_td]:wrap-anywhere">
             <thead className="border-b border-border bg-background">
               <tr>
                 {[
@@ -177,7 +169,7 @@ export function PlanningActivities({
                       </p>
                     )}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="whitespace-nowrap px-3 py-3">
                     {formatDate(
                       row.approved_planned_start ?? row.planned_start,
                     )}
@@ -195,7 +187,7 @@ export function PlanningActivities({
                         </p>
                       )}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="whitespace-nowrap px-3 py-3">
                     {formatXof(row.approved_allocation ?? row.allocation)}
                     {row.approved_allocation != null &&
                       row.allocation !== row.approved_allocation && (
@@ -221,7 +213,12 @@ export function PlanningActivities({
                     </StatusBadge>
                   </td>
                   <td className="px-3 py-3 text-right">
-                    <Button asChild variant="outline" size="sm">
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="whitespace-nowrap"
+                    >
                       <Link {...activityLocation(row)}>
                         {row.review_action === 'approve'
                           ? strings.validate

@@ -1,5 +1,7 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -13,7 +15,7 @@ from app.planning.core.service import (
     principal,
     require_activity_visible,
 )
-from app.query.notifications import notification_item
+from app.query.notifications import notification_item, notification_permission_condition
 from app.serializers.notifications import NotificationReadInput
 
 Notification = (
@@ -32,7 +34,9 @@ def mark_notification_read(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, mutation=True)
+        actor = principal(
+            db, auth, *credentials, mutation=True, permission="activity.read"
+        )
         item: Notification | None = db.get(
             ActivityReminder, identifier, with_for_update=True
         )
@@ -58,6 +62,15 @@ def mark_notification_read(
             else None
         )
         if not item or recipient_id != actor.id:
+            raise AuthError(404, "notification_not_found")
+        if not db.scalar(
+            select(type(item).id).where(
+                type(item).id == item.id,
+                notification_permission_condition(
+                    type(item), permissions_for(db, actor)
+                ),
+            )
+        ):
             raise AuthError(404, "notification_not_found")
         activity = db.get(Activity, item.activity_id)
         if activity is None:

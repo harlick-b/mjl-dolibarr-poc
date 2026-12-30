@@ -539,3 +539,124 @@ test('StrictMode effect replay keeps the access coordinator usable', async () =>
   })
   expect(screen.getByText('verified')).toBeVisible()
 })
+
+test('successful protected requests refresh changed permissions without signing out', async () => {
+  const queryClient = new QueryClient()
+  const initial = verifiedSession()
+  initial.user.permissions = [
+    'partner.read',
+    'project.read',
+    'pta.read',
+    'activity.read',
+    'execution.read',
+    'expense.read',
+    'finance.read',
+  ]
+  const updated = {
+    ...initial,
+    user: {
+      ...initial.user,
+      permissions: [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        'planning.edit',
+      ],
+    },
+  }
+  const readSession = vi
+    .fn()
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce(updated)
+  const coordinator = createAccessCoordinator({ queryClient, readSession })
+  await coordinator.verify()
+  coordinator.requestSucceeded('/api/v1/projects/')
+  await vi.waitFor(() =>
+    expect(coordinator.getSnapshot().session.user.permissions).toContain(
+      'planning.edit',
+    ),
+  )
+  expect(coordinator.getSnapshot().status).toBe('verified')
+  readSession.mockResolvedValue({
+    ...updated,
+    user: {
+      ...updated.user,
+      permissions: [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+      ],
+    },
+  })
+  coordinator.requestSucceeded('/api/v1/ptas/')
+  await vi.waitFor(() =>
+    expect(coordinator.getSnapshot().session.user.permissions).not.toContain(
+      'planning.edit',
+    ),
+  )
+  coordinator.dispose()
+})
+
+test('permission refresh coalesces requests and cannot reopen access after logout', async () => {
+  const queryClient = new QueryClient()
+  const initial = verifiedSession()
+  initial.user.permissions = [
+    'partner.read',
+    'project.read',
+    'pta.read',
+    'activity.read',
+    'execution.read',
+    'expense.read',
+    'finance.read',
+  ]
+  let release
+  const readSession = vi
+    .fn()
+    .mockResolvedValueOnce(initial)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve
+        }),
+    )
+  const coordinator = createAccessCoordinator({ queryClient, readSession })
+  await coordinator.verify()
+  coordinator.requestSucceeded('/api/v1/projects/')
+  coordinator.requestSucceeded('/api/v1/ptas/')
+  expect(readSession).toHaveBeenCalledTimes(2)
+  coordinator.holdLogout(initial.csrf)
+  release({
+    ...initial,
+    user: {
+      ...initial.user,
+      permissions: [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        'planning.edit',
+      ],
+    },
+  })
+  await act(async () => {
+    await Promise.resolve()
+  })
+  expect(coordinator.getSnapshot()).toMatchObject({
+    status: 'blocked',
+    session: null,
+    reason: 'logout',
+  })
+  expect(queryClient.getQueryData(['auth', 'session'])).toBeNull()
+  coordinator.dispose()
+})

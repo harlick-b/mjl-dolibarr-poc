@@ -2,6 +2,42 @@ import LocalizedStrings from 'react-localization'
 
 export const strings = new LocalizedStrings({
   fr: {
+    administration: 'Administration',
+    user: 'Utilisateur',
+    accounts: 'Comptes utilisateurs',
+    state: 'État',
+    pending: 'En attente',
+    active: 'Actif',
+    inactive: 'Inactif',
+    allAccess: 'Tous',
+    consult: 'Consulter',
+    permissions: 'Permissions',
+    accountActions: 'Actions pour {name}',
+    userSearchHint: 'Rechercher par nom ou adresse e-mail',
+    actions: 'Actions',
+    linkPartner: 'Associer un partenaire',
+    manageRole: 'Modifier le rôle',
+    newRole: 'Nouveau rôle',
+    chooseRole: 'Choisir un rôle',
+    roleRequired: 'Choisissez un rôle.',
+    roleUnchanged: 'Rôle inchangé.',
+    roleChanged: 'Rôle modifié. Une nouvelle connexion est nécessaire.',
+    roleExplanation:
+      'Un changement de rôle ferme les sessions en cours. Une nouvelle connexion sera nécessaire.',
+    applicationAccess: 'Accès à SIGRE',
+    accessAllowed: 'Autorisé',
+    accessDenied: 'Retiré',
+    manageAccess: 'Modifier l’accès',
+    accessChanged: 'Accès à SIGRE modifié.',
+    waitingTitle: 'Votre accès est en préparation',
+    waitingMessage:
+      'Votre compte est activé. Un administrateur doit encore vous attribuer un rôle.',
+    noRole: 'Aucun rôle attribué',
+    allowAccess: 'Autoriser l’accès à SIGRE',
+    accessExplanation:
+      'Un retrait d’accès ferme les sessions en cours. Le compte et son historique sont conservés.',
+    keycloakManaged: 'Géré par la DSI',
+
     noMatches: 'Aucun élément ne correspond à votre recherche.',
     selectPartner: 'Sélectionner un Partenaire',
     usersLoading: 'Chargement des utilisateurs',
@@ -13,7 +49,7 @@ export const strings = new LocalizedStrings({
     adminListLoading: 'Chargement de la liste',
     listUnavailable: 'Liste indisponible',
     listRetryPrompt:
-      'Les données n’ont pas pu être chargées. Réessayez pour consulter la liste. Une invitation déjà envoyée reste valable.',
+      'Les données n’ont pas pu être chargées. Réessayez pour consulter la liste.',
     listRetry: 'Actualiser',
     nameValidation:
       'Renseignez le prénom et le nom de famille, avec 200 caractères au total maximum.',

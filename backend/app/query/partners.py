@@ -1,7 +1,8 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.controllers.authentication import AuthService
+from app.auth.authorization import permissions_for
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Partner, Project
 from app.planning.core.service import CONTEXT, list_rows, principal
 from app.serializers.partners import partner_item
@@ -17,11 +18,16 @@ def list_partners(
             session_id,
             roles={
                 "ADMIN_PLATEFORME",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
                 "AGENT_SAISIE",
                 "AGENT_VERIFICATEUR",
                 "VALIDATEUR_DEFINITIF",
             },
         )
+        permissions = permissions_for(db, actor)
+        if actor.role != "ADMIN_PLATEFORME" and not permissions.allows("partner.read"):
+            raise AuthError(403, "business_forbidden")
         result = list_rows(
             db,
             auth,
@@ -33,7 +39,7 @@ def list_partners(
             cursor,
             where=(Partner.context_id == CONTEXT,),
             serializer=lambda item, role: partner_item(
-                item, role, include_logo_metadata=True
+                item, role, include_logo_metadata=True, permissions=permissions
             ),
         )
         rows = result["data"]

@@ -1,3 +1,4 @@
+import { attachmentError } from '@/helpers/attachments'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Urls } from '@/data/Urls'
@@ -27,6 +28,7 @@ import { missingRequiredFieldProps } from '@/components/ui/required-field-feedba
 import {
   activitySubmissionProblems,
   draftProblems,
+  editableWholePercentage,
   percentagePoints,
   nonnegativeAmount,
   rowFieldErrors,
@@ -46,12 +48,6 @@ function subtaskCountLabel(count) {
     count > 1 ? strings.subtaskCountPlural : strings.subtaskCount,
     count,
   )
-}
-
-function editableWholePercentage(value) {
-  const source = String(value ?? '')
-  const match = /^(\d+)\.0{1,2}$/.exec(source)
-  return match ? match[1] : source
 }
 
 function emptyTask() {
@@ -413,9 +409,7 @@ function TaskEditor({
             ? draft.name || strings.untitledTask
             : strings.addOperation}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {activity.name} · PTA {activity.year}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{activity.name}</p>
       </header>
       <Panel className="gap-0 overflow-hidden p-0">
         <h2 className="border-b border-border px-6 py-5">
@@ -836,6 +830,8 @@ export function ActivityForm({
           tasks: {},
           children: {},
         }
+        const fileError = attachmentError(file)
+        if (fileError) next.fields.attachment = fileError
         if (!name.trim()) next.fields.name = strings.fieldActivityTitle
         if (required && !start) next.fields.start = strings.fieldStart
         if (required && !end) next.fields.end = strings.fieldEnd
@@ -1089,7 +1085,7 @@ export function ActivityForm({
                 }
                 detailFor={(task) =>
                   task.subtasks?.length
-                    ? ` · ${subtaskCountLabel(task.subtasks.length)}`
+                    ? subtaskCountLabel(task.subtasks.length)
                     : ''
                 }
                 renderActions={(task, index) => (
@@ -1146,6 +1142,7 @@ export function ActivityForm({
               chooseLabel={strings.chooseFile}
               emptyLabel={strings.noFileSelected}
               file={file}
+              error={feedback.fields.attachment}
               accept="application/pdf,image/jpeg,image/png"
               onChange={(event) => setFile(event.target.files?.[0] || null)}
             />

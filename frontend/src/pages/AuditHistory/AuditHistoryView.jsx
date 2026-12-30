@@ -77,7 +77,13 @@ function History({ session, onDenied }) {
   const [denied, setDenied] = useState(false)
   const [selected, setSelected] = useState(null)
   const [filterOpen, setFilterOpen] = useState(false)
-  const isValidator = session.user.role === 'VALIDATEUR_DEFINITIF'
+  const canExport =
+    !Array.isArray(session.user.permissions) ||
+    ['history.business_export', 'history.administration_export'].some((key) =>
+      session.user.permissions.includes(key),
+    )
+  const isValidator =
+    (session.user.role_profile ?? session.user.role) === 'VALIDATEUR_DEFINITIF'
   const handleDenied = (error) => {
     if (![401, 403, 404].includes(error.status)) return
     download.cancel()
@@ -190,6 +196,7 @@ function History({ session, onDenied }) {
         setCursor={setCursor}
         filterOpen={filterOpen}
         setFilterOpen={setFilterOpen}
+        canExport={canExport}
         download={download}
         onDenied={handleDenied}
         canOpenActivity={canOpenActivity}
@@ -221,15 +228,17 @@ function History({ session, onDenied }) {
         <div>
           <h1>Historique</h1>
         </div>
-        <Button
-          variant="outline"
-          loading={download.isPending}
-          disabled={download.isPending || result.data.count === 0}
-          onClick={() => download.run()}
-          type="button"
-        >
-          Exporter le CSV
-        </Button>
+        {canExport && (
+          <Button
+            variant="outline"
+            loading={download.isPending}
+            disabled={download.isPending || result.data.count === 0}
+            onClick={() => download.run()}
+            type="button"
+          >
+            Exporter le CSV
+          </Button>
+        )}
       </div>
       <Panel as="div" className="overflow-visible p-0 gap-0">
         {isValidator ? (
@@ -432,6 +441,7 @@ function HistoryEvent({ event }) {
 }
 
 function ValidatorHistory({
+  canExport,
   search,
   data,
   fetching,
@@ -467,15 +477,17 @@ function ValidatorHistory({
       <div className="flex items-center justify-between gap-5 flex-wrap [&_h1]:text-navy [&_h1]:font-semibold [&_h1]:text-2xl">
         <RefreshIndicator active={fetching} />
         <h1>Historique</h1>
-        <Button
-          variant="outline"
-          loading={download.isPending}
-          disabled={download.isPending || data.count === 0}
-          onClick={() => download.run()}
-          type="button"
-        >
-          Exporter le CSV
-        </Button>
+        {canExport && (
+          <Button
+            variant="outline"
+            loading={download.isPending}
+            disabled={download.isPending || data.count === 0}
+            onClick={() => download.run()}
+            type="button"
+          >
+            Exporter le CSV
+          </Button>
+        )}
       </div>
       <Panel as="div" className="relative overflow-visible p-0 gap-0">
         <HistoryFilterBar

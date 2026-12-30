@@ -1,6 +1,13 @@
 ACTION_LABELS = {
+    "account_permissions_change": "Permissions individuelles modifiées",
+    "role_create": "Rôle créé",
+    "role_configure": "Permissions du rôle modifiées",
+    "role_restore": "Permissions du rôle restaurées",
+    "role_status": "Disponibilité du rôle modifiée",
     "abuse_limit": "Limite de sécurité atteinte",
     "access_denied": "Accès refusé",
+    "account_partner_link": "Compte PTF rattaché à son partenaire",
+    "account_access_change": "Accès à SIGRE modifié",
     "account_deactivate": "Compte désactivé",
     "account_role_change": "Rôle du compte modifié",
     "audit.export": "Historique exporté",
@@ -126,7 +133,14 @@ BUSINESS_ACTIONS = tuple(
     )
     and action not in {"activity.fiche_generated", "pta.export"}
 ) + (
+    "account_permissions_change",
+    "role_create",
+    "role_configure",
+    "role_restore",
+    "role_status",
     "bootstrap",
+    "account_partner_link",
+    "account_access_change",
     "account_deactivate",
     "account_role_change",
     "invitation_create",

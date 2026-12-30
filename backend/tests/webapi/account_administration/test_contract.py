@@ -12,11 +12,11 @@ from app.webapi.authentication import service
 @pytest.mark.parametrize(
     "payload",
     [
-        {"expected_version": 1, "role": "AGENT_VERIFICATEUR"},
+        {"expected_version": 1, "role": "ADMIN_PLATEFORME"},
         {"expected_version": 1, "role": "AGENT_VERIFICATEUR", "deactivate": True},
     ],
 )
-def test_role_change_is_rejected_before_account_mutation(monkeypatch, payload):
+def test_invalid_role_change_is_rejected_before_account_mutation(monkeypatch, payload):
     app = FastAPI()
     app.include_router(account_administration.router)
     app.dependency_overrides[service] = lambda: object()
@@ -55,5 +55,9 @@ def test_deactivation_route_remains_available(monkeypatch):
     assert mutate.call_args.args[1].deactivate is True
     schema = app.openapi()["paths"]["/api/v1/access/users/{identifier}"]["patch"]
     assert schema["requestBody"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/Deactivation"
+        "anyOf": [
+            {"$ref": "#/components/schemas/RoleChange"},
+            {"$ref": "#/components/schemas/Deactivation"},
+        ],
+        "title": "Body",
     }

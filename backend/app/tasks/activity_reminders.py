@@ -8,7 +8,8 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.authorization import permission_condition, permissions_for
+from app.auth.models import RoleDefinition, User
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthError, AuthService
 from app.core.database import make_engine
@@ -78,7 +79,12 @@ def dispatch_due_reminders(auth: AuthService, today: date) -> int:
             .where(
                 Activity.context_id == CONTEXT,
                 Activity.state.not_in({"closed", "withdrawn"}),
-                User.role == "AGENT_SAISIE",
+                User.role.in_(
+                    select(RoleDefinition.id).where(
+                        RoleDefinition.profile == "AGENT_SAISIE"
+                    )
+                ),
+                permission_condition("execution.read"),
                 User.state == "active",
             )
         )
@@ -160,7 +166,8 @@ def deliver_reminder(auth: AuthService, reminder_id: str) -> str | None:
             if (
                 recipient is not None
                 and recipient.state == "active"
-                and recipient.role == "AGENT_SAISIE"
+                and recipient.role_profile == "AGENT_SAISIE"
+                and permissions_for(db, recipient).allows("execution.read")
                 and activity is not None
                 and activity.state not in {"closed", "withdrawn"}
                 and revision is not None

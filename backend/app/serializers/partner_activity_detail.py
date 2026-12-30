@@ -22,7 +22,7 @@ class SubtaskItem(Output):
     planned_start: str | None
     planned_end: str | None
     final_spending: str | None
-    progress: str
+    progress: str | None
 
 
 class TaskItem(Output):
@@ -45,7 +45,7 @@ class FinalDecision(Output):
 
 class CompletedFinance(Output):
     approved_allocation: str
-    final_spending: str
+    final_spending: str | None
     zero_spending: bool
     confirmed_transfer_amount: str | None
     confirmed_transfer_date: str | None

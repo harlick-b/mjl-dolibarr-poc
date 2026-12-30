@@ -328,7 +328,7 @@ export function ActivityWorkflowDialog({
               />
             )}
             {action === 'return' &&
-              user.role === 'VALIDATEUR_DEFINITIF' &&
+              item.state === 'prevalidated' &&
               !item.withdrawal &&
               !item.transfer &&
               !item.amendment?.expense_items?.length && (

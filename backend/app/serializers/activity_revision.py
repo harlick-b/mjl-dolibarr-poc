@@ -146,7 +146,7 @@ class RevisionDecisionOutput(Input):
     stage: Literal["supervisor", "validator"]
     outcome: Literal["prevalidated", "approved", "returned"]
     actor_id: str = Field(exclude=True)
-    actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
+    actor_role: str
     decided_at: str
     reason: str | None
     requested_amount: str | None
@@ -193,7 +193,7 @@ class DecisionOutput(Input):
     stage: Literal["supervisor", "validator"]
     outcome: Literal["prevalidated", "approved", "returned"]
     actor_id: str = Field(exclude=True)
-    actor_role: Literal["AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"]
+    actor_role: str
     decided_at: str
     reason: str | None
     requested_amount: str | None

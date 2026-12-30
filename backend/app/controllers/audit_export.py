@@ -14,14 +14,18 @@ from app.audit.filters import (
     significant_history_condition,
 )
 from app.audit.presentation import projected_rows
-from app.audit.vocabulary import ACTION_LABELS, visible_actions
+from app.audit.vocabulary import ACTION_LABELS
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
 from app.core.branding import APP_NAME, APP_SLUG
 from app.planning.core.service import (
     principal,
 )
-from app.query.audit_filter_options import visible_audit_condition
+from app.query.audit_filter_options import (
+    authorized_history_actions,
+    visible_audit_condition,
+)
 from app.serializers.audit_export import AuditExportInput
 
 
@@ -115,15 +119,28 @@ def create_audit_export(
             db,
             auth,
             *credentials,
-            roles={"VALIDATEUR_DEFINITIF", "ADMIN_PLATEFORME"},
+            roles={
+                "ADMIN_PLATEFORME",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
+                "AGENT_SAISIE",
+                "AGENT_VERIFICATEUR",
+                "VALIDATEUR_DEFINITIF",
+            },
             mutation=True,
         )
+        actions = authorized_history_actions(db, actor, export=True)
+        if not actions:
+            raise AuthError(403, "business_forbidden")
         export_conditions = history_conditions(
-            filters, ACTION_LABELS, visible_actions(actor.role)
+            filters,
+            ACTION_LABELS,
+            actions,
+            submitted_only=actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
         )
         export_conditions.append(significant_history_condition())
-        if actor.role == "VALIDATEUR_DEFINITIF":
-            export_conditions.append(visible_audit_condition(actor))
+        if actor.role != "ADMIN_PLATEFORME":
+            export_conditions.append(visible_audit_condition(db, actor))
         selected = (
             select(Audit.id)
             .where(*export_conditions)
@@ -158,7 +175,15 @@ def create_audit_export(
         export_id = str(uuid4())
         generated_at = auth.now(db).isoformat()
         artifact = export_csv(
-            projected_rows(db, rows, human_details=True),
+            projected_rows(
+                db,
+                rows,
+                human_details=True,
+                can_read_expenses=actor.role == "ADMIN_PLATEFORME"
+                or permissions_for(db, actor).allows("expense.read"),
+                submitted_only=actor.role_profile
+                in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            ),
             export_id,
             snapshot_at,
             generated_at,

@@ -45,6 +45,18 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Design and interaction
 
+- Users/permissions review missed composition and copy defects despite screenshots
+  and passing interactions. Account for each applicable reference state, especially
+  read-only versus editable views; record material differences and their actual
+  requirement-based justification. Inspect API-supplied labels and added UI bands,
+  not only locale text and component reuse. A captured image is evidence to review,
+  not proof that the comparison happened. Apply the repository visual-reference
+  and design-system skills for the comparison procedure.
+
+- A hidden, force-mounted Radix popover still owns dismissal listeners. Keep draft
+  values in the parent and unmount the closed overlay; verify Escape in another
+  dialog on the same page as well as inside the popover.
+
 - When adopting submit-only errors, check shared input/change handlers as well as
   React state: imperative native-validation cleanup can silently remove
   `aria-invalid` while the visible message remains. Test both after editing and
@@ -57,7 +69,9 @@ implementation boundaries; [README](../README.md) owns setup.
 - Compare supplied references against rendered populated pages, empty states,
   dialogs and narrow layouts. Inspect spacing, alignment, typography and controls,
   not just whether the page loads. Explicit user corrections override a reference
-  detail; business/security rules still govern permitted behavior.
+  detail; business/security rules still govern permitted behavior. Check inherited
+  font sizes/weights and the selected/open control state explicitly; a passing
+  interaction test or an unselected screenshot does not establish visual fidelity.
 - Loading belongs to the work being awaited: a submitting button, a dependent
   section or the page. Keep the verified navigation shell during ordinary reads;
   preserve entered values and button progress until the next auth screen is ready.
@@ -286,6 +300,10 @@ implementation boundaries; [README](../README.md) owns setup.
   transfer → closure → repayment, including a pending request during transfer.
   Check the strict response and audit contracts as well as the command handler;
   a successful mutation can still leave the next detail page unusable.
+- In authentication tests, independent `TestClient` instances need independent
+  application instances: overlapping lifespans on the same app replace shared
+  auth state. Select newly written mailbox files by the before/after file set;
+  UUID filenames do not establish delivery order when several OTPs exist.
 - Freeze migration source before measuring its schema fingerprint and running
   final integration checks. Even SQL formatting changes function definitions.
   Verify both fresh upgrade and predecessor upgrade against that same candidate;
@@ -312,3 +330,26 @@ implementation boundaries; [README](../README.md) owns setup.
 - A backend milestone does not complete an approved UI feature. Keep remaining
   screens explicit, connect the actual frontend to the new API, and compare the
   rendered role journeys with supplied designs before reporting feature completion.
+- An automatic table still needs browser verification with long text and reachable
+  actions on narrow screens. Max-content minimums defeat wrapping; unconstrained
+  text cells can collapse to a few characters. An absolutely positioned screen-reader
+  label also needs a containing block inside a scrolling table to avoid page overflow.
+
+- Seed predecessor-migration fixtures with columns that existed at that revision,
+  not the current ORM model. Keep historical setup separate from current runtime
+  verification so newly added columns do not turn migration checks into setup errors.
+
+- Protected-reader projections must cover search predicates and filter-option
+  counts as well as returned labels. Sanitizing a detail or export after querying
+  live draft fields still discloses unpublished values through matches and totals.
+
+- When filtering audit visibility, inspect the persisted normalized facts, not
+  only the controller's input payload. Cover cancellation and grouped context as
+  well as event rows; otherwise a hidden request can still reveal its identity
+  or current state through a related read.
+
+- Opening custom-role assignment requires separating the stored role identifier,
+  immutable reference profile and human name across all consumers: session/profile
+  validation, routing, protected read projections, reminders and audit display.
+  Test a copied protected role and a custom operational role through their real
+  workflows; native-role-only checks can hide broken access or labels.

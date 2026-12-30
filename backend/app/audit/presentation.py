@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.vocabulary import ACTION_LABELS
-from app.auth.models import Audit, User
+from app.auth.models import Audit, RoleDefinition, User
 from app.planning.core.models import (
     Activity,
     ActivityRevision,
@@ -16,6 +16,10 @@ from app.planning.core.models import (
 
 # Explicit public field projection: never return raw audit details or proof data.
 CHANGE_FIELDS = {
+    "permissions": "Permissions",
+    "active": "Disponible pour attribution",
+    "partner_name": "Partenaire",
+    "application_access": "Accès à SIGRE",
     "user_state": "État du compte",
     "name": "Nom",
     "description": "Description",
@@ -50,7 +54,9 @@ def public_changes(
     identity_labels: dict[str, str] | None = None,
     operation_type_labels: dict[str, str] | None = None,
     *,
+    role_labels: dict[str, str] | None = None,
     human_activity: bool = False,
+    can_read_expenses: bool = True,
 ) -> list[dict[str, str | None]]:
     facts = (
         row.business if isinstance(row.business, dict) and row.business else row.details
@@ -65,9 +71,11 @@ def public_changes(
     before.update(before.pop("content", {}) or {})
     after.update(after.pop("content", {}) or {})
     for key, old_key, new_key in (
+        ("partner_name", "before_partner_name", "partner_name"),
         ("state", "before_state", "after_state"),
         ("user_state", "before_user_state", "user_state"),
         ("role", "before_role", "role"),
+        ("application_access", "before_application_access", "application_access"),
         ("full_name", "before_full_name", "full_name"),
         ("first_name", "before_first_name", "first_name"),
         ("last_name", "before_last_name", "last_name"),
@@ -76,6 +84,8 @@ def public_changes(
             before[key], after[key] = facts[old_key], facts[new_key]
     result = []
     for key, label in CHANGE_FIELDS.items():
+        if key == "actual_spent" and not can_read_expenses:
+            continue
         old, new = before.get(key), after.get(key)
         if old != new and all(
             value is None or isinstance(value, (str, int, bool)) for value in (old, new)
@@ -83,8 +93,8 @@ def public_changes(
             result.append(
                 {
                     "field": label,
-                    "before": display_value(old, key),
-                    "after": display_value(new, key),
+                    "before": display_value(old, key, role_labels),
+                    "after": display_value(new, key, role_labels),
                 }
             )
     for side in (before, after):
@@ -200,9 +210,13 @@ def public_changes(
     return result
 
 
-def display_value(value: object, field: str) -> str | None:
+def display_value(
+    value: object, field: str, role_labels: dict[str, str] | None = None
+) -> str | None:
     if value is None:
         return None
+    if field == "role" and role_labels and str(value) in role_labels:
+        return role_labels[str(value)]
     if field not in {"state", "user_state", "role"} and not isinstance(value, bool):
         return str(value)
     return {
@@ -334,7 +348,9 @@ def recorded_execution_subject(
     return None
 
 
-def recorded_actor_role(row: Audit) -> str | None:
+def recorded_actor_role(
+    row: Audit, role_labels: dict[str, str] | None = None
+) -> str | None:
     facts = row.business if isinstance(row.business, dict) else {}
     for candidate in (facts.get("decision"), facts.get("revision"), facts):
         if (
@@ -342,7 +358,7 @@ def recorded_actor_role(row: Audit) -> str | None:
             and candidate.get("actor_id") == row.actor
             and isinstance(candidate.get("actor_role"), str)
         ):
-            return display_value(candidate["actor_role"], "role")
+            return display_value(candidate["actor_role"], "role", role_labels)
     return None
 
 
@@ -352,7 +368,23 @@ def projected_rows(
     *,
     include_actor_role: bool = False,
     human_details: bool = False,
+    submitted_only: bool = False,
+    can_read_expenses: bool = True,
 ) -> list[dict[str, Any]]:
+    role_labels = dict(db.execute(select(RoleDefinition.id, RoleDefinition.name)).all())
+    submitted_names: dict[str, str] = {}
+    if submitted_only:
+        activity_ids = {activity_identifier(row) for row in rows}
+        submitted_names = dict(
+            db.execute(
+                select(Activity.id, ActivityRevision.snapshot["name"].as_string())
+                .join(
+                    ActivityRevision,
+                    ActivityRevision.id == Activity.current_revision_id,
+                )
+                .where(Activity.id.in_(activity_ids))
+            ).all()
+        )
     actor_ids = {row.actor for row in rows if len(row.actor) == 36}
     users = {
         user.id: user for user in db.scalars(select(User).where(User.id.in_(actor_ids)))
@@ -410,7 +442,7 @@ def projected_rows(
         user.id: user.full_name or user.email
         for user in db.scalars(select(User).where(User.id.in_(target_ids)))
     }
-    for model in (Project, Partner, AnnualPTA):
+    for model in (Project, Partner, AnnualPTA, RoleDefinition):
         subjects.update(
             {
                 item.id: item.name
@@ -485,7 +517,7 @@ def projected_rows(
         expense_snapshot = revision_snapshots.get(str(revision.get("id", "")), {})
         expense_facts = expense_snapshot.get("expense_correction")
         expense_changes = []
-        if isinstance(expense_facts, dict):
+        if can_read_expenses and isinstance(expense_facts, dict):
             expense_changes = [
                 {
                     "field": f"Dépense - {change['name']}",
@@ -507,7 +539,7 @@ def projected_rows(
                         "email": user.email,
                         "full_name": user.full_name,
                         **(
-                            {"role": recorded_actor_role(row)}
+                            {"role": recorded_actor_role(row, role_labels)}
                             if include_actor_role
                             else {}
                         ),
@@ -519,10 +551,15 @@ def projected_rows(
                     row,
                     identity_labels,
                     operation_type_labels,
+                    role_labels=role_labels,
                     human_activity=include_actor_role or human_details,
+                    can_read_expenses=can_read_expenses,
                 )
                 + expense_changes
-                if not (include_actor_role and row.action == "activity.create")
+                if not (
+                    (include_actor_role or submitted_only)
+                    and row.action == "activity.create"
+                )
                 else [],
                 "amendment_id": amendment.get("id"),
                 "reason": event_reason(row)
@@ -542,14 +579,20 @@ def projected_rows(
                 "revision_id": revision.get("id") or facts.get("approved_revision_id"),
                 "subject": recorded_execution_subject(row, revision_snapshots)
                 if row.action.startswith(("operation.", "subtask."))
-                else activity.name
+                else (
+                    submitted_names.get(activity.id, "Activité")
+                    if submitted_only
+                    else activity.name
+                )
                 if activity
                 else subjects.get(row.target or ""),
                 "activity": (
                     {
                         "id": activity.id,
                         "reference": activity.reference,
-                        "name": activity.name,
+                        "name": submitted_names.get(activity.id, "Activité")
+                        if submitted_only
+                        else activity.name,
                         "approved_revision_id": activity.approved_revision_id,
                     }
                     if activity

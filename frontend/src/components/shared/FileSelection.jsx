@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Button } from '@/components/ui/button'
 
 export function FileSelection({
@@ -5,10 +6,12 @@ export function FileSelection({
   chooseLabel,
   emptyLabel,
   file,
+  error,
   disabled = false,
   className = '',
   ...inputProps
 }) {
+  const errorId = useId()
   return (
     <label className={`grid gap-[6px] ${className}`}>
       {label}
@@ -30,12 +33,23 @@ export function FileSelection({
         </span>
         <input
           {...inputProps}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           className="sr-only"
           aria-label={label}
           type="file"
           disabled={disabled}
         />
       </span>
+      {error && (
+        <span
+          id={errorId}
+          role="alert"
+          className="text-xs font-normal text-danger"
+        >
+          {error}
+        </span>
+      )}
     </label>
   )
 }

@@ -3,10 +3,13 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import func, select, text, tuple_
+from sqlalchemy import and_, false, func, literal, or_, select, text, tuple_
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -18,6 +21,13 @@ from app.planning.core.models import (
     FinancialWorkflowNotification,
     Project,
 )
+from app.planning.core.permission_eligibility import (
+    FINANCIAL_PERMISSION_KINDS,
+    FINANCIAL_REQUEST_ACTIONS,
+    RESPONSIBILITY_ACTIONS,
+    REVIEW_ACTIONS,
+    financial_review_actions,
+)
 from app.planning.core.service import Cursor, principal, visible_activity_condition
 from app.planning.notifications.financial_notifications import REQUEST_MODELS
 
@@ -27,6 +37,87 @@ Notification = (
     | ActivityWorkflowNotification
     | FinancialWorkflowNotification
 )
+
+
+def notification_permission_condition(
+    model: type[Notification], rights: EffectivePermissions
+) -> ColumnElement[bool]:
+    if not rights.allows("activity.read"):
+        return false()
+    responsible = any(rights.allows(action) for action in RESPONSIBILITY_ACTIONS)
+    if model is ActivityAssignmentNotification:
+        return literal(responsible)
+    if model is ActivityWorkflowNotification:
+        correction = (
+            select(ActivityRevision.id)
+            .where(
+                ActivityRevision.id == model.revision_id,
+                ActivityRevision.snapshot.has_key("expense_correction"),
+            )
+            .exists()
+        )
+        return or_(
+            and_(
+                model.stage == "agent",
+                or_(
+                    and_(correction, literal(rights.allows("expense_correction.edit"))),
+                    and_(~correction, literal(responsible)),
+                ),
+            ),
+            *(
+                and_(
+                    model.stage == stage,
+                    or_(
+                        and_(
+                            ~correction,
+                            literal(any(rights.allows(action) for action in actions)),
+                        ),
+                        and_(
+                            correction,
+                            literal(
+                                any(
+                                    rights.allows(action)
+                                    for action in financial_review_actions(
+                                        "expense_correction", stage
+                                    )
+                                )
+                            ),
+                        ),
+                    ),
+                )
+                for stage, actions in REVIEW_ACTIONS.items()
+            ),
+        )
+    if model is FinancialWorkflowNotification:
+        return or_(
+            *(
+                and_(
+                    model.request_kind == kind,
+                    or_(
+                        and_(
+                            model.stage == "agent",
+                            literal(rights.allows(FINANCIAL_REQUEST_ACTIONS[kind])),
+                        ),
+                        *(
+                            and_(
+                                model.stage == stage,
+                                literal(
+                                    any(
+                                        rights.allows(key)
+                                        for key in financial_review_actions(
+                                            permission_kind, stage
+                                        )
+                                    )
+                                ),
+                            )
+                            for stage in ("supervisor", "validator")
+                        ),
+                    ),
+                )
+                for kind, permission_kind in FINANCIAL_PERMISSION_KINDS.items()
+            )
+        )
+    return literal(True)  # F09 deadline reminders remain separate.
 
 
 def _reminder_outputs(
@@ -226,7 +317,10 @@ def list_notifications(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="activity.read")
+        if actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR", "PARTENAIRE"}:
+            raise AuthError(403, "business_forbidden")
+        rights = permissions_for(db, actor)
         cursor = Cursor(auth, "notifications", f"{actor.id}:{state}", limit)
         marker, direction = cursor.decode(token)
         marker_time: datetime | None = None
@@ -262,7 +356,11 @@ def list_notifications(
                 )
                 .exists()
             )
-            base_conditions = [recipient_column == actor.id, visible_source]
+            base_conditions = [
+                recipient_column == actor.id,
+                visible_source,
+                notification_permission_condition(model, rights),
+            ]
             if state == "unread":
                 base_conditions.append(model.read_at.is_(None))
             conditions = list(base_conditions)

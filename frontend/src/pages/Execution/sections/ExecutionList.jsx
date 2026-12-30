@@ -16,12 +16,18 @@ import { appTitle } from '@/data/Branding'
 
 export function ExecutionList({
   result,
+  permissions,
   onPage,
   embedded = false,
   filters = {},
   onFilterChange,
   ptaId,
 }) {
+  const canReadExecution =
+    !permissions || permissions.includes('execution.read')
+  const canReadExpense = !permissions || permissions.includes('expense.read')
+  const canReadFinance =
+    canReadExpense && (!permissions || permissions.includes('finance.read'))
   const filtered = Boolean(
     filters.q || filters.state || filters.agent || filters.from || filters.to,
   )
@@ -35,11 +41,22 @@ export function ExecutionList({
     ['reversal', filterText.reversal],
     ['ready', filterText.ready],
     ['closed', filterText.closed],
-  ].map(([value, label]) => ({ value, label }))
-  const quickStates = ['ongoing', 'review', 'reversal'].map((value) => ({
-    value,
-    label: filterText[value],
-  }))
+  ]
+    .filter(
+      ([value]) =>
+        (canReadExecution || !['ongoing', 'physical'].includes(value)) &&
+        (canReadFinance ||
+          !['review', 'transfer', 'reversal', 'ready'].includes(value)),
+    )
+    .map(([value, label]) => ({ value, label }))
+  const quickStates = (
+    canReadFinance ? ['ongoing', 'review', 'reversal'] : ['ongoing']
+  )
+    .filter((value) => canReadExecution || value !== 'ongoing')
+    .map((value) => ({
+      value,
+      label: filterText[value],
+    }))
   return (
     <section className="grid gap-5">
       <Helmet>
@@ -50,7 +67,7 @@ export function ExecutionList({
           {strings.listTitle}
         </h1>
       )}
-      <div className="overflow-x-auto rounded-card border border-border bg-white">
+      <div className="min-w-0 overflow-hidden rounded-card border border-border bg-white">
         <ActivityExplorerFilters
           value={filters}
           onChange={(values) => onFilterChange?.(values)}
@@ -73,130 +90,147 @@ export function ExecutionList({
             },
           )}
         </p>
-        <table className="w-full min-w-280 table-fixed text-left text-[0.8125rem] leading-5">
-          <colgroup>
-            <col className="w-[25%]" />
-            <col className="w-[11%]" />
-            <col className="w-[14%]" />
-            <col className="w-[16%]" />
-            <col className="w-[13%]" />
-            <col className="w-[14%]" />
-            <col className="w-[9%]" />
-          </colgroup>
-          {rows.length > 0 && (
-            <thead className="bg-background border-b border-border">
-              <tr>
-                {strings.listColumns.map((label) => (
-                  <th key={label} className="px-3 py-3 align-top font-medium">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-          )}
-          <tbody>
-            {rows.length ? (
-              rows.map((row) => {
-                const administrativeStatus = executionAdministrativeStatus(row)
-                return (
-                  <tr
-                    key={row.id}
-                    className="border-b border-border align-top last:border-0"
-                  >
-                    <td className="min-w-0 px-3 py-3">
-                      <Link
-                        className="block break-words font-medium text-primary"
-                        {...activityLocation(row, 'realization')}
-                        title={row.name}
+        <div className="overflow-x-auto">
+          <table className="w-full table-auto text-left text-[0.8125rem] leading-5 [&_th]:align-top [&_td]:wrap-anywhere">
+            {rows.length > 0 && (
+              <thead className="bg-background border-b border-border">
+                <tr>
+                  {strings.listColumns
+                    .filter(
+                      (_, index) =>
+                        (index !== 2 || canReadExecution) &&
+                        (index !== 3 || canReadExpense) &&
+                        (index !== 5 || canReadFinance),
+                    )
+                    .map((label) => (
+                      <th
+                        key={label}
+                        className="px-3 py-3 align-top font-medium"
                       >
-                        {row.name}
-                      </Link>
-                      <small className="mt-1 block break-words text-muted-foreground">
-                        {row.reference}
-                        {row.project_name ? ` · ${row.project_name}` : ''}
-                      </small>
-                    </td>
-                    <td className="px-3 py-3">
-                      {formatDate(row.planned_start)}
-                      <small className="block mt-1 text-muted-foreground">
-                        au {formatDate(row.planned_end)}
-                      </small>
-                    </td>
-                    <td className="px-3 py-3">
-                      <strong>
-                        {row.works_completed
-                          ? strings.completedLabel
-                          : strings.ongoingLabel}
-                      </strong>
-                      <small className="block mt-1 text-muted-foreground">
-                        {row.completed_tasks ?? 0} / {row.task_count ?? 0}{' '}
-                        {(row.task_count ?? 0) > 1
-                          ? 'tâches terminées'
-                          : 'tâche terminée'}
-                      </small>
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <strong>
-                        {row.spending_total === null
-                          ? strings.notProvided
-                          : formatXof(row.spending_total)}
-                      </strong>
-                      <small className="block mt-1 text-muted-foreground">
-                        {strings.formatString(strings.authorizedAmount, {
-                          amount: formatXof(row.approved_allocation),
-                        })}
-                      </small>
-                      {!row.works_completed && (
-                        <small className="block mt-1 text-muted-foreground">
-                          {strings.partialSpending}
-                        </small>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <AgentNames activityId={row.id} names={row.agents} />
-                    </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge variant={administrativeStatus.variant}>
-                        {
-                          strings.executionAdministrativeStatuses[
-                            administrativeStatus.code
-                          ]
-                        }
-                      </StatusBadge>
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="min-w-24 whitespace-nowrap"
-                      >
-                        <Link {...activityLocation(row, 'realization')}>
-                          {strings.followUp}
-                        </Link>
-                      </Button>
-                    </td>
-                  </tr>
-                )
-              })
-            ) : (
-              <tr>
-                <td colSpan={7}>
-                  <EmptyContent
-                    kind={
-                      filtered
-                        ? 'activitySearch'
-                        : ptaId
-                          ? 'execution'
-                          : 'executionNoPta'
-                    }
-                    large
-                  />
-                </td>
-              </tr>
+                        {label}
+                      </th>
+                    ))}
+                </tr>
+              </thead>
             )}
-          </tbody>
-        </table>
+            <tbody>
+              {rows.length ? (
+                rows.map((row) => {
+                  const administrativeStatus =
+                    executionAdministrativeStatus(row)
+                  return (
+                    <tr
+                      key={row.id}
+                      className="border-b border-border align-top last:border-0"
+                    >
+                      <td className="min-w-0 px-3 py-3">
+                        <Link
+                          className="block break-words font-medium text-primary"
+                          {...activityLocation(
+                            row,
+                            canReadExecution ? 'realization' : 'finance',
+                          )}
+                          title={row.name}
+                        >
+                          {row.name}
+                        </Link>
+                        <small className="mt-1 block break-words text-muted-foreground">
+                          {row.reference}
+                        </small>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        {formatDate(row.planned_start)}
+                        <small className="block mt-1 text-muted-foreground">
+                          au {formatDate(row.planned_end)}
+                        </small>
+                      </td>
+                      {canReadExecution && (
+                        <td className="px-3 py-3">
+                          <strong>
+                            {row.works_completed
+                              ? strings.completedLabel
+                              : strings.ongoingLabel}
+                          </strong>
+                          <small className="block mt-1 text-muted-foreground">
+                            {row.completed_tasks ?? 0} / {row.task_count ?? 0}{' '}
+                            {(row.task_count ?? 0) > 1
+                              ? 'tâches terminées'
+                              : 'tâche terminée'}
+                          </small>
+                        </td>
+                      )}
+                      {canReadExpense && (
+                        <td className="px-3 py-3 text-right">
+                          <strong className="whitespace-nowrap">
+                            {row.spending_total === null
+                              ? strings.notProvided
+                              : formatXof(row.spending_total)}
+                          </strong>
+                          <small className="block mt-1 text-muted-foreground">
+                            {strings.formatString(strings.authorizedAmount, {
+                              amount: formatXof(row.approved_allocation),
+                            })}
+                          </small>
+                          {!row.works_completed && (
+                            <small className="block mt-1 text-muted-foreground">
+                              {strings.partialSpending}
+                            </small>
+                          )}
+                        </td>
+                      )}
+                      <td className="px-3 py-3">
+                        <AgentNames activityId={row.id} names={row.agents} />
+                      </td>
+                      {canReadFinance && (
+                        <td className="px-3 py-3">
+                          <StatusBadge variant={administrativeStatus.variant}>
+                            {
+                              strings.executionAdministrativeStatuses[
+                                administrativeStatus.code
+                              ]
+                            }
+                          </StatusBadge>
+                        </td>
+                      )}
+                      <td className="px-3 py-3 text-right">
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="min-w-24 whitespace-nowrap"
+                        >
+                          <Link
+                            {...activityLocation(
+                              row,
+                              canReadExecution ? 'realization' : 'finance',
+                            )}
+                          >
+                            {strings.followUp}
+                          </Link>
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })
+              ) : (
+                <tr>
+                  <td colSpan={7}>
+                    <EmptyContent
+                      kind={
+                        filtered
+                          ? 'activitySearch'
+                          : ptaId
+                            ? 'execution'
+                            : 'executionNoPta'
+                      }
+                      large
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
       <Pagination
         label={strings.listPagination}

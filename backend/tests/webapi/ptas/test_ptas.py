@@ -34,7 +34,7 @@ def test_pta_resource_preserves_nested_identity_authorization_and_versioning(
     assert context.json()["project"] == {
         "id": project["id"],
         "name": project["name"],
-        "partner_name": "Partenaire Projet",
+        "partner_name": "Partenaire test",
     }
     assert context.json()["pta"] == {
         **pta,

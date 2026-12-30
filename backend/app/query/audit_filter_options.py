@@ -1,8 +1,8 @@
 from typing import Any, Literal
 from urllib.parse import urlencode
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.audit.filters import (
@@ -10,9 +10,16 @@ from app.audit.filters import (
     filter_scope,
     significant_history_condition,
 )
-from app.auth.models import Audit, User
+from app.audit.vocabulary import BUSINESS_ACTIONS, visible_actions
+from app.auth.authorization import permissions_for
+from app.auth.models import Audit, AuthorizedUser, User
 from app.controllers.authentication import AuthService
-from app.planning.core.models import Activity, AnnualPTA, Project
+from app.planning.core.models import Activity, ActivityRevision, AnnualPTA, Project
+from app.planning.core.reader_projection import (
+    OVERSIGHT,
+    submitted_field,
+    submitted_plans,
+)
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -23,9 +30,9 @@ from app.planning.core.service import (
 FilterKind = Literal["actor", "activity", "project", "action"]
 
 
-def visible_audit_condition(actor: User) -> ColumnElement[bool]:
+def visible_audit_condition(db: Session, actor: AuthorizedUser) -> ColumnElement[bool]:
     """Exclude events linked to an Activity draft hidden from this actor."""
-    return (
+    condition = (
         ~select(Activity.id)
         .where(
             Activity.context_id == CONTEXT,
@@ -35,11 +42,118 @@ def visible_audit_condition(actor: User) -> ColumnElement[bool]:
         .exists()
     )
 
+    if actor.role != "ADMIN_PLATEFORME" and not permissions_for(db, actor).allows(
+        "finance.read"
+    ):
+        condition &= (
+            ~select(ActivityRevision.id)
+            .where(
+                ActivityRevision.id == Audit.business["revision"]["id"].as_string(),
+                ActivityRevision.snapshot["expense_correction"].astext.is_not(None),
+            )
+            .exists()
+        )
+        opening = aliased(Audit)
+        condition &= (
+            ~select(opening.id)
+            .where(
+                opening.target == Audit.target,
+                opening.action == "activity.amendment_open",
+                opening.business["amendment"]["correction_amount"].astext.is_not(None),
+                opening.business["amendment"]["id"].astext.in_(
+                    [
+                        Audit.business["amendment"]["id"].astext,
+                        Audit.business["before"]["amendment_id"].astext,
+                        Audit.business["after"]["amendment_id"].astext,
+                        Audit.business["revision"]["amendment_id"].astext,
+                    ]
+                ),
+            )
+            .exists()
+        )
+
+    if actor.role_profile in OVERSIGHT:
+        condition &= ~Audit.action.in_(
+            ("activity.replace", "activity.amendment_open", "activity.amendment_cancel")
+        )
+        from app.planning.core.models import ActivityDocument
+        from app.planning.operations.document_visibility import (
+            published_document_condition,
+        )
+
+        condition &= or_(
+            ~Audit.action.startswith("document."),
+            select(ActivityDocument.id)
+            .where(ActivityDocument.id == Audit.target, published_document_condition())
+            .exists(),
+        )
+    return condition
+
+
+def readable_business_actions(db: Session, actor: AuthorizedUser) -> tuple[str, ...]:
+    rights = permissions_for(db, actor)
+    modules = {
+        "partner": "partner.read",
+        "project": "project.read",
+        "pta": "pta.read",
+        "activity": "activity.read",
+        "operation_type": "activity.read",
+        "operation": "execution.read",
+        "subtask": "execution.read",
+        "document": "document.read",
+        "funding": "finance.read",
+        "disbursement": "finance.read",
+        "virement": "finance.read",
+        "virement_confirmation": "finance.read",
+        "reversement": "finance.read",
+        "zero_spending": "finance.read",
+    }
+    return tuple(
+        action
+        for action in BUSINESS_ACTIONS
+        if action.split(".")[0] in modules
+        and rights.allows(modules[action.split(".")[0]])
+    )
+
+
+def authorized_history_actions(
+    db: Session, actor: AuthorizedUser, *, export: bool = False
+) -> tuple[str, ...]:
+    rights = permissions_for(db, actor)
+    if actor.role == "ADMIN_PLATEFORME":
+        return BUSINESS_ACTIONS
+    business = readable_business_actions(db, actor)
+    if actor.role_profile == "VALIDATEUR_DEFINITIF":
+        business = tuple(
+            action for action in business if action in visible_actions(actor.role)
+        )
+    administration = tuple(action for action in BUSINESS_ACTIONS if "." not in action)
+    return tuple(
+        dict.fromkeys(
+            (
+                business
+                if rights.allows(
+                    "history.business_export" if export else "history.business_global"
+                )
+                else ()
+            )
+            + (
+                administration
+                if rights.allows(
+                    "history.administration_export"
+                    if export
+                    else "history.administration_read"
+                )
+                else ()
+            )
+        )
+    )
+
 
 def filter_options_page(
     db: Session,
     auth: AuthService,
-    actor: User,
+    actor: AuthorizedUser,
     kind: FilterKind,
     pagination: tuple[int, str | None],
     actions: tuple[str, ...],
@@ -91,8 +205,8 @@ def filter_options_page(
                     significant_history_condition(),
                     Audit.actor == model.id,
                     *(
-                        [visible_audit_condition(actor)]
-                        if actor.role == "VALIDATEUR_DEFINITIF"
+                        [visible_audit_condition(db, actor)]
+                        if actor.role != "ADMIN_PLATEFORME"
                         else []
                     ),
                 )
@@ -128,8 +242,8 @@ def filter_options_page(
                         significant_history_condition(),
                         activity_match(),
                         *(
-                            [visible_audit_condition(actor)]
-                            if actor.role == "VALIDATEUR_DEFINITIF"
+                            [visible_audit_condition(db, actor)]
+                            if actor.role != "ADMIN_PLATEFORME"
                             else []
                         ),
                     )
@@ -154,7 +268,7 @@ def filter_options_page(
                 .exists()
             )
             exists = exists | activity_exists | pta_exists
-        conditions = [exists]
+        conditions: list[ColumnElement[bool]] = [exists]
         if q:
             needle = q.strip()
             if kind == "actor":
@@ -163,12 +277,18 @@ def filter_options_page(
                     | (model.email.icontains(needle, autoescape=True))
                 )
             else:
-                conditions.append(model.name.icontains(needle, autoescape=True))
+                conditions.append(
+                    (
+                        submitted_field("name")
+                        if kind == "activity" and actor.role_profile in OVERSIGHT
+                        else model.name
+                    ).icontains(needle, autoescape=True)
+                )
         if selected:
             conditions.append(model.id == selected)
         if kind != "actor":
             conditions.append(model.context_id == CONTEXT)
-        if kind == "activity" and actor.role == "VALIDATEUR_DEFINITIF":
+        if kind == "activity" and actor.role != "ADMIN_PLATEFORME":
             conditions.append(visible_activity_condition(actor.id))
         filtered = list(conditions)
         if marker:
@@ -183,10 +303,27 @@ def filter_options_page(
             (model.id.asc() if direction == "next" else model.id.desc(),),
             limit,
         )
+        plans = (
+            submitted_plans(db, rows)
+            if kind == "activity" and actor.role_profile in OVERSIGHT
+            else {}
+        )
+        names = (
+            {
+                row.id: plans.get(row.current_revision_id, {}).get("name", "Activité")
+                for row in rows
+            }
+            if plans
+            else {}
+        )
         options = [
             {
                 "id": row.id,
-                "label": (row.full_name or row.email) if kind == "actor" else row.name,
+                "label": (row.full_name or row.email)
+                if kind == "actor"
+                else names.get(row.id, "Activité")
+                if actor.role_profile in OVERSIGHT and kind == "activity"
+                else row.name,
             }
             for row in rows
         ]

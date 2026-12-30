@@ -6,14 +6,13 @@ from uuid import UUID
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session, load_only
 
+from app.auth.authorization import permissions_for
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
     ActivityDocument,
     ActivityDocumentWithdrawal,
-    AnnualPTA,
-    Partner,
-    Project,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -22,6 +21,10 @@ from app.planning.core.service import (
     locked_read,
     principal,
     require_activity_visible,
+)
+from app.planning.operations.document_visibility import (
+    OVERSIGHT,
+    published_document_condition,
 )
 
 
@@ -33,50 +36,33 @@ def activity_parent(db: Session, identifier: str, actor: Any) -> Activity:
     return item
 
 
-def sharing_eligible(db: Session, parent: Activity) -> bool:
-    if not parent.approved_revision_id or parent.state == "withdrawn":
-        return False
-    return bool(
-        db.scalar(
-            select(Partner.id)
-            .join(Project, Project.partner_id == Partner.id)
-            .join(AnnualPTA, AnnualPTA.project_id == Project.id)
-            .where(
-                AnnualPTA.id == parent.pta_id,
-                Partner.active,
-                Partner.context_id == CONTEXT,
-                Project.context_id == CONTEXT,
-                AnnualPTA.context_id == CONTEXT,
-            )
-        )
-    )
-
-
 def document_output(
     item: ActivityDocument,
     withdrawal: ActivityDocumentWithdrawal | None = None,
     replacement: ActivityDocument | None = None,
     *,
-    role: str | None = None,
+    rights: EffectivePermissions | None = None,
     actor_id: str | None = None,
     activity_state: str | None = None,
-    share_eligible: bool = False,
     assigned: bool = False,
 ) -> dict[str, Any]:
-    actions: list[str] = []
+    actions: list[str] = (
+        ["download"]
+        if rights and rights.allows("document.download") and withdrawal is None
+        else []
+    )
     if withdrawal is None and (
-        role == "VALIDATEUR_DEFINITIF"
+        rights
+        and rights.allows("document.withdraw_any")
         or (
-            role == "AGENT_SAISIE"
+            rights
+            and rights.allows("document.withdraw_own")
             and assigned
             and actor_id == item.uploaded_by_id
             and activity_state != "closed"
         )
     ):
         actions.append("withdraw")
-    if role == "VALIDATEUR_DEFINITIF" and withdrawal is None:
-        if item.partner_shared or share_eligible:
-            actions.append("unshare" if item.partner_shared else "share")
     return {
         "partner_shared": item.partner_shared and withdrawal is None,
         "sharing_version": item.sharing_version,
@@ -153,7 +139,7 @@ def _project(
 ) -> list[dict[str, Any]]:
     withdrawals, replacements = _related_documents(db, rows)
     assigned = is_assigned_agent(db, parent.id, actor.id)
-    can_share = sharing_eligible(db, parent)
+    rights = permissions_for(db, actor)
     return [
         document_output(
             row,
@@ -163,11 +149,10 @@ def _project(
                 if row.id in withdrawals
                 else ""
             ),
-            role=actor.role,
+            rights=rights,
             assigned=assigned,
             actor_id=actor.id,
             activity_state=parent.state,
-            share_eligible=can_share,
         )
         for row in rows
     ]
@@ -182,11 +167,14 @@ def list_activity_documents(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.read")
         parent = activity_parent(db, activity_id, actor)
         cursor = Cursor(auth, "activity_documents", f"{actor.id}:{activity_id}", limit)
         marker, direction = cursor.decode(token)
-        conditions = [ActivityDocument.activity_id == activity_id]
+        base = [ActivityDocument.activity_id == activity_id]
+        if actor.role_profile in OVERSIGHT:
+            base.append(published_document_condition())
+        conditions = list(base)
         if marker:
             try:
                 raw_time, raw_id = marker.split("|", 1)
@@ -223,11 +211,7 @@ def list_activity_documents(
             )
         )
         total = (
-            db.scalar(
-                select(func.count())
-                .select_from(ActivityDocument)
-                .where(ActivityDocument.activity_id == activity_id)
-            )
+            db.scalar(select(func.count()).select_from(ActivityDocument).where(*base))
             or 0
         )
         more = len(rows) > limit
@@ -265,7 +249,7 @@ def get_activity_document(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.read")
         parent = activity_parent(db, activity_id, actor)
         item = db.scalar(
             select(ActivityDocument)
@@ -287,5 +271,11 @@ def get_activity_document(
             .where(ActivityDocument.id == document_id)
         )
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
+            raise AuthError(404, "document_not_found")
+        if actor.role_profile in OVERSIGHT and not db.scalar(
+            select(ActivityDocument.id).where(
+                ActivityDocument.id == item.id, published_document_condition()
+            )
+        ):
             raise AuthError(404, "document_not_found")
         return _project(db, parent, actor, [item])[0]

@@ -535,6 +535,43 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
         ]
 
 
+def test_attachment_limit_migration_preserves_existing_document(planning, monkeypatch):
+    item = activity(planning)
+    # Reproduce a legacy upload with no publication evidence before its migration.
+    with monkeypatch.context() as patcher:
+        patcher.setattr("app.controllers.activity_documents.origin_key", lambda _: None)
+        saved = upload(planning["agent"], item["id"]).json()
+    command.downgrade(Config("alembic.ini"), "0059_reviewer_summary_delivery")
+    command.upgrade(Config("alembic.ini"), "head")
+    downloaded = planning["agent"].get(
+        f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/"
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == png()
+
+
+def test_attachment_limit_accepts_30_mib_and_rejects_one_byte_more(planning):
+    item = activity(planning)
+    content = png().ljust(31_457_280, b"\0")
+    accepted = upload(planning["agent"], item["id"], content)
+    assert accepted.status_code == 201, accepted.text
+    saved = accepted.json()
+    downloaded = planning["agent"].get(
+        f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/"
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == content
+    with pytest.raises(DBAPIError):
+        command.downgrade(Config("alembic.ini"), "0059_reviewer_summary_delivery")
+    assert (
+        planning["agent"]
+        .get(f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/")
+        .content
+        == content
+    )
+    assert upload(planning["agent"], item["id"], content + b"x").status_code == 422
+
+
 def test_upload_permissions_and_content_validation(planning):
     item = activity(planning)
     assert (
@@ -570,7 +607,7 @@ def test_upload_permissions_and_content_validation(planning):
         == 422
     )
     assert (
-        upload(planning["agent"], item["id"], b"x" * (20 * 1024 * 1024 + 1)).status_code
+        upload(planning["agent"], item["id"], b"x" * (30 * 1024 * 1024 + 1)).status_code
         == 422
     )
     assert (
@@ -901,9 +938,13 @@ def test_document_migration_round_trip_when_empty(auth_env):
         assert db.scalar(text("SELECT to_regclass('pta_activity_document_withdrawal')"))
 
 
-def test_predecessor_documents_survive_withdrawal_migration(planning, auth_env):
+def test_predecessor_documents_survive_withdrawal_migration(
+    planning, auth_env, monkeypatch
+):
     item = activity(planning)
-    document = upload(planning["agent"], item["id"]).json()
+    with monkeypatch.context() as patcher:
+        patcher.setattr("app.controllers.activity_documents.origin_key", lambda _: None)
+        document = upload(planning["agent"], item["id"]).json()
     planning["auth"].engine.dispose()
     config = Config("alembic.ini")
     command.downgrade(config, "0018_pta7a")

@@ -157,136 +157,160 @@ test('a saved draft stays editable after submission rejection and retries with i
   expect(attempts).toBe(2)
 })
 
-test('an eligible Agent confirms submission of the current Activity version', async () => {
-  const user = userEvent.setup()
-  let submittedActivityReads = 0
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true
-  }
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false
-    this.dispatchEvent(new Event('close'))
-  }
-  let activity = {
-    id: 'activity-1',
-    pta_id: 'pta-1',
-    project_id: 'project-1',
-    reference: 'ACT-000001',
-    name: 'Atelier',
-    description: 'Préparation de l’atelier',
-    planned_start: '2027-01-10',
-    planned_end: '2027-04-10',
-    allocation: '100000',
-    state: 'draft',
-    version: 1,
-    current_revision_id: null,
-    approved_revision_id: null,
-    approved_allocation: null,
-    tasks: [
-      {
-        id: 'operation-1',
-        type_id: 'type-1',
-        name: 'Préparer',
-        description: 'Préparer la logistique complète.',
-        allocation: '100000',
-        weight: '100.00',
-        position: 1,
-        planned_start: '2027-01-10',
-        planned_end: '2027-04-10',
-        subtasks: [
-          {
-            id: 'subtask-1',
-            name: 'Réserver la salle',
-            description: 'Confirmer le lieu.',
-            allocation: '100000',
-            weight: '100.00',
-            position: 1,
-            planned_start: '2027-01-10',
-            planned_end: '2027-02-10',
-          },
-        ],
-      },
-    ],
-    agent_ids: ['agent'],
-    allowed_actions: ['read', 'edit', 'submit'],
-  }
-  const revision = {
-    id: 'revision-1',
-    revision_number: 1,
-    activity_version: 2,
-  }
-  const fetch = vi.fn((url, options = {}) => {
-    const method = options.method || 'GET'
-    if (url === '/api/v1/auth/session' && method === 'GET')
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            state: 'verified',
-            csrf: 'csrf',
-            user: {
-              id: 'agent',
-              email: 'user@example.test',
-              role: 'AGENT_SAISIE',
+test.each([
+  ['100.00', '100.00', true],
+  ['100', '100', true],
+  ['99.50', '100.00', false],
+  ['100.00', '99.50', false],
+])(
+  'saved Activity weights %s / %s preserve submission eligibility',
+  async (taskWeight, subtaskWeight, canSubmit) => {
+    const user = userEvent.setup()
+    let submittedActivityReads = 0
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true
+    }
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    }
+    let activity = {
+      id: 'activity-1',
+      pta_id: 'pta-1',
+      project_id: 'project-1',
+      reference: 'ACT-000001',
+      name: 'Atelier',
+      description: 'Préparation de l’atelier',
+      planned_start: '2027-01-10',
+      planned_end: '2027-04-10',
+      allocation: '100000',
+      state: 'draft',
+      version: 1,
+      current_revision_id: null,
+      approved_revision_id: null,
+      approved_allocation: null,
+      tasks: [
+        {
+          id: 'operation-1',
+          type_id: 'type-1',
+          name: 'Préparer',
+          description: 'Préparer la logistique complète.',
+          allocation: '100000',
+          weight: taskWeight,
+          position: 1,
+          planned_start: '2027-01-10',
+          planned_end: '2027-04-10',
+          subtasks: [
+            {
+              id: 'subtask-1',
+              name: 'Réserver la salle',
+              description: 'Confirmer le lieu.',
+              allocation: '100000',
+              weight: subtaskWeight,
+              position: 1,
+              planned_start: '2027-01-10',
+              planned_end: '2027-02-10',
             },
-            expires_at: new Date(Date.now() + 60000).toISOString(),
-          }),
-        ),
-      )
-    if (
-      url === '/api/v1/activities/activity-1/submissions/' &&
-      method === 'POST'
-    ) {
-      activity = {
-        ...activity,
-        state: 'submitted',
-        version: 2,
-        current_revision_id: revision.id,
-        current_revision_number: 1,
-        current_submitter: {
-          id: 'agent',
-          email: 'user@example.test',
-          full_name: 'Agent de test',
+          ],
         },
-        allowed_actions: ['read'],
+      ],
+      agent_ids: ['agent'],
+      allowed_actions: ['read', 'edit', 'submit'],
+    }
+    const revision = {
+      id: 'revision-1',
+      revision_number: 1,
+      activity_version: 2,
+    }
+    const fetch = vi.fn((url, options = {}) => {
+      const method = options.method || 'GET'
+      if (url === '/api/v1/auth/session' && method === 'GET')
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              state: 'verified',
+              csrf: 'csrf',
+              user: {
+                id: 'agent',
+                email: 'user@example.test',
+                role: 'AGENT_SAISIE',
+              },
+              expires_at: new Date(Date.now() + 60000).toISOString(),
+            }),
+          ),
+        )
+      if (
+        url === '/api/v1/activities/activity-1/submissions/' &&
+        method === 'POST'
+      ) {
+        activity = {
+          ...activity,
+          state: 'submitted',
+          version: 2,
+          current_revision_id: revision.id,
+          current_revision_number: 1,
+          current_submitter: {
+            id: 'agent',
+            email: 'user@example.test',
+            full_name: 'Agent de test',
+          },
+          allowed_actions: ['read'],
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify(revision), { status: 201 }),
+        )
       }
-      return Promise.resolve(
-        new Response(JSON.stringify(revision), { status: 201 }),
-      )
-    }
-    if (url === '/api/v1/activities/activity-1/' && method === 'GET') {
-      if (activity.state === 'submitted') submittedActivityReads += 1
-      return Promise.resolve(new Response(JSON.stringify(activity)))
-    }
-    throw new Error(`Unexpected request in submission flow: ${url}`)
-  })
-  vi.stubGlobal('fetch', fetch)
-  const router = makeRouter(
-    createMemoryHistory({
-      initialEntries: ['/planning/activities/activity-1'],
-    }),
-  )
-  render(<App router={router} />)
-  await user.click(
-    await screen.findByRole('button', { name: 'Soumettre pour prévalidation' }),
-  )
-  await user.click(
-    screen.getByRole('dialog').querySelector('button[type="submit"]'),
-  )
-  await waitFor(() =>
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/v1/activities/activity-1/submissions/',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ expected_version: 1 }),
+      if (url === '/api/v1/activities/activity-1/' && method === 'GET') {
+        if (activity.state === 'submitted') submittedActivityReads += 1
+        return Promise.resolve(new Response(JSON.stringify(activity)))
+      }
+      throw new Error(`Unexpected request in submission flow: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const router = makeRouter(
+      createMemoryHistory({
+        initialEntries: ['/planning/activities/activity-1'],
       }),
-    ),
-  )
-  expect((await screen.findAllByText('À prévalider'))[0]).toBeVisible()
-  expect(submittedActivityReads).toBeGreaterThanOrEqual(1)
-  expect(
-    screen.queryByRole('button', { name: 'Soumettre pour prévalidation' }),
-  ).not.toBeInTheDocument()
-})
+    )
+    render(<App router={router} />)
+    if (!canSubmit) {
+      await screen.findByRole('heading', { name: 'Atelier' })
+      expect(
+        screen.queryByRole('button', { name: 'Soumettre pour prévalidation' }),
+      ).not.toBeInTheDocument()
+      expect(
+        fetch.mock.calls.some(
+          ([url, options]) =>
+            url === '/api/v1/activities/activity-1/submissions/' &&
+            options?.method === 'POST',
+        ),
+      ).toBe(false)
+      return
+    }
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Soumettre pour prévalidation',
+      }),
+    )
+    await user.click(
+      screen.getByRole('dialog').querySelector('button[type="submit"]'),
+    )
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/v1/activities/activity-1/submissions/',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ expected_version: 1 }),
+        }),
+      ),
+    )
+    expect((await screen.findAllByText('À prévalider'))[0]).toBeVisible()
+    expect(submittedActivityReads).toBeGreaterThanOrEqual(1)
+    expect(
+      screen.queryByRole('button', { name: 'Soumettre pour prévalidation' }),
+    ).not.toBeInTheDocument()
+  },
+)
 
 test('an amendment request refreshes the Activity into amendment preparation', async () => {
   const user = userEvent.setup()
@@ -584,23 +608,20 @@ test('a planning mutation invalidates and visibly refreshes the cached list', as
       )}
     />,
   )
-  const heading = await screen.findByRole('heading', {
+  await screen.findByRole('heading', {
     name: 'Partenaires',
     level: 1,
   })
   expect(requestUrls.join('|')).toContain('/api/v1/partners')
-  const card = heading.closest('[data-ui~="planning-card"]')
-  await user.click(
-    within(card).getByRole('button', { name: 'Créer un partenaire' }),
-  )
-  const dialog = within(card).getByRole('dialog')
+  await user.click(screen.getByRole('button', { name: 'Créer un partenaire' }))
+  const dialog = screen.getByRole('dialog')
   await user.type(
     within(dialog).getByLabelText('Nom *'),
     'Partenaire actualisé',
   )
   await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() => expect(partnerReads).toBeGreaterThanOrEqual(2))
-  expect(await within(card).findByText('Partenaire actualisé')).toBeVisible()
+  expect(await screen.findByText('Partenaire actualisé')).toBeVisible()
 })
 
 test('a 409 planning mutation refetches server state before another action', async () => {
@@ -613,6 +634,7 @@ test('a 409 planning mutation refetches server state before another action', asy
     this.dispatchEvent(new Event('close'))
   }
   let partnerReads = 0
+  let conflict = false
   vi.stubGlobal(
     'fetch',
     vi.fn((url, options = {}) => {
@@ -631,7 +653,8 @@ test('a 409 planning mutation refetches server state before another action', asy
             }),
           ),
         )
-      if (options.method === 'POST')
+      if (options.method === 'POST') {
+        conflict = true
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -641,13 +664,24 @@ test('a 409 planning mutation refetches server state before another action', asy
             { status: 409 },
           ),
         )
+      }
       if (String(url).includes('/api/v1/partners')) partnerReads += 1
+      const data = conflict
+        ? [
+            {
+              id: 'partner-new',
+              name: 'Partenaire créé ailleurs',
+              active: true,
+              allowed_actions: ['read'],
+            },
+          ]
+        : []
       return Promise.resolve(
         new Response(
           JSON.stringify({
             object: 'list',
-            count: 0,
-            data: [],
+            count: data.length,
+            data,
             next: null,
             previous: null,
           }),
@@ -662,19 +696,18 @@ test('a 409 planning mutation refetches server state before another action', asy
       )}
     />,
   )
-  const heading = await screen.findByRole('heading', {
+  await screen.findByRole('heading', {
     name: 'Partenaires',
     level: 1,
   })
-  const card = heading.closest('[data-ui~="planning-card"]')
-  await user.click(
-    within(card).getByRole('button', { name: 'Créer un partenaire' }),
-  )
-  const dialog = within(card).getByRole('dialog')
+  await user.click(screen.getByRole('button', { name: 'Créer un partenaire' }))
+  const dialog = screen.getByRole('dialog')
   await user.type(within(dialog).getByLabelText('Nom *'), 'Conflit')
   await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
   await waitFor(() => expect(partnerReads).toBeGreaterThanOrEqual(2))
-  expect(screen.getByRole('alert')).toBeVisible()
+  expect(await screen.findByText('Partenaire créé ailleurs')).toBeVisible()
+  expect(within(dialog).getByLabelText('Nom *')).toHaveValue('Conflit')
+  expect(within(dialog).getByRole('alert')).toBeVisible()
 })
 
 test('a delayed planning result cannot repopulate content after access denial', async () => {

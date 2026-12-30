@@ -4,6 +4,7 @@ from typing import Any, cast
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import VirementDecision as VirementDecisionModel
 from app.planning.core.models import VirementRequest
@@ -18,7 +19,10 @@ from app.planning.finance.request_attachments import (
     RequestAttachment,
     attachment_values,
 )
-from app.planning.finance.reviewer_eligibility import financial_review_exclusions
+from app.planning.finance.reviewer_eligibility import (
+    financial_review_exclusions,
+    review_permission,
+)
 from app.planning.finance.virement import (
     allowed_actions,
     audit,
@@ -55,8 +59,12 @@ def submit_activity_virement(
 ) -> ActivityVirementResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, *credentials, permission="transfer.request", mutation=True
+        )
+        if attachment and not permissions_for(db, actor).allows("document.upload"):
+            raise AuthError(403, "business_forbidden")
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if pending_request(db, item.id, lock=True):
@@ -134,22 +142,27 @@ def decide_activity_virement(
             db,
             auth,
             *credentials,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="finance.read",
             mutation=True,
         )
-        item = get_activity_for_command(db, identifier, actor)
+        item = get_activity_for_command(db, identifier, actor, assigned=False)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)
         source = verified_source(db, item, financial.disbursement_request_id, lock=True)
         rows = request_decisions(db, financial.id)
-        if body.decision not in allowed_actions(actor.role, actor.id, financial, rows):
+        rights = permissions_for(db, actor)
+        if not rights.allows(
+            review_permission("transfer", financial.state, body.decision)
+        ):
+            raise AuthError(403, "business_forbidden")
+        if body.decision not in allowed_actions(rights, actor.id, financial, rows):
             raise AuthError(409, "decision_ineligible")
         if body.decision == "return" and not body.reason:
             raise AuthError(422, "reason_required")
         before = financial.state
         now = auth.now(db)
-        if actor.role == "AGENT_VERIFICATEUR":
+        if financial.state == "submitted":
             stage = "supervisor"
             outcome = "prevalidated" if body.decision == "prevalidate" else "returned"
             financial.state = (
@@ -230,8 +243,10 @@ def cancel_activity_virement(
 ) -> ActivityVirementResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, *credentials, permission="transfer.cancel_request", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)

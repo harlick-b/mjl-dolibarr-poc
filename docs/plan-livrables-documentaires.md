@@ -32,10 +32,11 @@ Les décisions de périmètre sont les suivantes :
   SIGRE. Aucun grand livre comptable ni nouveau système d’écritures n’est demandé.
 - Aucune donnée historique n’est à importer. Une note d’absence de reprise est
   requise ; aucun outil d’import ou de nettoyage n’est à développer.
-- L’intégration SSO, c’est-à-dire la connexion par le service d’identité du MJL,
-  est prévue après disponibilité de la VM. La connexion actuelle reste décrite
-  telle qu’elle fonctionne. Les coordonnées de l’équipe responsable et les
-  modalités de raccordement peuvent être recueillies avant la VM.
+- Le raccordement SSO, c’est-à-dire la connexion par le service d’identité du MJL,
+  reste différé. La [note Keycloak](sso-keycloak.md), reprise de `preprod` le
+  24 décembre 2026, identifie les paramètres connus et le parcours local déjà
+  développé sur cette branche. Elle distingue ce travail de la connexion réelle,
+  encore désactivée, et du code disponible sur `main`.
 - SPD est interprété provisoirement comme « Schéma physique des données ».
   Cette interprétation est cohérente avec les modèles conceptuel et logique
   demandés, mais sa portée contractuelle reste à confirmer avec le client.
@@ -209,7 +210,7 @@ seule base d’un support écrit.
 | Lot 3                                  | Terminé pour la rédaction : `note-migration-sans-reprise.md`, revue indépendante sans constat bloquant. Aucune opération sur une base.                                 |
 | Lot 4                                  | Terminé pour la rédaction : `guide-utilisateur.md`, deux revues indépendantes et constats corrigés ; 17 captures à fournir.                                            |
 | Lots 5 et 6                            | Planifiés ; aucune exécution déclarée.                                                                                                                                 |
-| SSO                                    | Développement différé jusqu’à disponibilité de la VM et des informations du MJL.                                                                                       |
+| SSO                                    | Configuration de `preprod` reprise dans `sso-keycloak.md` ; DSI responsable des comptes SSO, accès et rôles ; permissions fines à vérifier, raccordement différé.      |
 
 Après chaque lot, mettre à jour ce tableau avec les livrables produits, les
 vérifications réalisées et les seuls points encore ouverts. Une personne ou un

@@ -3,13 +3,14 @@ import { APP_NAME } from '@/data/Branding'
 export const strings = new LocalizedStrings({
   fr: {
     close: 'Fermer',
+    openMenu: 'Ouvrir le menu',
     unread: '{count} non lues',
     dashboard: 'Tableau de bord',
     planning: 'Prévisions (PTA)',
     execution: 'Réalisation',
     partners: 'Partenaires',
     projects: 'Projets',
-    accounts: 'Utilisateurs',
+    accounts: 'Administration',
     audit: 'Historique',
     notifications: 'Notifications',
     partner: 'Mes projets',

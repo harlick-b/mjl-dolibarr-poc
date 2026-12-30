@@ -5,11 +5,8 @@ from pydantic import Field, field_validator, model_validator
 
 from app.auth.policy import normalize_email, normalize_full_name
 from app.serializers.authentication import (
-    BusinessRole,
     Identity,
     Input,
-    InvitableRole,
-    Role,
 )
 
 
@@ -27,13 +24,15 @@ class UserItem(Identity):
     state: Literal["pending", "active", "inactive"]
     version: int
     invitation: InvitationSummary | None = None
+    partner_name: str | None = None
+    allowed_actions: list[str] = Field(default_factory=list)
 
 
 class InvitationItem(Input):
     id: str
     email: str
     full_name: str | None
-    role: Role
+    role: str | None
     state: Literal["prepared", "delivered", "consumed", "revoked"]
     delivery_status: Literal["delivered", "failed", "unconfirmed"]
     expires_at: datetime
@@ -60,7 +59,7 @@ class Invite(Input):
     full_name: str = Field(max_length=200)
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
-    role: InvitableRole
+    role: str | None = Field(default=None, max_length=32)
     partner_id: str | None = Field(default=None, max_length=36)
 
     @field_validator("email")
@@ -82,8 +81,8 @@ class Invite(Input):
             self.last_name = normalize_full_name(self.last_name)
             if self.full_name != f"{self.first_name} {self.last_name}":
                 raise ValueError("Names must match")
-        if (self.role == "PARTENAIRE") != (self.partner_id is not None):
-            raise ValueError("Partner binding must match role")
+        if self.partner_id is not None:
+            raise ValueError("Use the separate partner association action")
         return self
 
 
@@ -92,7 +91,7 @@ class Version(Input):
 
 
 class RoleChange(Version):
-    role: BusinessRole
+    role: str = Field(min_length=1, max_length=32)
 
 
 class Deactivation(Version):
@@ -111,8 +110,14 @@ class UserFilters(Input):
     size: int = Field(default=20, ge=1, le=50)
     q: str = Field(default="", max_length=200)
     email: str = Field(default="", max_length=254)
-    role: Role | None = None
+    role: str | None = Field(default=None, min_length=1, max_length=32)
     state: Literal["pending", "active", "inactive"] | None = None
+    identity_source: Literal["standard", "keycloak"] | None = None
+    application_access: bool | None = None
+
+
+class PartnerLink(Version):
+    partner_id: str = Field(min_length=1, max_length=36)
 
 
 class InvitationFilters(Input):
@@ -120,3 +125,20 @@ class InvitationFilters(Input):
     size: int = Field(default=20, ge=1, le=50)
     email: str = Field(default="", max_length=254)
     state: Literal["prepared", "delivered", "consumed", "revoked"] | None = None
+
+
+class ApplicationAccess(Version):
+    application_access: bool = Field(strict=True)
+
+
+class PartnerOption(Input):
+    id: str
+    name: str
+
+
+class PartnerOptions(Input):
+    object: Literal["list"]
+    count: int
+    data: list[PartnerOption]
+    next: str | None
+    previous: str | None

@@ -1,5 +1,11 @@
 # Fiche des fonctionnalités par rôle
 
+Mise à jour phase 3 (28 décembre 2026) : toutes les pièces jointes sont limitées
+à 30 Mio par fichier. Les comptes, accès portail et actions de partage Partenaire
+sont désactivés. Les organismes du catalogue « Partenaires » et leurs Projets
+restent utilisables. Les éventuelles descriptions du portail ci-dessous sont
+historiques, pas des fonctions actuellement disponibles.
+
 **Public : équipe métier - Version du 8 décembre 2026.**
 
 Cette fiche explique ce que chaque utilisateur interne peut faire dans SIGRE et à quel moment. Les noms entre guillemets reprennent les libellés de l’application. Elle présente les responsabilités, les conditions d’accès et les parcours nécessaires à leur compréhension, sans document complémentaire.
@@ -12,23 +18,23 @@ Le périmètre présenté comprend quatre profils internes : **Agent de saisie**
 
 L’organisation des dossiers est la suivante : **organisme de soutien → projet → PTA annuel → activité → tâche → sous-tâche éventuelle**.
 
-| Terme | Sens dans SIGRE |
-| --- | --- |
-| Organisme de soutien | Organisation externe qui soutient les projets, enregistrée dans « Partenaires ». Il s’agit d’une donnée de référence, distincte d’un compte utilisateur. |
-| Projet | Ensemble d’activités rattaché définitivement à un seul organisme ; il peut couvrir plusieurs années. Un organisme a au plus un projet actif. |
-| PTA | « Planification des activités sur l’année » : ensemble annuel de planification d’un projet. Il existe un seul PTA par projet et année civile. |
-| Activité | Dossier auquel sont rattachés la programmation, les Agents responsables, les demandes, les décisions et les pièces justificatives. |
-| Tâche et sous-tâche | Travaux prévus dans une activité. Une tâche peut être divisée en un seul niveau de sous-tâches ; celles-ci n’ont pas de circuit d’autorisation distinct. |
-| Affectation | Désignation d’un Agent responsable. Plusieurs Agents peuvent partager cette responsabilité ; au moins un doit être conservé lors d’une réaffectation. |
-| Brief | Première description créée par un Superviseur ou un Validateur : intitulé et Agents responsables, avec instructions et dates facultatives. Les Agents complètent ensuite la programmation. |
-| Version soumise | Copie des informations au moment de la soumission, conservée sans modification pour permettre leur examen et garder la trace des décisions. |
-| Version approuvée | Programmation autorisée après prévalidation et validation définitive. Une proposition de modification ne la remplace qu’après son approbation. |
-| Prévalidation | Premier contrôle effectué par un Superviseur éligible. Elle ne remplace pas la décision du Validateur définitif. |
-| Retour en correction | Décision motivée demandant aux Agents de reprendre le dossier ; la nouvelle soumission repasse les deux contrôles. |
-| Décaissement | Autorisation administrative d’un montant fondé sur les dépenses finales enregistrées. Ce n’est pas une preuve de paiement. |
-| Virement | Autorisation distincte portant sur un décaissement approuvé. La confirmation du virement effectué déclare ensuite une opération réalisée hors de SIGRE. |
-| Reversement | Déclaration du retour externe des fonds non utilisés, pour le montant exact calculé par SIGRE. |
-| F CFA | Affichage des montants en francs CFA, devise XOF. Les montants sont des entiers exacts, sans décimales ; une valeur absente n’est pas zéro. |
+| Terme                | Sens dans SIGRE                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Organisme de soutien | Organisation externe qui soutient les projets, enregistrée dans « Partenaires ». Il s’agit d’une donnée de référence, distincte d’un compte utilisateur.                                   |
+| Projet               | Ensemble d’activités rattaché définitivement à un seul organisme ; il peut couvrir plusieurs années. Un organisme a au plus un projet actif.                                               |
+| PTA                  | « Planification des activités sur l’année » : ensemble annuel de planification d’un projet. Il existe un seul PTA par projet et année civile.                                              |
+| Activité             | Dossier auquel sont rattachés la programmation, les Agents responsables, les demandes, les décisions et les pièces justificatives.                                                         |
+| Tâche et sous-tâche  | Travaux prévus dans une activité. Une tâche peut être divisée en un seul niveau de sous-tâches ; celles-ci n’ont pas de circuit d’autorisation distinct.                                   |
+| Affectation          | Désignation d’un Agent responsable. Plusieurs Agents peuvent partager cette responsabilité ; au moins un doit être conservé lors d’une réaffectation.                                      |
+| Brief                | Première description créée par un Superviseur ou un Validateur : intitulé et Agents responsables, avec instructions et dates facultatives. Les Agents complètent ensuite la programmation. |
+| Version soumise      | Copie des informations au moment de la soumission, conservée sans modification pour permettre leur examen et garder la trace des décisions.                                                |
+| Version approuvée    | Programmation autorisée après prévalidation et validation définitive. Une proposition de modification ne la remplace qu’après son approbation.                                             |
+| Prévalidation        | Premier contrôle effectué par un Superviseur éligible. Elle ne remplace pas la décision du Validateur définitif.                                                                           |
+| Retour en correction | Décision motivée demandant aux Agents de reprendre le dossier ; la nouvelle soumission repasse les deux contrôles.                                                                         |
+| Décaissement         | Autorisation administrative d’un montant fondé sur les dépenses finales enregistrées. Ce n’est pas une preuve de paiement.                                                                 |
+| Virement             | Autorisation distincte portant sur un décaissement approuvé. La confirmation du virement effectué déclare ensuite une opération réalisée hors de SIGRE.                                    |
+| Reversement          | Déclaration du retour externe des fonds non utilisés, pour le montant exact calculé par SIGRE.                                                                                             |
+| F CFA                | Affichage des montants en francs CFA, devise XOF. Les montants sont des entiers exacts, sans décimales ; une valeur absente n’est pas zéro.                                                |
 
 ## Se repérer dans SIGRE
 
@@ -36,16 +42,16 @@ Le **PTA**, « Planification des activités sur l’année », rassemble les act
 
 Par exemple, si deux tâches pèsent chacune 50 %, terminer l’une des deux fait avancer l’activité à 50 %. Cela ne signifie pas que la moitié du budget a été dépensée. L’avancement, les dépenses et les validations sont suivis séparément.
 
-| Espace ou rubrique | À quoi sert-il ? |
-| --- | --- |
-| « Tableau de bord » | Lire les indicateurs et repérer les activités qui demandent une attention. |
-| « Prévisions (PTA) » | Consulter les PTA, préparer la programmation et suivre son examen. |
-| « Réalisation » | Suivre les activités approuvées, leur avancement et leur situation financière. |
-| « Programmation » | Lire ou compléter les dates, tâches, budgets et responsables d’une activité selon ses droits. |
-| « Finance » | Suivre les demandes, autorisations et déclarations de règlement de l’activité. |
-| « Pièces justificatives » | Consulter les documents joints à l’activité et, selon son rôle, en ajouter ou en retirer. |
-| « Historique » de l’activité | Comprendre les actions, décisions et corrections concernant cette activité. |
-| « Mon profil » | Consulter son identité et mettre à jour ses prénoms et son nom. |
+| Espace ou rubrique           | À quoi sert-il ?                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| « Tableau de bord »          | Lire les indicateurs et repérer les activités qui demandent une attention.                    |
+| « Prévisions (PTA) »         | Consulter les PTA, préparer la programmation et suivre son examen.                            |
+| « Réalisation »              | Suivre les activités approuvées, leur avancement et leur situation financière.                |
+| « Programmation »            | Lire ou compléter les dates, tâches, budgets et responsables d’une activité selon ses droits. |
+| « Finance »                  | Suivre les demandes, autorisations et déclarations de règlement de l’activité.                |
+| « Pièces justificatives »    | Consulter les documents joints à l’activité et, selon son rôle, en ajouter ou en retirer.     |
+| « Historique » de l’activité | Comprendre les actions, décisions et corrections concernant cette activité.                   |
+| « Mon profil »               | Consulter son identité et mettre à jour ses prénoms et son nom.                               |
 
 Les trois profils métier accèdent aux écrans de programmation et de réalisation. L’Admin technique travaille dans « Utilisateurs » et « Historique » global. Les actions proposées dépendent aussi de l’état du dossier : voir une activité ne signifie pas pouvoir la modifier.
 
@@ -59,9 +65,9 @@ Sur le « Tableau de bord », « À votre attention » signale les actions à tr
 
 Les indicateurs portent sur l’ensemble du PTA sélectionné, à partir de la programmation approuvée. Les filtres et la pagination des listes ne changent pas ces totaux.
 
-| Indicateur | Comment le lire ? |
-| --- | --- |
-| « Exécution physique » | Nombre d’activités clôturées divisé par le nombre d’activités approuvées. Par exemple, 2 activités clôturées sur 10 donnent 20 %, même si d’autres tâches sont déjà en cours. |
+| Indicateur               | Comment le lire ?                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| « Exécution physique »   | Nombre d’activités clôturées divisé par le nombre d’activités approuvées. Par exemple, 2 activités clôturées sur 10 donnent 20 %, même si d’autres tâches sont déjà en cours.  |
 | « Exécution financière » | Dépenses finales des activités clôturées divisées par le budget approuvé du PTA. Par exemple, 200 000 F CFA de dépenses clôturées pour 1 000 000 F CFA de budget donnent 20 %. |
 
 L’« Exécution physique » du PTA et l’avancement pondéré des tâches d’une activité mesurent donc deux choses différentes. Les activités retirées sont exclues des indicateurs. Une activité couvrant plusieurs années figure dans chaque PTA concerné, avec son budget et ses dépenses complets. L’indication pluriannuelle avertit que l’addition des totaux annuels peut compter plusieurs fois ces montants ; les totaux du projet ne comptent l’activité qu’une fois.
@@ -70,16 +76,16 @@ Si le nombre d’activités ou le budget servant de base au calcul est nul, le t
 
 ### Lire les étapes d’un dossier
 
-| Situation | Signification et suite du travail |
-| --- | --- |
-| « Brouillon » | Programmation en préparation ; les Agents affectés complètent puis soumettent. |
-| « Soumise pour prévalidation » | Un Superviseur éligible examine la version soumise. |
-| « Validation définitive attendue » | La prévalidation est acquise ; un Validateur distinct et éligible doit décider. |
-| « Correction demandée par le Superviseur » ou « Correction demandée par le Validateur définitif » | Les Agents reprennent le dossier et le soumettent de nouveau. |
-| « Validée définitivement » | Programmation approuvée ; la réalisation reste soumise aux dates prévues et aux éventuelles suspensions. |
-| « Modification en préparation » | Une proposition distincte est préparée ; la réalisation reste possible sur la version approuvée, sous réserve des autres blocages. |
-| « Clôturée » | Travaux et règlement terminés ; aucune réouverture. |
-| « Retirée » | Retrait définitivement approuvé ; l’activité sort des indicateurs courants et ne peut pas être restaurée. |
+| Situation                                                                                         | Signification et suite du travail                                                                                                  |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| « Brouillon »                                                                                     | Programmation en préparation ; les Agents affectés complètent puis soumettent.                                                     |
+| « Soumise pour prévalidation »                                                                    | Un Superviseur éligible examine la version soumise.                                                                                |
+| « Validation définitive attendue »                                                                | La prévalidation est acquise ; un Validateur distinct et éligible doit décider.                                                    |
+| « Correction demandée par le Superviseur » ou « Correction demandée par le Validateur définitif » | Les Agents reprennent le dossier et le soumettent de nouveau.                                                                      |
+| « Validée définitivement »                                                                        | Programmation approuvée ; la réalisation reste soumise aux dates prévues et aux éventuelles suspensions.                           |
+| « Modification en préparation »                                                                   | Une proposition distincte est préparée ; la réalisation reste possible sur la version approuvée, sous réserve des autres blocages. |
+| « Clôturée »                                                                                      | Travaux et règlement terminés ; aucune réouverture.                                                                                |
+| « Retirée »                                                                                       | Retrait définitivement approuvé ; l’activité sort des indicateurs courants et ne peut pas être restaurée.                          |
 
 Les étapes de programmation, l’avancement physique et la situation financière sont distincts. La fin des travaux ne valide pas les dépenses. La validation de la réalisation résulte de l’approbation définitive du décaissement ou de la déclaration sans dépense ; la clôture exige encore toutes les conditions de règlement. Aucun utilisateur ne choisit librement un statut.
 
@@ -138,15 +144,15 @@ Pour une tâche sans sous-tâches, il renseigne directement son avancement. Pour
 
 ### Suivre les demandes et le règlement dans « Finance »
 
-| Étape | Ce que fait l’Agent | Condition principale |
-| --- | --- | --- |
-| « Financement complémentaire », si nécessaire | Demander une modification du budget, puis « Demander le financement complémentaire ». | Les deux autorisations sont distinctes et nécessaires avant la reprise. SIGRE calcule le complément. |
-| « Demande de décaissement » | Saisir le montant demandé, avec une observation et un fichier facultatifs. | Toutes les tâches sont terminées et les dépenses finales renseignées. Le montant reste dans le solde disponible. |
-| « Demande de virement » | Demander un virement sur un décaissement approuvé. | Nouvelle prévalidation, puis nouvelle autorisation définitive. |
-| « Confirmer le virement effectué » | Déclarer le montant exact approuvé, la date effective et, si utile, une note. | Le virement a été effectué en dehors de SIGRE. |
-| « Demander un reversement » | Soumettre le montant calculé, avec une observation et une pièce facultatives. | Décaissements et virements entièrement rapprochés ; montant positif restant à reverser. |
-| « Enregistrer le reversement » | Déclarer en une fois le montant exact des fonds non utilisés, avec sa date. | Demande prévalidée par le Superviseur puis approuvée par un Validateur distinct. |
-| « Clôturer l’activité » | Confirmer que les travaux et le règlement sont terminés. | Toutes les conditions sont remplies ; aucune validation supplémentaire n’est demandée. |
+| Étape                                         | Ce que fait l’Agent                                                                   | Condition principale                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| « Financement complémentaire », si nécessaire | Demander une modification du budget, puis « Demander le financement complémentaire ». | Les deux autorisations sont distinctes et nécessaires avant la reprise. SIGRE calcule le complément.             |
+| « Demande de décaissement »                   | Saisir le montant demandé, avec une observation et un fichier facultatifs.            | Toutes les tâches sont terminées et les dépenses finales renseignées. Le montant reste dans le solde disponible. |
+| « Demande de virement »                       | Demander un virement sur un décaissement approuvé.                                    | Nouvelle prévalidation, puis nouvelle autorisation définitive.                                                   |
+| « Confirmer le virement effectué »            | Déclarer le montant exact approuvé, la date effective et, si utile, une note.         | Le virement a été effectué en dehors de SIGRE.                                                                   |
+| « Demander un reversement »                   | Soumettre le montant calculé, avec une observation et une pièce facultatives.         | Décaissements et virements entièrement rapprochés ; montant positif restant à reverser.                          |
+| « Enregistrer le reversement »                | Déclarer en une fois le montant exact des fonds non utilisés, avec sa date.           | Demande prévalidée par le Superviseur puis approuvée par un Validateur distinct.                                 |
+| « Clôturer l’activité »                       | Confirmer que les travaux et le règlement sont terminés.                              | Toutes les conditions sont remplies ; aucune validation supplémentaire n’est demandée.                           |
 
 Exemple : un budget passe de 100 000 à 120 000 F CFA. Le financement complémentaire à autoriser est de 20 000 F CFA. L’approbation du nouveau budget ne suffit pas à elle seule pour reprendre les travaux.
 
@@ -192,15 +198,15 @@ Avec « Modifier les responsables », il ajoute ou retire des Agents, en gardant
 
 ### Prévalider ou demander une correction
 
-| Dossier présenté | Intervention du Superviseur |
-| --- | --- |
-| Programmation initiale | Examiner les informations soumises, prévalider ou retourner avec un motif. |
-| Modification de programmation | Examiner les changements proposés et leur justification. |
-| « Correction des dépenses » | Examiner les anciens et nouveaux montants et le motif, puis prévalider ou retourner. |
-| Retrait ou transfert annuel | Examiner la demande avant la décision définitive. |
-| « Financement complémentaire » | « Prévalider le complément » ou « Retourner le complément ». |
+| Dossier présenté                                                                   | Intervention du Superviseur                                                                   |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Programmation initiale                                                             | Examiner les informations soumises, prévalider ou retourner avec un motif.                    |
+| Modification de programmation                                                      | Examiner les changements proposés et leur justification.                                      |
+| « Correction des dépenses »                                                        | Examiner les anciens et nouveaux montants et le motif, puis prévalider ou retourner.          |
+| Retrait ou transfert annuel                                                        | Examiner la demande avant la décision définitive.                                             |
+| « Financement complémentaire »                                                     | « Prévalider le complément » ou « Retourner le complément ».                                  |
 | « Demande de décaissement », « Demande de virement » et « Demande de reversement » | « Prévalider » ou « Retourner en correction ». Le reversement reste examinable après clôture. |
-| « Déclaration sans dépense » | Vérifier le dossier et le motif, puis prévalider ou retourner. |
+| « Déclaration sans dépense »                                                       | Vérifier le dossier et le motif, puis prévalider ou retourner.                                |
 
 Une prévalidation transmet le dossier à un Validateur définitif éligible. Un retour demande aux Agents de reprendre le dossier. Le motif du retour reste consultable.
 
@@ -261,14 +267,14 @@ L’Admin technique gère l’accès à SIGRE et consulte la traçabilité globa
 
 ### Gérer « Utilisateurs »
 
-| Fonction | Utilisation |
-| --- | --- |
+| Fonction                   | Utilisation                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | « Inviter un utilisateur » | Renseigner l’identité, l’adresse email et le profil autorisé. L’utilisateur définit ensuite son mot de passe par l’invitation. |
-| Rechercher et filtrer | Retrouver les utilisateurs et suivre les invitations. |
-| « Renvoyer » | Renouveler une invitation encore éligible ; l’ancien lien devient inutilisable. |
-| « Révoquer » | Annuler définitivement une invitation encore en attente. |
-| Modification du rôle | La modification du profil d’un compte existant est désactivée. Le rôle initial est choisi lors de l’invitation. |
-| « Désactiver » | Retirer l’accès à un compte ordinaire actif tout en conservant son historique. |
+| Rechercher et filtrer      | Retrouver les utilisateurs et suivre les invitations.                                                                          |
+| « Renvoyer »               | Renouveler une invitation encore éligible ; l’ancien lien devient inutilisable.                                                |
+| « Révoquer »               | Annuler définitivement une invitation encore en attente.                                                                       |
+| Modification du rôle       | La modification du profil d’un compte existant est désactivée. Le rôle initial est choisi lors de l’invitation.                |
+| « Désactiver »             | Retirer l’accès à un compte ordinaire actif tout en conservant son historique.                                                 |
 
 Les affectations actives doivent être résolues avant une désactivation. Cette action met fin aux sessions concernées. L’Admin ne peut pas utiliser ces actions sur son propre compte ni administrer ainsi les comptes techniques. Les invitations présentées ici concernent les trois profils métier ; ce parcours ne crée pas de compte technique supplémentaire. La réactivation et la réinvitation d’un compte désactivé ne sont pas proposées.
 
@@ -290,7 +296,7 @@ Créer uniquement le brief en tant que Superviseur ou Validateur n’empêche pa
 
 Les trois profils métier peuvent consulter les documents des activités auxquelles ils ont accès, télécharger leur « Fiche récapitulative » dès qu’une programmation approuvée existe, exporter le PTA en CSV et produire les rapports annuels Excel/PDF. La fiche reste disponible après clôture ou retrait.
 
-Les pièces sont facultatives, au format PDF, JPEG ou PNG, dans la limite de 20 Mio. Les images peuvent être prévisualisées ; les PDF se téléchargent. Un Agent affecté peut retirer uniquement ses propres pièces avant clôture, avec un motif. Le Validateur peut retirer toute pièce. Un retrait conserve l’historique mais empêche tout nouveau téléchargement et tout aperçu. Une correction consiste à ajouter un nouveau fichier lié à la pièce retirée ; elle ne réécrit pas l’ancien fichier. Les copies déjà téléchargées ne peuvent pas être rappelées.
+Les pièces sont facultatives, au format PDF, JPEG ou PNG, dans la limite de 30 Mio. Les images peuvent être prévisualisées ; les PDF se téléchargent. Un Agent affecté peut retirer uniquement ses propres pièces avant clôture, avec un motif. Le Validateur peut retirer toute pièce. Un retrait conserve l’historique mais empêche tout nouveau téléchargement et tout aperçu. Une correction consiste à ajouter un nouveau fichier lié à la pièce retirée ; elle ne réécrit pas l’ancien fichier. Les copies déjà téléchargées ne peuvent pas être rappelées.
 
 Un clic sur « Fiche récapitulative » télécharge le PDF ; la flèche adjacente permet de choisir PDF ou Excel. La fiche est produite à la demande avec la programmation approuvée, les tâches, la réalisation, le règlement, la chronologie, les références des pièces et la date de génération. Les rapports annuels montrent la situation courante, sans reconstitution à une date passée. L’« Historique » de l’activité explique les changements, leur auteur, leur date et les motifs disponibles ; l’« Historique » global reste réservé aux profils indiqués dans cette fiche.
 

@@ -65,8 +65,16 @@ def record_virement_confirmation(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            permission="transfer.correct_declaration"
+            if correction
+            else "transfer.declare",
+            mutation=True,
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)
@@ -149,7 +157,15 @@ def record_reversement(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            permission="repayment.correct_declaration"
+            if correction
+            else "repayment.declare",
+            mutation=True,
+        )
         item = get_activity(db, identifier, actor=actor)
         db.refresh(item, with_for_update=True)
         if not can_manage_reversement(db, item, actor.role, actor.id, lock=True):

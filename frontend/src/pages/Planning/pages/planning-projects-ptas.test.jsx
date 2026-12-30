@@ -54,7 +54,9 @@ test('the annual plan stays in page loading until its Activity list is ready', a
   })
   expect(heading).toBeVisible()
   const header = heading.closest('header')
-  expect(header).toHaveTextContent('PTA 2027 · Programme annuel de protection')
+  expect(header).toHaveTextContent('PTA 2027')
+  expect(header).toHaveTextContent('Description du PTA')
+  expect(header).toHaveTextContent('Programme annuel de protection')
   expect(screen.queryByRole('heading', { name: 'PTA Justice 2027' })).toBeNull()
 })
 
@@ -282,9 +284,7 @@ test('a Supervisor starts with the full Activity list and two review shortcuts',
   renderAnnualPage()
 
   await screen.findByRole('region', { name: 'Synthèse du PTA' })
-  expect(
-    screen.getByRole('button', { name: /Agent affecté · 0/ }),
-  ).toBeVisible()
+  expect(screen.getByRole('button', { name: /Agent affecté/ })).toBeVisible()
   expect(
     screen.getByRole('button', { name: 'Soumise pour prévalidation' }),
   ).toHaveAttribute('aria-pressed', 'false')
@@ -455,7 +455,7 @@ test('an Agent filter from the URL resolves its label beside Filters', async () 
   })
   expect(chip).toHaveTextContent('Aïcha Agent ×')
   expect(
-    screen.getByRole('button', { name: 'Agent affecté · 1' }),
+    screen.getByRole('button', { name: 'Agent affecté (1 sélectionné)' }),
   ).toBeVisible()
 })
 
@@ -551,21 +551,23 @@ test('Validator creation uses a modal dialog and returns focus on Escape', async
       )}
     />,
   )
-  const heading = await screen.findByRole('heading', {
+  await screen.findByRole('heading', {
     name: 'Partenaires',
     level: 1,
   })
-  const opener = within(
-    heading.closest('[data-ui~="planning-card"]'),
-  ).getByRole('button', {
+  const opener = screen.getByRole('button', {
     name: 'Créer un partenaire',
   })
   await user.click(opener)
   const dialog = screen.getByRole('dialog', { name: 'Créer un partenaire' })
   expect(dialog).toHaveAttribute('open')
   fireEvent(dialog, new Event('cancel', { cancelable: true }))
-  expect(dialog).not.toHaveAttribute('open')
-  expect(opener).toHaveFocus()
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('dialog', { name: 'Créer un partenaire' }),
+    ).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
+  })
 })
 
 test('projects check Partner availability before enabling creation', async () => {
@@ -817,4 +819,54 @@ test('a failed background project refresh preserves the open draft and offers lo
     ).not.toBeInTheDocument(),
   )
   expect(screen.getByDisplayValue('Projet en cours de saisie')).toBeVisible()
+})
+
+test.each([
+  [['expense_correction.prevalidate'], 'submitted'],
+  [['expense_correction.return_final'], 'prevalidated'],
+  [['planning.prevalidate', 'expense_correction.approve'], null],
+])(
+  'my reviews keeps correction permissions %j in the requested queue',
+  async (permissions, state) => {
+    const baseFetch = annualPageFetch(vi.fn())
+    const fetch = vi.fn(async (url, options) => {
+      const response = await baseFetch(url, options)
+      if (!String(url).includes('/auth/session')) return response
+      const session = await response.json()
+      session.user.permissions = [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        ...permissions,
+      ]
+      return new Response(JSON.stringify(session))
+    })
+    vi.stubGlobal('fetch', fetch)
+    renderAnnualPage('/projects/project-1/ptas/2027?review=mine')
+    await waitFor(() => {
+      const call = fetch.mock.calls.find(([url]) =>
+        String(url).includes('/ptas/pta-1/activities/'),
+      )
+      expect(call).toBeDefined()
+      const query = new URL(call[0], window.location.origin).searchParams
+      expect(query.get('review')).toBe('mine')
+      expect(query.get('state')).toBe(state)
+    })
+  },
+)
+
+test('project editing remains available without activity access', async () => {
+  const user = userEvent.setup()
+  renderProjectsForClosure({
+    permissions: ['partner.read', 'project.read', 'project.edit'],
+  })
+  await user.click(await screen.findByRole('button', { name: 'Modifier' }))
+  expect(await screen.findByRole('dialog')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Créer un projet' }),
+  ).not.toBeInTheDocument()
 })

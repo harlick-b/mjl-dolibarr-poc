@@ -201,11 +201,21 @@ export function FinancialRequestTableRow({
     setOpen(false)
   }
   const actions = request.allowed_actions || []
+  const requestPermission = {
+    funding: 'funding.request',
+    disbursement: 'disbursement.request',
+    virement: 'transfer.request',
+    zero: 'zero_spending.declare',
+    reversement: 'repayment.request',
+  }[request.drawer]
+  const mayRequest = detail.permissions
+    ? detail.permissions.includes(requestPermission)
+    : role === 'AGENT_SAISIE'
   const actionLabel = actions.some((action) =>
     ['prevalidate', 'approve', 'return'].includes(action),
   )
     ? 'Examiner'
-    : request.state === 'returned' && role === 'AGENT_SAISIE'
+    : request.state === 'returned' && mayRequest
       ? 'Reprendre'
       : 'Consulter'
   const modalLabel =
@@ -229,7 +239,7 @@ export function FinancialRequestTableRow({
           <strong className="block text-navy">{request.kind}</strong>
           <span className="text-xs text-muted-foreground">
             {request.submitted_at
-              ? `${request.kind.toLocaleLowerCase('fr')} · ${formatDate(request.submitted_at)}`
+              ? `${strings.submittedOn}: ${formatDate(request.submitted_at)}`
               : 'Date non renseignée'}
           </span>
         </td>
@@ -474,9 +484,11 @@ export function ZeroSpendingSection({
                 <strong>
                   {decision.stage === 'supervisor'
                     ? 'Superviseur'
-                    : 'Validateur'}{' '}
-                  · {stateLabels[decision.outcome] || decision.outcome}
+                    : 'Validateur'}
                 </strong>
+                <span className="block text-sm text-muted-foreground">
+                  {stateLabels[decision.outcome] || decision.outcome}
+                </span>
                 {decision.reason && decision.id !== activeCorrectionId && (
                   <p>{decision.reason}</p>
                 )}
@@ -635,7 +647,9 @@ export function ZeroSpendingSection({
             </BusinessForm>
           )}
         </>
-      ) : role === 'AGENT_SAISIE' &&
+      ) : (detail.permissions
+          ? detail.permissions.includes('zero_spending.declare')
+          : role === 'AGENT_SAISIE') &&
         detail.mutation_unavailable_reason !==
           'activity_assignment_required' ? (
         <BusinessForm
@@ -704,7 +718,8 @@ export function ZeroSpendingSection({
               .filter((row) => ['returned', 'cancelled'].includes(row.state))
               .map((row) => (
                 <li key={row.id}>
-                  {stateLabels[row.state]} · {row.reason}
+                  <strong className="block">{stateLabels[row.state]}</strong>
+                  <span className="block">{row.reason}</span>
                   {row.cancellation?.reason && (
                     <p>Motif d’annulation : {row.cancellation.reason}</p>
                   )}
@@ -722,7 +737,6 @@ export function DisbursementSection({
   detail,
   result,
   selected,
-  role,
   authorizedAmount,
   historicalPage,
   pending,
@@ -747,7 +761,6 @@ export function DisbursementSection({
     cancelled: 'Annulée',
   }
   const canSubmit =
-    role === 'AGENT_SAISIE' &&
     !historicalPage &&
     !active &&
     (!selected || ['returned', 'cancelled'].includes(selected.state)) &&
@@ -758,17 +771,23 @@ export function DisbursementSection({
       aria-label={strings.disbursementAuthorization}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <p className="text-sm text-muted-foreground">
-        {detail.name}
-        {current ? ` · ${detail.reference}` : ''}
-      </p>
+      <div className="grid gap-1 text-sm text-muted-foreground">
+        <p>{detail.name}</p>
+        {current && (
+          <p>
+            {strings.activityReference}: {detail.reference}
+          </p>
+        )}
+      </div>
       {current ? (
         <>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <StatusBadge className={administrativeStateClass(current.state)}>
               {administrativeStates[current.state] || current.state}
             </StatusBadge>
-            <span>décaissement · {formatDate(current.submitted_at)}</span>
+            <span>
+              {strings.submittedOn}: {formatDate(current.submitted_at)}
+            </span>
           </div>
           <FinancialRequestSummary
             requested={current.amount}
@@ -819,10 +838,12 @@ export function DisbursementSection({
         />
       )}
       {(!current || ['returned', 'cancelled'].includes(current.state)) &&
-        (role === 'AGENT_SAISIE' &&
-        !historicalPage &&
-        detail.disbursement_remaining_amount !== '0' ? (
+        (canSubmit && detail.disbursement_remaining_amount !== '0' ? (
           <FinancialRequestCreateForm
+            canUpload={
+              !Array.isArray(detail.permissions) ||
+              detail.permissions.includes('document.upload')
+            }
             maximumAmount={detail.disbursement_remaining_amount}
             pending={!canSubmit || pending}
             onCancel={onCancel}
@@ -854,7 +875,6 @@ export function VirementSection({
   detail,
   result,
   current,
-  role,
   authorizedAmount,
   historicalPage,
   pending,
@@ -877,16 +897,22 @@ export function VirementSection({
       aria-label={strings.virementAuthorization}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <p className="text-sm text-muted-foreground">
-        {detail.name}
-        {current ? ` · ${detail.reference}` : ''}
-      </p>
+      <div className="grid gap-1 text-sm text-muted-foreground">
+        <p>{detail.name}</p>
+        {current && (
+          <p>
+            {strings.activityReference}: {detail.reference}
+          </p>
+        )}
+      </div>
       {current && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <StatusBadge className={administrativeStateClass(current.state)}>
             {administrativeStates[current.state] || current.state}
           </StatusBadge>
-          <span>virement · {formatDate(current.submitted_at)}</span>
+          <span>
+            {strings.submittedOn}: {formatDate(current.submitted_at)}
+          </span>
         </div>
       )}
       {current ? (
@@ -943,8 +969,12 @@ export function VirementSection({
         </>
       ) : null}
       {(!current || ['returned', 'cancelled'].includes(current.state)) &&
-        (role === 'AGENT_SAISIE' && !historicalPage ? (
+        (context.can_submit && !historicalPage ? (
           <FinancialRequestCreateForm
+            canUpload={
+              !Array.isArray(detail.permissions) ||
+              detail.permissions.includes('document.upload')
+            }
             maximumAmount={context.amount}
             pending={!context.can_submit || pending}
             onCancel={onCancel}
@@ -1004,12 +1034,20 @@ export function FundingSection({
         <p>{strings.fundingCorrection}</p>
       )}
       {!current && basis && (
-        <p>
-          {strings.fundingOldBudget} : {formatXof(basis.old_allocation)} ·{' '}
-          {strings.fundingNewBudget} : {formatXof(basis.new_allocation)} ·{' '}
-          {strings.fundingIncrement} :{' '}
-          <strong>{formatXof(basis.amount)}</strong>
-        </p>
+        <dl className="grid gap-1">
+          <div>
+            <dt>{strings.fundingOldBudget}</dt>
+            <dd>{formatXof(basis.old_allocation)}</dd>
+          </div>
+          <div>
+            <dt>{strings.fundingNewBudget}</dt>
+            <dd>{formatXof(basis.new_allocation)}</dd>
+          </div>
+          <div>
+            <dt>{strings.fundingIncrement}</dt>
+            <dd className="font-semibold">{formatXof(basis.amount)}</dd>
+          </div>
+        </dl>
       )}
       {!current && result.allowed_actions.includes('submit') && (
         <div data-ui="modal-actions">
@@ -1141,9 +1179,11 @@ function FundingRequest({
               : decision.outcome === 'approved'
                 ? strings.fundingApprovedDecision
                 : strings.fundingPrevalidatedDecision}
-            <time dateTime={decision.decided_at}>
-              {' '}
-              · {formatDateTime(decision.decided_at)}
+            <time
+              className="block text-muted-foreground"
+              dateTime={decision.decided_at}
+            >
+              {strings.decidedOn}: {formatDateTime(decision.decided_at)}
             </time>
             {decision.reason && decision.id !== activeCorrectionId && (
               <p>{decision.reason}</p>

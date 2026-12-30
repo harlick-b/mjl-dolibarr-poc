@@ -9,7 +9,7 @@ from pypdf.errors import PdfReadError
 
 from app.controllers.authentication import AuthError
 
-MAX_BYTES = 20 * 1024 * 1024
+MAX_BYTES = 30 * 1024 * 1024
 
 
 def filename(value: str) -> str:

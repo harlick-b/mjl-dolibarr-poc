@@ -19,7 +19,6 @@ import { readPTASelection } from '@/helpers/pta-selection'
 
 export function PlanningIndex() {
   const client = useQueryClient()
-  const [denied, setDenied] = useState(false)
   const { user, can } = useAccess()
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
@@ -44,14 +43,13 @@ export function PlanningIndex() {
     userId: user.id,
     projectId: search.project || '',
     cursor,
-    enabled: !denied,
     onDenied: () => {
-      setDenied(true)
       setOpen(false)
       void client.cancelQueries({ queryKey: ['planning', user.id] })
       client.removeQueries({ queryKey: ['planning', user.id] })
     },
   })
+  const denied = ptas.isError && [403, 404].includes(ptas.error?.status)
   const path = search.project ? `/projects/${search.project}/ptas/` : '/ptas/'
   const move = (link) =>
     setCursorState({
@@ -141,11 +139,13 @@ export function PlanningIndex() {
                       {row.project_name}
                     </Link>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {row.partner_name}
-                      {row.project_state === 'closed'
-                        ? ` · ${metadata.closed}`
-                        : ''}
+                      {strings.partnerLabel}: {row.partner_name}
                     </p>
+                    {row.project_state === 'closed' && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {metadata.closed}
+                      </p>
+                    )}
                   </td>
                   <td className="px-3 py-3">
                     <p className="font-semibold">{row.year}</p>
@@ -166,7 +166,9 @@ export function PlanningIndex() {
                         {strings.approvedCount.toLowerCase()}
                         <p className="mt-1 text-xs text-muted-foreground">
                           {row.summary.review}{' '}
-                          {strings.reviewCount.toLowerCase()} ·{' '}
+                          {strings.reviewCount.toLowerCase()}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {row.summary.correction}{' '}
                           {strings.correctionCount.toLowerCase()}
                         </p>
@@ -212,7 +214,10 @@ export function PlanningIndex() {
       {open && (
         <PTAModal
           opener={ptaOpener}
-          onDenied={() => setDenied(true)}
+          onDenied={() => {
+            setOpen(false)
+            void ptas.refetch()
+          }}
           onClose={() => {
             setOpen(false)
             setTimeout(() => ptaOpener.current?.focus(), 0)

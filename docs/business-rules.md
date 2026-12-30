@@ -7,7 +7,132 @@ Code and tests show implementation; they do not override approved requirements
 or establish user acceptance. Ask about genuine contradictions or missing
 business choices; do not invent exception workflows.
 
+## Latest target decision — 2026-12-30
+
+SSO through Keycloak is the sole target connection mode for all users, including
+Admins and PTF. This supersedes the standard-account delivery target below;
+implementation has not changed yet. Keycloak owns identity, authentication,
+admission and assigned role; SIGRE retains role definitions, detailed permissions,
+individual exceptions and partner scope. No implicit local-login fallback or
+account conversion is added. The [SSO-only impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
+records required changes and branch ownership; planning is not deployment authority.
+
 ## Domain and roles
+
+### Client meeting decisions — 2026-12-24
+
+The following approved target changes supersede the affected baseline rules
+below. Phases 1–3 are committed, including 30 MiB attachments and disabled external
+Partner access. Phase 4 application admission is implemented and reviewed. S1 adds the permission
+catalogue, storage and evaluator. S2 extends action enforcement to the business
+catalogue, PTA, programming, assignments, reviews and their notifications. S3
+extends action enforcement to execution and finance and is independently reviewed;
+S4 protects cross-cutting reads and documents. S5 steps 1–2 add role administration, custom-role assignment, individual exceptions
+and protected reader provisioning. The integrated S5 step 3 review is complete locally; external acceptance remains separate. S4 and S5 replace the phase 3 blanket Partner disablement with scoped read-only access. The
+[meeting plan](client-meeting-plan.md) tracks the phased work.
+
+- Application access is a separate entitlement, provisionally named
+  **Accès à SIGRE**. An authenticated person with this entitlement but no role
+  sees only a short waiting message through the shared fallback-page component,
+  with logout available and no business data. Without application access, a
+  retained role or individual grant cannot authorize entry.
+- A person has at most one role. The December 28 final strategy supersedes
+  Keycloak ownership of detailed SSO permissions: SIGRE owns one shared role
+  catalogue, role permissions and individual exceptions for standard **and SSO**
+  accounts. Every current Admin manages eligible roles and exceptions. Keycloak
+  remains authoritative for SSO identity, authentication, admission, assigned role
+  and professional lifecycle; local permissions cannot override those properties.
+  Standard accounts remain administered in SIGRE.
+- A role has an immutable reference profile and stable unique technical identifier.
+  Agent, Supervisor and Validator profiles may receive any existing business
+  action, never administrative actions, subject to assignment/authorship/workflow
+  safeguards. Profile compatibility is not the historical default grant set.
+  Creating from scratch opens the permission editor with all business permissions
+  unchecked, without asking for a reference profile. It creates an ordinary internal
+  business role; account/role administration remains reserved for Admin. Creating
+  from an existing role preserves its source boundaries and independent permissions;
+  Admin cannot be copied. Creation completes only on the final permission-page save.
+  Copies are independent. Native roles cannot be deleted/deactivated; configurable
+  ones can be restored to their approved defaults. Admin is immutable, cannot be
+  used as a custom-role template/profile and has no individual exceptions.
+  Custom roles can be deactivated only when unused, including pending invitations;
+  they can be reactivated but not permanently deleted. Recheck invitation eligibility
+  at acceptance. The same role definitions apply to both identity sources.
+- Individual choices are **Selon le rôle**, **Autoriser**, **Refuser**. Keep explicit
+  choices even if currently redundant; inheritance deletes the exception. Deny
+  overrides a role grant; Allow never overrides profile ceilings, prerequisites,
+  record visibility or workflow safeguards. Role permission edits/restoration
+  preserve compatible exceptions. Actual role reassignment or authoritative role
+  removal clears all exceptions atomically with audit, for both sources. Admission
+  withdrawal alone preserves them; a technical authentication failure is not role
+  removal. Local permission changes take effect on subsequent requests without
+  requiring manual logout/login.
+- **Garde des Sceaux (GS)** is the Minister of Justice's role and is always
+  read-only. It can consult business records, documents, business history,
+  users/accounts and account administration history, and use navigation,
+  search, filters, downloads and exports. It cannot see unsubmitted drafts or
+  change records. It receives no business notifications or business emails;
+  necessary authentication mail remains possible. Account visibility never
+  includes passwords or authentication secrets.
+- **Observateur** is a configurable read-only category. It may consult all
+  submitted business records, documents and business history, but not unsubmitted
+  drafts, accounts or account administration history. It receives no business
+  notifications or business emails; necessary authentication mail remains possible.
+- **Partenaire technique et financier (PTF)** is a configurable read-only
+  category limited to its linked Partner organization. Admins link the account
+  to one Partner using the shared business modal in the established style.
+  An unlinked PTF receives no business data. The linkage is application resource
+  scope, including for SSO users; it cannot grant entry, change a Keycloak role
+  or override Keycloak admission or role assignment. PTF retains approved business visibility and
+  definitive financial information after Activity closure, with the existing
+  sanitized projections. All current documents on its Partner's approved
+  Activities are accessible without explicit sharing; withdrawn documents and
+  unsubmitted draft content remain unavailable. Scope applies on the server to
+  lists, searches, details, documents and exports, including guessed identifiers.
+- Role/individual-permission administration screens remain required. Observateur
+  and PTF join the configurable categories, but grants cannot give either write
+  or approval powers. No new PTF-specific portal, page or business action is
+  requested: reuse existing consultation surfaces. The Admin partner-link modal
+  and role/permission administration are the expressly authorized UI additions.
+  Document share/unshare controls remain hidden and disabled; sharing flags do
+  not gate PTF reads for now. Historical sharing evidence must be preserved.
+- Admin retains administration-only authority, without business editing or
+  approval powers. Individual grants cannot override the protected Admin or
+  oversight boundaries, or the read-only/partner-scope boundaries above. Other
+  business roles may be customized. Permissions
+  never bypass resource/assignment checks, required distinct approval stages,
+  no-self-validation, exact XOF or immutable approval evidence.
+- All attachments have an approved target limit of **30 MiB per file**
+  (31,457,280 bytes), including Activity and financial-request attachments.
+  Existing format, content, authorization and immutability checks remain.
+- S1–S4 and the action permission split are implemented and reviewed.
+  S5 steps 1–2 implement role administration, Users, individual exceptions and public
+  profile assignment. The integrated S5 step 3 is complete locally. SSO integration and
+  deployment proceed independently on `preprod`
+  in another session, under the latest approved sequencing. The
+  [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.
+  The eight client-confirmed keys remain authoritative: `sigre` is admission,
+  `sigre_gs` is GS, `sigre_obs` is Observateur and `sigre_ptf` is PTF. Custom SIGRE
+  roles have stable corresponding Keycloak identifiers created/assigned by DSI;
+  resolution must not require a deployment. Unknown/inactive or conflicting SIGRE
+  roles deny access; no automatic role creation. No Authorization Services or
+  permission claims are required; detailed permissions are local to SIGRE.
+- No standard-to-SSO account conversion is required: the user confirms there are
+  no existing users to convert. Do not automatically link by email; keep verified
+  issuer/subject identity and safe email-conflict refusal. Preserve repository
+  records and historical evidence during migrations. Provision the local SSO
+  representation only after verified authentication, without directory import.
+
+The [revised phase 4 plan](client-meeting-plan.md#révision-de-phase-4--stratégie-approuvée-du-28-décembre)
+owns sequencing, implementation proposals, visual dependencies and verification.
+S5 steps 1–2 deliver configurable roles and individual permissions; the integrated
+workflow review is complete locally, with evidence and limitations in the plan.
+
+The fixed-role table and role-specific workflows below describe the baseline
+from which permissions must be derived; they do not prohibit this approved
+customization. S5 step 2 opens assignment to active catalogue roles within the protected boundaries above.
+
+### Baseline hierarchy and responsibilities
 
 The hierarchy is **Partenaire → Projet → PTA annuel → Activité → Tâche → Sous-tâche**.
 A Partner is the supporting organization, with a name and an optional saved
@@ -77,10 +202,13 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Admin                              | Invite/manage accounts, including other Admin accounts, and consult/export global audit. No business mutation.                                                                                                                       |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
-Admin role changes are disabled (2026-12-04): the “Modifier le rôle” control
-is hidden and the account mutation API accepts deactivation only. Initial role
-selection when inviting a user remains available. The role-change implementation
-is retained for possible reactivation.
+Admins may assign an active catalogue role to an eligible standard account,
+including a waiting account without a role. Admin cannot be assigned through a role change. The account
+must be verified and have no current Activity assignment. Self changes, Admin
+targets, already linked PTF accounts and Keycloak-managed accounts remain protected. Changes
+preserve application admission, revoke existing sessions and record the old and
+new role atomically; the first assignment explicitly records an absent old role.
+Initial role selection when inviting a user remains available. Custom role definitions and individual exceptions are available in S5 steps 1–2.
 
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
@@ -100,7 +228,9 @@ frontend from several API pages.
 ## Accounts and mail
 
 Access is Admin-invited, email/password followed by email OTP; no public signup,
-remembered devices or LDAP/SSO dependency. Invitations bind normalized identity,
+remembered devices or LDAP/SSO dependency for standard login. The deferred
+Keycloak connection is documented in [the SSO handoff](sso-keycloak.md);
+preparing application access does not enable SSO. Invitations bind normalized identity,
 role and security version. Only delivered, current, unexpired single-use proof
 activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
@@ -390,7 +520,7 @@ already closed Activity does not block Project closure. Closed Projects do not r
 Evidence is optional and Activity-scoped. Documents are shown in the Activity's
 supporting-documents section, not in the Operation entry modal; missing files
 never block submission or closure.
-Agents/Supervisors/Validators upload PDF/JPEG/PNG up to 20 MiB, validating display
+Agents/Supervisors/Validators upload PDF/JPEG/PNG up to 30 MiB, validating display
 name, extension, declared media type, signature and parsed structure. Original
 bytes/metadata are immutable. Internal business roles list/download through fresh
 server authorization; JPEG/PNG also support protected inline preview, PDF does not.
@@ -403,17 +533,20 @@ supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
 
-Every file is private by default. Validator may explicitly share a current file
-on an approved, currently Partner-visible Activity, including ongoing work, and
-stop sharing even after closure. Withdrawal revokes sharing; replacements never
-inherit it. Already downloaded copies cannot be recalled.
+Phase 3 disabled external Partner access. S4 and S5 step 2 replace that blanket
+refusal with the PTF scope above, including protected document access and partner linkage. Explicit document
+sharing is not required for PTF access for now, and share/unshare controls remain
+disabled. Existing sharing metadata/history is retained, not rewritten into new
+sharing events. Document withdrawal still revokes protected delivery; already
+downloaded copies cannot be recalled.
 
-Several invited users may belong to one Partner, each permanently bound to it.
-The separate portal shows only that Partner's current/past Projects, approved
+Several PTF users may belong to one Partner, each permanently bound to it after
+Admin linkage. Existing consultation surfaces must show only that Partner's
+current/past Projects, approved
 PTAs/Activities/Tasks, progress, successful final Validator decisions,
 definitive closed finance and sanitized Fiche. Draft/candidate content, internal
 identities/comments/correction reasons, global audit and access administration
-remain hidden. Shared file projection is name/type/size and protected delivery.
+remain hidden. PTF file projection is name/type/size and protected delivery.
 All detail, guessed IDs, files and exports enforce Partner scope server-side.
 
 ## Reminders, metrics and outputs

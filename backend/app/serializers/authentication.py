@@ -14,7 +14,6 @@ InvitableRole = Literal[
     "AGENT_SAISIE",
     "AGENT_VERIFICATEUR",
     "VALIDATEUR_DEFINITIF",
-    "PARTENAIRE",
 ]
 Role = Literal[
     "ADMIN_PLATEFORME",
@@ -22,6 +21,8 @@ Role = Literal[
     "AGENT_VERIFICATEUR",
     "VALIDATEUR_DEFINITIF",
     "PARTENAIRE",
+    "GARDE_DES_SCEAUX",
+    "OBSERVATEUR",
 ]
 
 
@@ -32,10 +33,15 @@ class ErrorResponse(BaseModel):
 
 
 class SessionIdentity(BaseModel):
+    permissions: list[str] = Field(default_factory=list)
     full_name: str | None = None
     id: str
     email: str
-    role: Role
+    role: str | None
+    role_profile: str | None = None
+    role_name: str | None = None
+    application_access: bool = True
+    identity_source: Literal["standard", "keycloak"] = "standard"
 
 
 class Identity(SessionIdentity):

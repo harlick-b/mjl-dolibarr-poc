@@ -1,3 +1,4 @@
+import { attachmentError } from '@/helpers/attachments'
 import { useRef, useState } from 'react'
 import { formatDateTime, formatXof } from '@/helpers/format'
 import { BusinessForm } from '@/components/shared/BusinessForm'
@@ -28,7 +29,7 @@ export function FinancialRequestSummary({
     [strings.registeredSpending, formatXof(spending)],
   ]
   return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-5 border-b border-border pb-5 text-sm max-[520px]:grid-cols-1">
+    <dl className="grid grid-cols-2 gap-x-8 gap-y-5 text-sm max-[520px]:grid-cols-1">
       {values.map(([label, value]) => (
         <div key={label}>
           <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -68,52 +69,60 @@ export function FinancialDecisionHistory({
   stateLabels,
   hiddenReasonDecisionId,
 }) {
+  if (!decisions.length) return null
   return (
-    <section className="grid gap-3 border-b border-border pb-5">
+    <section className="grid gap-3">
       <h3 className="font-semibold">{strings.decisions}</h3>
-      {decisions.length ? (
-        <ol className="grid gap-3">
-          {decisions.map((decision) => (
-            <li key={decision.id} className="text-sm">
-              <strong>
-                {decision.stage === 'supervisor'
-                  ? strings.supervisor
-                  : strings.validator}{' '}
-                · {stateLabels[decision.outcome] || decision.outcome}
-              </strong>
-              <span className="mt-1 block text-muted-foreground">
-                {decision.actor_name} · {formatDateTime(decision.decided_at)}
-              </span>
-              {decision.reason && decision.id !== hiddenReasonDecisionId && (
-                <p className="mt-1">{decision.reason}</p>
-              )}
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="text-sm text-muted-foreground">{strings.noDecision}</p>
-      )}
+      <ol className="grid gap-3">
+        {decisions.map((decision) => (
+          <li key={decision.id} className="text-sm">
+            <strong>
+              {decision.stage === 'supervisor'
+                ? strings.supervisor
+                : strings.validator}
+            </strong>
+            <span className="mt-1 block text-muted-foreground">
+              {stateLabels[decision.outcome] || decision.outcome}
+            </span>
+            <span className="mt-1 block text-muted-foreground">
+              {strings.decidedBy}: {decision.actor_name}
+            </span>
+            <span className="mt-1 block text-muted-foreground">
+              {strings.decidedOn}: {formatDateTime(decision.decided_at)}
+            </span>
+            {decision.reason && decision.id !== hiddenReasonDecisionId && (
+              <p className="mt-1">{decision.reason}</p>
+            )}
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }
 
 export function FinancialRequestApplicantDetails({ request }) {
+  if (!request.observation && !request.submitter_name) return null
   return (
-    <section className="grid gap-3 border-b border-border pb-5 text-sm">
+    <section className="grid gap-3 text-sm">
       {request.observation && (
         <div>
           <h3 className="font-semibold">{strings.applicantObservation}</h3>
           <p className="mt-2 whitespace-pre-wrap">{request.observation}</p>
         </div>
       )}
-      <p className="text-muted-foreground">
-        {request.submitter_name || strings.unavailableUser}
-      </p>
+      {request.submitter_name && (
+        <p className="text-muted-foreground">
+          {strings.formatString(strings.submittedBy, {
+            name: request.submitter_name,
+          })}
+        </p>
+      )}
     </section>
   )
 }
 
 export function FinancialRequestCreateForm({
+  canUpload = true,
   maximumAmount,
   pending,
   onCancel,
@@ -121,6 +130,7 @@ export function FinancialRequestCreateForm({
 }) {
   const [file, setFile] = useState(null)
   const [amount, setAmount] = useState(String(maximumAmount || ''))
+  const [fileError, setFileError] = useState('')
   const [amountError, setAmountError] = useState('')
   const [submitError, setSubmitError] = useState('')
   return (
@@ -130,6 +140,8 @@ export function FinancialRequestCreateForm({
       onSubmit={async (event) => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
+        const nextFileError = attachmentError(canUpload ? file : null)
+        setFileError(nextFileError)
         const submittedAmount = String(data.get('amount') || '')
         if (!/^[1-9][0-9]*$/.test(submittedAmount)) {
           setAmountError(strings.positiveAmountRequired)
@@ -144,6 +156,7 @@ export function FinancialRequestCreateForm({
           return false
         }
         setAmountError('')
+        if (nextFileError) return false
         setSubmitError('')
         try {
           return await onSubmit(
@@ -151,7 +164,7 @@ export function FinancialRequestCreateForm({
               amount: submittedAmount,
               observation: String(data.get('observation') || ''),
             },
-            file,
+            canUpload ? file : null,
           )
         } catch (error) {
           const amountIssue = error.fields?.find(
@@ -165,13 +178,13 @@ export function FinancialRequestCreateForm({
         }
       }}
     >
-      {(amountError || submitError) && (
+      {(amountError || fileError || submitError) && (
         <section
           role="alert"
           className="rounded-panel border border-warning bg-warning-soft p-4 text-warning"
         >
           <h2 className="font-semibold">{strings.formCheck}</h2>
-          <p className="mt-2">{amountError || submitError}</p>
+          <p className="mt-2">{amountError || fileError || submitError}</p>
         </section>
       )}
       <label>
@@ -204,15 +217,18 @@ export function FinancialRequestCreateForm({
         {strings.observation}
         <textarea name="observation" maxLength="4000" />
       </label>
-      <FileSelection
-        label={strings.supportingDocument}
-        chooseLabel={strings.chooseFile}
-        emptyLabel={strings.noFileSelected}
-        file={file}
-        accept="application/pdf,image/jpeg,image/png"
-        disabled={pending}
-        onChange={(event) => setFile(event.target.files?.[0] || null)}
-      />
+      {canUpload && (
+        <FileSelection
+          label={strings.supportingDocument}
+          chooseLabel={strings.chooseFile}
+          emptyLabel={strings.noFileSelected}
+          file={file}
+          error={fileError}
+          accept="application/pdf,image/jpeg,image/png"
+          disabled={pending}
+          onChange={(event) => setFile(event.target.files?.[0] || null)}
+        />
+      )}
       <div data-ui="modal-actions">
         <Button type="button" variant="outline" onClick={onCancel}>
           {strings.cancel}

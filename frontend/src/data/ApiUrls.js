@@ -1,4 +1,7 @@
 export const ApiUrls = Object.freeze({
+  userPermissions: (id) => `/api/v1/access/users/${id}/permissions`,
+  partnerOptions: '/api/v1/access/partner-options/',
+  userPartner: (id) => `/api/v1/access/users/${id}/partner`,
   authentication: Object.freeze({
     session: '/api/v1/auth/session',
     'invitations/inspect': '/api/v1/auth/invitations/inspect',
@@ -11,6 +14,13 @@ export const ApiUrls = Object.freeze({
     'otp/resend': '/api/v1/auth/otp/resend',
     logout: '/api/v1/auth/logout',
   }),
+  roles: '/api/v1/access/roles/',
+  permissions: '/api/v1/access/permissions/',
+  role: (id) => `/api/v1/access/roles/${encodeURIComponent(id)}/`,
+  roleImpact: (id) => `/api/v1/access/roles/${encodeURIComponent(id)}/impact/`,
+  roleRestore: (id) =>
+    `/api/v1/access/roles/${encodeURIComponent(id)}/restore/`,
+  roleStatus: (id) => `/api/v1/access/roles/${encodeURIComponent(id)}/status/`,
   accountUsers: '/api/v1/access/users',
   accountUser: (userId) => `/api/v1/access/users/${encodeURIComponent(userId)}`,
   accountInvitations: '/api/v1/access/invitations',

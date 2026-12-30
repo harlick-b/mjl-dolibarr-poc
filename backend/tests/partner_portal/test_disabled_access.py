@@ -1,0 +1,80 @@
+from tests.auth.test_access import headers
+from tests.execution.test_documents import upload
+from tests.execution.test_execution import approved_execution_activity
+from tests.planning.test_planning import admin as admin
+from tests.planning.test_planning import planning as planning
+from tests.planning.test_planning import references
+
+
+def test_partner_link_requires_separate_action_and_sharing_stays_disabled(planning):
+    partner, _, _ = references(planning)
+    invited = planning["admin"].post(
+        "/api/v1/access/invitations",
+        headers=headers(planning["admin"]),
+        json={
+            "email": "disabled@example.test",
+            "full_name": "Disabled Partner",
+            "role": "PARTENAIRE",
+            "partner_id": partner["id"],
+        },
+    )
+    assert invited.status_code == 422
+    activity = approved_execution_activity(planning)
+    document = upload(planning["agent"], activity["id"]).json()
+    path = f"/api/v1/activities/{activity['id']}/documents/"
+    listing = planning["validator"].get(path).json()["data"]
+    assert not ({"share", "unshare"} & set(listing[0]["allowed_actions"]))
+    denied = planning["validator"].patch(
+        f"{path}{document['id']}/sharing/",
+        headers=headers(planning["validator"]),
+        json={"shared": True, "expected_version": 0},
+    )
+    assert denied.status_code == 403
+    assert planning["agent"].get(f"{path}{document['id']}/download/").status_code == 200
+    assert planning["validator"].get("/api/v1/partners/").status_code == 200
+    assert planning["validator"].get("/api/v1/projects/").status_code == 200
+
+
+def test_partner_login_is_open_and_portal_keeps_resource_boundaries(
+    planning,
+):
+    from fastapi.testclient import TestClient
+    from sqlalchemy.orm import Session
+
+    from app.auth.models import User
+    from tests.auth.test_access import PASSWORD
+
+    partner, _, _ = references(planning)
+    auth = planning["auth"]
+    # Disposable linked identity; ordinary authentication is now available.
+    with Session(auth.engine) as db, db.begin():
+        user = User(
+            email="old-partner@example.test",
+            full_name="Historical Partner",
+            role="PARTENAIRE",
+            partner_id=partner["id"],
+            state="active",
+            password_hash=auth.hasher.hash(PASSWORD),
+        )
+        db.add(user)
+        db.flush()
+        context, secret = auth.new_context(db, user)
+    with TestClient(planning["agent"].app, base_url="http://localhost") as client:
+        client.cookies.set(auth.policy.cookie_name, secret)
+        client.app.state.auth = auth
+        assert client.get("/api/v1/partner-portal/profile/").status_code == 200
+        assert client.get("/api/v1/partner-portal/projects/").status_code == 200
+        for path in (
+            "/api/v1/projects/",
+            "/api/v1/audit-events/",
+            "/api/v1/activities/fixture/",
+        ):
+            assert client.get(path).status_code == 403
+        assert client.get("/api/v1/auth/session").status_code == 200
+        client.cookies.clear()
+        response = client.post(
+            "/api/v1/auth/login",
+            headers=headers(client),
+            json={"email": "old-partner@example.test", "password": PASSWORD},
+        )
+        assert response.status_code == 202

@@ -2,9 +2,11 @@ from datetime import date, datetime
 from urllib.parse import urlencode
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, tuple_
+from sqlalchemy import Date, and_, false, func, or_, select, tuple_
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -14,6 +16,11 @@ from app.planning.core.models import (
     AnnualPTA,
 )
 from app.planning.core.presentation import activity_rows
+from app.planning.core.reader_projection import (
+    OVERSIGHT,
+    submitted_field,
+    visible_state,
+)
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -42,7 +49,7 @@ def list_pta_activities(
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="activity.read")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -72,52 +79,76 @@ def list_pta_activities(
                 + "%"
             )
             base.append(
-                or_(Activity.name.ilike(pattern), Activity.reference.ilike(pattern))
+                or_(
+                    (
+                        submitted_field("name")
+                        if actor.role_profile in OVERSIGHT
+                        else Activity.name
+                    ).ilike(pattern),
+                    Activity.reference.ilike(pattern),
+                )
             )
+        projected_state = visible_state(
+            actor.id, can_read_finance=permissions_for(db, actor).allows("finance.read")
+        )
         if state == "returned":
             base.append(
-                Activity.state.in_(("returned_supervisor", "returned_validator"))
+                projected_state.in_(("returned_supervisor", "returned_validator"))
             )
         elif state:
-            base.append(Activity.state == state)
+            base.append(projected_state == state)
         if review == "mine":
-            if actor.role == "AGENT_VERIFICATEUR":
-                base.extend(
-                    [
-                        Activity.state == "submitted",
-                        ~select(ActivityContributor.id)
-                        .where(
-                            ActivityContributor.activity_id == Activity.id,
-                            ActivityContributor.user_id == actor.id,
-                            ActivityContributor.kind == "content",
+            rights = permissions_for(db, actor)
+            stages = []
+            correction = func.coalesce(
+                Activity.amendment_expense_facts.has_key("excluded_reviewer_ids"), False
+            )
+            for kind, correction_scope in (
+                ("planning", ~correction),
+                ("expense_correction", correction),
+            ):
+                if rights.allows(f"{kind}.prevalidate") or rights.allows(
+                    f"{kind}.return_first"
+                ):
+                    stages.append(and_(correction_scope, Activity.state == "submitted"))
+                if rights.allows(f"{kind}.approve") or rights.allows(
+                    f"{kind}.return_final"
+                ):
+                    stages.append(
+                        and_(
+                            correction_scope,
+                            Activity.state == "prevalidated",
+                            ~select(ActivityRevisionDecision.id)
+                            .where(
+                                ActivityRevisionDecision.revision_id
+                                == Activity.current_revision_id,
+                                ActivityRevisionDecision.stage == "supervisor",
+                                ActivityRevisionDecision.outcome == "prevalidated",
+                                ActivityRevisionDecision.actor_id == actor.id,
+                            )
+                            .exists(),
                         )
-                        .exists(),
-                    ]
+                    )
+            base.append(
+                ~func.coalesce(
+                    Activity.amendment_expense_facts["excluded_reviewer_ids"].contains(
+                        [actor.id]
+                    ),
+                    False,
                 )
-            elif actor.role == "VALIDATEUR_DEFINITIF":
-                base.extend(
-                    [
-                        Activity.state == "prevalidated",
-                        ~select(ActivityContributor.id)
-                        .where(
-                            ActivityContributor.activity_id == Activity.id,
-                            ActivityContributor.user_id == actor.id,
-                            ActivityContributor.kind == "content",
-                        )
-                        .exists(),
-                        ~select(ActivityRevisionDecision.id)
-                        .where(
-                            ActivityRevisionDecision.revision_id
-                            == Activity.current_revision_id,
-                            ActivityRevisionDecision.stage == "supervisor",
-                            ActivityRevisionDecision.outcome == "prevalidated",
-                            ActivityRevisionDecision.actor_id == actor.id,
-                        )
-                        .exists(),
-                    ]
-                )
-            else:
-                raise AuthError(403, "role_forbidden")
+            )
+            base.extend(
+                [
+                    or_(*stages) if stages else false(),
+                    ~select(ActivityContributor.id)
+                    .where(
+                        ActivityContributor.activity_id == Activity.id,
+                        ActivityContributor.user_id == actor.id,
+                        ActivityContributor.kind == "content",
+                    )
+                    .exists(),
+                ]
+            )
         if agent:
             base.append(
                 select(ActivityAssignment.id)
@@ -129,8 +160,18 @@ def list_pta_activities(
                 .exists()
             )
         approved_start, approved_end = approved_activity_dates()
-        effective_start = func.coalesce(approved_start, Activity.planned_start)
-        effective_end = func.coalesce(approved_end, Activity.planned_end)
+        effective_start = (
+            func.coalesce(
+                approved_start, sql_cast(submitted_field("planned_start"), Date)
+            )
+            if actor.role_profile in OVERSIGHT
+            else func.coalesce(approved_start, Activity.planned_start)
+        )
+        effective_end = (
+            func.coalesce(approved_end, sql_cast(submitted_field("planned_end"), Date))
+            if actor.role_profile in OVERSIGHT
+            else func.coalesce(approved_end, Activity.planned_end)
+        )
         if period_from:
             base.append(effective_start.is_not(None))
             base.append(func.coalesce(effective_end, effective_start) >= period_from)

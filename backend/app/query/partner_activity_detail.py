@@ -2,6 +2,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthService
 from app.partner_portal.access import partner_principal
 from app.partner_portal.presentation import activity_detail_data
@@ -14,6 +15,8 @@ def retrieve_partner_activity(
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        _actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(db, auth, secret)
         activity, pta, project = visible_activity(db, partner, activity_id)
-        return activity_detail_data(db, partner, activity, pta, project)
+        return activity_detail_data(
+            db, partner, activity, pta, project, rights=permissions_for(db, actor)
+        )

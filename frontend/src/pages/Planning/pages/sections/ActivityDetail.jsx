@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Urls } from '@/data/Urls'
 import { activityLocation } from '@/helpers/activity-navigation'
+import { authorization } from '@/helpers/userRoles'
 import { formatDate, formatXof } from '@/helpers/format'
 import { cursorFrom } from '@/helpers/pagination'
 import useAPI from '@/hooks/useAPI'
@@ -29,7 +30,10 @@ import { CompactAllocationTable } from '../../components/CompactAllocationTable'
 import { activityStatusClass } from '../../lib/activity-status'
 import { activityDetailPeriodSpansYears } from '../../lib/periods'
 import { administrativeReminderSchedule } from '../../lib/administrative-reminder'
-import { activitySubmissionProblems } from '../../lib/activity-submission-validation'
+import {
+  activitySubmissionProblems,
+  editableWholePercentage,
+} from '../../lib/activity-submission-validation'
 import { physicalExecutionLabel } from '../../lib/physical-execution'
 import { ActivityDocuments } from './ActivityDocuments'
 import { ActivityFicheDownload } from './ActivityFicheDownload'
@@ -95,9 +99,14 @@ export function ActivityDetail({
   onDocumentPage,
   onHistoryPage,
 }) {
+  const canRead = (action) =>
+    !Array.isArray(user.permissions) || user.permissions.includes(action)
   const section =
-    !item.approved_revision_id &&
-    ['realization', 'finance'].includes(requestedSection)
+    ['realization', 'finance'].includes(requestedSection) &&
+    (!item.approved_revision_id ||
+      !canRead(
+        requestedSection === 'realization' ? 'execution.read' : 'finance.read',
+      ))
       ? 'programming'
       : requestedSection
   const historyEvents = activityRegisterEvents(revisions || [])
@@ -111,9 +120,7 @@ export function ActivityDetail({
     setAssignmentOpen(false)
     setTimeout(() => assignmentOpener.current?.focus(), 0)
   }
-  const canAssign =
-    ['AGENT_VERIFICATEUR', 'VALIDATEUR_DEFINITIF'].includes(user.role) &&
-    item.allowed_actions.includes('assign_agents')
+  const canAssign = item.allowed_actions.includes('assign_agents')
   const { api } = useAPI()
   const executionSummary = useQuery({
     queryKey: ['execution', user.id, 'activity', item.id],
@@ -125,7 +132,9 @@ export function ActivityDetail({
         throw error
       }
     },
-    enabled: Boolean(item.approved_revision_id),
+    enabled:
+      Boolean(item.approved_revision_id) &&
+      (canRead('execution.read') || canRead('finance.read')),
     retry: false,
   })
   const taskCategories = useTaskCategories({
@@ -145,7 +154,14 @@ export function ActivityDetail({
           start: item.planned_start,
           end: item.planned_end,
           amount: item.allocation,
-          tasks: item.tasks || [],
+          tasks: (item.tasks || []).map((task) => ({
+            ...task,
+            weight: editableWholePercentage(task.weight),
+            subtasks: (task.subtasks || []).map((child) => ({
+              ...child,
+              weight: editableWholePercentage(child.weight),
+            })),
+          })),
         })
       : []
   const programmingIncomplete = programmingProblems.length > 0
@@ -204,10 +220,20 @@ export function ActivityDetail({
                 ? strings.completeProgramming
                 : strings.reviseProgramming}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {item.project_name} · {item.partner_name} · PTA{' '}
-              {item.placement_year}
-            </p>
+            <dl className="mt-2 grid gap-1 text-sm text-muted-foreground">
+              <div>
+                <dt className="sr-only">{strings.projectLabel}</dt>
+                <dd>{item.project_name}</dd>
+              </div>
+              <div>
+                <dt>{strings.partnerLabel}</dt>
+                <dd>{item.partner_name}</dd>
+              </div>
+              <div>
+                <dt>{strings.ptaYear}</dt>
+                <dd>PTA {item.placement_year}</dd>
+              </div>
+            </dl>
           </div>
         </header>
         {typeChoices.isError && (
@@ -216,7 +242,11 @@ export function ActivityDetail({
           </RetryableError>
         )}
         <ActivityForm
-          onCreateType={taskCategories.create}
+          onCreateType={
+            authorization({ state: 'verified', user }).can('categoryCreate')
+              ? taskCategories.create
+              : undefined
+          }
           types={types}
           typeResult={typeResult}
           onTypePage={(link) =>
@@ -322,10 +352,20 @@ export function ActivityDetail({
           <h1 className="mt-1 max-w-5xl break-words text-2xl font-semibold leading-8 text-navy">
             {item.name}
           </h1>
-          <p className="mb-4 mt-2 break-words text-xs leading-5 text-muted-foreground">
-            {item.project_name} · {item.partner_name} · PTA{' '}
-            {item.placement_year}
-          </p>
+          <dl className="mb-4 mt-2 grid gap-1 break-words text-xs leading-5 text-muted-foreground">
+            <div>
+              <dt className="sr-only">{strings.projectLabel}</dt>
+              <dd>{item.project_name}</dd>
+            </div>
+            <div>
+              <dt>{strings.partnerLabel}</dt>
+              <dd>{item.partner_name}</dd>
+            </div>
+            <div>
+              <dt>{strings.ptaYear}</dt>
+              <dd>PTA {item.placement_year}</dd>
+            </div>
+          </dl>
           {!item.approved_revision_id && (
             <div>
               <StatusBadge className={activityStatusClass(item.state)}>
@@ -347,36 +387,45 @@ export function ActivityDetail({
                   {strings.programmingApproved}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  {strings.physicalExecution}
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {physicalExecutionLabel(execution)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">
-                  {strings.realizationValidation}
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {execution
-                    ? executionStrings.realizationValidationStates[
-                        execution.realization_status
-                      ] || strings.notSubmitted
-                    : '-'}
-                </dd>
-              </div>
-              {administrativeSituation && (
+              {canRead('execution.read') && (
                 <div>
                   <dt className="text-xs text-muted-foreground">
-                    {strings.administrativeSituation}
+                    {strings.physicalExecution}
                   </dt>
                   <dd className="mt-1 font-medium">
-                    {administrativeSituation}
+                    {physicalExecutionLabel(execution)}
                   </dd>
                 </div>
               )}
+              {['execution.read', 'expense.read', 'finance.read'].every(
+                canRead,
+              ) && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {strings.realizationValidation}
+                  </dt>
+                  <dd className="mt-1 font-medium">
+                    {execution
+                      ? executionStrings.realizationValidationStates[
+                          execution.realization_status
+                        ] || strings.notSubmitted
+                      : '-'}
+                  </dd>
+                </div>
+              )}
+              {['execution.read', 'expense.read', 'finance.read'].every(
+                canRead,
+              ) &&
+                administrativeSituation && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      {strings.administrativeSituation}
+                    </dt>
+                    <dd className="mt-1 font-medium">
+                      {administrativeSituation}
+                    </dd>
+                  </div>
+                )}
             </dl>
           )}
           {item.approved_revision_id && executionSummary.isError && (
@@ -441,9 +490,13 @@ export function ActivityDetail({
             )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {item.approved_revision_id && (
-            <ActivityFicheDownload activityId={item.id} onDenied={onDenied} />
-          )}
+          {item.approved_revision_id &&
+            canRead('activity.export') &&
+            ['execution.read', 'expense.read', 'finance.read'].every(
+              canRead,
+            ) && (
+              <ActivityFicheDownload activityId={item.id} onDenied={onDenied} />
+            )}
         </div>
       </div>
       {item.execution_paused && (
@@ -508,22 +561,30 @@ export function ActivityDetail({
           [
             ['realization', strings.realizationTab],
             ['finance', strings.financeTab],
-          ].map(([tab, label]) => {
-            const destination = activityLocation(item, tab)
-            return (
-              <Link
-                key={tab}
-                className={`border-b-2 px-1 py-2.5 ${section === tab ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
-                {...destination}
-                activeOptions={{ exact: true, includeHash: true }}
-              >
-                {label}
-              </Link>
+          ]
+            .filter(([tab]) =>
+              canRead(
+                tab === 'realization' ? 'execution.read' : 'finance.read',
+              ),
             )
-          })}
+            .map(([tab, label]) => {
+              const destination = activityLocation(item, tab)
+              return (
+                <Link
+                  key={tab}
+                  className={`border-b-2 px-1 py-2.5 ${section === tab ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
+                  {...destination}
+                  activeOptions={{ exact: true, includeHash: true }}
+                >
+                  {label}
+                </Link>
+              )
+            })}
         {[
-          ['history', strings.historyTab],
-          ['files', strings.filesTab],
+          ...(canRead('history.activity_read')
+            ? [['history', strings.historyTab]]
+            : []),
+          ...(canRead('document.read') ? [['files', strings.filesTab]] : []),
         ].map(([tab, label]) => {
           const destination = activityLocation(item, tab)
           return (
@@ -707,11 +768,14 @@ export function ActivityDetail({
       {section === 'finance' && (
         <ExecutionView screen="detail" embedded section="finance" />
       )}
-      {section === 'files' && (
+      {section === 'files' && canRead('document.read') && (
         <div>
           <ActivityDocuments
             activityId={item.id}
-            assigned={(item.agents || []).some((agent) => agent.id === user.id)}
+            assigned={
+              (item.agent_ids || []).includes(user.id) ||
+              (item.agents || []).some((agent) => agent.id === user.id)
+            }
             user={user}
             csrf={csrf}
             cursor={documentCursor}
@@ -721,7 +785,7 @@ export function ActivityDetail({
           />
         </div>
       )}
-      {section === 'history' && (
+      {section === 'history' && canRead('history.activity_read') && (
         <section
           aria-labelledby="activity-history-title"
           className="max-w-[86rem] rounded-panel border border-border bg-white [&>h3]:border-b [&>h3]:border-border [&>h3]:px-5 [&>h3]:py-4 [&>h3]:font-semibold"

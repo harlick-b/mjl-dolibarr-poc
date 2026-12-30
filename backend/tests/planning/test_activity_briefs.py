@@ -62,7 +62,7 @@ def test_agent_saves_reopens_and_submits_a_title_only_draft(planning):
         planning["agent"],
         f"/api/v1/activities/{draft['id']}",
         {
-            **plan(category),
+            **plan(category, planned_end="2027-12-20"),
             "expected_version": draft["version"],
         },
     )
@@ -118,7 +118,10 @@ def test_initial_drafts_are_visible_only_to_creator_and_assigned_agents(planning
     completed = patch(
         planning["agent"],
         detail_path,
-        {**plan(category), "expected_version": created["version"]},
+        {
+            **plan(category, planned_end="2027-12-20"),
+            "expected_version": created["version"],
+        },
     ).json()
     submitted = post(
         planning["agent"],
@@ -945,8 +948,17 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
         )
 
     change_role("AGENT_SAISIE")
+    from app.auth.models import PermissionException
+
+    with Session(planning["auth"].engine) as db, db.begin():
+        db.add(
+            PermissionException(
+                user_id=reviewer_id, permission="activity.assign", effect="allow"
+            )
+        )
+
     assigned = put(
-        planning["validator"],
+        planning["supervisor"],
         url + "/assignments/",
         {"expected_version": created["version"], "agent_ids": [agent_id, reviewer_id]},
     )
@@ -954,11 +966,14 @@ def test_reviewer_creator_who_later_edits_cannot_review_after_role_change(
     edited = patch(
         planning["supervisor"],
         url,
-        {**plan(category), "expected_version": assigned.json()["version"]},
+        {
+            **plan(category, planned_end="2027-12-20"),
+            "expected_version": assigned.json()["version"],
+        },
     )
     assert edited.status_code == 200, edited.text
     reassigned = put(
-        planning["validator"],
+        planning["supervisor"],
         url + "/assignments/",
         {"expected_version": edited.json()["version"], "agent_ids": [agent_id]},
     )

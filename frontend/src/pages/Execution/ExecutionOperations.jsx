@@ -58,6 +58,7 @@ export function ExecutionTaskAction({
         type="button"
         variant={variant}
         size={size}
+        className="whitespace-nowrap"
         aria-label={ariaLabel}
         onClick={() => {
           clearError?.()
@@ -105,6 +106,8 @@ export function ExecutionTasks({
   clearError,
   embedded = false,
 }) {
+  const canReadExpense =
+    !detail.readable_sections || detail.readable_sections.includes('expense')
   const [expanded, setExpanded] = useState(() => new Set())
   const actionLabel = (item, compact = false) => {
     if (!canRecord(item)) return strings.consult
@@ -121,21 +124,16 @@ export function ExecutionTasks({
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-210 table-fixed text-[0.8125rem]">
-          <colgroup>
-            <col className="w-[34%]" />
-            <col className="w-[14%]" />
-            <col className="w-[17%]" />
-            <col className="w-[17%]" />
-            <col className="w-[18%]" />
-          </colgroup>
+        <table className="w-full table-auto text-[0.8125rem] [&_th]:align-top [&_td]:wrap-anywhere">
           <thead className="border-b border-border bg-background">
             <tr>
               <th className="p-3 text-left font-medium">Tâche / période</th>
               <th className="p-3 text-left font-medium">Réalisation</th>
               <th className="p-3 text-right font-medium">Prévu</th>
-              <th className="p-3 text-right font-medium">Enregistré</th>
-              <th className="p-3 text-right font-medium">
+              {canReadExpense && (
+                <th className="p-3 text-right font-medium">Enregistré</th>
+              )}
+              <th className="relative p-3 text-right font-medium">
                 <span className="sr-only">Action</span>
               </th>
             </tr>
@@ -145,16 +143,26 @@ export function ExecutionTasks({
               const isExpanded = expanded.has(task.id)
               const rows = [
                 <tr key={task.id} className="border-b border-border">
-                  <td className="p-3 font-medium">
+                  <td className="min-w-[16ch] p-3 font-medium">
                     {task.name}
                     <small className="mt-1 block text-muted-foreground">
                       {task.type_label}
-                      {task.planned_start && task.planned_end
-                        ? ` · ${formatDate(task.planned_start)} → ${formatDate(task.planned_end)}`
-                        : ''}
-                      {task.subtasks.length
-                        ? ` · ${task.subtasks.length} ${task.subtasks.length === 1 ? 'sous-tâche' : 'sous-tâches'}`
-                        : ''}
+                      {task.planned_start && task.planned_end && (
+                        <span className="block">
+                          {strings.formatString(strings.plannedPeriod, {
+                            start: formatDate(task.planned_start),
+                            end: formatDate(task.planned_end),
+                          })}
+                        </span>
+                      )}
+                      {task.subtasks.length > 0 && (
+                        <span className="block">
+                          {task.subtasks.length}{' '}
+                          {task.subtasks.length === 1
+                            ? 'sous-tâche'
+                            : 'sous-tâches'}
+                        </span>
+                      )}
                     </small>
                   </td>
                   <td className="p-3">
@@ -167,20 +175,23 @@ export function ExecutionTasks({
                       {stateLabel(task)}
                     </small>
                   </td>
-                  <td className="p-3 text-right">
+                  <td className="whitespace-nowrap p-3 text-right">
                     {formatXof(task.approved_allocation)}
                   </td>
-                  <td className="p-3 text-right">
-                    {task.actual_spent === null
-                      ? 'Non renseigné'
-                      : formatXof(task.actual_spent)}
-                  </td>
+                  {canReadExpense && (
+                    <td className="whitespace-nowrap p-3 text-right">
+                      {task.actual_spent === null
+                        ? 'Non renseigné'
+                        : formatXof(task.actual_spent)}
+                    </td>
+                  )}
                   <td className="p-3 text-right">
                     {task.subtasks.length ? (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="whitespace-nowrap"
                         aria-expanded={isExpanded}
                         onClick={() =>
                           setExpanded((current) => {
@@ -216,7 +227,7 @@ export function ExecutionTasks({
                     key={child.id}
                     className="border-b border-border bg-background/50 last:border-0"
                   >
-                    <td className="p-3 pl-8">
+                    <td className="min-w-[16ch] p-3 pl-8">
                       <span aria-hidden="true">↳ </span>
                       {child.name}
                       <small className="mt-1 block text-muted-foreground">
@@ -230,14 +241,16 @@ export function ExecutionTasks({
                         {stateLabel(child)}
                       </small>
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="whitespace-nowrap p-3 text-right">
                       {formatXof(child.approved_allocation)}
                     </td>
-                    <td className="p-3 text-right">
-                      {child.actual_spent === null
-                        ? 'Non renseigné'
-                        : formatXof(child.actual_spent)}
-                    </td>
+                    {canReadExpense && (
+                      <td className="whitespace-nowrap p-3 text-right">
+                        {child.actual_spent === null
+                          ? 'Non renseigné'
+                          : formatXof(child.actual_spent)}
+                      </td>
+                    )}
                     <td className="p-3 text-right">
                       <ExecutionTaskAction
                         activity={detail}
@@ -274,6 +287,15 @@ export function TaskEditor({
   error,
   clearError,
 }) {
+  const canReadExpense =
+    !activity.readable_sections ||
+    activity.readable_sections.includes('expense')
+  const canProgress =
+    activity.permissions?.includes('execution.progress') ?? true
+  const canExpense =
+    activity.permissions?.includes(
+      target.actual_spent === null ? 'expense.record' : 'expense.correct',
+    ) ?? true
   const draftBasis = useRef(null)
   const [feedback, setFeedback] = useState({ form: '', fields: {} })
   const [amount, setAmount] = useState(target.actual_spent ?? '')
@@ -341,7 +363,11 @@ export function TaskEditor({
     <div className="grid min-w-0 gap-6 p-6">
       <p className="text-sm text-muted-foreground">
         {activity.name}
-        {isSubtask ? ` · ${task.name}` : ''}
+        {isSubtask && (
+          <span className="block">
+            {strings.formatString(strings.taskContext, { name: task.name })}
+          </span>
+        )}
       </p>
       <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-8 gap-y-4 text-sm max-[520px]:grid-cols-1">
         <div className="min-w-0">
@@ -401,7 +427,7 @@ export function TaskEditor({
               expected_version: draftBasis.current?.version ?? activity.version,
               expected_approved_revision_id:
                 draftBasis.current?.revision ?? activity.approved_revision_id,
-              actual_spent: amount || null,
+              ...(canExpense ? { actual_spent: amount || null } : {}),
               execution_completed: executionCompleted,
               execution_observation: observation.trim(),
               ...(numericProgress ? { progress } : {}),
@@ -420,6 +446,7 @@ export function TaskEditor({
             <label>
               {strings.physicalProgress}
               <ExactNumberInput
+                disabled={!canProgress}
                 value={progress}
                 onChange={setProgress}
                 min="0"
@@ -438,6 +465,7 @@ export function TaskEditor({
           {!numericProgress && (
             <label className="grid grid-cols-[auto_1fr] items-center self-end min-h-10 [&_input]:size-5">
               <input
+                disabled={!canProgress}
                 name="execution_completed"
                 type="checkbox"
                 checked={completed}
@@ -453,24 +481,27 @@ export function TaskEditor({
               )}
             </label>
           )}
-          <label>
-            {strings.recordedExpense}
-            <ExactNumberInput
-              name="actual_spent"
-              value={amount}
-              onChange={(value) => {
-                setAmount(value)
-                setOverrunConfirmed(false)
-              }}
-              suffix="F CFA"
-              aria-label={strings.recordedExpense}
-            />
-            {feedback.fields.actual_spent && (
-              <span className="text-sm text-destructive">
-                {feedback.fields.actual_spent}
-              </span>
-            )}
-          </label>
+          {canReadExpense && (
+            <label>
+              {strings.recordedExpense}
+              <ExactNumberInput
+                disabled={!canExpense}
+                name="actual_spent"
+                value={amount}
+                onChange={(value) => {
+                  setAmount(value)
+                  setOverrunConfirmed(false)
+                }}
+                suffix="F CFA"
+                aria-label={strings.recordedExpense}
+              />
+              {feedback.fields.actual_spent && (
+                <span className="text-sm text-destructive">
+                  {feedback.fields.actual_spent}
+                </span>
+              )}
+            </label>
+          )}
           {overrun && (
             <div
               role="alert"
@@ -504,6 +535,7 @@ export function TaskEditor({
           <label className="col-span-full">
             Observation
             <textarea
+              disabled={!canProgress}
               name="execution_observation"
               maxLength="4000"
               value={observation}

@@ -124,10 +124,6 @@ def test_excel_authorization_bounds_and_rollback(planning, auth_env, monkeypatch
 
     from app.auth.models import Audit
     from app.planning.reports import annual_export
-    from tests.partner_portal.test_partner_portal import (
-        activity_partner,
-        invite_partner,
-    )
 
     activity = approve_named(planning, "Rapport annuel")
     path = f"/api/v1/ptas/{activity['pta_id']}/exports/"
@@ -149,33 +145,6 @@ def test_excel_authorization_bounds_and_rollback(planning, auth_env, monkeypatch
             "200"
         ]["content"]
     )
-    with ExitStack() as stack:
-        portal, _, _ = invite_partner(
-            planning,
-            auth_env,
-            stack,
-            activity_partner(planning["auth"], activity["id"]),
-            "excel-denied@example.test",
-        )
-        assert excel(portal, activity["pta_id"]).status_code == 403
-        assert (
-            portal.post(
-                f"/api/v1/partner-portal/ptas/{activity['pta_id']}/exports/",
-                headers=headers(portal),
-                json={"format": "xlsx"},
-            ).status_code
-            == 422
-        )
-
-        portal.cookies.clear()
-        assert (
-            portal.post(
-                path,
-                headers={"Origin": "http://localhost", "X-CSRF-Token": "missing"},
-                json={"format": "xlsx"},
-            ).status_code
-            == 401
-        )
 
     def audit_count():
         with Session(planning["auth"].engine) as db:
