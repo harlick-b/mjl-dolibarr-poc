@@ -9,7 +9,9 @@ Updated 2026-12-30. Implemented code is not production acceptance.
 The ministry response is incorporated in the [current deployment strategy](production-cicd-plan.md#current-deployment-strategy--30-december-2026).
 It requests SMTP host mapping, internal HTTP on available port 8080 behind its
 HTTPS proxy, removal of the supplied `gateway_address` dependency, and retests of
-updated `auth_key` and MinIO permissions. The `preprod` candidate is committed at
+the ministry-confirmed `auth_key` format and MinIO permissions. The ministry says
+the current key now matches the expected format; VM validation with the release
+candidate remains pending. The `preprod` candidate is committed at
 `970011fb7ae92b96285951cc3592a6e4ce11dd7b`. It implements SMTP compatibility,
 the internal HTTP gateway, removal of the Vault gateway dependency and the
 ministry-confirmed PostgreSQL mode. A read-only service diagnostic is included

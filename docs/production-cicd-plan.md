@@ -127,7 +127,7 @@ startup procedure remain separate from this local preparation.
 | HTTP/HTTPS | Ministry owns public HTTPS and certificates; internal SIGRE HTTP should use port 8080 if available. | Inspect port availability read-only. The candidate publishes gateway port 8080 on VM interfaces; keep backend private, public HTTPS origin, secure cookies, CSRF and SSO callback behaviour. Report port 8080 to the ministry and let it handle proxy follow-up. Do not treat proxy location or source IP as a prerequisite without a demonstrated need. |
 | MinIO | Ministry reports access granted. Earlier bucket and versioning inspections returned `AccessDenied`; settings format passed. | Repeat those targeted read-only checks with current credentials. Do not create an `activity/` folder or files. Denied inspection does not prove denied file access. With no stored files, upload and retrieval cannot be established; retain this explicit verification gap and request policy confirmation only if needed. |
 | `gateway_address` | Ministry requests removal of the Vault dependency; previous value was not a plain IP address. | The candidate removes the Vault field and uses the fixed private Compose gateway address. Local gateway checks reject spoofed forwarded headers. VM proxy routing remains for the ministry after port 8080 is communicated. |
-| `auth_key` | Ministry reports an updated Vault value. Previous value failed the application's format check. | Retest unchanged validation without displaying the secret. Do not weaken validation or reuse the previous failure as evidence about the new value. |
+| `auth_key` | Ministry confirms the current Vault value now follows the application's expected format. A previous value failed the format check. | Retest the existing format validation on the VM without displaying the secret. Keep the validation unchanged; the ministry confirmation is not a result from the release candidate's check. |
 | SSO | Earlier configuration/callback checks and Keycloak discovery passed from the VM. | Preserve them through the proxy changes. Client-secret acceptance, real login, roles and sessions remain untested. Discovery is not end-to-end acceptance. |
 | PostgreSQL | Ministry confirms `DB_SSLMODE=disable`, TLS disabled and app/database on the same VM. Prior endpoint probe responded but declined TLS. | Candidate now uses `sslmode=disable` and has no CA mount dependency. This matches the ministry setting; PostgreSQL traffic is unencrypted. The security guide retains verified TLS as SIGRE's general recommendation. |
 
@@ -150,8 +150,9 @@ fixed private Compose gateway address; Vault-provided PostgreSQL mode follows
 `DB_SSLMODE=disable`, with PostgreSQL CA mount removed. Legacy local rehearsal
 retains its explicit TLS image target.
 The local release package contains a one-off diagnostic script for checking the
-updated auth key, SMTP and MinIO without sending mail or performing object
-operations. It is not committed to the branch. Auth-key validation is unchanged.
+ministry-confirmed auth-key format, SMTP and MinIO without sending mail or
+performing object operations. It is not committed to the branch. Auth-key
+validation is unchanged.
 
 Evidence for the working tree based on `2cff1d76` (30 December):
 
