@@ -1,11 +1,24 @@
 # ruff: noqa: F401, F811
+import json
+import os
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from tests.execution.test_execution import approved_execution_activity, execution_path
 from tests.planning.test_planning import admin, patch, planning
 from tests.webapi.test_programming_permissions import grant
+
+
+@pytest.fixture(autouse=True)
+def permission_workflow_budget(auth_env):
+    # These API journeys run five actors behind one synthetic IP. Configure
+    # their budget before app construction; auth tests keep the normal limits.
+    path = Path(os.environ["MJL_AUTH_POLICY_FILE"])
+    policy = json.loads(path.read_text())
+    policy["ip_limit"] = 1000
+    path.write_text(json.dumps(policy))
 
 
 def test_progress_and_expense_have_independent_current_permissions(planning):
@@ -101,7 +114,9 @@ def test_financial_review_uses_grants_and_keeps_distinct_reviewers(planning):
     from alembic import command
     from alembic.config import Config
 
-    with pytest.raises(RuntimeError, match="permission-based financial evidence"):
+    with pytest.raises(
+        RuntimeError, match="Cannot discard custom assignments or permission versions"
+    ):
         command.downgrade(Config("alembic.ini"), "0063_programming_permissions")
     still_approved = planning["agent"].get(collection(activity) + request["id"] + "/")
     assert still_approved.status_code == 200, still_approved.text

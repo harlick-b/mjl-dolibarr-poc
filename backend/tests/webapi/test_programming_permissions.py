@@ -16,12 +16,19 @@ from tests.planning.test_planning import (
 
 def grant(planning, name, action, effect="allow"):
     identifier = planning[name].get("/api/v1/auth/session").json()["user"]["id"]
-    with planning["auth"].engine.begin() as db:
-        db.execute(
-            text("""INSERT INTO auth_permission_exception VALUES (:id,:action,:effect)
-            ON CONFLICT(user_id,permission) DO UPDATE SET effect=excluded.effect"""),
-            {"id": identifier, "action": action, "effect": effect},
-        )
+    client = planning["admin"]
+    path = f"/api/v1/access/users/{identifier}/permissions"
+    current = client.get(path).json()
+    result = patch(
+        client,
+        path,
+        {
+            "expected_version": current["version"],
+            "role_version": current["role_version"],
+            "exceptions": {**current["exceptions"], action: effect},
+        },
+    )
+    assert result.status_code == 200, result.text
     return identifier
 
 
@@ -84,7 +91,9 @@ def test_review_stage_uses_action_and_preserves_real_actor_and_distinct_reviewer
     from alembic import command
     from alembic.config import Config
 
-    with pytest.raises(RuntimeError, match="permission-based programming evidence"):
+    with pytest.raises(
+        RuntimeError, match="Cannot discard custom assignments or permission versions"
+    ):
         command.downgrade(Config("alembic.ini"), "0062_permission_foundation")
 
     assert (

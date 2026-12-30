@@ -18,7 +18,7 @@ catalogue, storage and evaluator. S2 extends action enforcement to the business
 catalogue, PTA, programming, assignments, reviews and their notifications. S3
 extends action enforcement to execution and finance and is independently reviewed;
 S4 protects cross-cutting reads and documents. S5 steps 1–2 add role administration, custom-role assignment, individual exceptions
-and protected reader provisioning. The integrated S5 step 3 review remains pending. S4 and S5 replace the phase 3 blanket Partner disablement with scoped read-only access. The
+and protected reader provisioning. The integrated S5 step 3 review is complete locally; external acceptance remains separate. S4 and S5 replace the phase 3 blanket Partner disablement with scoped read-only access. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
 - Application access is a separate entitlement, provisionally named
@@ -97,7 +97,7 @@ and protected reader provisioning. The integrated S5 step 3 review remains pendi
   Existing format, content, authorization and immutability checks remain.
 - S1–S4 and the action permission split are implemented and reviewed.
   S5 steps 1–2 implement role administration, Users, individual exceptions and public
-  profile assignment. The integrated S5 step 3 remains; S6 is not opened. SSO integration and
+  profile assignment. The integrated S5 step 3 is complete locally. SSO integration and
   deployment proceed independently on `preprod`
   in another session, under the latest approved sequencing. The
   [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.
@@ -116,7 +116,7 @@ and protected reader provisioning. The integrated S5 step 3 review remains pendi
 The [revised phase 4 plan](client-meeting-plan.md#révision-de-phase-4--stratégie-approuvée-du-28-décembre)
 owns sequencing, implementation proposals, visual dependencies and verification.
 S5 steps 1–2 deliver configurable roles and individual permissions; the integrated
-workflow review remains pending.
+workflow review is complete locally, with evidence and limitations in the plan.
 
 The fixed-role table and role-specific workflows below describe the baseline
 from which permissions must be derived; they do not prohibit this approved

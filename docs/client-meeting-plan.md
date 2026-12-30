@@ -1,6 +1,6 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **S1–S4 réalisées ; S5 étapes 1–2 autorisées ; étape 3 et S6 non ouvertes.**
+24 décembre 2026. **S1–S5 réalisées et revues localement ; S6/SSO reste séparée sur preprod.**
 La révision A–G du 28 décembre ci-dessous remplace les anciennes étapes restantes.
 Elle a été revue avant S1, puis S2 a été autorisée séparément. La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
@@ -1071,6 +1071,74 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
    partenaire lié/non lié. Comparer les rendus aux références desktop puis vérifier
    mobile, clavier et zoom. Agent indépendant sans édition, corrections et retour
    au même réviseur ; preuves du candidat et mise à jour de ce plan/statut.
+
+##### S5 étape 3 — revue intégrée, 30 décembre
+
+Autorisation « review changes … when ready go for next » ; étape 2 commitée dans
+`f5f3bb78`. Périmètre : vérifier les parcours existants via l’API publique de gestion
+des permissions, la conservation des exceptions à la restauration, les conflits
+concurrents et les frontières protégées. Réutiliser les scénarios S1–S4 : leur helper
+accorde maintenant les exceptions par l’API, au lieu d’écrire directement en base.
+Ajouter uniquement le scénario concurrent manquant et les assertions de restauration
+utiles. Aucun nouvel écran, catalogue, contrat métier ou raccordement SSO.
+Vérification : PostgreSQL jetable, scénarios permissions/lecteurs/documents/rôles,
+UI ciblée, rendu desktop/mobile/clavier/reflow ; revue indépendante finale.
+
+Résultats locaux, candidat applicatif `f5f3bb78` inchangé et tests du manifeste
+`/tmp/s5-integrated-candidate.sha256`, SHA-256 `a47e85b8bf277da3622b491ca70433a4da5928821596c696d9050ff2c59df4c5`.
+Migration 0068 inchangée : `719a3b33dc8220b7e802adbc9cdf8c8241838224792e09b22af726ec8937ada6`.
+- `TEST_DATABASE_URL=… .venv/bin/pytest -q tests/webapi/test_roles.py
+  tests/webapi/test_user_permissions.py tests/webapi/test_programming_permissions.py
+  tests/webapi/test_execution_permissions.py tests/webapi/test_document_permissions.py
+  tests/webapi/test_reader_permissions.py tests/webapi/test_split_permissions.py
+  tests/auth/permissions/test_user_migration.py` : **36 réussites, 3 échecs,
+  1 erreur de préparation**, `/tmp/s5-integrated-backend.log` (391,40 s).
+- Deux longs parcours financiers dépassaient le quota de requêtes de leur IP
+  synthétique commune après passage des grants par API. Le premier ajustement
+  d’`auth.policy` était inefficace : le middleware conserve la politique chargée
+  à la construction. La fixture locale au module configure maintenant son fichier
+  temporaire avant création de l’app ; limites de production/auth inchangées.
+  Le test de retrait de document attend désormais l’action indépendante de
+  téléchargement conservée. Le timeout de migration provenait du délai SQL de
+  3 secondes ; aucun délai applicatif n’a été modifié.
+- Rerun des quatre cas affectés : **2 réussites, 2 échecs** (ancienne correction
+  de quota inefficace), `/tmp/s5-integrated-rerun.log`. Document et migration passent.
+  Une collecte suivante a échoué sur une faute d’import de la fixture, corrigée.
+  Rerun final du module financier : **6 réussites, 1 erreur de préparation SQL**,
+  `/tmp/s5-integrated-finance-final.log`. Rerun du dernier parcours
+  `test_financial_only_responsible_can_handle_repayment_after_closure` : **1 réussite**,
+  `/tmp/s5-integrated-repayment-final.log` (14,70 s). Tous les cas initialement
+  en échec/erreur passent leurs reruns ciblés ; le run complet reste rapporté
+  avec ses échecs, sans le requalifier en réussite globale.
+- Concurrence/restauration ciblées : **2 réussites**,
+  `/tmp/s5-integrated-concurrency.log`. Une écriture concurrente gagne, l’autre
+  reçoit 409 ; un seul audit, droits effectifs cohérents. Un brouillon individuel
+  antérieur à une modification des permissions du rôle est refusé. La restauration garde les choix
+  Autoriser et Refuser de deux comptes du même rôle.
+- Les downgrades de ces parcours refusent désormais au garde-fou **0068**, car les
+  écritures API avancent les versions d’exceptions. Ils ne revendiquent pas un
+  passage jusqu’aux garde-fous historiques 0063/0064.
+- `npm run test:unit -- src/pages/Access/access.test.jsx
+  src/pages/Access/user-permissions.test.jsx src/pages/Access/roles.test.jsx
+  src/pages/Access/PartnerLinkModal.test.jsx src/pages/Profile/ProfileView.test.jsx` :
+  **37 réussites**, `/tmp/s5-integrated-ui.log`. `npm run build` réussit,
+  `/tmp/s5-integrated-build.log`. Ruff contrôle/format et diff --check réussissent.
+- Desktop/mobile et clavier : `/tmp/s5-users-browser.mjs`. Le premier essai de
+  zoom CSS n’est **pas** retenu comme preuve de zoom navigateur. Vérification native
+  Chromium par `chrome.tabs.setZoom(2)` dans un profil/extension temporaires :
+  `/tmp/s5-integrated-native-zoom.mjs`, log du même nom ; viewport CSS 924×437,
+  DPR 2. En-tête et boutons contenus dans le viewport, choix et focus clavier
+  vérifiés ; capture `/tmp/s5-users-native-zoom200.png` inspectée indépendamment.
+  API navigateur simulée ; API métier vérifiée sur PostgreSQL jetable. Pas de
+  parcours navigateur connecté complet, recette humaine, SSO externe ou déploiement.
+
+Les deux réviseurs indépendants ont clos leurs constats après inspection du
+candidat final et des reruns. **S5 étape 3 terminée localement** ; les changements
+de cette étape portent uniquement sur les tests et les guides. Aucun raccordement
+SSO ni déploiement. La suite reste S6 sur `preprod` dans la session dédiée.
+Leçon pour les prochains parcours : changer les permissions par l’API expose aussi
+les quotas d’accès ; configurer les fixtures isolées avant création de l’application,
+sans changer les protections de production ni confondre quota et autorisation.
 
 ##### S5 étape 2 — Utilisateurs et exceptions, 30 décembre
 

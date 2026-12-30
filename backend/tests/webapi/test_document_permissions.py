@@ -24,7 +24,7 @@ def test_document_permissions_apply_to_delivery_and_withdrawal_in_same_session(
     grant(planning, "agent", "document.withdraw_own", "deny")
     detail = planning["agent"].get(path + document["id"])
     assert detail.status_code == 200, detail.text
-    assert detail.json()["allowed_actions"] == []
+    assert detail.json()["allowed_actions"] == ["download"]
     assert withdraw(planning["agent"], item["id"], document["id"]).status_code == 403
     grant(planning, "agent", "document.withdraw_own")
     assert withdraw(planning["agent"], item["id"], document["id"]).status_code == 201

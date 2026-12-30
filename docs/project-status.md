@@ -98,7 +98,7 @@ slice. Visual validation precedes its screens and the Partner-link modal. Each
 slice carries its tests, documentation and independent review. The revised
 [meeting plan](client-meeting-plan.md) owns the details. S1 now provides the code-owned catalogue, persisted native grants and individual
 exceptions, and the shared evaluator on PTA list/detail reads. New role assignment
-and permission administration remain closed until S5. Same-session denial/recovery
+and permission administration were deferred to S5 (delivered below). Same-session denial/recovery
 and migration checks passed on disposable data; the meeting plan records the exact
 checks and the independently reproduced preexisting global ORM discrepancy.
 S2 (programming, assignments and review) is implemented and independently reviewed.
@@ -118,10 +118,10 @@ The December 30 supplied visuals now have a prepared PTF-link modal component wi
 a separate irreversible-action confirmation; focused component/browser checks and
 the user-requested visual corrections are verified locally (typography, compact
 selected list, actionable error copy and safe search Enter). Both independent
-reviews cleared the corrected candidate. This modal addition is prepared for commit.
-Its authorized host page, CTA and API connection belong to S5, so the association
-workflow is not yet available in the app. New profiles remain unavailable through public provisioning; PTF standard login
-remains closed until S5. Migration 0065 preserves legacy files without making up provenance;
+reviews cleared the corrected candidate. The modal was subsequently committed and connected in S5 step 2 to its host page,
+CTA and protected API. Active catalogue roles are now available for standard invitations
+and assignments; linked PTF standard accounts can sign in within their scope.
+Migration 0065 preserves legacy files without making up provenance;
 five adjacent test failures reproduce on committed S3 (see the meeting plan).
 The following paragraph records the completed prerequisite split. The December 30 planning update in
 the meeting plan records the supplied administration references, creation from
@@ -149,8 +149,13 @@ S5 step 2 implements Users source/admission filters, custom-role invitation and
 assignment, individual inherited/allow/deny choices with server preview and audit,
 and the existing PTF modal’s protected API. Migration 0068 opens custom assignment
 and versions exceptions separately from authentication sessions. Protected profile
-ceilings and partner bindings remain enforced. S5 step 3 integrated review, S6 and
-deployment are not opened. Verification and independent review evidence are in the plan.
+ceilings and partner bindings remain enforced. Step 2 is committed as `f5f3bb78`.
+S5 step 3 integrated review is complete locally, with both independent reviews
+cleared. Its tests cover live API permission changes, restoration and concurrent
+edits. The initial broad run had failures; every affected case passed a focused
+rerun. UI: 37 passing tests, build and native Chromium 200% zoom checked. This is
+not connected-browser or external acceptance. S6/SSO and deployment remain separate
+on `preprod`. Commands, source fingerprints and limitations are in the plan.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

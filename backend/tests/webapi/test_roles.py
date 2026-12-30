@@ -67,6 +67,7 @@ def test_role_edit_restoration_and_audit_apply_without_new_login(planning):
     path = "/api/v1/access/roles/AGENT_SAISIE/"
     original = client.get(path).json()
     grant(planning, "agent", "partner.create", "allow")
+    grant(planning, "agent2", "partner.read", "deny")
     assert agent.get("/api/v1/partners/").status_code == 200
     impact = post(
         client,
@@ -75,7 +76,7 @@ def test_role_edit_restoration_and_audit_apply_without_new_login(planning):
     )
     assert impact.status_code == 200, impact.text
     assert impact.json()["user_count"] == original["user_count"]
-    assert impact.json()["exception_user_count"] == 1
+    assert impact.json()["exception_user_count"] == 2
     changed = patch(
         client, path, {"expected_version": original["version"], "permissions": []}
     )
@@ -97,7 +98,8 @@ def test_role_edit_restoration_and_audit_apply_without_new_login(planning):
     )
     assert restored.status_code == 200, restored.text
     assert agent.get("/api/v1/partners/").status_code == 200
-    # Restoration preserves the user's explicit grant, so the action still works.
+    # Restoration preserves both explicit grants and denials for the same role.
+    assert planning["agent2"].get("/api/v1/partners/").status_code == 403
     created = post(
         agent, "/api/v1/partners/", {"name": "Exception conservée", "description": ""}
     )

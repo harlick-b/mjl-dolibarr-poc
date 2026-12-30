@@ -288,3 +288,61 @@ def test_pending_custom_invitation_locks_role_and_activates(planning, auth_env):
         activate(new, auth_env.mailbox, "custom@example.test")
         assert new.get("/api/v1/partners/").status_code == 200
         assert new.get("/api/v1/access/users").status_code == 403
+
+
+def test_concurrent_permission_saves_and_role_changes_cannot_overwrite_choices(
+    planning,
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from tests.auth.test_access import headers
+
+    client = planning["admin"]
+    user_id = planning["agent"].get("/api/v1/auth/session").json()["user"]["id"]
+    path = f"/api/v1/access/users/{user_id}/permissions"
+    original = client.get(path).json()
+    request_headers = headers(client)
+    barrier = Barrier(2)
+
+    def save(effect):
+        barrier.wait(timeout=10)
+        return client.patch(
+            path,
+            headers=request_headers,
+            json={
+                "expected_version": original["version"],
+                "role_version": original["role_version"],
+                "exceptions": {"partner.read": effect},
+            },
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(save, ["allow", "deny"]))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    winner = next(r.json() for r in results if r.status_code == 200)
+    current = client.get(path).json()
+    assert current["exceptions"] == winner["exceptions"]
+    assert current["version"] == original["version"] + 1
+    events = client.get("/api/v1/audit-events/").json()["data"]
+    assert len([e for e in events if e["action"] == "account_permissions_change"]) == 1
+    expected = 403 if current["exceptions"]["partner.read"] == "deny" else 200
+    assert planning["agent"].get("/api/v1/partners/").status_code == expected
+
+    role_path = "/api/v1/access/roles/AGENT_SAISIE/"
+    role = client.get(role_path).json()
+    changed = patch(
+        client, role_path, {"expected_version": role["version"], "permissions": []}
+    )
+    assert changed.status_code == 200, changed.text
+    stale = client.patch(
+        path,
+        headers=request_headers,
+        json={
+            "expected_version": current["version"],
+            "role_version": current["role_version"],
+            "exceptions": {},
+        },
+    )
+    assert stale.status_code == 409
+    assert client.get(path).json()["exceptions"] == winner["exceptions"]
