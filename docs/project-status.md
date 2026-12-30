@@ -14,7 +14,8 @@ Permissions, role administration and PTF scope remain in SIGRE. Correction lot 1
 now removes obsolete account controls and the authentication filter/column from
 Users, corrects its table states/layout and retained capability labels, and hides
 `accounts.manage` in permission views without changing runtime grants or APIs.
-The drawer correction (including its Authentication section) remains lot 2.
+Lot 2 removes the drawer Authentication section, corrects its composition and
+protected Admin view, and preserves exception editing and failure recovery.
 This UI work does not implement the SSO-only authentication cutover.
 The current session is limited to Users/Roles/Permissions/PTF corrections and
 obsolete UI removal. Authentication, professional profile, local-entrypoint
@@ -174,11 +175,14 @@ not connected-browser or external acceptance. S6/SSO and deployment remain separ
 on `preprod`. Commands, source fingerprints and limitations are in the plan.
 The subsequent Users/permissions visual audit reopened presentation work. Lot 1
 now corrects the Users composition, table states and retained capability labels,
-and removes obsolete account controls. Lot 2 remains pending: drawer composition,
-read-only Admin presentation, conditional copy and Roles regression checks. The
+and removes obsolete account controls. Lot 2 implements the drawer correction,
+read-only Admin presentation and conditional copy, with Roles regression checks
+and a scoped PTF modal overflow correction. Both independent reviews cleared;
+lot 2 is reviewed and authorized for commit. Final checks: 33 UI tests, then 4 focused PTF tests
+after the last style correction; build and browser checks including native 200%
+zoom passed. These are simulated-API checks, not connected acceptance. The
 [S5 correction plan](client-meeting-plan.md#s5--correction-visuelle-utilisateurs-et-permissions-30-décembre)
-records progress and evidence; prior functional results do not clear pending
-visual findings.
+records current evidence and limits separately from earlier functional results.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

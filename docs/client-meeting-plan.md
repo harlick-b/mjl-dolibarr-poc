@@ -91,7 +91,7 @@ d’authentification est définie plus bas ; toutes ces lignes ne sont pas du tr
 
 ### Périmètre révisé de cette session — deux lots de correction S5
 
-**Lot 1 implémenté et revu indépendamment. Lot 2 à faire.**
+**Lots 1 et 2 implémentés et revus indépendamment. Lot 2 prêt et autorisé au commit.**
 Cette session termine et corrige ce qu’elle a livré : Utilisateurs, Rôles, Permissions et liaison PTF.
 Les références existantes et les retraits explicites suffisent ; aucun nouveau
 visuel n’est requis. Les constats détaillés et leur couverture sont conservés dans
@@ -182,9 +182,52 @@ inspectée : nom du rôle visible, filtre URL conservé. Les réviseurs initiaux
 aucun blocage restant, relance indépendante Users **18/18**. La build et les suites
 plus larges ci-dessus précèdent ce petit correctif ; elles n’ont pas été relancées.
 
-Reste : lot 2 (drawer, retrait de sa section Authentification, présentation Admin,
-exceptions et régression Rôles). Aucun travail sur les contrôles supprimés.
+Le lot 1 est commité dans `bf118e8e`. Le lot 2 est décrit ci-dessous.
+Aucun travail sur les contrôles supprimés.
 Le retrait des anciennes mutations côté serveur appartient à la session SSO.
+
+### Avancement du lot 2 — 30 décembre
+
+Candidat : lot UI suivant `bf118e8e`, revu et autorisé au commit. Drawer partagé conservé avec
+composition locale en retrait 608 px / 24 px, largeur mobile disponible et actions
+atteignables en faible hauteur. Section Authentification retirée. Modules et
+exceptions mieux hiérarchisés, sélection bleue approuvée, explications limitées aux
+choix explicites et blocages réels. Footer visible uniquement après modification,
+progression dans le CTA. Admin protégé présenté en liste simple ; restriction
+compte/admission conservée. Le lecteur GS reste distinct d’un Admin protégé.
+Héritage, filtre personnalisé, prévisualisation, reprise après erreur et protection
+contre une écriture incertaine sont conservés.
+
+Régression PTF : la table transmettait son absence de retour à la ligne au modal.
+Correction locale du retour à la ligne et de la largeur minimale du sélecteur ;
+options longues lisibles, chevron et CTA contenus. Confirmation irréversible
+séparée conservée. Aucune modification API, droit, composant partagé ou SSO.
+
+Vérification du candidat : `npm run test:unit -- src/pages/Access/access.test.jsx
+src/pages/Access/user-permissions.test.jsx src/pages/Access/roles.test.jsx
+src/pages/Access/PartnerLinkModal.test.jsx` : **33/33**. ESLint ciblé et Prettier
+réussis. Après la dernière correction de contenu long PTF :
+`npm run test:unit -- src/pages/Access/PartnerLinkModal.test.jsx` **4/4**,
+ESLint/Prettier ciblés, `npm run build` et `git diff --check` réussis.
+
+Chromium local avec API simulée : `/tmp/lot2-browser.mjs`,
+`/tmp/lot2-roles-browser.mjs`, `/tmp/lot2-native-zoom.mjs` et
+`/tmp/lot2-long.mjs`. Comparaison directe des références drawer fermé/ouvert,
+modifié, personnalisé replié, Admin ; contrôles du refus effectif Admin et du
+catalogue réel. Mobile 360×800, dernier droit atteint à 924×480, focus clavier,
+retour au déclencheur, sauvegarde et reprise après erreur vérifiés. Zoom natif
+Chromium 200 % confirmé (`devicePixelRatio=2`, viewport 924×437). Rôles : libellés,
+identifiant dans le header, création et restauration conservés. PTF : sélection,
+confirmation séparée, annulation et nom long sans débordement horizontal vérifiés.
+Captures `/tmp/lot2-*.png` inspectées ; fichiers temporaires non livrés.
+
+Revue indépendante : `lot2_review` a levé les réserves de couverture sur les
+prérequis refusés et le dernier droit atteignable ; `lot2_visual_review` a demandé
+la correction PTF puis son contrôle avec contenu long. Les deux réviseurs ont
+recontrôlé les corrections : aucun constat bloquant restant.
+Ces preuves UI simulées ne valent ni recette connectée, ni acceptation utilisateur,
+ni validation du SSO. Les leçons existantes couvrent le risque retrouvé : capturer
+ne remplace pas comparer, et réutiliser un modal ne garantit pas sa composition.
 
 ### Frontière avec la session d’authentification séparée
 
@@ -1308,7 +1351,7 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
 de captures mixtes ci-dessous restent des preuves de revue ; ne pas réimplémenter
 leurs invitations, filtre/source d’authentification ni commandes locales de compte.
 
-**Statut : lot 1 implémenté et revu ; lot 2 encore à réaliser.** La revue visuelle rouvre
+**Statut : lots 1 et 2 implémentés ; voir les preuves et limites ci-dessus.** La revue visuelle rouvre
 la conformité des écrans Utilisateurs/drawer ; les résultats fonctionnels de S5
 ci-dessous restent des preuves techniques, pas une validation de leur présentation.
 Périmètre : liste Utilisateurs, drawer des permissions, libellés affichés et
@@ -1373,8 +1416,8 @@ Leçon durable consignée dans `tasks/lessons.md`.
    sans phrase de chargement ajoutant une section. Conserver saisie, reprise après
    erreur, conflits et protection contre un résultat d’écriture incertain.
 
-Les corrections seront vérifiées après chaque lot, puis soumises à une revue
-indépendante finale. Ce plan ne commence pas leur implémentation.
+Les constats ci-dessous décrivent l’audit initial ; les corrections et leur
+vérification sont consignées dans les avancements des lots 1 et 2.
 
 **Couverture du nouvel audit avec les skills révisés :**
 

@@ -7,9 +7,6 @@ export const strings = {
   moreRoles: 'Charger d’autres rôles',
   title: (name) => `Permissions de ${name}`,
   role: 'Rôle',
-  authentication: 'Authentification',
-  standard: 'Standard',
-  sso: 'SSO (Keycloak)',
   search: 'Rechercher une permission',
   custom: 'Permissions personnalisées',
   inherit: 'Selon le rôle',
@@ -32,8 +29,9 @@ export const strings = {
   empty: 'Aucune permission ne correspond à cette recherche.',
   changes: (count) =>
     `${count} permission${count > 1 ? 's' : ''} modifiée${count > 1 ? 's' : ''}`,
-  inherited: 'Cette permission suivra les changements du rôle.',
-  explicit: 'Ce choix sera conservé si les permissions du rôle évoluent.',
+  explicitAllow:
+    'Cette autorisation sera conservée si les permissions du rôle évoluent.',
+  explicitDeny: 'Ce refus sera conservé si les permissions du rôle évoluent.',
   dependency: (names) => `Nécessite : ${names}.`,
   reasons: {
     access_denied:

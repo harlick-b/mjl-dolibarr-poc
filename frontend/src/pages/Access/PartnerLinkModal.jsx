@@ -53,7 +53,13 @@ export function PartnerLinkModal({
 
   return (
     <>
-      <Modal open label={strings.title} onClose={onClose} opener={opener}>
+      <Modal
+        open
+        label={strings.title}
+        onClose={onClose}
+        opener={opener}
+        className="whitespace-normal"
+      >
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -80,7 +86,7 @@ export function PartnerLinkModal({
                   type="button"
                   variant="outline"
                   aria-labelledby={`${id}-label`}
-                  className="w-full justify-between px-3 font-normal text-foreground hover:bg-white"
+                  className="min-w-0 w-full justify-between px-3 font-normal text-foreground hover:bg-white"
                 >
                   <span className="min-w-0 truncate">
                     {selected?.name || strings.choose}
@@ -133,7 +139,7 @@ export function PartnerLinkModal({
                       type="button"
                       variant="unstyled"
                       aria-pressed={selected?.id === partner.id}
-                      className="min-h-10 justify-between rounded-sm px-3 py-2 text-left text-sm hover:bg-selected aria-pressed:bg-selected aria-pressed:text-primary"
+                      className="min-h-10 min-w-0 justify-between rounded-sm px-3 py-2 text-left text-sm whitespace-normal! hover:bg-selected aria-pressed:bg-selected aria-pressed:text-primary"
                       onClick={() => {
                         setSelected(partner)
                         setPickerOpen(false)

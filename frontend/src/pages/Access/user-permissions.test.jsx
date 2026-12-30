@@ -21,18 +21,25 @@ afterEach(() => {
   delete HTMLDialogElement.prototype.showModal
   delete HTMLDialogElement.prototype.close
 })
-function mount({ loseSaveResponse = false } = {}) {
+function mount({
+  loseSaveResponse = false,
+  admin = false,
+  readOnly = false,
+  denied = false,
+  initialExceptions = {},
+  dependencyScenario = false,
+} = {}) {
   let failUsers = false
-  let exceptions = {}
+  let exceptions = initialExceptions
   let version = 1
   const writes = []
   const account = {
     id: 'target',
     email: 'target@example.test',
     full_name: 'Personne Test',
-    role: 'AGENT_SAISIE',
-    role_name: 'Agent de saisie',
-    role_profile: 'AGENT_SAISIE',
+    role: admin ? 'ADMIN_PLATEFORME' : 'AGENT_SAISIE',
+    role_name: admin ? 'Administrateur' : 'Agent de saisie',
+    role_profile: admin ? 'ADMIN_PLATEFORME' : 'AGENT_SAISIE',
     state: 'active',
     version: 1,
     application_access: true,
@@ -51,7 +58,8 @@ function mount({ loseSaveResponse = false } = {}) {
           user: {
             id: 'admin',
             email: 'admin@example.test',
-            role: 'ADMIN_PLATEFORME',
+            role: readOnly ? 'GARDE_DES_SCEAUX' : 'ADMIN_PLATEFORME',
+            permissions: ['accounts.read'],
           },
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }
@@ -68,24 +76,49 @@ function mount({ loseSaveResponse = false } = {}) {
           full_name: account.full_name,
           email: account.email,
           identity_source: 'standard',
-          role_name: 'Agent de saisie',
+          role_name: account.role_name,
           version,
           role_version: 1,
-          editable: true,
+          editable: !admin && !readOnly,
           exceptions: choices,
           permissions: [
             {
-              key: 'partner.read',
-              label: 'Consulter les partenaires',
+              key: admin ? 'accounts.read' : 'partner.read',
+              label: admin
+                ? 'Consulter les comptes utilisateurs'
+                : 'Consulter les partenaires',
               group: 'Partenaires',
               role_allowed: true,
-              allowed: choices['partner.read'] !== 'deny',
-              reason:
-                choices['partner.read'] === 'deny'
+              allowed: !denied && choices['partner.read'] !== 'deny',
+              reason: denied
+                ? 'access_denied'
+                : choices['partner.read'] === 'deny'
                   ? 'individual_denial'
                   : 'allowed',
               dependencies: [],
             },
+            ...(dependencyScenario
+              ? [
+                  {
+                    key: 'pta.read',
+                    label: 'Consulter les PTA',
+                    group: 'PTA',
+                    role_allowed: true,
+                    allowed: true,
+                    reason: 'allowed',
+                    dependencies: [],
+                  },
+                  {
+                    key: 'project.read',
+                    label: 'Consulter les projets',
+                    group: 'Projets',
+                    role_allowed: true,
+                    allowed: false,
+                    reason: 'dependency_denied',
+                    dependencies: ['partner.read', 'pta.read'],
+                  },
+                ]
+              : []),
           ],
         }
       } else if (url.includes('/roles/'))
@@ -136,6 +169,15 @@ test('individual denial is previewed, saved and retained when reopening permissi
   expect(
     within(drawer).getByLabelText('Selon le rôle (Autorisé)'),
   ).toBeChecked()
+  expect(within(drawer).queryByText('Authentification')).not.toBeInTheDocument()
+  expect(
+    within(drawer).queryByText(
+      'Cette permission suivra les changements du rôle.',
+    ),
+  ).not.toBeInTheDocument()
+  expect(
+    within(drawer).queryByRole('button', { name: 'Enregistrer' }),
+  ).not.toBeInTheDocument()
   fireEvent.click(within(drawer).getByLabelText('Refuser', { exact: true }))
   await waitFor(() =>
     expect(
@@ -229,7 +271,9 @@ test('lost save response requires reconciliation and reloads committed rights', 
   ).toBeChecked()
   expect(writes).toHaveLength(1)
   fireEvent.click(within(drawer).getByLabelText('Selon le rôle (Autorisé)'))
-  expect(save).toBeDisabled()
+  expect(
+    within(drawer).queryByRole('button', { name: 'Enregistrer' }),
+  ).not.toBeInTheDocument()
   expect(within(drawer).getByRole('alert')).toHaveTextContent(
     'L’enregistrement n’a pas pu être confirmé',
   )
@@ -244,7 +288,118 @@ test('lost save response requires reconciliation and reloads committed rights', 
     within(drawer).getByLabelText('Refuser', { exact: true }),
   ).toBeChecked()
   expect(
-    within(drawer).getByRole('button', { name: 'Enregistrer' }),
-  ).toBeDisabled()
+    within(drawer).queryByRole('button', { name: 'Enregistrer' }),
+  ).not.toBeInTheDocument()
   expect(writes).toHaveLength(1)
+})
+
+test.each([false, true])(
+  'protected Admin shows plain capabilities with access restriction when needed (%s)',
+  async (denied) => {
+    mount({ admin: true, denied })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Consulter', exact: true }),
+    )
+    const drawer = await screen.findByRole('dialog')
+    expect(
+      await within(drawer).findByText('Consulter les comptes utilisateurs'),
+    ).toBeVisible()
+    expect(within(drawer).queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(within(drawer).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      within(drawer).queryByRole('button', { name: /Consulter les comptes/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(drawer).queryByText(/^(Autorisé|Refusé)$/),
+    ).not.toBeInTheDocument()
+    expect(
+      within(drawer).queryByText('Authentification'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(drawer).queryAllByText(
+        'Le compte ou son accès est désactivé, ou son rôle est indisponible.',
+      ),
+    ).toHaveLength(denied ? 1 : 0)
+  },
+)
+
+test('GS inspection keeps effective rights and explanations without editable choices', async () => {
+  mount({ readOnly: true, denied: true })
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Consulter', exact: true }),
+  )
+  const drawer = await screen.findByRole('dialog')
+  fireEvent.click(
+    await within(drawer).findByRole('button', {
+      name: /Consulter les partenaires/,
+    }),
+  )
+  expect(within(drawer).getByText('Refusé')).toBeVisible()
+  expect(
+    within(drawer).getByText(
+      'Le compte ou son accès est désactivé, ou son rôle est indisponible.',
+    ),
+  ).toBeVisible()
+  expect(within(drawer).queryByRole('radio')).not.toBeInTheDocument()
+  expect(
+    within(drawer).queryByRole('button', { name: 'Enregistrer' }),
+  ).not.toBeInTheDocument()
+})
+
+test('custom filter retains a redundant explicit allow and permits returning to inheritance', async () => {
+  const { writes } = mount({ initialExceptions: { 'partner.read': 'allow' } })
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Permissions', exact: true }),
+  )
+  const drawer = await screen.findByRole('dialog')
+  fireEvent.click(
+    await within(drawer).findByLabelText('Permissions personnalisées (1)'),
+  )
+  fireEvent.click(
+    within(drawer).getByRole('button', { name: /Consulter les partenaires/ }),
+  )
+  expect(
+    within(drawer).getByLabelText('Autoriser', { exact: true }),
+  ).toBeChecked()
+  expect(
+    within(drawer).getByText(
+      'Cette autorisation sera conservée si les permissions du rôle évoluent.',
+    ),
+  ).toBeVisible()
+  fireEvent.click(within(drawer).getByLabelText('Selon le rôle (Autorisé)'))
+  expect(
+    within(drawer).getByRole('button', { name: /Consulter les partenaires/ }),
+  ).toBeVisible()
+  expect(
+    within(drawer).queryByText(
+      'Cette autorisation sera conservée si les permissions du rôle évoluent.',
+    ),
+  ).not.toBeInTheDocument()
+  const save = within(drawer).getByRole('button', { name: 'Enregistrer' })
+  await waitFor(() => expect(save).toBeEnabled())
+  fireEvent.click(save)
+  await waitFor(() => expect(writes).toHaveLength(1))
+  expect(writes[0].exceptions).toEqual({})
+})
+
+test('a blocked action names only its denied prerequisites', async () => {
+  mount({
+    dependencyScenario: true,
+    initialExceptions: { 'partner.read': 'deny' },
+  })
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Permissions', exact: true }),
+  )
+  const drawer = await screen.findByRole('dialog')
+  fireEvent.click(
+    await within(drawer).findByRole('button', {
+      name: /Consulter les projets/,
+    }),
+  )
+  expect(
+    within(drawer).getByText('Nécessite : Consulter les partenaires.'),
+  ).toBeVisible()
+  expect(
+    within(drawer).queryByText(/Nécessite :.*Consulter les PTA/),
+  ).not.toBeInTheDocument()
 })

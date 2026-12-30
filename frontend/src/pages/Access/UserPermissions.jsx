@@ -22,8 +22,7 @@ export function UserPermissions({ account, session, onClose }) {
     <Modal
       open
       variant="drawer"
-      size="wide"
-      className="whitespace-normal [&_h2]:wrap-anywhere"
+      className="w-full max-w-full whitespace-normal sm:my-6 sm:mr-6 sm:h-[calc(100dvh-48px)] sm:max-h-[calc(100dvh-48px)] sm:w-[min(608px,calc(100%-48px))] sm:rounded-panel sm:border-y sm:border-r [&_h2]:wrap-anywhere [&>header_h2]:text-navy"
       label={t.title(account.full_name || account.email)}
       subtitle={account.email}
       onClose={onClose}
@@ -43,6 +42,9 @@ export function UserPermissions({ account, session, onClose }) {
         <PermissionEditor
           key={reloadKey}
           data={query.data}
+          protectedAdmin={
+            account.role === 'ADMIN_PLATEFORME' && !query.data.editable
+          }
           session={session}
           onClose={onClose}
           onBusy={setBusy}
@@ -57,6 +59,7 @@ export function UserPermissions({ account, session, onClose }) {
 }
 function PermissionEditor({
   data: initial,
+  protectedAdmin,
   session,
   onClose,
   onReload,
@@ -114,46 +117,53 @@ function PermissionEditor({
     onError: (error) =>
       setFailure(error.status === 409 ? t.conflict : t.unconfirmed),
   })
+  const customKeys = Object.keys({ ...data.exceptions, ...exceptions })
   const rows = (current?.permissions ?? data.permissions).filter(
     (p) =>
       p.key !== 'accounts.manage' &&
-      p.label
-        .toLocaleLowerCase('fr')
-        .includes(search.toLocaleLowerCase('fr')) &&
-      (!custom || exceptions[p.key]),
+      (protectedAdmin ||
+        (p.label
+          .toLocaleLowerCase('fr')
+          .includes(search.toLocaleLowerCase('fr')) &&
+          (!custom || customKeys.includes(p.key)))),
   )
   const groups = Object.groupBy(rows, (p) => p.group)
   return (
-    <div className="!overflow-hidden">
+    <div className="!overflow-hidden [@media(max-height:650px)]:overflow-y-auto!">
       <div className="px-6 pt-4 pb-3 shrink-0">
         <dl className="flex justify-between gap-4 text-sm mb-4">
           <div>
             <dt className="text-muted-foreground text-xs mb-1">{t.role}</dt>
-            <dd>{data.role_name ?? t.noRole}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground text-xs mb-1">
-              {t.authentication}
-            </dt>
-            <dd>{data.identity_source === 'keycloak' ? t.sso : t.standard}</dd>
+            <dd className="text-navy">{data.role_name ?? t.noRole}</dd>
           </div>
         </dl>
-        <input
-          type="search"
-          aria-label={t.search}
-          placeholder={t.search}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="!max-w-full w-full"
-        />
-        <label className="flex items-center gap-2 mt-3 text-xs font-normal">
-          <input
-            type="checkbox"
-            checked={custom}
-            onChange={(e) => setCustom(e.target.checked)}
-          />
-          {t.custom} ({Object.keys(exceptions).length})
-        </label>
+        {protectedAdmin &&
+          rows.some((item) => item.reason === 'access_denied') && (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t.reasons.access_denied}
+            </p>
+          )}
+        {!protectedAdmin && (
+          <>
+            <input
+              type="search"
+              aria-label={t.search}
+              placeholder={t.search}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="!max-w-full w-full"
+            />
+            <label className="flex items-center gap-2 mt-3 text-[0.8125rem] font-normal text-navy">
+              <input
+                type="checkbox"
+                className="accent-primary"
+                checked={custom}
+                onChange={(e) => setCustom(e.target.checked)}
+              />
+              {t.custom} ({customKeys.length})
+            </label>
+          </>
+        )}
         {(failure || preview.isError) && (
           <div role="alert" className="text-sm text-danger mt-3">
             <p>
@@ -172,33 +182,39 @@ function PermissionEditor({
             </Button>
           </div>
         )}
-        {changed > 0 && preview.isFetching && (
-          <p role="status" className="text-sm mt-2">
-            {t.pending}
-          </p>
-        )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 [@media(max-height:650px)]:flex-none [@media(max-height:650px)]:overflow-visible">
         {!rows.length && <p className="text-sm">{t.empty}</p>}
         {Object.entries(groups).map(([group, items]) => (
           <section key={group} className="mb-6">
-            <h3 className="font-semibold text-navy mb-2">{group}</h3>
+            <h3 className="text-base font-semibold text-navy mb-2">{group}</h3>
             {items.map((item) => {
+              if (protectedAdmin)
+                return (
+                  <p
+                    key={item.key}
+                    className="py-2 text-sm leading-[1.375rem] text-navy"
+                  >
+                    {item.label}
+                  </p>
+                )
               const open = expanded === item.key
               const effect = exceptions[item.key] ?? 'inherit'
               return (
-                <div key={item.key} className={open ? 'bg-background' : ''}>
+                <div key={item.key} className={open ? 'bg-selected' : ''}>
                   <button
                     type="button"
-                    className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm"
+                    className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm hover:bg-selected focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-[-2px]"
                     aria-expanded={open}
                     onClick={() => setExpanded(open ? null : item.key)}
                   >
-                    <span className={effect !== 'inherit' ? 'font-medium' : ''}>
+                    <span
+                      className={effect !== 'inherit' ? 'font-semibold' : ''}
+                    >
                       {item.label}
                     </span>
                     <span
-                      className={`flex items-center gap-2 shrink-0 ${item.allowed ? 'text-success' : 'text-danger'}`}
+                      className={`flex items-center gap-2 shrink-0 ${effect !== 'inherit' ? 'font-semibold' : ''} ${item.allowed ? 'text-success' : 'text-danger'}`}
                     >
                       {changed && !current
                         ? '…'
@@ -213,7 +229,7 @@ function PermissionEditor({
                     </span>
                   </button>
                   {open && (
-                    <div className="px-2 pb-3 text-xs">
+                    <div className="px-2 pb-3 text-[0.8125rem]">
                       {data.editable && (
                         <fieldset
                           disabled={save.isPending}
@@ -230,7 +246,7 @@ function PermissionEditor({
                           ].map(([value, label]) => (
                             <label
                               key={value}
-                              className="flex items-center gap-1 font-normal text-xs"
+                              className="flex items-center gap-1.5 font-normal text-[0.8125rem] text-navy"
                             >
                               <input
                                 className="accent-primary"
@@ -252,20 +268,29 @@ function PermissionEditor({
                           ))}
                         </fieldset>
                       )}
-                      <p className="text-muted-foreground mt-2">
-                        {t.reasons[item.reason] ??
-                          (effect === 'inherit' ? t.inherited : t.explicit)}
-                      </p>
-                      {item.dependencies.length > 0 && (
+                      {effect !== 'inherit' && (
+                        <p className="text-muted-foreground mt-2">
+                          {effect === 'allow'
+                            ? t.explicitAllow
+                            : t.explicitDeny}
+                        </p>
+                      )}
+                      {current &&
+                        t.reasons[item.reason] &&
+                        item.reason !== 'dependency_denied' && (
+                          <p className="text-muted-foreground mt-2">
+                            {t.reasons[item.reason]}
+                          </p>
+                        )}
+                      {current && item.reason === 'dependency_denied' && (
                         <p className="text-muted-foreground mt-2">
                           {t.dependency(
                             item.dependencies
-                              .map(
-                                (key) =>
-                                  data.permissions.find((p) => p.key === key)
-                                    ?.label,
+                              .map((key) =>
+                                current.permissions.find((p) => p.key === key),
                               )
-                              .filter(Boolean)
+                              .filter((p) => p && !p.allowed)
+                              .map((p) => p.label)
                               .join(', '),
                           )}
                         </p>
@@ -278,11 +303,9 @@ function PermissionEditor({
           </section>
         ))}
       </div>
-      {data.editable && (
-        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 px-6 py-4 border-t border-border bg-white text-sm">
-          <span className="mr-auto">
-            {changed > 0 ? t.changes(changed) : ''}
-          </span>
+      {data.editable && changed > 0 && (
+        <footer className="sticky bottom-0 flex shrink-0 flex-wrap items-center justify-end gap-3 px-6 py-3 border-t border-border bg-white text-[0.8125rem] text-navy">
+          <span className="mr-auto max-sm:w-full">{t.changes(changed)}</span>
           <Button
             type="button"
             variant="outline"
@@ -300,6 +323,7 @@ function PermissionEditor({
               preview.isFetching ||
               preview.isError
             }
+            loading={save.isPending || preview.isFetching}
             onClick={() => save.mutate()}
           >
             {t.save}
