@@ -1,34 +1,28 @@
 ---
 name: design-system-guardian
-description: Use for UI, layout, Tailwind, shadcn/ui, icons, visual consistency, auth pages, emails, dashboards, exports, official outputs, or E2E-covered screens.
+description: Apply SIGRE's design system to UI, email and output changes; use for visual consistency, responsive behavior, accessibility and affected E2E flows.
 ---
 
 # Design System Guardian
 
-## When to use
+Read `AGENTS.md`, `docs/business-rules.md`, `docs/design.md` and the applicable
+supplied references in `docs/inspiration/` for the surface being changed.
+Product rules govern behavior; the design guide owns SIGRE's tokens and component
+conventions. The latest explicit user correction takes precedence over a visual
+reference. Missing required inspiration blocks only the affected screen.
 
-Use this for any UI or visual-consistency work, including auth, email,
-dashboard, export, official-output, and E2E-covered flows.
+Before creating a component, inspect the applicable reference, design constraints
+and existing shared and feature components for the same interaction. Reuse an
+appropriate component and approved tokens; keep surface-specific adjustments
+local when a shared change would affect unrelated screens. If a new component is
+needed, explain why the existing ones do not fit. Preserve French-first product
+language and authorized actions. Resolve visual conflicts according to the project
+guides instead of letting library defaults set identity; report any approved
+design-rule deviation and its reason.
 
-## Read first
-
-- `AGENTS.md`
-- `docs/business-rules.md`
-- `docs/design.md`
-- Applicable supplied `docs/inspiration/` references when screens are affected
-
-## Workflow
-
-1. Confirm the design-system gate for the touched surface before source changes.
-   A documentation audit does not require generating screens or running E2E.
-2. Preserve French-first labels, invitation-only access, and guarded routes.
-3. Use approved design tokens for identity and supplied inspiration for composition.
-   Resolve conflicting palettes explicitly; default shadcn styles do not redefine
-   the approved visual identity. Missing inspiration
-   blocks that product screen only.
-4. Validate responsive behavior, accessibility, and E2E impact.
-
-## Output
-
-Return design-system files used, applied patterns, exceptions, verification, and
-remaining design decisions.
+When a supplied screenshot, mockup or prototype governs the touched surface,
+apply [visual-reference-review](../visual-reference-review/SKILL.md) to compare
+the actual rendered candidate and relevant states. A documentation-only review
+does not require rendering. Check responsive behavior, keyboard/focus behavior
+and affected E2E flows as appropriate; report what was checked and any acceptance
+or environment gaps. Do not claim visual acceptance from passing functional tests.
