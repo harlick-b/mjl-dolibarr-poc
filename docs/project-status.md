@@ -123,12 +123,12 @@ Its authorized host page, CTA and API connection belong to S5, so the associatio
 workflow is not yet available in the app. New profiles remain unavailable through public provisioning; PTF standard login
 remains closed until S5. Migration 0065 preserves legacy files without making up provenance;
 five adjacent test failures reproduce on committed S3 (see the meeting plan).
-S5–S6 implementation is not authorized here. The December 30 planning update in
+The following paragraph records the completed prerequisite split. The December 30 planning update in
 the meeting plan records the supplied administration references, creation from
 scratch without a profile selector, shared confirmations and a proposed action
 catalogue split before S5. The user approved that separate 70 → 91 permission
 implementation lot. Its migration, action consumers and filtered read projections
-are implemented in the working tree. The requested follow-up review corrected
+were committed in `5beadac6`. The requested follow-up review corrected
 revision totals, hidden financial state filters, PTA child-data isolation,
 project/PTA navigation/loading and finance-only agent options. Both independent
 reviewers closed their findings. The latest focused backend run had 10 passes
@@ -140,7 +140,14 @@ pass. Two earlier dashboard fixture failures and the two current project-denial
 UI failures reproduce on committed HEAD; mypy still reports 88 baseline errors,
 with none introduced by this lot. Full commands, prior runs and candidate hashes
 are in the plan; no full-suite success is claimed.
-S5 administration screens remain outside this implementation lot.
+S5 step 1 now implements Roles UI/API: list, empty/copy creation, configuration,
+impact confirmation, native restoration and unused-custom activation lifecycle.
+Migration 0067 adds names, stable directory keys, creation timestamps and versions.
+The role identifier appears only in the permission header. Shared confirmations
+also serve the prepared PTF modal. Existing Users actions remain unchanged.
+Custom assignment remains blocked by the existing database/provisioning guards;
+Users, exceptions and the public PTF-link API belong to S5 step 2. S6 and deployment
+are not opened. Verification and independent review evidence are in the plan.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

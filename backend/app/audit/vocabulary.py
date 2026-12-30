@@ -1,4 +1,8 @@
 ACTION_LABELS = {
+    "role_create": "Rôle créé",
+    "role_configure": "Permissions du rôle modifiées",
+    "role_restore": "Permissions du rôle restaurées",
+    "role_status": "Disponibilité du rôle modifiée",
     "abuse_limit": "Limite de sécurité atteinte",
     "access_denied": "Accès refusé",
     "account_partner_link": "Compte PTF rattaché à son partenaire",
@@ -128,6 +132,10 @@ BUSINESS_ACTIONS = tuple(
     )
     and action not in {"activity.fiche_generated", "pta.export"}
 ) + (
+    "role_create",
+    "role_configure",
+    "role_restore",
+    "role_status",
     "bootstrap",
     "account_partner_link",
     "account_access_change",

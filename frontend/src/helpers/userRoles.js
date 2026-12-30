@@ -89,7 +89,7 @@ const pages = [
     path: Urls.accessUsers,
     capability: 'accounts',
     icon: 'accounts',
-    matches: /^\/access\/users$/,
+    matches: /^\/access\/(?:users|roles)$/,
   },
   {
     id: 'partner',

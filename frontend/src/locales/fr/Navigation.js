@@ -10,7 +10,7 @@ export const strings = new LocalizedStrings({
     execution: 'Réalisation',
     partners: 'Partenaires',
     projects: 'Projets',
-    accounts: 'Utilisateurs',
+    accounts: 'Administration',
     audit: 'Historique',
     notifications: 'Notifications',
     partner: 'Mes projets',

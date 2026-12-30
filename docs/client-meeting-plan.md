@@ -1072,6 +1072,64 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
    mobile, clavier et zoom. Agent indépendant sans édition, corrections et retour
    au même réviseur ; preuves du candidat et mise à jour de ce plan/statut.
 
+##### S5 étape 1 — réalisation du 30 décembre
+
+Le préalable de division est commité dans `5beadac6`. L’autorisation « go for next »
+ouvre uniquement l’étape Rôles : liste et consultation, création vide/copie sans
+écriture avant confirmation finale, configuration, impact, restauration native,
+désactivation/réactivation des rôles personnalisés inutilisés. API et interface
+réutilisent les contrôles existants ; Admin immuable, plafonds, dépendances,
+exceptions conservées, audit atomique et conflits de version restent obligatoires.
+Migration `0067_role_administration` ajoute nom, clé annuaire stable, date et version.
+Le rôle technique apparaît seulement dans l’en-tête des permissions. La confirmation
+partagée remplace aussi celle du modal PTF préparé, sans ouvrir son API.
+
+Restent à l’étape 2 : Utilisateurs, filtres source/accès, exceptions, invitation et
+affectation personnalisée, API de liaison PTF. L’ancienne contrainte d’affectation
+`auth_user_role_check` reste intentionnellement présente ; ne pas la supprimer pour
+faire passer une fixture. Le scénario de désactivation d’un rôle personnalisé déjà
+affecté sera vérifié après ouverture des affectations à l’étape 2. Le contrôle serveur
+est présent, mais cette interaction n’est pas revendiquée comme vérifiée ici.
+Étape 3 intégrée, S6 et déploiement restent hors de cette autorisation.
+
+Les revues indépendantes ont fait corriger la reprise d’une copie périmée (version
+source rafraîchie sans perdre les choix), les erreurs de dépendance masquées par la
+recherche, l’ordre de pagination, et la protection du downgrade. La comparaison
+rendue a corrigé la largeur du champ de recherche et la typographie locale. Le
+catalogue étendu et les composants/tokens existants priment sur les données fictives
+des références. Les captures navigateur utilisent une API simulée et aucun compte
+persistant ; elles ne constituent pas une recette client.
+
+Preuves du candidat et limites :
+Candidat applicatif : manifeste `/tmp/s5-roles-candidate.sha256`, SHA-256
+`7e91a91331576666f7271a474afd7f54855ddc6544bf47697988b0034bb83718`.
+Migration 0067 testée : SHA-256
+`d0e206527bcc5da0362b8744cf90ac6ab7970f407f779f0196096fdc64e04abe`.
+
+- Dernier candidat : `pytest -q tests/webapi/test_roles.py tests/auth/permissions/test_migration.py`
+  — 6 réussites en 72,97 s (`/tmp/s5-backend-candidate.log`), dont compatibilité
+  schéma/métadonnées, roundtrip et refus de perte de données. Deux avertissements
+  existants : TestClient/httpx et cycle de clés étrangères dans compare_metadata.
+- Run antérieur `pytest -q tests/webapi/test_roles.py` : 4 réussites, une fixture invalide ;
+  le scénario de comptages/ordre corrigé passe son rerun ciblé (1 réussite).
+- `pytest -q tests/webapi/test_roles.py tests/auth/permissions/test_split_migration.py` :
+  5 réussites et la même ancienne fixture invalide ; le test de migration 0066 passe.
+  Le roundtrip 0066→0067 et le refus de downgrade destructif passent dans la suite Rôles.
+- Contrôle migration/métadonnées : 1 réussite (`/tmp/s5-migration.log`).
+- `npm run test:unit -- src/pages/Access/roles.test.jsx src/pages/Access/PartnerLinkModal.test.jsx src/pages/Access/access.test.jsx` :
+  30 réussites ; création réellement visible en liste, dépendance filtrée et copie
+  périmée couvertes. `npm run build` et ESLint des fichiers touchés réussissent.
+- `node /tmp/s5-browser.mjs` : desktop 1849×961, mobile 360×800, modal, restauration,
+  recherche, Escape/retour du focus et reflow 924×480 équivalent 200 %, sans erreur JS.
+  Ce dernier contrôle n’est pas une simulation du zoom natif du navigateur.
+- `.venv/bin/mypy` : 88 erreurs de référence, aucune nouvelle après correction
+  des annotations et du mapping ORM ; pas de succès global du typage.
+- Ruff contrôle/format, Prettier des nouveaux composants, ESLint et diff --check
+  réussissent. Les deux revues indépendantes ont réinspecté les corrections et
+  les rendus sans nouveau défaut ; clôture après contrôle du résultat final ci-dessus.
+- Les leçons existantes couvrent déjà les fixtures et la vérification rendue ; pas
+  de nouvelle règle générale. Aucune suite globale ni acceptation externe revendiquée.
+
 Les nouvelles listes suivent le contrat cursor 60/100. La liste comptes actuelle
 est page/size : ne pas convertir silencieusement son contrat pour copier le visuel.
 Présenter toute migration nécessaire avant exécution. Réutiliser RestClient/Query,

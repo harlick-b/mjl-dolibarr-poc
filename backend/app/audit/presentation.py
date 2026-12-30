@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit.vocabulary import ACTION_LABELS
-from app.auth.models import Audit, User
+from app.auth.models import Audit, RoleDefinition, User
 from app.planning.core.models import (
     Activity,
     ActivityRevision,
@@ -16,6 +16,8 @@ from app.planning.core.models import (
 
 # Explicit public field projection: never return raw audit details or proof data.
 CHANGE_FIELDS = {
+    "permissions": "Permissions",
+    "active": "Disponible pour attribution",
     "partner_name": "Partenaire",
     "application_access": "Accès à SIGRE",
     "user_state": "État du compte",
@@ -432,7 +434,7 @@ def projected_rows(
         user.id: user.full_name or user.email
         for user in db.scalars(select(User).where(User.id.in_(target_ids)))
     }
-    for model in (Project, Partner, AnnualPTA):
+    for model in (Project, Partner, AnnualPTA, RoleDefinition):
         subjects.update(
             {
                 item.id: item.name

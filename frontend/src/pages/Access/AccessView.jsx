@@ -1,3 +1,4 @@
+import { AdministrationTabs } from './AdministrationTabs'
 import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Select } from '@/components/ui/select'
@@ -120,6 +121,12 @@ function Accounts({ session, onDenied = () => {}, checking }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const search = useSearch({ from: Urls.accessUsers })
+  const selectedRole = useQuery({
+    queryKey: ['access-roles', session.user.id, 'detail', search.role],
+    queryFn: api.retrieve(ApiUrls.roles, search.role),
+    enabled: Boolean(search.role && !roleLabels[search.role]),
+    retry: false,
+  })
   const [inviteOpen, setInviteOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [dialogError, setDialogError] = useState('')
@@ -319,6 +326,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
               )}
             </div>
           </div>
+          <AdministrationTabs active={Urls.accessUsers} />
           {notice && (
             <p
               role="status"
@@ -378,7 +386,9 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                     size="sm"
                     onClick={() => void changeSearch({ role: '', page: 1 })}
                   >
-                    {roleLabels[search.role]}
+                    {roleLabels[search.role] ??
+                      selectedRole.data?.name ??
+                      strings.roleFilter}
                   </Button>
                 )}
                 <Button

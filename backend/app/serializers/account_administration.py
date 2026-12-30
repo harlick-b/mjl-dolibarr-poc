@@ -111,7 +111,7 @@ class UserFilters(Input):
     size: int = Field(default=20, ge=1, le=50)
     q: str = Field(default="", max_length=200)
     email: str = Field(default="", max_length=254)
-    role: Role | None = None
+    role: str | None = Field(default=None, min_length=1, max_length=32)
     state: Literal["pending", "active", "inactive"] | None = None
 
 

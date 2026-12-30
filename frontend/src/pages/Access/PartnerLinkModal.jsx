@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { Check, ChevronDown } from 'lucide-react'
+import { ConfirmationModal } from '@/components/shared/ConfirmationModal'
 import { Modal } from '@/components/shared/BusinessModal'
 import { Button } from '@/components/ui/button'
 import { strings } from '@/locales/fr/PartnerLinkModal'
@@ -30,8 +31,7 @@ export function PartnerLinkModal({
   const submitLock = useRef(false)
   const confirmOpener = useRef(null)
 
-  async function confirm(event) {
-    event.preventDefault()
+  async function confirm() {
     if (submitLock.current || !selected) return
     submitLock.current = true
     setSaving(true)
@@ -184,42 +184,25 @@ export function PartnerLinkModal({
         </form>
       </Modal>
       {confirming && (
-        <Modal
+        <ConfirmationModal
           open
-          label={strings.confirmTitle}
+          title={strings.confirmTitle}
+          confirmLabel={strings.confirmTitle}
+          cancelLabel={strings.cancel}
           opener={confirmOpener}
-          closeDisabled={saving}
+          pending={saving}
           onClose={() => setConfirming(false)}
+          onConfirm={confirm}
+          error={failed ? strings.saveFailed : undefined}
         >
-          <form onSubmit={confirm}>
-            <p className="break-words text-sm">
-              {strings.formatString(strings.confirmTarget, {
-                user: account.full_name || account.email,
-                partner: selected.name,
-              })}
-            </p>
-            <p className="text-sm text-navy">{strings.irreversible}</p>
-            {failed && (
-              <p role="alert" className="text-sm text-danger">
-                {strings.saveFailed}
-              </p>
-            )}
-            <div data-ui="modal-actions">
-              <Button
-                type="button"
-                variant="outline"
-                className="font-normal"
-                disabled={saving}
-                onClick={() => setConfirming(false)}
-              >
-                {strings.cancel}
-              </Button>
-              <Button type="submit" className="font-normal" loading={saving}>
-                {strings.confirmTitle}
-              </Button>
-            </div>
-          </form>
-        </Modal>
+          <p className="break-words text-sm">
+            {strings.formatString(strings.confirmTarget, {
+              user: account.full_name || account.email,
+              partner: selected.name,
+            })}
+          </p>
+          <p className="text-sm text-navy">{strings.irreversible}</p>
+        </ConfirmationModal>
       )}
     </>
   )

@@ -9,7 +9,9 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -31,6 +33,12 @@ class RoleDefinition(Base):
     )
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     profile: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    directory_key: Mapped[str] = mapped_column(String(80), unique=True)
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
     active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 

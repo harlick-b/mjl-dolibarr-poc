@@ -17,8 +17,9 @@ Partner access. Phase 4 application admission is implemented and reviewed. S1 ad
 catalogue, storage and evaluator. S2 extends action enforcement to the business
 catalogue, PTA, programming, assignments, reviews and their notifications. S3
 extends action enforcement to execution and finance and is independently reviewed;
-remaining cross-cutting reads follow in S4. Public role/exception
-management, GS, Observateur and partner-scoped PTF consultation remain pending. The latest decisions below
+S4 protects cross-cutting reads and documents. S5 step 1 adds role administration;
+public assignment of custom roles, individual exception management and reader-profile
+provisioning remain pending in step 2. The latest decisions below
 supersede the phase 3 blanket Partner disablement as a target, not as delivered code. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
@@ -96,8 +97,9 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
 - All attachments have an approved target limit of **30 MiB per file**
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
-- S1–S3 of the modular permission work are implemented and reviewed.
-  S4 is authorized and in progress; S5 onward await separate authorization. SSO integration and
+- S1–S4 and the action permission split are implemented and reviewed.
+  S5 step 1 implements role administration. Users, exceptions and public profile
+  assignment remain the next step; S6 is not opened. SSO integration and
   deployment proceed independently on `preprod`
   in another session, under the latest approved sequencing. The
   [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.

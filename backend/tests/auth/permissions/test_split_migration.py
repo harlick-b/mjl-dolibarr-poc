@@ -36,7 +36,7 @@ def test_split_preserves_explicit_choices_and_does_not_grant_unselected_actions(
                     "permission='expense.record'"
                 )
             )
-        command.upgrade(config, "head")
+        command.upgrade(config, "0066_action_permissions")
         with engine.connect() as db:
             decisions = dict(
                 db.execute(

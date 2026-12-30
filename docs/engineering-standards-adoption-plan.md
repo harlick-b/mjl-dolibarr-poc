@@ -175,3 +175,21 @@ from both fetching and loading-state dependencies.
 Frozen migrations map stored grants/exceptions rather than effective privileges,
 and refuse a lossy downgrade. These are adaptations of the approved API/UI
 contracts, not new workflows or an authorization for S5 screens.
+
+
+### S5 step 1 — Roles administration (December 30)
+
+Roles reuse the existing evaluator, admission guard, account lifecycle lock and
+atomic audit. Migration 0067 stores role names, stable directory keys, optimistic
+versions and creation time; downgrade refuses to discard custom/configured metadata.
+Role entities use cursor 60/100 pagination ordered by creation time and ID, with
+batched counts/grants. The bounded, code-owned permission catalogue is configuration,
+returned as `{permissions: [...]}` rather than a cursor entity list. No separate
+permission evaluator is added. Existing Users page/size semantics remain; its role
+filter accepts a bounded ID so role counts can link to it without opening assignment.
+
+Router owns role selection, Query owns server data and React owns unsaved permission
+choices. BusinessModal supplies focus/dialog behavior to the small shared
+ConfirmationModal, reused for Roles and the existing PTF confirmation only. Existing
+forms, helpText rules, tokens and reference composition govern the screens. The
+header-only role-ID reference does not replace the rest of the approved layout.
