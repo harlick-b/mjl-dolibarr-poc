@@ -115,6 +115,16 @@ export function PartnerPortalView({ screen = 'projects' }) {
   const session = useGetUser()
   const user = session.data?.user
   const permitted = authorization(session.data).can('partner')
+  const canRead = (key) =>
+    !Array.isArray(session.data?.user?.permissions) ||
+    session.data.user.permissions.includes(key)
+  const reportSections = [
+    'execution.read',
+    'expense.read',
+    'finance.read',
+  ].every(canRead)
+  const canExport = canRead('pta.export') && reportSections
+  const canExportActivity = canRead('activity.export') && reportSections
   const [downloadGuard] = useState(() => new DownloadGuard())
   const [ficheScope, setFicheScope] = useState(() => new AbortController())
   const [cursors, setCursors] = useState({
@@ -493,20 +503,24 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   {strings.ptaLabel} {selectedPta.year}
                 </h2>
                 <div className="grid gap-4 p-5">
-                  <p className="text-sm">
-                    {selectedPta.metrics.physical.approved_activities}{' '}
-                    {strings.approvedActivities} · {selectedProject.name}
-                  </p>
+                  {selectedPta.metrics.physical && (
+                    <p className="text-sm">
+                      {selectedPta.metrics.physical.approved_activities}{' '}
+                      {strings.approvedActivities} · {selectedProject.name}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      disabled={csvExport.isPending}
-                      aria-busy={csvExport.isPending}
-                      onClick={() => csvExport.mutate(selectedPta.id)}
-                    >
-                      {csvExport.isPending
-                        ? strings.partnerPtaCsvPending
-                        : strings.partnerPtaCsv}
-                    </Button>
+                    {canExport && (
+                      <Button
+                        disabled={csvExport.isPending}
+                        aria-busy={csvExport.isPending}
+                        onClick={() => csvExport.mutate(selectedPta.id)}
+                      >
+                        {csvExport.isPending
+                          ? strings.partnerPtaCsvPending
+                          : strings.partnerPtaCsv}
+                      </Button>
+                    )}
                     <Button asChild variant="outline">
                       <Link
                         to={Urls.partner}
@@ -665,28 +679,32 @@ export function PartnerPortalView({ screen = 'projects' }) {
               <div className="flex justify-between items-center gap-5 flex-wrap [&_form]:flex [&_form]:gap-3 [&_form]:items-end [&_form]:flex-wrap">
                 <div>
                   <h2>PTA {selectedPta.year}</h2>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={csvExport.isPending}
-                    loading={csvExport.isPending}
-                    onClick={() => csvExport.mutate(selectedPta.id)}
-                  >
-                    {csvExport.isPending
-                      ? strings.partnerPtaCsvPending
-                      : strings.partnerPtaCsv}
-                  </Button>
+                  {canExport && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={csvExport.isPending}
+                      loading={csvExport.isPending}
+                      onClick={() => csvExport.mutate(selectedPta.id)}
+                    >
+                      {csvExport.isPending
+                        ? strings.partnerPtaCsvPending
+                        : strings.partnerPtaCsv}
+                    </Button>
+                  )}
                   {csvExport.isError &&
                     csvExport.error?.name !== 'AbortError' && (
                       <p role="alert">{strings.partnerPtaCsvFailed}</p>
                     )}
-                  <p>
-                    {strings.formatString(strings.closedActivitiesSummary, {
-                      closed: selectedPta.metrics.physical.closed_activities,
-                      approved:
-                        selectedPta.metrics.physical.approved_activities,
-                    })}
-                  </p>
+                  {selectedPta.metrics.physical && (
+                    <p>
+                      {strings.formatString(strings.closedActivitiesSummary, {
+                        closed: selectedPta.metrics.physical.closed_activities,
+                        approved:
+                          selectedPta.metrics.physical.approved_activities,
+                      })}
+                    </p>
+                  )}
                 </div>
                 {ptaRows.length > 1 && (
                   <label>
@@ -730,27 +748,31 @@ export function PartnerPortalView({ screen = 'projects' }) {
                 }
               />
               <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_280px),_1fr))] gap-6 [&_article]:border [&_article]:border-border [&_article]:rounded-panel [&_article]:p-6 [&_h3]:m-0 [&_h3]:text-navy [&_h3]:text-[15px] [&_h3]:font-semibold [&_strong]:block [&_strong]:mt-3 [&_strong]:text-navy [&_strong]:text-[2rem] [&_strong]:leading-[1.2] [&_p]:mt-3 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:text-muted-foreground [&_p]:text-sm">
-                <article>
-                  <h3>{strings.physicalProgress}</h3>
-                  <strong>
-                    {selectedPta.metrics.physical.closed_activities} /{' '}
-                    {selectedPta.metrics.physical.approved_activities}
-                  </strong>
-                  <p>{strings.closedAndApprovedActivities}</p>
-                </article>
-                <article>
-                  <h3>{strings.financialExecution}</h3>
-                  <strong>
-                    {formatXof(selectedPta.metrics.financial.closed_spending)}
-                  </strong>
-                  <p>
-                    {strings.formatString(strings.approvedAmountSummary, {
-                      amount: formatXof(
-                        selectedPta.metrics.financial.approved_allocation,
-                      ),
-                    })}
-                  </p>
-                </article>
+                {selectedPta.metrics.physical && (
+                  <article>
+                    <h3>{strings.physicalProgress}</h3>
+                    <strong>
+                      {selectedPta.metrics.physical.closed_activities} /{' '}
+                      {selectedPta.metrics.physical.approved_activities}
+                    </strong>
+                    <p>{strings.closedAndApprovedActivities}</p>
+                  </article>
+                )}
+                {selectedPta.metrics.financial && (
+                  <article>
+                    <h3>{strings.financialExecution}</h3>
+                    <strong>
+                      {formatXof(selectedPta.metrics.financial.closed_spending)}
+                    </strong>
+                    <p>
+                      {strings.formatString(strings.approvedAmountSummary, {
+                        amount: formatXof(
+                          selectedPta.metrics.financial.approved_allocation,
+                        ),
+                      })}
+                    </p>
+                  </article>
+                )}
               </div>
               <h3>{strings.approvedActivitiesTitle}</h3>
               {activities.isError ? (
@@ -839,23 +861,25 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   <h2 id="partner-detail">{detail.data.name}</h2>
                   <p>{detail.data.description}</p>
                 </div>
-                <ProtectedFilePreview
-                  key={detail.data.id}
-                  path={ApiUrls.partnerPortalActivityFiche(detail.data.id)}
-                  title={strings.activityFicheTitle}
-                  kind="pdf"
-                  onDenied={(status) =>
-                    deny(status, [
-                      'partner-portal',
-                      user.id,
-                      'detail',
-                      detail.data.id,
-                    ])
-                  }
-                  scope={ficheScope}
-                >
-                  {strings.consultPdf}
-                </ProtectedFilePreview>
+                {canExportActivity && (
+                  <ProtectedFilePreview
+                    key={detail.data.id}
+                    path={ApiUrls.partnerPortalActivityFiche(detail.data.id)}
+                    title={strings.activityFicheTitle}
+                    kind="pdf"
+                    onDenied={(status) =>
+                      deny(status, [
+                        'partner-portal',
+                        user.id,
+                        'detail',
+                        detail.data.id,
+                      ])
+                    }
+                    scope={ficheScope}
+                  >
+                    {strings.consultPdf}
+                  </ProtectedFilePreview>
+                )}
               </div>
               <dl className="flex gap-8 flex-wrap [&_dt]:text-muted-foreground [&_dt]:text-[0.8125rem]">
                 <div>
@@ -936,16 +960,23 @@ export function PartnerPortalView({ screen = 'projects' }) {
                   </li>
                 ))}
               </ul>
-              <PartnerDocuments
-                key={`${user.id}:${detail.data.id}`}
-                activityId={detail.data.id}
-                userId={user.id}
-                cursor={cursors.documentCursor}
-                changeCursor={(documentCursor) =>
-                  changeSearch({ documentCursor })
-                }
-                onDenied={deny}
-              />
+              {(!Array.isArray(user.permissions) ||
+                user.permissions.includes('document.read')) && (
+                <PartnerDocuments
+                  key={`${user.id}:${detail.data.id}`}
+                  canDownload={
+                    !Array.isArray(user.permissions) ||
+                    user.permissions.includes('document.download')
+                  }
+                  activityId={detail.data.id}
+                  userId={user.id}
+                  cursor={cursors.documentCursor}
+                  changeCursor={(documentCursor) =>
+                    changeSearch({ documentCursor })
+                  }
+                  onDenied={deny}
+                />
+              )}
               <h3>{strings.financialResult}</h3>
               {detail.data.finance ? (
                 <dl className="flex gap-8 flex-wrap [&_dt]:text-muted-foreground [&_dt]:text-[0.8125rem]">

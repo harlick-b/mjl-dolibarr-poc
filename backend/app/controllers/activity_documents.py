@@ -2,10 +2,16 @@ import hashlib
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
-from app.planning.core.models import ActivityDocument, ActivityDocumentWithdrawal
+from app.planning.core.models import (
+    ActivityDocument,
+    ActivityDocumentWithdrawal,
+    DocumentPublication,
+)
 from app.planning.core.service import (
     CONTEXT,
     can_manage_reversement,
@@ -13,7 +19,11 @@ from app.planning.core.service import (
     locked_mutation,
     locked_read,
     principal,
-    require_agent_assignment,
+)
+from app.planning.operations.document_visibility import (
+    OVERSIGHT,
+    origin_key,
+    published_document_condition,
 )
 from app.planning.operations.execution import reversement_status
 from app.query.activity_documents import (
@@ -46,14 +56,19 @@ def _require_upload_access(
 ) -> None:
     if purpose not in {None, "reversement"}:
         raise AuthError(422, "document_purpose_invalid")
-    if actor.role != "AGENT_SAISIE" or is_assigned_agent(db, parent.id, actor.id):
+    if purpose == "reversement":
+        if not permissions_for(db, actor).allows("document.upload"):
+            raise AuthError(403, "business_forbidden")
+        if not can_manage_reversement(db, parent, actor.role, actor.id, lock=True):
+            raise AuthError(403, "activity_assignment_required")
+        if reversement_status(db, parent, lock=True) != "declared":
+            raise AuthError(409, "reversement_required")
         return
-    if purpose != "reversement" or not can_manage_reversement(
-        db, parent, actor.role, actor.id, lock=True
+    if actor.role_profile != "AGENT_SAISIE" or is_assigned_agent(
+        db, parent.id, actor.id
     ):
-        raise AuthError(403, "activity_assignment_required")
-    if reversement_status(db, parent, lock=True) != "declared":
-        raise AuthError(409, "reversement_required")
+        return
+    raise AuthError(403, "activity_assignment_required")
 
 
 def authorize_activity_document_upload(
@@ -67,7 +82,7 @@ def authorize_activity_document_upload(
             db,
             auth,
             *credentials,
-            roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="document.upload",
             mutation=True,
         )
         parent = activity_parent(db, activity_id, actor)
@@ -89,7 +104,7 @@ def store_activity_document(
             db,
             auth,
             *credentials,
-            roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="document.upload",
             mutation=True,
         )
         parent = activity_parent(db, activity_id, actor)
@@ -97,6 +112,7 @@ def store_activity_document(
         item = ActivityDocument(
             context_id=CONTEXT,
             activity_id=activity_id,
+            origin_key=origin_key(parent),
             display_name=name,
             media_type=media_type,
             byte_size=len(body),
@@ -107,6 +123,17 @@ def store_activity_document(
         )
         db.add(item)
         db.flush()
+        if (
+            parent.state
+            in {"submitted", "prevalidated", "approved", "closed", "withdrawn"}
+            and parent.current_revision_id
+        ):
+            db.add(
+                DocumentPublication(
+                    document_id=item.id, revision_id=parent.current_revision_id
+                )
+            )
+            db.flush()
         auth.audit(
             db,
             "document.upload",
@@ -122,7 +149,7 @@ def store_activity_document(
         return StoredActivityDocument(
             document_output(
                 item,
-                role=actor.role,
+                rights=permissions_for(db, actor),
                 assigned=is_assigned_agent(db, activity_id, actor.id),
                 actor_id=actor.id,
                 activity_state=parent.state,
@@ -144,20 +171,24 @@ def withdraw_activity_document(
             db,
             auth,
             *credentials,
-            roles={"AGENT_SAISIE", "VALIDATEUR_DEFINITIF"},
+            permission="document.read",
             mutation=True,
         )
         parent = activity_parent(db, activity_id, actor)
-        require_agent_assignment(db, activity_id, actor)
         item = db.get(ActivityDocument, document_id, with_for_update=True)
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
             raise AuthError(404, "document_not_found")
         if db.get(ActivityDocumentWithdrawal, item.id):
             raise AuthError(409, "document_withdrawn")
-        if actor.role == "AGENT_SAISIE" and (
-            item.uploaded_by_id != actor.id or parent.state == "closed"
-        ):
-            raise AuthError(403, "document_withdrawal_forbidden")
+        rights = permissions_for(db, actor)
+        if not rights.allows("document.withdraw_any"):
+            if (
+                not rights.allows("document.withdraw_own")
+                or item.uploaded_by_id != actor.id
+                or parent.state == "closed"
+                or not is_assigned_agent(db, activity_id, actor.id)
+            ):
+                raise AuthError(403, "document_withdrawal_forbidden")
         replacement = None
         if body.replacement_document_id:
             replacement = db.get(
@@ -198,7 +229,7 @@ def withdraw_activity_document(
             item,
             withdrawal,
             replacement,
-            role=actor.role,
+            rights=permissions_for(db, actor),
             assigned=is_assigned_agent(db, activity_id, actor.id),
             actor_id=actor.id,
             activity_state=parent.state,
@@ -215,10 +246,16 @@ def read_activity_document_content(
 ) -> ActivityDocumentContent:
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.download")
         activity_parent(db, activity_id, actor)
         item = db.get(ActivityDocument, document_id)
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
+            raise AuthError(404, "document_not_found")
+        if actor.role_profile in OVERSIGHT and not db.scalar(
+            select(ActivityDocument.id).where(
+                ActivityDocument.id == item.id, published_document_condition()
+            )
+        ):
             raise AuthError(404, "document_not_found")
         if db.get(ActivityDocumentWithdrawal, item.id):
             raise AuthError(409, "document_withdrawn")

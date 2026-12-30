@@ -1,3 +1,4 @@
+import { RolesView } from '@/pages/Access/RolesView'
 import { AuthUrls, Urls } from '@/data/Urls'
 import { WorkspaceOverview } from '@/pages/Dashboard/WorkspaceOverview'
 import { ProfileView } from '@/pages/Profile/ProfileView'
@@ -180,7 +181,7 @@ function Shell() {
   const page = pageForPath(path)
   if (page) {
     const canManageAccounts =
-      path === Urls.accessUsers &&
+      [Urls.accessUsers, Urls.accessRoles].includes(path) &&
       status === 'verified' &&
       authorization(session).can('accounts')
     return (
@@ -226,7 +227,9 @@ function NotFoundContent() {
   const access = useAccess()
   const destination =
     access.status === 'verified'
-      ? workspacePath(access.session.user.role)
+      ? workspacePath(
+          access.session.user.role_profile ?? access.session.user.role,
+        )
       : Urls.home
   return (
     <FallbackState
@@ -369,6 +372,7 @@ export function makeRouter(history, componentOverrides = {}) {
     pendingMinMs: 0,
     search: {
       middlewares: [
+        stripSearchParams(['identity_source']),
         stripSearchParams({
           q: '',
           role: '',
@@ -378,14 +382,21 @@ export function makeRouter(history, componentOverrides = {}) {
     gcTime: 0,
     validateSearch: (search) => ({
       q: String(search.q || '').slice(0, 200),
-      role: [
-        'ADMIN_PLATEFORME',
-        'AGENT_SAISIE',
-        'AGENT_VERIFICATEUR',
-        'VALIDATEUR_DEFINITIF',
-      ].includes(search.role)
-        ? search.role
+      role: String(search.role || '').slice(0, 32),
+      application_access: ['true', 'false'].includes(
+        String(search.application_access),
+      )
+        ? String(search.application_access)
         : '',
+    }),
+  })
+  const accessRoles = createRoute({
+    getParentRoute: () => root,
+    path: Urls.accessRoles,
+    component: RolesView,
+    errorComponent: AccessRouteFailure,
+    validateSearch: (search) => ({
+      role: String(search.role || '').slice(0, 32),
     }),
   })
   const partnerPortal = createRoute({
@@ -549,6 +560,7 @@ export function makeRouter(history, componentOverrides = {}) {
   api.configureAccess(accessCoordinator)
   return createRouter({
     routeTree: root.addChildren([
+      accessRoles,
       home,
       logoutRoute,
       health,

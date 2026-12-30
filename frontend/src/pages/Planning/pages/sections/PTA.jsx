@@ -20,6 +20,7 @@ import { choosePTAYear } from '@/helpers/pta-years'
 import { writePTASelection } from '@/helpers/pta-selection'
 
 export function PTA({
+  canReadActivities = true,
   activityFilters,
   reviewLabel,
   context,
@@ -39,7 +40,7 @@ export function PTA({
   const [switchingProject, setSwitchingProject] = useState('')
   const editPtaOpener = useRef(null)
   const briefOpener = useRef(null)
-  const reviewer = authorization(useGetUser().data).can('ptaManagement')
+  const reviewer = !authorization(useGetUser().data).can('planningEdit')
   const user = useGetUser().data
   const years = usePTAYears({
     userId: user?.user?.id,
@@ -251,44 +252,45 @@ export function PTA({
         </p>
       )}
       <PlanningSummary summary={context.summary} />
-      {context.pta && !result ? (
-        <PageLoading
-          title={strings.annualPlan}
-          className="min-h-45 rounded-panel border border-border bg-white"
-        />
-      ) : (
-        <PlanningActivities
-          result={result}
-          year={context.year}
-          ptaId={context.pta?.id}
-          month={search.month}
-          filters={activityFilters}
-          reviewLabel={reviewLabel}
-          onFilter={(values) => {
-            resetActivityPage()
-            return navigate({
-              search: (current) => ({
-                ...current,
-                ...values,
-              }),
-            })
-          }}
-          view={search.view || 'table'}
-          onView={(view) =>
-            navigate({
-              search: (current) => ({
-                ...current,
-                view: view === 'calendar' ? 'calendar' : undefined,
-                month: view === 'calendar' ? current.month : undefined,
-              }),
-            })
-          }
-          onMonth={(month) =>
-            navigate({ search: (current) => ({ ...current, month }) })
-          }
-        />
-      )}
-      {search.view !== 'calendar' && (
+      {canReadActivities &&
+        (context.pta && !result ? (
+          <PageLoading
+            title={strings.annualPlan}
+            className="min-h-45 rounded-panel border border-border bg-white"
+          />
+        ) : (
+          <PlanningActivities
+            result={result}
+            year={context.year}
+            ptaId={context.pta?.id}
+            month={search.month}
+            filters={activityFilters}
+            reviewLabel={reviewLabel}
+            onFilter={(values) => {
+              resetActivityPage()
+              return navigate({
+                search: (current) => ({
+                  ...current,
+                  ...values,
+                }),
+              })
+            }}
+            view={search.view || 'table'}
+            onView={(view) =>
+              navigate({
+                search: (current) => ({
+                  ...current,
+                  view: view === 'calendar' ? 'calendar' : undefined,
+                  month: view === 'calendar' ? current.month : undefined,
+                }),
+              })
+            }
+            onMonth={(month) =>
+              navigate({ search: (current) => ({ ...current, month }) })
+            }
+          />
+        ))}
+      {canReadActivities && search.view !== 'calendar' && (
         <Pager result={result} onPage={onActivityPage} />
       )}
       {/* PTA exports are temporarily hidden. Keep this rendering block ready

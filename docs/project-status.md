@@ -1,9 +1,26 @@
 # Project status
 
-Updated 2026-12-28. SIGRE is under development. Implemented code is not, by
+Updated 2026-12-30. SIGRE is under development. Implemented code is not, by
 itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
+
+## Latest target change
+
+SSO-only is now requested for all accounts. The current implementation is still
+hybrid across branches; local login/account actions must be retired as described
+in the [impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre).
+Permissions, role administration and PTF scope remain in SIGRE. Correction lot 1
+now removes obsolete account controls and the authentication filter/column from
+Users, corrects its table states/layout and retained capability labels, and hides
+`accounts.manage` in permission views without changing runtime grants or APIs.
+Lot 2 removes the drawer Authentication section, corrects its composition and
+protected Admin view, and preserves exception editing and failure recovery.
+This UI work does not implement the SSO-only authentication cutover.
+The current session is limited to Users/Roles/Permissions/PTF corrections and
+obsolete UI removal. Authentication, professional profile, local-entrypoint
+retirement and SSO cutover belong to the separate `preprod` session. No new
+visuals are required; removed controls will not receive further visual polish.
 
 ## Current product boundary
 
@@ -60,11 +77,11 @@ and limits are recorded in the meeting plan. Phase 3 (attachments and Partner
 controls) is committed in `f936eb3b`, with both independent reviews
 complete and no remaining blockers in the slice. Focused checks passed; broader
 backend and type-check failures reproduced on the baseline remain documented in
-the meeting plan. No deployment was performed. Phase 4 is now authorized and in progress.
+the meeting plan. No deployment was performed. Phase 4 resumed with S1, followed by the separately authorized S2 programming slice.
 Its first step separates application admission from the business role: existing
 accounts retain access, Admins can withdraw/restore standard-user admission,
 and admitted accounts without a role see the shared waiting screen. This step
-has passed focused verification and independent review. The current worktree also
+has passed focused verification and independent review. Commit `cfb1977c` also
 restores guarded assignment of the three existing business roles to eligible standard
 accounts, including waiting accounts, through the shared modal. Admission remains
 independent; sessions are revoked and the change is audited. Configurable roles, individual
@@ -74,8 +91,12 @@ Role/exception management screens stay in scope; no new PTF-specific page,
 portal or business action is requested. The
 oversight role is **Garde des Sceaux (GS)**, the Minister of Justice. DSI owns
 SSO users, access and roles in Keycloak;
-permission management there depends on the ministry configuration. SIGRE Admins
-retain local management for standard accounts only.
+the revised target gives SIGRE a shared role catalogue, role permissions and
+individual exceptions for both standard and SSO accounts. SIGRE Admins cannot
+override external identity, admission, role assignment or lifecycle. Admin is
+immutable; other protected profiles retain their ceilings. No standard-to-SSO
+conversion is needed. Operational reference profiles may receive any existing
+business action, subject to assignment, authorship and workflow safeguards.
 
 The [SSO handoff](sso-keycloak.md) brings the relevant configuration from local
 `preprod` commit `566957b293c9c661787f5d64bdae3e3152e0dff0` into `main` documentation.
@@ -85,10 +106,85 @@ client role keys and their correspondence were confirmed and recorded in the
 handoff; the client reports them enabled. Observateur now has an approved
 submitted-business-only read scope; PTF has a Partner-scoped approved read scope,
 including current documents without explicit sharing. Both remain protected
-against writes. These are planned changes, not yet delivered access. The next delivery remains completion
-of phase 4, followed by SSO integration and testing with DSI test accounts.
-Existing configuration documentation governs that preparation. No code merge,
-connection, deployment or fresh runtime test is part of this documentation update.
+against writes. These are planned changes, not yet delivered access. The remaining roadmap has six slices: shared foundation with a real read
+journey; programming/assignment/review enforcement; execution/finance enforcement;
+protected consultation and document scope; role/exception administration after
+all enforcement is verified; then SSO and integrated acceptance. New configurable
+rights and reader assignments stay unavailable publicly until the administration
+slice. Visual validation precedes its screens and the Partner-link modal. Each
+slice carries its tests, documentation and independent review. The revised
+[meeting plan](client-meeting-plan.md) owns the details. S1 now provides the code-owned catalogue, persisted native grants and individual
+exceptions, and the shared evaluator on PTA list/detail reads. New role assignment
+and permission administration were deferred to S5 (delivered below). Same-session denial/recovery
+and migration checks passed on disposable data; the meeting plan records the exact
+checks and the independently reproduced preexisting global ORM discrepancy.
+S2 (programming, assignments and review) is implemented and independently reviewed.
+Focused verification is complete; the meeting plan records mixed broader runs,
+passing corrected-case reruns and independently reproduced baseline failures. It adds current action checks to catalogue, planning,
+assignment/review candidates, commands, UI actions and related notifications.
+S2 is committed as `39bceefe`. S3 (execution/finance/closure) is implemented and independently reviewed,
+with no remaining blocking findings; it is committed as `ab716788`. Focused
+verification and disclosed broader-run limitations are recorded in the meeting plan. It
+separates progress and expense actions, applies current rights to financial
+commands/reviews and notifications, and preserves actual historical actor roles
+with migration `0064_financial_permissions`. S4 protected reads, document publication/permissions and the nonpublic first PTF
+binding are implemented and independently reviewed; focused verification and its
+broader-run limitations are recorded in the meeting plan. Existing screens follow
+read/export/upload denials. That S4 implementation is committed as `960ccd41`.
+The December 30 supplied visuals now have a prepared PTF-link modal component with
+a separate irreversible-action confirmation; focused component/browser checks and
+the user-requested visual corrections are verified locally (typography, compact
+selected list, actionable error copy and safe search Enter). Both independent
+reviews cleared the corrected candidate. The modal was subsequently committed and connected in S5 step 2 to its host page,
+CTA and protected API. Active catalogue roles are now available for standard invitations
+and assignments; linked PTF standard accounts can sign in within their scope.
+Migration 0065 preserves legacy files without making up provenance;
+five adjacent test failures reproduce on committed S3 (see the meeting plan).
+The following paragraph records the completed prerequisite split. The December 30 planning update in
+the meeting plan records the supplied administration references, creation from
+scratch without a profile selector, shared confirmations and a proposed action
+catalogue split before S5. The user approved that separate 70 → 91 permission
+implementation lot. Its migration, action consumers and filtered read projections
+were committed in `5beadac6`. The requested follow-up review corrected
+revision totals, hidden financial state filters, PTA child-data isolation,
+project/PTA navigation/loading and finance-only agent options. Both independent
+reviewers closed their findings. The latest focused backend run had 10 passes
+and one fixture failure, then the corrected workflow passed its focused rerun;
+the final reader-access regression run passed all 6 tests.
+The latest UI run has 62 passes, 2 baseline failures and 4 existing skips; the
+new restricted project/PTA cases pass. Build and changed-file lint/format checks
+pass. Two earlier dashboard fixture failures and the two current project-denial
+UI failures reproduce on committed HEAD; mypy still reports 88 baseline errors,
+with none introduced by this lot. Full commands, prior runs and candidate hashes
+are in the plan; no full-suite success is claimed.
+S5 step 1 now implements Roles UI/API: list, empty/copy creation, configuration,
+impact confirmation, native restoration and unused-custom activation lifecycle.
+Migration 0067 adds names, stable directory keys, creation timestamps and versions.
+The role identifier appears only in the permission header. Shared confirmations
+also serve the prepared PTF modal. Existing Users actions remain unchanged.
+S5 step 2 implements Users source/admission filters, custom-role invitation and
+assignment, individual inherited/allow/deny choices with server preview and audit,
+and the existing PTF modal’s protected API. Migration 0068 opens custom assignment
+and versions exceptions separately from authentication sessions. Protected profile
+ceilings and partner bindings remain enforced. Step 2 is committed as `f5f3bb78`.
+S5 step 3 integrated review is complete locally, with both independent reviews
+cleared. Its tests cover live API permission changes, restoration and concurrent
+edits. The initial broad run had failures; every affected case passed a focused
+rerun. UI: 37 passing tests, build and native Chromium 200% zoom checked. This is
+not connected-browser or external acceptance. S6/SSO and deployment remain separate
+on `preprod`. Commands, source fingerprints and limitations are in the plan.
+The subsequent Users/permissions visual audit reopened presentation work. Lot 1
+now corrects the Users composition, table states and retained capability labels,
+and removes obsolete account controls. Lot 2 implements the drawer correction,
+read-only Admin presentation and conditional copy, with Roles regression checks
+and a scoped PTF modal overflow correction. Both independent reviews cleared;
+lot 2 is reviewed and authorized for commit. Final checks: 33 UI tests, then 4 focused PTF tests
+after the last style correction; build and browser checks including native 200%
+zoom passed. These are simulated-API checks, not connected acceptance. The
+[S5 correction plan](client-meeting-plan.md#s5--correction-visuelle-utilisateurs-et-permissions-30-décembre)
+records current evidence and limits separately from earlier functional results.
+Existing configuration documentation governs SSO preparation; no connection or
+deployment occurred.
 
 ## Known implementation gap
 

@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import AuthorizedUser
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import Partner
@@ -7,7 +8,11 @@ from app.planning.core.service import CONTEXT
 
 
 def partner_principal(
-    db: Session, auth: AuthService, secret: str | None
+    db: Session,
+    auth: AuthService,
+    secret: str | None,
+    *,
+    permission: str = "activity.read",
 ) -> tuple[AuthorizedUser, Partner]:
     actor = auth.principal(
         db,
@@ -15,6 +20,8 @@ def partner_principal(
         roles={"PARTENAIRE"},
         forbidden="partner_required",
     )
+    if not permissions_for(db, actor).allows(permission):
+        raise AuthError(403, "partner_required")
     if not actor.partner_id:
         raise AuthError(403, "partner_required")
     auth.environment_verified(db)

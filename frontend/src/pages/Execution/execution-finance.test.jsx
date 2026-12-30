@@ -2979,3 +2979,28 @@ test.each([31457280, 31457281])(
     }
   },
 )
+
+test('denying document upload keeps a financial request available without a file', async () => {
+  const { FinancialRequestCreateForm } =
+    await import('./FinancialRequestDetails')
+  const submit = vi.fn().mockResolvedValue(true)
+  render(
+    <FinancialRequestCreateForm
+      canUpload={false}
+      maximumAmount="1000"
+      pending={false}
+      onCancel={() => {}}
+      onSubmit={submit}
+    />,
+  )
+  expect(screen.queryByLabelText('Pièce justificative')).toBeNull()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Faire la demande' }),
+  )
+  await waitFor(() =>
+    expect(submit).toHaveBeenCalledWith(
+      { amount: '1000', observation: '' },
+      null,
+    ),
+  )
+})

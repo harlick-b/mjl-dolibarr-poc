@@ -41,7 +41,9 @@ class AnnualPTAExportData:
     rows: list[dict[str, Any]]
 
 
-def annual_pta_export_data(db: Session, identifier: str) -> AnnualPTAExportData:
+def annual_pta_export_data(
+    db: Session, identifier: str, *, submitted_only: bool = False
+) -> AnnualPTAExportData:
     pta = db.get(AnnualPTA, identifier)
     if not pta or pta.context_id != CONTEXT:
         raise AuthError(404, "pta_not_found")
@@ -54,11 +56,13 @@ def annual_pta_export_data(db: Session, identifier: str) -> AnnualPTAExportData:
         project=project,
         partner=partner,
         metrics=annual_metrics_data(db, pta, cutoff_value(db, None)),
-        rows=current_rows(db, pta),
+        rows=current_rows(db, pta, submitted_only=submitted_only),
     )
 
 
-def current_rows(db: Session, pta: AnnualPTA) -> list[dict[str, Any]]:
+def current_rows(
+    db: Session, pta: AnnualPTA, *, submitted_only: bool = False
+) -> list[dict[str, Any]]:
     activities = list(
         db.execute(
             select(
@@ -74,7 +78,18 @@ def current_rows(db: Session, pta: AnnualPTA) -> list[dict[str, Any]]:
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
             )
-            .order_by(Activity.planned_start, Activity.reference, Activity.id)
+            .order_by(
+                (
+                    select(ActivityRevision.snapshot["planned_start"].as_string())
+                    .where(ActivityRevision.id == Activity.approved_revision_id)
+                    .correlate(Activity)
+                    .scalar_subquery()
+                )
+                if submitted_only
+                else Activity.planned_start,
+                Activity.reference,
+                Activity.id,
+            )
             .limit(MAX_EXPORT_ROWS + 1)
         )
     )
@@ -179,7 +194,12 @@ def current_rows(db: Session, pta: AnnualPTA) -> list[dict[str, Any]]:
                 "revision": revision.revision_number,
                 "start": revision.planned_start,
                 "end": revision.planned_end,
-                "state": STATE_LABELS.get(activity.state, activity.state),
+                "state": STATE_LABELS.get(
+                    "approved"
+                    if submitted_only and activity.state == "amendment_draft"
+                    else activity.state,
+                    activity.state,
+                ),
                 "allocation": revision.allocation,
                 "spending": spending,
                 "confirmation_amount": confirmation.amount if confirmation else None,

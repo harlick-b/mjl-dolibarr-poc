@@ -63,7 +63,7 @@ function validateSession(value) {
     !nonEmpty(value.user.id) ||
     !nonEmpty(value.user.email) ||
     value.user.application_access === false ||
-    (!isKnownRole(value.user.role) &&
+    (!isKnownRole(value.user.role_profile ?? value.user.role) &&
       !(value.user.role === null && value.user.application_access === true)) ||
     !Number.isFinite(expires) ||
     expires <= Date.now()
@@ -93,6 +93,8 @@ export function createAccessCoordinator({
   }
   let inFlight = null
   let verificationController = null
+  let permissionRefresh = null
+  let permissionController = null
   let expiryTimer
   let deniedPath = null
   let recoveryConsumed = false
@@ -123,6 +125,7 @@ export function createAccessCoordinator({
 
   const mask = (reason) => {
     verificationController?.abort()
+    permissionController?.abort()
     purge({ removeSession: true })
     publish({
       status: 'blocked',
@@ -297,6 +300,63 @@ export function createAccessCoordinator({
     return verify({ reason: 'authorization' }).catch(() => null)
   }
 
+  // Successful protected reads are a freshness boundary for effective actions.
+  // Coalesce a page's requests and keep forms mounted when identity is unchanged.
+  const refreshPermissions = () => {
+    if (
+      permissionRefresh ||
+      inFlight ||
+      snapshot.status !== 'verified' ||
+      !Array.isArray(snapshot.session?.user.permissions)
+    )
+      return permissionRefresh
+    const generation = snapshot.generation
+    const previous = snapshot.session
+    const controller = new AbortController()
+    permissionController = controller
+    const timeout = setTimeout(() => controller.abort(), timeoutMs)
+    permissionRefresh = readSession({ signal: controller.signal })
+      .then(validateSession)
+      .then((session) => {
+        if (
+          generation !== snapshot.generation ||
+          snapshot.status !== 'verified'
+        )
+          return
+        if (
+          session.state !== 'verified' ||
+          session.user.id !== previous.user.id ||
+          session.user.role !== previous.user.role
+        ) {
+          return uncertain(null)
+        }
+        if (
+          JSON.stringify(session.user.permissions) ===
+          JSON.stringify(previous.user.permissions)
+        )
+          return
+        queryClient.setQueryData(SESSION_KEY, session)
+        publish({ session })
+        scheduleExpiry(session)
+        void queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] !== 'auth',
+        })
+      })
+      .catch(() => {
+        if (
+          generation === snapshot.generation &&
+          snapshot.status === 'verified'
+        )
+          return uncertain(null)
+      })
+      .finally(() => {
+        clearTimeout(timeout)
+        if (permissionController === controller) permissionController = null
+        permissionRefresh = null
+      })
+    return permissionRefresh
+  }
+
   return {
     getSnapshot: () => snapshot,
     updateDisplayName(userId, fullName) {
@@ -388,6 +448,7 @@ export function createAccessCoordinator({
       return null
     },
     requestSucceeded(path) {
+      void refreshPermissions()
       if (deniedPath === path) {
         deniedPath = null
         recoveryConsumed = false
@@ -428,6 +489,7 @@ export function createAccessCoordinator({
     dispose() {
       snapshot = { ...snapshot, generation: snapshot.generation + 1 }
       verificationController?.abort()
+      permissionController?.abort()
       clearTimeout(expiryTimer)
       purge()
       listeners.clear()

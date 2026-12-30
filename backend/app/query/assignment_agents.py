@@ -6,6 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
+from app.planning.core.permission_eligibility import (
+    responsibility_condition,
+    review_condition,
+)
 from app.planning.core.service import (
     CONTEXT,
     Cursor,
@@ -28,7 +32,7 @@ def list_assignment_agents(
             db,
             auth,
             session_id,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="activity.assign",
         )
         q = q.strip()
         cursor = Cursor(
@@ -42,7 +46,11 @@ def list_assignment_agents(
         marker, direction = cursor.decode(token)
         if role not in {"AGENT_SAISIE", "AGENT_VERIFICATEUR"}:
             raise AuthError(422, "invalid_role_filter")
-        filters = [User.role == role, User.state == "active"]
+        filters = [
+            responsibility_condition()
+            if role == "AGENT_SAISIE"
+            else review_condition("supervisor")
+        ]
         if q:
             filters.append(
                 func.lower(

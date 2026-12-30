@@ -312,7 +312,7 @@ def test_unassigned_account_cannot_have_partner_binding(admin):
         partner_id = partner.id
     with (
         Session(auth.engine) as db,
-        pytest.raises(IntegrityError, match="auth_user_partner_binding"),
+        pytest.raises(IntegrityError, match="Partner scope requires a partner profile"),
         db.begin(),
     ):
         db.add(

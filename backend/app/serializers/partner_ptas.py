@@ -36,8 +36,8 @@ class PartnerPTAFinancialMetrics(BaseModel):
 class PartnerPTAMetrics(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    physical: PartnerPTAPhysicalMetrics
-    financial: PartnerPTAFinancialMetrics
+    physical: PartnerPTAPhysicalMetrics | None
+    financial: PartnerPTAFinancialMetrics | None
 
 
 class PartnerPTARead(BaseModel):

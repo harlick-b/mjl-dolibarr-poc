@@ -4,10 +4,15 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
-from app.audit.vocabulary import ACTION_LABELS, visible_actions
+from app.audit.vocabulary import ACTION_LABELS
+from app.controllers.authentication import AuthError
 from app.core.pagination import list_args
 from app.planning.core.service import principal
-from app.query.audit_filter_options import FilterKind, filter_options_page
+from app.query.audit_filter_options import (
+    FilterKind,
+    authorized_history_actions,
+    filter_options_page,
+)
 from app.serializers.audit_filter_options import FilterOptions
 from app.serializers.authentication import ErrorResponse
 from app.webapi.authentication import Auth, evidence
@@ -45,10 +50,19 @@ def listing(
             db,
             auth,
             evidence(request, auth)[0],
-            roles={"ADMIN_PLATEFORME", "VALIDATEUR_DEFINITIF"},
+            roles={
+                "ADMIN_PLATEFORME",
+                "GARDE_DES_SCEAUX",
+                "OBSERVATEUR",
+                "AGENT_SAISIE",
+                "AGENT_VERIFICATEUR",
+                "VALIDATEUR_DEFINITIF",
+            },
             read_only=True,
         )
-        actions = visible_actions(actor.role)
+        actions = authorized_history_actions(db, actor)
+        if not actions:
+            raise AuthError(403, "business_forbidden")
         return filter_options_page(
             db,
             auth,

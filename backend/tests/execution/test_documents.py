@@ -535,9 +535,12 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
         ]
 
 
-def test_attachment_limit_migration_preserves_existing_document(planning):
+def test_attachment_limit_migration_preserves_existing_document(planning, monkeypatch):
     item = activity(planning)
-    saved = upload(planning["agent"], item["id"]).json()
+    # Reproduce a legacy upload with no publication evidence before its migration.
+    with monkeypatch.context() as patcher:
+        patcher.setattr("app.controllers.activity_documents.origin_key", lambda _: None)
+        saved = upload(planning["agent"], item["id"]).json()
     command.downgrade(Config("alembic.ini"), "0059_reviewer_summary_delivery")
     command.upgrade(Config("alembic.ini"), "head")
     downloaded = planning["agent"].get(
@@ -935,9 +938,13 @@ def test_document_migration_round_trip_when_empty(auth_env):
         assert db.scalar(text("SELECT to_regclass('pta_activity_document_withdrawal')"))
 
 
-def test_predecessor_documents_survive_withdrawal_migration(planning, auth_env):
+def test_predecessor_documents_survive_withdrawal_migration(
+    planning, auth_env, monkeypatch
+):
     item = activity(planning)
-    document = upload(planning["agent"], item["id"]).json()
+    with monkeypatch.context() as patcher:
+        patcher.setattr("app.controllers.activity_documents.origin_key", lambda _: None)
+        document = upload(planning["agent"], item["id"]).json()
     planning["auth"].engine.dispose()
     config = Config("alembic.ini")
     command.downgrade(config, "0018_pta7a")

@@ -3,6 +3,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Project,
@@ -18,7 +19,10 @@ from app.planning.core.service import (
     principal,
 )
 from app.planning.finance.disbursement import verified_financial_basis
-from app.planning.finance.reviewer_eligibility import financial_review_exclusions
+from app.planning.finance.reviewer_eligibility import (
+    financial_review_exclusions,
+    review_permission,
+)
 from app.planning.finance.zero_spending import (
     allowed_actions,
     audit,
@@ -55,13 +59,19 @@ def cancel_activity_zero_spending(
 ) -> ActivityZeroSpendingResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db,
+            auth,
+            *credentials,
+            permission="zero_spending.cancel_request",
+            mutation=True,
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         declaration = exact_declaration(db, item.id, declaration_id, lock=True)
         if "cancel" not in allowed_actions(
-            actor.role,
+            permissions_for(db, actor),
             actor.id,
             declaration,
             decisions(db, declaration.id),
@@ -98,8 +108,10 @@ def submit_activity_zero_spending(
 ) -> ActivityZeroSpendingResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, *credentials, permission="zero_spending.declare", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if item.approved_revision_id != body.expected_approved_revision_id:
@@ -155,17 +167,20 @@ def decide_activity_zero_spending(
             db,
             auth,
             *credentials,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="finance.read",
             mutation=True,
         )
-        item = get_activity_for_command(db, identifier, actor)
+        item = get_activity_for_command(db, identifier, actor, assigned=False)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         declaration = exact_declaration(db, item.id, declaration_id, lock=True)
         rows = decisions(db, declaration.id)
-        if body.decision not in allowed_actions(
-            actor.role, actor.id, declaration, rows
+        rights = permissions_for(db, actor)
+        if not rights.allows(
+            review_permission("zero_spending", declaration.state, body.decision)
         ):
+            raise AuthError(403, "business_forbidden")
+        if body.decision not in allowed_actions(rights, actor.id, declaration, rows):
             raise AuthError(409, "decision_ineligible")
         if body.decision == "return" and not body.reason:
             raise AuthError(422, "reason_required")
@@ -173,7 +188,7 @@ def decide_activity_zero_spending(
             raise AuthError(422, "input_invalid")
         before = declaration.state
         now = auth.now(db)
-        if actor.role == "AGENT_VERIFICATEUR":
+        if declaration.state == "submitted":
             stage = "supervisor"
             outcome = "prevalidated" if body.decision == "prevalidate" else "returned"
             prevalidation_id = None

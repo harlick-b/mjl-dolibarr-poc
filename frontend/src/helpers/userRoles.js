@@ -3,6 +3,21 @@ import { strings } from '@/locales/fr/Navigation'
 
 // Page visibility only. Server role/resource/state guards remain authoritative.
 const roles = {
+  GARDE_DES_SCEAUX: {
+    label: 'Garde des Sceaux',
+    home: Urls.dashboard,
+    capabilities: ['business', 'dashboard', 'accounts', 'audit', 'catalog'],
+  },
+  OBSERVATEUR: {
+    label: 'Observateur',
+    home: Urls.dashboard,
+    capabilities: ['business', 'dashboard', 'audit', 'catalog'],
+  },
+  PARTENAIRE: {
+    label: 'Partenaire technique et financier',
+    home: Urls.partner,
+    capabilities: ['partner', 'partnerExport'],
+  },
   ADMIN_PLATEFORME: {
     label: 'Admin technique',
     home: Urls.accessUsers,
@@ -36,14 +51,14 @@ const pages = [
   {
     id: 'dashboard',
     path: Urls.dashboard,
-    capability: 'identity',
+    capability: 'dashboard',
     icon: 'dashboard',
     matches: /^\/dashboard$/,
   },
   {
     id: 'planning',
     path: Urls.planning,
-    capability: 'business',
+    capability: 'ptaCatalogue',
     icon: 'planning',
     matches:
       /^(?:\/planning(?:\/activities\/[\w-]+)?|\/projects\/[\w-]+\/ptas\/\d{4}(?:\/activities\/new)?)$/,
@@ -51,21 +66,21 @@ const pages = [
   {
     id: 'execution',
     path: Urls.execution,
-    capability: 'business',
+    capability: 'execution',
     icon: 'execution',
     matches: /^\/execution(?:\/(?:activities\/)?[\w-]+)?$/,
   },
   {
     id: 'partners',
     path: Urls.partners,
-    capability: 'catalog',
+    capability: 'partnerCatalogue',
     icon: 'partners',
     matches: /^\/partners$/,
   },
   {
     id: 'projects',
     path: Urls.projects,
-    capability: 'catalog',
+    capability: 'projectCatalogue',
     icon: 'projects',
     matches: /^\/projects$/,
   },
@@ -74,7 +89,7 @@ const pages = [
     path: Urls.accessUsers,
     capability: 'accounts',
     icon: 'accounts',
-    matches: /^\/access\/users$/,
+    matches: /^\/access\/(?:users|roles)$/,
   },
   {
     id: 'partner',
@@ -86,7 +101,7 @@ const pages = [
   {
     id: 'exports',
     path: Urls.partnerExports,
-    capability: 'partner',
+    capability: 'partnerExport',
     icon: 'exports',
     matches: /^\/partner\/exports$/,
   },
@@ -119,15 +134,100 @@ export const pageForPath = (path) => {
 export function authorization(session) {
   const user = session?.state === 'verified' ? session.user : null
   const waiting = user?.role === null && user.application_access === true
+  const profile = user?.role_profile ?? user?.role
   const policy =
-    user && user.application_access !== false && isKnownRole(user.role)
-      ? roles[user.role]
+    user && user.application_access !== false && isKnownRole(profile)
+      ? roles[profile]
       : null
-  const can = (capability) =>
-    Boolean(
-      policy &&
-      (capability === 'identity' || policy.capabilities.includes(capability)),
+  const actionCapabilities = {
+    business: ['activity.read'],
+    execution: ['execution.read', 'finance.read'],
+    partnerCatalogue: ['partner.read'],
+    projectCatalogue: ['project.read'],
+    ptaCatalogue: ['pta.read'],
+    dashboard: ['dashboard.execution_read', 'dashboard.finance_read'],
+    accounts: ['accounts.read'],
+    audit: ['history.business_global', 'history.administration_read'],
+    partner: ['activity.read'],
+    partnerExport: ['pta.export', 'activity.export'],
+    catalog: ['partner.read', 'project.read'],
+    ptaManagement: ['pta.create'],
+    projectManagement: ['project.create'],
+    partnerManagement: ['partner.create'],
+    planningEdit: ['planning.edit'],
+    activityCreate: ['activity.create'],
+    categoryCreate: ['category.create'],
+    reviewFirst: [
+      'planning.prevalidate',
+      'planning.return_first',
+      'expense_correction.prevalidate',
+      'expense_correction.return_first',
+    ],
+    reviewFinal: [
+      'planning.approve',
+      'planning.return_final',
+      'expense_correction.approve',
+      'expense_correction.return_final',
+    ],
+  }
+  const legacyCapabilities = {
+    projectManagement: ['VALIDATEUR_DEFINITIF'],
+    partnerManagement: ['VALIDATEUR_DEFINITIF'],
+    planningEdit: ['AGENT_SAISIE'],
+    activityCreate: [
+      'AGENT_SAISIE',
+      'AGENT_VERIFICATEUR',
+      'VALIDATEUR_DEFINITIF',
+    ],
+    categoryCreate: ['AGENT_SAISIE', 'VALIDATEUR_DEFINITIF'],
+    reviewFirst: ['AGENT_VERIFICATEUR'],
+    reviewFinal: ['VALIDATEUR_DEFINITIF'],
+  }
+  const can = (capability) => {
+    if (!policy) return false
+    if (
+      ['partner', 'partnerExport'].includes(capability) &&
+      profile !== 'PARTENAIRE'
     )
+      return false
+    if (
+      [
+        'business',
+        'execution',
+        'dashboard',
+        'catalog',
+        'partnerCatalogue',
+        'projectCatalogue',
+        'ptaCatalogue',
+      ].includes(capability) &&
+      profile === 'PARTENAIRE'
+    )
+      return false
+    if (capability === 'dashboard' && !Array.isArray(user.permissions))
+      return policy.capabilities.includes('business')
+    if (
+      capability === 'catalog' &&
+      ['GARDE_DES_SCEAUX', 'OBSERVATEUR'].includes(profile)
+    )
+      return (
+        !Array.isArray(user.permissions) ||
+        user.permissions.includes('partner.read')
+      )
+    if (actionCapabilities[capability] && Array.isArray(user.permissions))
+      return actionCapabilities[capability].some((key) =>
+        user.permissions.includes(key),
+      )
+    return (
+      capability === 'identity' ||
+      (['execution', 'ptaCatalogue'].includes(capability) &&
+        policy.capabilities.includes('business')) ||
+      (['partnerCatalogue', 'projectCatalogue'].includes(capability) &&
+        policy.capabilities.includes('catalog')) ||
+      policy.capabilities.includes(capability) ||
+      Boolean(legacyCapabilities[capability]?.includes(profile))
+    )
+  }
+
   return {
     user: policy || waiting ? user : null,
     role: policy ? user.role : null,

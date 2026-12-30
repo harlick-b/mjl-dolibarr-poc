@@ -2,6 +2,20 @@ import LocalizedStrings from 'react-localization'
 
 export const strings = new LocalizedStrings({
   fr: {
+    administration: 'Administration',
+    user: 'Utilisateur',
+    accounts: 'Comptes utilisateurs',
+    state: 'État',
+    pending: 'En attente',
+    active: 'Actif',
+    inactive: 'Inactif',
+    allAccess: 'Tous',
+    consult: 'Consulter',
+    permissions: 'Permissions',
+    accountActions: 'Actions pour {name}',
+    userSearchHint: 'Rechercher par nom ou adresse e-mail',
+    actions: 'Actions',
+    linkPartner: 'Associer un partenaire',
     manageRole: 'Modifier le rôle',
     newRole: 'Nouveau rôle',
     chooseRole: 'Choisir un rôle',
@@ -35,7 +49,7 @@ export const strings = new LocalizedStrings({
     adminListLoading: 'Chargement de la liste',
     listUnavailable: 'Liste indisponible',
     listRetryPrompt:
-      'Les données n’ont pas pu être chargées. Réessayez pour consulter la liste. Une invitation déjà envoyée reste valable.',
+      'Les données n’ont pas pu être chargées. Réessayez pour consulter la liste.',
     listRetry: 'Actualiser',
     nameValidation:
       'Renseignez le prénom et le nom de famille, avec 200 caractères au total maximum.',

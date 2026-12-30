@@ -8,6 +8,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -52,7 +53,16 @@ def list_pta_execution(
     period_to: date | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="activity.read")
+        rights = permissions_for(db, actor)
+        if not (rights.allows("execution.read") or rights.allows("finance.read")):
+            raise AuthError(403, "business_forbidden")
+        if state in {"ongoing", "physical"} and not rights.allows("execution.read"):
+            raise AuthError(403, "business_forbidden")
+        if state in {"review", "transfer", "reversal", "ready"} and not (
+            rights.allows("finance.read") and rights.allows("expense.read")
+        ):
+            raise AuthError(403, "business_forbidden")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -335,7 +345,10 @@ def list_pta_execution_agents(
     selected: UUID | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="activity.read")
+        rights = permissions_for(db, actor)
+        if not (rights.allows("execution.read") or rights.allows("finance.read")):
+            raise AuthError(403, "business_forbidden")
         pta = db.get(AnnualPTA, identifier)
         if not pta or pta.context_id != CONTEXT:
             raise AuthError(404, "pta_not_found")
@@ -351,7 +364,7 @@ def list_pta_execution_agents(
             select(ActivityAssignment.id)
             .join(Activity, Activity.id == ActivityAssignment.activity_id)
             .where(
-            activity_in_pta(pta),
+                activity_in_pta(pta),
                 Activity.approved_revision_id.is_not(None),
                 Activity.state != "withdrawn",
                 ActivityAssignment.agent_id == User.id,

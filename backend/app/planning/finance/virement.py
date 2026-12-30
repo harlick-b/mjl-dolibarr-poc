@@ -4,6 +4,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
+from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -29,6 +32,7 @@ from app.planning.finance.disbursement import (
     verified_financial_basis,
 )
 from app.planning.finance.request_attachments import attachment_output
+from app.planning.finance.reviewer_eligibility import financial_actions
 from app.planning.operations.execution import pause_reason
 
 
@@ -249,26 +253,25 @@ def exact_request(
 
 
 def allowed_actions(
-    role: str,
+    rights: EffectivePermissions,
     actor_id: str,
     financial: VirementRequest,
     rows: list[VirementDecision],
+    *,
+    assigned: bool = False,
+    can_manage: bool = False,
+    processing: bool = True,
 ) -> list[str]:
-    result = ["read"]
-    if role == "AGENT_SAISIE" and financial.state in {
-        "submitted",
-        "prevalidated",
-    }:
-        result.append("cancel")
-    if actor_id in set(financial.excluded_reviewer_ids):
-        return result
-    if role == "AGENT_VERIFICATEUR" and financial.state == "submitted":
-        result.extend(["prevalidate", "return"])
-    if role == "VALIDATEUR_DEFINITIF" and financial.state == "prevalidated":
-        prevalidation = next((row for row in rows if row.stage == "supervisor"), None)
-        if prevalidation and prevalidation.actor_id != actor_id:
-            result.extend(["approve", "return"])
-    return result
+    return financial_actions(
+        rights,
+        "transfer",
+        actor_id,
+        financial.state,
+        set(financial.excluded_reviewer_ids),
+        rows,
+        responsible=assigned or can_manage,
+        processing=processing,
+    )
 
 
 def output(
@@ -364,7 +367,8 @@ def outputs(
         )
         is None
     )
-    can_work = role == "AGENT_SAISIE" and (
+    rights = permissions_for(db, db.get_one(User, actor_id))
+    can_work = (
         is_assigned_agent(db, activity_id, actor_id) if assigned is None else assigned
     )
     can_reversement = can_manage_reversement(db, item, role, actor_id)
@@ -376,13 +380,12 @@ def outputs(
             raise AuthError(404, "disbursement_not_found")
         rows = decisions_by_request.get(financial.id, [])
         confirmation = confirmations.get(financial.id)
-        actions = (
-            ["read"]
-            if role == "AGENT_SAISIE" and not can_work
-            else allowed_actions(role, actor_id, financial, rows)
-        )
+        actions = allowed_actions(rights, actor_id, financial, rows, assigned=can_work)
         if (
             can_work
+            and rights.allows(
+                "transfer.correct_declaration" if confirmation else "transfer.declare"
+            )
             and financial.state == "approved"
             and settlement_allowed
             and reversement is None
@@ -415,10 +418,12 @@ def outputs(
                 if settlement_ready is None:
                     settlement_ready = settlement_ready_for_reversement(db, item)
                 if settlement_ready:
-                    if reversement:
+                    if reversement and rights.allows("repayment.correct_declaration"):
                         reversement_actions.append("correct")
                     elif (
-                        reversement_request
+                        not reversement
+                        and rights.allows("repayment.declare")
+                        and reversement_request
                         and reversement_request.state == "approved"
                     ):
                         reversement_actions.append("declare")
@@ -460,7 +465,9 @@ def outputs(
                 "approved_revision_id": source.approved_revision_id,
                 "amount": str(financial.amount),
                 "observation": financial.observation,
-                "attachment": attachment_output(financial),
+                "attachment": attachment_output(financial)
+                if rights.allows("document.read")
+                else None,
                 "state": financial.state,
                 "submitter_id": financial.submitter_id,
                 "submitter_name": actors.get(

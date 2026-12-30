@@ -4,6 +4,14 @@ Source verification date: 2026-10-22; requirements consolidated 2026-11-04.
 This guide defines requirements, not evidence of compliance or production readiness.
 Legal/source currency and external acceptance remain subject to the gates below.
 
+Target change, 2026-12-30: Keycloak SSO is now the only requested sign-in mode,
+including the first Admin. References below to local invitation/password/email
+OTP or operator-created login accounts describe the existing/historical baseline,
+not a fallback authorized for the SSO-only target. Keep session, authorization,
+MFA assurance and business-mail requirements; the
+[impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
+defines the future cutover. No runtime security changes have been implemented.
+
 ## Authority and source register
 
 Precedence is the latest user instruction, confirmed client requirements,
@@ -367,6 +375,13 @@ Do not invent a migration implementation if none has been designed yet.
 
 ### CLIENT-INFRA-01 - Infrastructure technique
 
+Target update, 2026-12-30: the user now requires SSO-only for all accounts. The
+historical hybrid statements below do not authorize a local-login fallback in
+that target. Implementation/cutover checks are tracked in the
+[impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre);
+no security control has been changed by this documentation update.
+
+
 Client wording:
 
 > Respecter les contraintes et obligations imposées par l'infrastructure du MJL (hébergement, connectivité, annuaire, SSO).
@@ -380,8 +395,12 @@ Confirmed project clarification:
   authorized standard account.
 - The `preprod` branch contains a separate SSO implementation; live connection
   remains deferred. DSI owns SSO provisioning, access and roles in Keycloak;
-  permission management there remains subject to its configuration. SIGRE Admins
-  manage standard users locally and cannot override SSO rights.
+  SIGRE owns the shared role definitions and detailed permissions, including local
+  individual exceptions for both standard and SSO users. SIGRE Admins cannot
+  override SSO identity, admission, assigned role or professional lifecycle.
+  Authorization Services is not required. S1 is complete; remaining slices await
+  separate authorization;
+  see the revised meeting plan for protected profiles and verification gates.
 - No directory import, ministry configuration change, account linking or
   deployment is authorized by this documentation update.
 

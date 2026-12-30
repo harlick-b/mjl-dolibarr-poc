@@ -140,7 +140,30 @@ def test_reminder_projection_rejects_an_invalid_activity_name(
         _reminder_outputs(InvalidSnapshotSession(), [SimpleNamespace(id="notice-id")])
 
 
-def test_exact_due_cycle_is_deduplicated_and_recipient_only(planning):
+@pytest.mark.parametrize("custom", [False, True])
+def test_exact_due_cycle_is_deduplicated_and_recipient_only(planning, custom):
+    if custom:
+        source = planning["admin"].get("/api/v1/access/roles/AGENT_SAISIE/").json()
+        role = post(
+            planning["admin"],
+            "/api/v1/access/roles/",
+            {
+                "name": "Agent personnalisé",
+                "source_id": "AGENT_SAISIE",
+                "source_version": source["version"],
+                "permissions": source["permissions"],
+            },
+        ).json()
+        with Session(planning["auth"].engine) as db, db.begin():
+            for name in ("agent", "agent2"):
+                user_id = (
+                    planning[name].get("/api/v1/auth/session").json()["user"]["id"]
+                )
+                user = db.get(User, user_id)
+                user.role = role["id"]
+                db.flush()
+                _, secret = planning["auth"].new_context(db, user)
+                planning[name].cookies.set(planning["auth"].policy.cookie_name, secret)
     activity, _ = approved_activity(planning)
     assigned, _ids = assign(planning, activity, "agent")
 

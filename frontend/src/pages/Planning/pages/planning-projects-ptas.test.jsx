@@ -820,3 +820,53 @@ test('a failed background project refresh preserves the open draft and offers lo
   )
   expect(screen.getByDisplayValue('Projet en cours de saisie')).toBeVisible()
 })
+
+test.each([
+  [['expense_correction.prevalidate'], 'submitted'],
+  [['expense_correction.return_final'], 'prevalidated'],
+  [['planning.prevalidate', 'expense_correction.approve'], null],
+])(
+  'my reviews keeps correction permissions %j in the requested queue',
+  async (permissions, state) => {
+    const baseFetch = annualPageFetch(vi.fn())
+    const fetch = vi.fn(async (url, options) => {
+      const response = await baseFetch(url, options)
+      if (!String(url).includes('/auth/session')) return response
+      const session = await response.json()
+      session.user.permissions = [
+        'partner.read',
+        'project.read',
+        'pta.read',
+        'activity.read',
+        'execution.read',
+        'expense.read',
+        'finance.read',
+        ...permissions,
+      ]
+      return new Response(JSON.stringify(session))
+    })
+    vi.stubGlobal('fetch', fetch)
+    renderAnnualPage('/projects/project-1/ptas/2027?review=mine')
+    await waitFor(() => {
+      const call = fetch.mock.calls.find(([url]) =>
+        String(url).includes('/ptas/pta-1/activities/'),
+      )
+      expect(call).toBeDefined()
+      const query = new URL(call[0], window.location.origin).searchParams
+      expect(query.get('review')).toBe('mine')
+      expect(query.get('state')).toBe(state)
+    })
+  },
+)
+
+test('project editing remains available without activity access', async () => {
+  const user = userEvent.setup()
+  renderProjectsForClosure({
+    permissions: ['partner.read', 'project.read', 'project.edit'],
+  })
+  await user.click(await screen.findByRole('button', { name: 'Modifier' }))
+  expect(await screen.findByRole('dialog')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Créer un projet' }),
+  ).not.toBeInTheDocument()
+})

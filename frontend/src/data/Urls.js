@@ -10,6 +10,7 @@ export const Urls = Object.freeze({
   identity: '/identity',
   profile: '/profile',
   dashboard: '/dashboard',
+  accessRoles: '/access/roles',
   accessUsers: '/access/users',
   planning: '/planning',
   execution: '/execution',

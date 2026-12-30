@@ -4,7 +4,9 @@ from uuid import UUID
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.auth.models import Audit
+from app.auth.authorization import permissions_for
+from app.auth.models import Audit, User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
     Activity,
@@ -24,6 +26,7 @@ from app.planning.finance import actor_display_names
 from app.planning.finance.request_attachments import (
     attachment_output,
 )
+from app.planning.finance.reviewer_eligibility import financial_actions
 from app.planning.operations.execution import (
     approved_operations,
     execution_facts,
@@ -577,27 +580,25 @@ def verified_financial_basis(
 
 
 def allowed_actions(
-    role: str,
+    rights: EffectivePermissions,
     actor_id: str,
     request: DisbursementRequest,
     rows: list[DisbursementDecision],
+    *,
+    assigned: bool = False,
+    can_manage: bool = False,
+    processing: bool = True,
 ) -> list[str]:
-    result = ["read"]
-    excluded = set(cast(list[str], request.snapshot.get("excluded_reviewer_ids", [])))
-    if role == "AGENT_SAISIE" and request.state in {
-        "submitted",
-        "prevalidated",
-    }:
-        result.append("cancel")
-    if actor_id in excluded:
-        return result
-    if role == "AGENT_VERIFICATEUR" and request.state == "submitted":
-        result.extend(["prevalidate", "return"])
-    if role == "VALIDATEUR_DEFINITIF" and request.state == "prevalidated":
-        prevalidation = next((row for row in rows if row.stage == "supervisor"), None)
-        if prevalidation and prevalidation.actor_id != actor_id:
-            result.extend(["approve", "return"])
-    return result
+    return financial_actions(
+        rights,
+        "disbursement",
+        actor_id,
+        request.state,
+        set(cast(list[str], request.snapshot.get("excluded_reviewer_ids", []))),
+        rows,
+        responsible=assigned or can_manage,
+        processing=processing,
+    )
 
 
 def _output(
@@ -606,8 +607,9 @@ def _output(
     actor_id: str,
     rows: list[DisbursementDecision],
     actors: dict[str, str],
+    rights: EffectivePermissions,
     *,
-    assigned: bool | None = None,
+    assigned: bool = False,
 ) -> dict[str, Any]:
     return {
         "id": request.id,
@@ -615,7 +617,9 @@ def _output(
         "approved_revision_id": request.approved_revision_id,
         "amount": str(request.amount),
         "observation": request.observation,
-        "attachment": attachment_output(request),
+        "attachment": attachment_output(request)
+        if rights.allows("document.read")
+        else None,
         "state": request.state,
         "submitter_id": request.submitter_id,
         "submitter_name": actors.get(request.submitter_id, "Utilisateur indisponible"),
@@ -645,10 +649,8 @@ def _output(
             }
             for row in rows
         ],
-        "allowed_actions": (
-            ["read"]
-            if role == "AGENT_SAISIE" and assigned is False
-            else allowed_actions(role, actor_id, request, rows)
+        "allowed_actions": allowed_actions(
+            rights, actor_id, request, rows, assigned=bool(assigned)
         ),
     }
 
@@ -663,6 +665,7 @@ def outputs(
 ) -> list[dict[str, Any]]:
     if not requests:
         return []
+    rights = permissions_for(db, db.get_one(User, actor_id))
     request_ids = [request.id for request in requests]
     decision_rows = list(
         db.scalars(
@@ -690,6 +693,7 @@ def outputs(
             actor_id,
             rows_by_request[request.id],
             actors,
+            rights,
             assigned=assigned,
         )
         for request in requests
@@ -706,7 +710,7 @@ def output(
 ) -> dict[str, Any]:
     is_assigned = (
         is_assigned_agent(db, request.activity_id, actor_id)
-        if role == "AGENT_SAISIE" and assigned is None
+        if assigned is None
         else bool(assigned)
     )
     return outputs(db, [request], role, actor_id, assigned=is_assigned)[0]

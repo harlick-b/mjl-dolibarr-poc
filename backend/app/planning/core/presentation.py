@@ -1,13 +1,15 @@
 """Bounded read projections for internal planning tables; no workflow mutations."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import Date, and_, bindparam, func, or_, select, text
+from sqlalchemy import Date, and_, bindparam, func, literal, or_, select, text
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -16,6 +18,11 @@ from app.planning.core.models import (
     ActivityRevisionDecision,
     AnnualPTA,
     Operation,
+)
+from app.planning.core.reader_projection import (
+    OVERSIGHT,
+    submitted_plans,
+    visible_state,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -78,7 +85,12 @@ def approved_plans(
 
 
 def annual_metrics_data(
-    db: Session, pta: AnnualPTA, cutoff: datetime
+    db: Session,
+    pta: AnnualPTA,
+    cutoff: datetime,
+    *,
+    physical: bool = True,
+    financial: bool = True,
 ) -> dict[str, Any]:
     plan = approved_plans(db, [(pta.project_id, pta.year)], cutoff)[
         (pta.project_id, pta.year)
@@ -86,7 +98,11 @@ def annual_metrics_data(
     realized = db.execute(
         select(
             func.count(func.distinct(Activity.id)).label("activity_count"),
-            func.coalesce(func.sum(Operation.actual_spent), 0).label("spending"),
+            (
+                func.coalesce(func.sum(Operation.actual_spent), 0)
+                if financial
+                else literal(None)
+            ).label("spending"),
         )
         .join(Operation, Operation.activity_id == Activity.id)
         .where(
@@ -101,16 +117,20 @@ def annual_metrics_data(
         "physical": {
             "closed_activities": int(realized.activity_count),
             "approved_activities": plan["activity_count"],
-        },
+        }
+        if physical
+        else None,
         "financial": {
             "closed_spending": str(realized.spending),
             "approved_allocation": plan["allocation"],
-        },
+        }
+        if financial
+        else None,
     }
 
 
 def planning_state_counts(
-    db: Session, pta_ids: list[str], actor_id: str
+    db: Session, pta_ids: list[str], actor_id: str, *, can_read_finance: bool
 ) -> dict[str, dict[str, int]]:
     counts: dict[str, dict[str, int]] = {}
     approved_start = sql_cast(
@@ -125,8 +145,9 @@ def planning_state_counts(
         .scalar_subquery(),
         Date,
     )
+    projected_state = visible_state(actor_id, can_read_finance=can_read_finance)
     for pta_id, state, count in db.execute(
-        select(AnnualPTA.id, Activity.state, func.count())
+        select(AnnualPTA.id, projected_state, func.count())
         .join(AnnualPTA, AnnualPTA.project_id == Activity.request_project_id)
         .where(
             AnnualPTA.id.in_(pta_ids),
@@ -144,7 +165,7 @@ def planning_state_counts(
             Activity.state != "withdrawn",
             visible_activity_condition(actor_id),
         )
-        .group_by(AnnualPTA.id, Activity.state)
+        .group_by(AnnualPTA.id, projected_state)
     ):
         counts.setdefault(pta_id, {})[state] = count
     return counts
@@ -166,23 +187,33 @@ def planning_summary(
 
 def activity_review_action(
     *,
-    role: str,
+    rights: EffectivePermissions,
     state: str,
     activity_id: str,
     revision_id: str | None,
     contributor_ids: set[str],
     prevalidated_revision_ids: set[str],
+    expense_correction: bool = False,
 ) -> str | None:
+    kind = "expense_correction" if expense_correction else "planning"
     if activity_id in contributor_ids:
         return None
-    if role == "AGENT_VERIFICATEUR" and state == "submitted":
-        return "prevalidate"
-    if (
-        role == "VALIDATEUR_DEFINITIF"
-        and state == "prevalidated"
-        and revision_id not in prevalidated_revision_ids
-    ):
-        return "approve"
+    if state == "submitted":
+        return (
+            "prevalidate"
+            if rights.allows(f"{kind}.prevalidate")
+            else "return"
+            if rights.allows(f"{kind}.return_first")
+            else None
+        )
+    if state == "prevalidated" and revision_id not in prevalidated_revision_ids:
+        return (
+            "approve"
+            if rights.allows(f"{kind}.approve")
+            else "return"
+            if rights.allows(f"{kind}.return_final")
+            else None
+        )
     return None
 
 
@@ -193,6 +224,8 @@ def activity_rows(
     actor_id: str,
     actor_role: str,
 ) -> list[dict[str, Any]]:
+    actor = db.get_one(User, actor_id)
+    rights = permissions_for(db, actor)
     ids = [row.id for row in rows]
     operations = dict(
         db.execute(
@@ -240,6 +273,15 @@ def activity_rows(
             )
         )
     )
+    contributor_ids.update(
+        row.id
+        for row in rows
+        if actor_id
+        in cast(
+            list[str],
+            (row.amendment_expense_facts or {}).get("excluded_reviewer_ids", []),
+        )
+    )
     prevalidated_revision_ids = set(
         db.scalars(
             select(ActivityRevisionDecision.revision_id).where(
@@ -252,7 +294,8 @@ def activity_rows(
             )
         )
     )
-    return [
+    published = submitted_plans(db, rows) if actor.role_profile in OVERSIGHT else {}
+    result = [
         {
             "id": row.id,
             "reference": row.reference,
@@ -276,13 +319,24 @@ def activity_rows(
             "operation_count": operations.get(row.id, 0),
             "agents": names.get(row.id, []),
             "review_action": activity_review_action(
-                role=actor_role,
+                rights=rights,
                 state=row.state,
                 activity_id=row.id,
                 revision_id=row.current_revision_id,
                 contributor_ids=contributor_ids,
                 prevalidated_revision_ids=prevalidated_revision_ids,
+                expense_correction=bool(row.amendment_expense_facts),
             ),
         }
         for row in rows
     ]
+
+    if actor.role_profile in OVERSIGHT:
+        for item, row in zip(result, rows, strict=True):
+            plan = published[cast(str, row.current_revision_id)]
+            for field in ("name", "allocation", "planned_start", "planned_end"):
+                item[field] = plan[field]
+            item["operation_count"] = len(plan["operations"])
+            if row.state == "amendment_draft":
+                item["state"] = "approved"
+    return result

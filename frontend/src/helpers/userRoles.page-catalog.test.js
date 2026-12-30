@@ -54,7 +54,7 @@ test('only internal business roles can open the Notifications inbox', () => {
     expect(authorization(session(role)).can('notifications')).toBe(false)
 })
 
-test('catalog management is Validator only and Partner access is disabled', () => {
+test('native catalogue management and prepared Partner consultation remain separate', () => {
   for (const role of ['AGENT_SAISIE', 'AGENT_VERIFICATEUR']) {
     const access = authorization(session(role))
     expect(access.navigation.map((page) => page.id)).toEqual([
@@ -68,7 +68,7 @@ test('catalog management is Validator only and Partner access is disabled', () =
   }
   expect(
     authorization(session('PARTENAIRE')).navigation.map((page) => page.id),
-  ).toEqual([])
+  ).toEqual(['partner', 'exports'])
   expect(
     authorization(session('AGENT_SAISIE')).canVisit('/partner/exports'),
   ).toBe(false)

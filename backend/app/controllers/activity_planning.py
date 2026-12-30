@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers import activity_review
 from app.controllers.authentication import AuthError, AuthService
@@ -21,6 +22,7 @@ from app.planning.core.models import (
     VirementConfirmation,
     VirementRequest,
 )
+from app.planning.core.permission_eligibility import responsibility_condition
 from app.planning.core.service import (
     CONTEXT,
     activity_item,
@@ -194,8 +196,10 @@ def request_transfer(
 
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, secret, csrf, permission="planning.transfer", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         # Transfers preserve existing execution and financial facts; only
         # withdrawal requires an activity with no recorded execution.
         activity_review.lifecycle_eligible(db, auth, item, allow_execution=True)
@@ -468,8 +472,10 @@ def cancel_transfer(
         raise AuthError(409, "transfer_stale") from None
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, secret, csrf, permission="planning.cancel_request", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if (
@@ -531,8 +537,10 @@ def request_withdrawal(
 
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, secret, csrf, permission="planning.withdraw", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         activity_review.lifecycle_eligible(db, auth, item)
         if has_financial_processing(db, item.id):
             raise AuthError(409, "withdrawal_ineligible")
@@ -666,8 +674,10 @@ def cancel_withdrawal(
         raise AuthError(409, "withdrawal_stale") from None
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, secret, csrf, permission="planning.cancel_request", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if (
@@ -727,8 +737,17 @@ def open_amendment(
 ) -> ActivityPlanningResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db,
+            auth,
+            secret,
+            csrf,
+            permission="expense_correction.edit"
+            if body.expense_changes is not None
+            else "planning.amend",
+            mutation=True,
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         from app.planning.finance.disbursement import (
@@ -936,9 +955,18 @@ def cancel_amendment(
         raise AuthError(409, "amendment_stale") from None
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, secret, csrf, roles={"AGENT_SAISIE"}, mutation=True)
+        actor = principal(
+            db, auth, secret, csrf, permission="activity.read", mutation=True
+        )
         item = get_activity(db, identifier, actor=actor, lock=True)
-        require_agent_assignment(db, item.id, actor)
+        require_agent_assignment(db, item.id, actor, required=True)
+        permission = (
+            "expense_correction.cancel_request"
+            if item.amendment_expense_facts
+            else "planning.cancel_request"
+        )
+        if not permissions_for(db, actor).allows(permission):
+            raise AuthError(403, "business_forbidden")
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if (
@@ -1033,14 +1061,14 @@ def replace_assignments(
             auth,
             secret,
             csrf,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="activity.assign",
             mutation=True,
         )
         targets = (
             list(
                 db.scalars(
                     select(User)
-                    .where(User.id.in_(body.agent_ids))
+                    .where(User.id.in_(body.agent_ids), responsibility_condition())
                     .order_by(User.id)
                     .with_for_update()
                 )
@@ -1048,12 +1076,9 @@ def replace_assignments(
             if body.agent_ids
             else []
         )
-        if len(targets) != len(body.agent_ids) or any(
-            user.role != "AGENT_SAISIE" or user.state != "active" for user in targets
-        ):
+        if len(targets) != len(body.agent_ids):
             raise AuthError(409, "assignment_ineligible")
         item = get_activity(db, identifier, actor=actor, lock=True)
-        require_agent_assignment(db, item.id, actor)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if item.state in {"withdrawn", "closed"}:

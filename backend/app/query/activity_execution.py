@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import Audit
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.service import Cursor, get_activity, principal
@@ -14,9 +15,28 @@ def retrieve_activity_execution(
     auth: AuthService, session_id: str | None, identifier: str
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="activity.read")
+        rights = permissions_for(db, actor)
+        if not (rights.allows("execution.read") or rights.allows("finance.read")):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor, shared=True)
-        return execution_detail(db, item, actor.role, actor.id)
+        result = execution_detail(db, item, actor.role, actor.id)
+        if (
+            actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+            and item.state == "amendment_draft"
+        ):
+            result["state"] = "approved"
+            if result["pause_reason"] == "amendment_pending":
+                result["pause_reason"] = None
+                result["execution_paused"] = False
+            result["mutation_unavailable_reason"] = "reviewer_read_only"
+            if (
+                result["virement_context"]
+                and result["virement_context"]["unavailable_reason"]
+                == "amendment_pending"
+            ):
+                result["virement_context"]["unavailable_reason"] = "reviewer_read_only"
+        return result
 
 
 def list_activity_execution_history(
@@ -27,7 +47,10 @@ def list_activity_execution_history(
     token: str | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="history.activity_read")
+        rights = permissions_for(db, actor)
+        if not rights.allows("execution.read"):
+            raise AuthError(403, "business_forbidden")
         get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "execution-history", identifier, limit)
         marker, direction = cursor.decode(token)
@@ -86,8 +109,22 @@ def list_activity_execution_history(
                     "subtask_id": facts.get("subtask_id"),
                     "approved_revision_id": facts["approved_revision_id"],
                     "approved_allocation": facts["approved_allocation"],
-                    "before": facts["before"],
-                    "after": facts["after"],
+                    "before": {
+                        **facts["before"],
+                        **(
+                            {"actual_spent": None}
+                            if not rights.allows("expense.read")
+                            else {}
+                        ),
+                    },
+                    "after": {
+                        **facts["after"],
+                        **(
+                            {"actual_spent": None}
+                            if not rights.allows("expense.read")
+                            else {}
+                        ),
+                    },
                     "correction_reason": facts["correction_reason"],
                 }
             )

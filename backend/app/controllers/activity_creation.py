@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import (
@@ -15,6 +16,7 @@ from app.planning.core.models import (
     Operation,
     Subtask,
 )
+from app.planning.core.permission_eligibility import responsibility_condition
 from app.planning.core.service import (
     CONTEXT,
     activity_item,
@@ -57,7 +59,7 @@ def create_activity(
             db,
             auth,
             *credentials,
-            roles={"AGENT_SAISIE", "AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="activity.create",
             mutation=True,
         )
         project = get_project(db, identifier, lock=True)
@@ -66,7 +68,8 @@ def create_activity(
         plan: dict[str, Any]
         operations: list[dict[str, Any]]
         brief = isinstance(body, ActivityBriefCreate)
-        if brief == (actor.role == "AGENT_SAISIE"):
+        permissions = permissions_for(db, actor)
+        if not permissions.allows("activity.assign" if brief else "planning.edit"):
             raise AuthError(403, "business_forbidden")
         if isinstance(body, ActivityBriefCreate):
             try:
@@ -164,14 +167,12 @@ def create_activity(
         targets = list(
             db.scalars(
                 select(User)
-                .where(User.id.in_(agent_ids))
+                .where(User.id.in_(agent_ids), responsibility_condition())
                 .order_by(User.id)
                 .with_for_update()
             )
         )
-        if len(targets) != len(agent_ids) or any(
-            user.role != "AGENT_SAISIE" or user.state != "active" for user in targets
-        ):
+        if len(targets) != len(agent_ids):
             raise AuthError(409, "assignment_ineligible")
         assert_types(db, operations)
         pta = db.scalar(
@@ -246,13 +247,7 @@ def create_activity(
                 activity_id=item.id,
                 user_id=actor.id,
                 contributed_at=now,
-                kind=(
-                    "supervisor_creation"
-                    if actor.role == "AGENT_VERIFICATEUR"
-                    else "validator_creation"
-                )
-                if brief
-                else "content",
+                kind="brief_creation" if brief else "content",
             )
         )
         notification_ids: list[str] = []

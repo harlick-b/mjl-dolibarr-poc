@@ -34,16 +34,16 @@ def test_upgrade_preserves_unavailable_supervisor_and_matches_guard(
         command.upgrade(Config("alembic.ini"), "0055_notification_reviewers")
         now = datetime.now(UTC)
         with Session(engine) as db, db.begin():
-            user = User(
-                email="legacy@example.test",
-                full_name="Ancien superviseur",
-                state="inactive",
-                role="AGENT_VERIFICATEUR",
-                password_hash="disposable-test-only",
+            user_id = str(uuid4())
+            db.execute(
+                text(
+                    "INSERT INTO auth_user "
+                    "(id,email,full_name,state,role,password_hash,version) "
+                    "VALUES (:id,'legacy@example.test','Ancien superviseur','inactive',"
+                    "'AGENT_VERIFICATEUR','disposable-test-only',1)"
+                ),
+                {"id": user_id},
             )
-            db.add(user)
-            db.flush()
-            user_id = user.id
             db.add(OwnershipContext(id="MJL", created_at=now))
             db.flush()
             partner = Partner(

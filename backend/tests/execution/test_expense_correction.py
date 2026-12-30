@@ -1,5 +1,7 @@
 # ruff: noqa: F401, F811
 from copy import deepcopy
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -319,12 +321,21 @@ def test_reviewed_itemized_correction_updates_current_spending_not_old_approval(
         },
     )
     assert closed.status_code == 200, closed.text
+    from tests.execution.test_reversement_requests import review, submit_request
+
+    repayment_path, request = submit_request(
+        planning, current, closed.json()["version"]
+    )
+    request = review(planning, repayment_path, request, "supervisor", "prevalidate")
+    request = review(planning, repayment_path, request, "validator", "approve")
     returned = post(
         planning["agent"],
         f"{path}/virement-requests/{payment_id}/reversement/",
         {
-            "expected_version": closed.json()["version"],
-            "return_date": "2026-10-28",
+            "expected_version": request["activity_version"],
+            "return_date": datetime.now(ZoneInfo("Africa/Porto-Novo"))
+            .date()
+            .isoformat(),
         },
     )
     assert returned.status_code == 201, returned.text

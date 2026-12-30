@@ -3,7 +3,7 @@ from typing import Literal, cast
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.auth.models import Audit, Invitation, User
+from app.auth.models import Audit, Invitation, RoleDefinition, User
 from app.serializers.account_administration import (
     InvitationFilters,
     InvitationItem,
@@ -21,6 +21,7 @@ def invitation_actions(
 ) -> list[Literal["resend", "revoke"]]:
     if (
         user.state == "pending"
+        and user.identity_source == "standard"
         and invitation.state in {"prepared", "delivered"}
         and not bootstrap_admin
     ):
@@ -85,6 +86,10 @@ def users(db: Session, filters: UserFilters) -> Users:
                 func.lower(User.full_name).contains(term, autoescape=True),
             )
         )
+    if filters.identity_source:
+        query = query.where(User.identity_source == filters.identity_source)
+    if filters.application_access is not None:
+        query = query.where(User.application_access == filters.application_access)
     if filters.role:
         query = query.where(User.role == filters.role)
     if filters.state:
@@ -129,13 +134,36 @@ def users(db: Session, filters: UserFilters) -> Users:
             .limit(filters.size)
         ).all(),
     )
+    # Retain role objects so page relationships reuse the identity map.
+    _roles = list(
+        db.scalars(
+            select(RoleDefinition).where(
+                RoleDefinition.id.in_([row[0].role for row in rows])
+            )
+        )
+    )
+    from app.planning.core.models import Partner
+
+    partner_names = dict(
+        db.execute(
+            select(Partner.id, Partner.name).where(
+                Partner.id.in_([row[0].partner_id for row in rows])
+            )
+        ).all()
+    )
     return Users(
         items=[
             UserItem(
                 id=user.id,
                 email=user.email,
                 full_name=user.full_name,
-                role=cast(Role, user.role),
+                role=user.role,
+                role_name=user.role_definition.name if user.role_definition else None,
+                role_profile=user.role_profile,
+                partner_name=partner_names.get(user.partner_id)
+                if user.partner_id
+                else None,
+                allowed_actions=account_actions(user),
                 application_access=user.application_access,
                 identity_source=user.identity_source,
                 partner_id=user.partner_id,
@@ -160,6 +188,7 @@ def users(db: Session, filters: UserFilters) -> Users:
                 )
                 if invitation
                 and user.state == "pending"
+                and user.identity_source == "standard"
                 and invitation.state != "consumed"
                 else None,
             )
@@ -212,3 +241,17 @@ def invitations(db: Session, filters: InvitationFilters) -> Invitations:
         page=filters.page,
         size=filters.size,
     )
+
+
+def account_actions(user: User) -> list[str]:
+    actions = ["permissions"]
+    if user.role_profile == "ADMIN_PLATEFORME":
+        return actions
+    if user.state == "active":
+        if user.identity_source == "standard":
+            actions += ["access", "deactivate"]
+            if not user.partner_id:
+                actions.append("role")
+        if user.role_profile == "PARTENAIRE" and not user.partner_id:
+            actions.append("link_partner")
+    return actions
