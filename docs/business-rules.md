@@ -15,9 +15,12 @@ persistent `.env` for Vault bootstrap connection details and AppRole credentials
 only; application/service settings still come exclusively from Vault. Use the
 client-prepared PostgreSQL database rather than a local VM database container.
 The client manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
-Standard login and Keycloak login are independent (user decision 2026-12-17).
-Standard login retains app-managed authentication, account status and roles;
-Keycloak disablement does not block an otherwise enabled standard-login account.
+The 2026-12-30 decision supersedes the 2026-12-17 independent-login decision for
+VM deployments: Ministry SSO is the only sign-in method there. Local password
+login, OTP, invitation acceptance and password recovery are disabled in VM
+runtime; local development and staging retain their existing local-auth behavior.
+This batch changes authentication only; business permissions and role remodeling
+remain separate work.
 For Keycloak login, DSI controls identity, professional account lifecycle,
 application admission (`sigre`) and at most one role. The early release approved
 on 28 December supports `sigre_admin`, `sigre_agent_saisie`,
@@ -27,15 +30,16 @@ Unsupported or conflicting SIGRE roles deny access; never map them to another ro
 Admission without a role shows only the shared waiting screen and logout, with no
 business data. Missing admission cannot be repaired by a retained role.
 The app retains resource access and no-self-validation. Adapt to the existing ministry configuration,
-without changing Keycloak. Respect its token/session lifetimes for SSO; there is
-no separate five-minute polling requirement or Keycloak check on standard login.
-Keycloak is the primary login and standard login the secondary option. Accounts
+without changing Keycloak. Respect its token/session lifetimes for SSO; local
+development and staging standard login do not perform a Keycloak check.
+Keycloak is the sole VM login. Accounts
 have exactly one authentication type and at most one business role. A normalized email
 address is unique across both types inside SIGRE; reject collisions without
 linking, merging or converting accounts. Keycloak accounts have no local password
 and cannot use standard login, invitation acceptance or password recovery to gain
 one. Keycloak supplies their roles and identity; local profile changes and account
-deactivation are unavailable for SSO accounts. Standard accounts remain app-managed.
+deactivation are unavailable for SSO accounts. Standard accounts remain app-managed
+in local development and staging.
 The user accepts the ministry identity email without a separate email-verification
 confirmation; consume it only after verified authentication and retain collision
 refusal. SIGRE will own detailed permissions for both login sources in the later
@@ -116,8 +120,10 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
 - The earlier sequencing prepared access entitlement and modular permissions
-  before SSO. The early-release decision below supersedes that sequence;
-  standard login remains independent. The
+  before SSO. The early-release decision below superseded that sequence and
+  retained independent login at that time. The 30 December decision later made SSO
+  the sole VM login; local development and staging standard login remain
+  independent. The
   [Keycloak handoff](sso-keycloak.md) preserves the historical `preprod`
   configuration and technical checks. The eight actual Keycloak keys
   and their correspondence were confirmed on December 28; the client reports
@@ -230,9 +236,10 @@ frontend from several API pages.
 
 ## Accounts and mail
 
-Access is Admin-invited, email/password followed by email OTP; no public signup,
-remembered devices or LDAP/SSO dependency for standard login. The independently wired
-Keycloak journey follows the VM requirements above and the current
+For local development and staging, access remains Admin-invited, email/password
+followed by email OTP; no public signup, remembered devices or LDAP/SSO dependency
+for those standard-login environments. The VM Keycloak journey follows the
+requirements above and the current
 [integration plan](production-cicd-plan.md); standard admission never grants
 a ministry identity or overrides provider roles. Invitations bind normalized identity,
 role and security version. Only delivered, current, unexpired single-use proof
@@ -240,8 +247,9 @@ activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
 by recreating the same pending identity. Commit invitation/audit before sending;
 mark only the matching eligible generation delivered. Report failure truthfully.
-An authenticated Admin may invite another Admin. Additional Admin accounts use
-the ordinary invitation, acceptance, login and password-recovery flows. The
+In local development and staging, an authenticated Admin may invite another
+Admin. Additional Admin accounts use the ordinary invitation, acceptance, login
+and password-recovery flows. The
 first Admin remains a guarded, one-time operator bootstrap account: its recovery
 and application-level invitation reissue remain disabled. Pending invitations
 for subsequently invited Admins may be resent or revoked. Admin role changes

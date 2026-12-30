@@ -6,6 +6,17 @@ Updated 2026-12-30. Implemented code is not production acceptance.
 
 ## Current deployment follow-up — 30 December 2026
 
+The ministry confirmed `https://pprod-finex.justice.bj/` is live. The user
+reported repeated SSO callback failures from that deployment. Backend logs on
+30 December show both `invalid` and `denied` authentication outcomes. `denied`
+means the verified identity did not meet the current SIGRE identity contract;
+`invalid` is the callback's generic outcome for other authentication errors,
+which can include a failed or expired browser-flow check. These records do not
+identify the exact cause, and no raw identity tokens were requested or exposed.
+The live screenshot still shows the previous dual-login interface. The new
+`preprod` source disables local authentication only; permission and role
+remodeling remain separate work.
+
 The ministry response is incorporated in the [current deployment strategy](production-cicd-plan.md#current-deployment-strategy--30-december-2026).
 It supplied the SMTP host mapping, owns HTTPS and proxy routing, requested HTTP
 on port 8080, removed the need for Vault `gateway_address`, confirmed MinIO
@@ -42,15 +53,16 @@ local checks, and both exact archives passed the pinned scan with zero
 HIGH/CRITICAL findings. The user later transferred and loaded the package,
 applied migrations through `0065_vm_attachment_limit` and started Compose; the
 reported result was healthy backend and gateway with HTTP 200 on port 8080.
-Public proxy access and real SSO login remain unverified. The first Admin has not
-been invited. Object-level MinIO operations remain untested.
+The ministry confirmed public proxy access. A successful real SSO login and the
+first Admin login remain unverified; no first Admin invitation has been sent.
+Object-level MinIO operations remain untested.
 
 SIGRE now follows the ministry-confirmed `DB_SSLMODE=disable`; PostgreSQL traffic
 is unencrypted, and SIGRE's general verified-TLS recommendation remains
 documented. MinIO object writes are not authorized and were not attempted.
 Historical evidence below retains its original candidate/date scope. Port 8080
-is listening; the ministry will handle proxy follow-up. Service acceptance
-through the public URL remains pending.
+is listening, and public routing is confirmed by the ministry. Successful SSO
+and first Admin login remain the live acceptance gates.
 
 The manual ministry-VM release helpers are now in the `preprod` worktree:
 `scripts/prepare-vm-release.sh` packages the matching pushed `preprod` or `prod`
@@ -65,13 +77,17 @@ Its contract is in the [VM deployment guide](../deploy/vm/README.md).
 
 ## Current product boundary
 
-- Authentication uses Admin invitations, password credentials and email OTP.
+- Local development and staging use Admin invitations, password credentials and
+  email OTP. VM login is Ministry SSO only; local login, OTP, invitation
+  acceptance and password recovery are disabled there.
 - Planning follows Partner, Project, annual PTA, Activity, Task and Subtask.
 - Activities use immutable revisions and two-stage Supervisor/Validator review.
 - Execution, financial requests, withdrawals, annual transfers, closure and
   audit history follow `business-rules.md`.
-- Admins can invite additional Admins, who use standard password recovery;
-  the one-time bootstrap Admin remains protected from application recovery and
+- In local development and staging, Admins can invite additional Admins who use
+  standard password recovery. VM account and role administration is outside this
+  auth-only change; local-password invitations created there cannot be accepted.
+  The one-time bootstrap Admin remains protected from application recovery and
   invitation reissue. Admin role changes and deactivation remain disabled.
 - Partner entry, invitation and document-sharing actions are disabled; historical
   evidence and internal Partner/Project catalogues remain available.
@@ -95,7 +111,8 @@ Its contract is in the [VM deployment guide](../deploy/vm/README.md).
 The user transferred the replacement two-image package over VPN/SSH, applied the
 database migrations through `0065_vm_attachment_limit`, and started Compose.
 Their output showed both services healthy and HTTP 200 on port 8080. Public proxy
-routing, a real login and first Admin invitation remain pending. See the
+routing is confirmed by the ministry; a successful SSO login and first Admin
+login remain pending. See the
 [VM guide](../deploy/vm/README.md) and [remaining plan](production-cicd-plan.md).
 `preprod` pushes do not run the manual release helpers. Staging keeps
 Render/Supabase/Resend and PostgreSQL file storage. Documentation should travel
@@ -111,7 +128,9 @@ Implemented locally:
 - Fresh/restored PostgreSQL 17 whole-schema fingerprints; disposable actual-app
   recovery verified seven MinIO references and authorized/denied downloads.
 - A locally wired Keycloak journey and four-role identity adapter, with waiting
-  admission; live ministry behavior remains unverified (see below).
+  admission. The VM-only login uses the supplied SSO design, shows clearer
+  failure circumstances and a support reference, and records safe failure
+  categories; live ministry behavior still needs a new sign-in attempt.
 
 The client manages Vault, MinIO and Keycloak. The Vault procedure specifies
 AppRole and KV v2-shaped reads. The isolated AppRole/KV v2 protocol client is now
@@ -130,8 +149,9 @@ Application settings (environment, origin, auth key and trusted Nginx address)
 were not present in those initial records. On 28 December the user confirmed
 that the application record has since been added. The replacement image later
 consumed it successfully: the user reported the backend and gateway healthy with
-HTTP 200 on port 8080. This confirms internal startup, but not public proxy access
-or an end-to-end user login. The application-record contract is implemented and
+HTTP 200 on port 8080. This confirms internal startup; the ministry later
+confirmed public proxy access. Successful end-to-end SSO login remains unverified.
+The application-record contract is implemented and
 locally tested; the one-off read-only service diagnostic is no longer the current
 runbook.
 The local Vault mapping adapter and fail-closed VM startup wiring are implemented.
@@ -140,14 +160,13 @@ candidate now follows the ministry-confirmed `disable` mode and no longer requir
 a PostgreSQL CA mount. Explicit SMTP security modes and separate backend
 gateway/outbound networks remain.
 The package contains backend/gateway only. The handoff and email draft reflect
-the ministry's confirmed settings; port 8080 is running internally and awaits the
-ministry's proxy follow-up.
+the ministry's confirmed settings; port 8080 is running internally and public
+proxy routing is confirmed by the ministry.
 Local disposable verification and artifact identities are recorded in the
 [current plan](production-cicd-plan.md); they do not establish client-service
-connectivity or production readiness. Public proxy access, an independent
-Keycloak login, SMTP delivery, MinIO object operations, combined operational
-backups and Vault-based scheduling remain unfinished. The first Admin recipient
-is unknown.
+connectivity or production readiness. Successful SSO login, SMTP delivery,
+MinIO object operations, combined operational backups and Vault-based scheduling
+remain unfinished. The first Admin recipient is not yet identified.
 Backup targets are 24 hours / 30 days / four hours, on the VM only. Small local
 recovery timings do not establish production capacity or recovery time.
 
@@ -170,9 +189,9 @@ This remains separate from corrected return emails and reviewer summaries.
 
 VPN/SSH/sudo access and outbound HTTPS were demonstrated by the user. Domains and
 sender have been supplied. Vault-backed application startup is now demonstrated,
-and SIGRE answers internally on port 8080. Public proxy routing, user login and
-mail delivery remain unverified. Docker Engine 29.10.2 and Compose 5.8.1 are
-installed according to user output. Storage residency, security-log retention,
+and SIGRE answers internally on port 8080. The ministry confirmed public proxy
+routing; successful user login and mail delivery remain unverified. Docker
+Engine 29.10.2 and Compose 5.8.1 are installed according to user output. Storage residency, security-log retention,
 first Admin identity, alert recipient and backup pause agreement remain
 unresolved.
 

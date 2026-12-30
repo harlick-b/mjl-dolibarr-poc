@@ -18,11 +18,54 @@ object operations remain untested under the read-only limit. The replacement
 images from `2eedf35b` were transferred and loaded. User-provided VM output showed
 the database migrated through `0065_vm_attachment_limit`, both Compose services
 healthy and HTTP 200 on port 8080. This establishes internal readiness only; public
-proxy access and first Admin login remain pending.
+proxy access is confirmed by the ministry; successful SSO and first Admin login
+remain pending.
+
+The latest decision makes Ministry SSO the sole VM sign-in method. This source
+slice disables local password login, OTP, invitation acceptance and password
+recovery in VM runtime while retaining those flows for local development and
+staging. It does not change business roles, permissions or other account
+administration. The December 28 dual-login decision below is superseded for VM
+authentication only. The user authorized source commits on 30 December; no new
+image is built or deployed by this slice.
+
+The user-provided live backend log shows repeated callback outcomes: `invalid`
+and `denied`, with no successful login in the supplied excerpt. `invalid` is the
+generic callback outcome for authentication errors not mapped to a more specific
+result, which can include a failed or expired browser-flow check. `denied` means
+the verified identity failed SIGRE's identity/access contract. The events do not
+include safe sub-reasons, so they do not identify which claim was absent or
+misplaced. No token contents should be logged. After this source change is
+reviewed and released, a real SSO retry remains necessary to verify the claim
+placement and callback/session behavior.
 Preserve SSO and the
 four-role release (Admin, Agent, Supervisor, Validator). Modular permissions,
 GS/Observateur/PTF access, the new dashboard and inherited broad-test repairs
 remain deferred. Preserve unrelated changes and the existing backend virtualenv.
+
+### SSO login candidate verification — 30 December 2026
+
+Final source checks before the two authorized commits:
+
+- Backend: `python -m pytest tests/auth/test_sso_journey.py tests/auth/test_ministry_identity.py tests/core/test_vm_settings.py -q --tb=short`
+  passed **102 tests**, with one existing TestClient deprecation warning, against
+  a disposable local PostgreSQL 17 database. Earlier runs exposed stale error
+  expectations and inconsistent test cookie/origin setup; those were corrected
+  and all three files were rerun together. No ministry services were contacted.
+- Frontend: `npm run test:unit -- --run src/pages/Auth/index.test.jsx src/App/sso-navigation.test.jsx src/helpers/RestClient/rest-client-adapter.test.js`
+  passed **30 tests**. Changed backend Ruff checks and `git diff HEAD --check`
+  passed. These are focused checks, not a full repository suite.
+- Browser: actual login rendering captured at 1852×1014 and 390×844 with a
+  synthetic anonymous SSO-only session response. No sign-in or email was sent.
+  The composition follows the supplied inspiration; the existing branded rail
+  is reused, so this is not a claim of pixel-identical artwork.
+- Independent source review found no remaining blocking finding after the
+  response-reference and isolated test-policy corrections. Live SSO acceptance
+  remains pending the next release and ministry-account retry.
+
+Tested backend/frontend diff SHA-256 (relative to `ba98cf8a`):
+`9844a73f89dd0602e32c590bd2fd3c17f4b610c4ecb0e71e4aa4b76def0d8ff2`.
+No image build, push, VM change or first-admin invitation was performed.
 
 ### Ministry ownership and need-to-know approach
 
@@ -1223,7 +1266,9 @@ Authorized local slice: Admin, Agent, Supervisor and Validator retain fixed
 permissions. GS, Observateur, PTF and custom roles remain unavailable. Admission
 (`sigre`) without a role yields the shared waiting screen and logout only; absent
 admission, unsupported or conflicting SIGRE roles cannot grant business access.
-Standard login stays independent. No VM activation, DSI changes or live accounts.
+At that time, standard login stayed independent. The 30 December VM SSO-only
+decision supersedes that login behavior; roles and permissions remain outside
+the current auth slice. No Keycloak configuration changes are authorized.
 
 Implementation uses the existing OIDC/login composition and verified issuer/subject
 binding; no email linking. The user confirmed ministry email trust is not a blocking

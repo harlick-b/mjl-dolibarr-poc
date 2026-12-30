@@ -59,6 +59,7 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
 
     assert policy.origin == "https://app.example.com"
     assert policy.secure and policy.recovery_enabled
+    assert policy.standard_login_enabled is False
     assert policy.password_min == 12
     assert policy.login_limit == 10
     assert policy.smtp_host == "smtp.example.com"

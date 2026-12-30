@@ -282,6 +282,7 @@ class VMSettings(BaseModel):
             concurrent_sessions="independent",
             origin=self.app_base_url,
             key=key,
+            standard_login_enabled=False,
             smtp_host=self.smtp.host,
             smtp_port=self.smtp.port,
             smtp_security=self.smtp.security,
