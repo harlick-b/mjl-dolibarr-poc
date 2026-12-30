@@ -1,5 +1,11 @@
 # Configuration et reprise du SSO Keycloak
 
+Décision ultérieure du 30 décembre 2026 : dans les déploiements VM, le SSO
+ministère est l’unique méthode de connexion. Cette décision remplace les passages
+ci-dessous qui décrivent une connexion locale parallèle pour `preprod`. Le
+périmètre courant concerne l’authentification seulement ; les permissions et la
+refonte des rôles sont suivies séparément.
+
 Mise à jour : 28 décembre 2026. Cette note transfère dans la documentation de
 `main` les informations SSO de la branche locale `preprod`, au commit
 `566957b293c9c661787f5d64bdae3e3152e0dff0` du 17 décembre 2026. Elle ne transfère
@@ -76,6 +82,24 @@ ne remplace pas une vérification réelle du retrait d’accès et de la déconn
 Aucun contrôle périodique distinct toutes les cinq minutes ni déconnexion globale
 immédiate n’est promis. Les résultats de tests consignés sur `preprod` restent
 des preuves historiques de cette branche, pas des tests exécutés sur `main`.
+
+### Comprendre un échec de connexion
+
+Les échecs connus sont présentés avec une explication courte en français : accès
+SIGRE non accordé, droits non compatibles, identité non vérifiée, compte SIGRE
+désactivé, compte configuré pour un autre mode de connexion, adresse déjà
+associée, demande expirée, refus ou échec du fournisseur. Les journaux gardent
+un code de cause prédéfini et un identifiant de suivi. Pour une demande de retour
+invalide, le journal distingue notamment une session invalide, un parcours absent,
+un état différent et une demande expirée. Pour les informations d’identité, il
+conserve séparément les causes connues comme l’accès absent, les rôles multiples,
+un rôle non pris en charge ou des informations mal formées, tout en gardant un
+message simple côté écran. La page affiche l’identifiant afin de retrouver la
+tentative ; les échecs du départ et du retour SSO sont différenciés. Aucun jeton,
+code de connexion, adresse e-mail, nom de rôle reçu ni texte brut du fournisseur
+n’est ajouté au journal. Ces codes aident à cibler l’investigation mais ne
+prouvent pas à eux seuls la cause côté ministère ; un nouvel essai réel reste
+nécessaire.
 
 ## Droits d’entrée, rôles et responsabilités
 

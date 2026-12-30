@@ -177,6 +177,8 @@ class SecurityHeadersMiddleware:
             status_code=status,
             headers=security_headers(secure=self.secure),
         )
+        if request_id.get():
+            response.headers["X-Request-ID"] = request_id.get()
         if str(scope.get("path", "")).startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         if retry_after is not None:
@@ -395,6 +397,8 @@ def create_app(
             payload,
             status_code=status,
         )
+        if request_id.get():
+            response.headers["X-Request-ID"] = request_id.get()
         if retry_after is not None:
             response.headers["Retry-After"] = str(retry_after)
         if code == "session_expired" and policy:

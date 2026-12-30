@@ -10,7 +10,14 @@ import { strings as common } from '@/locales/fr/common'
 import { authTitle } from '../auth-title'
 import { APP_NAME, appTitle } from '@/data/Branding'
 
-export function AuthFrame({ user, title, busy, children, loading = false }) {
+export function AuthFrame({
+  user,
+  title,
+  busy,
+  children,
+  loading = false,
+  ministryOnly = false,
+}) {
   return (
     <div
       className={
@@ -50,10 +57,14 @@ export function AuthFrame({ user, title, busy, children, loading = false }) {
       <main
         className={cn(
           'grid min-w-0 gap-8 px-8 py-6 max-[761px]:gap-6 max-[761px]:px-4',
-          user ? 'grid-rows-1' : 'grid-rows-[auto_1fr]',
+          user
+            ? 'grid-rows-1'
+            : ministryOnly
+              ? 'place-items-center bg-background'
+              : 'grid-rows-[auto_1fr]',
         )}
       >
-        {!user && (
+        {!user && !ministryOnly && (
           <header className="flex items-center text-navy">
             <img
               className="rounded-control"
@@ -64,7 +75,11 @@ export function AuthFrame({ user, title, busy, children, loading = false }) {
             />
           </header>
         )}
-        {loading ? children : <AuthCard busy={busy}>{children}</AuthCard>}
+        {loading || ministryOnly ? (
+          children
+        ) : (
+          <AuthCard busy={busy}>{children}</AuthCard>
+        )}
       </main>
     </div>
   )

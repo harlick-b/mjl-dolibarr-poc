@@ -2,7 +2,10 @@ import axios from 'axios'
 import { ApiUrls } from '@/data/ApiUrls'
 
 export class ApiError extends Error {
-  constructor(message, { status, code, fields, kind = 'http', retryAt } = {}) {
+  constructor(
+    message,
+    { status, code, fields, kind = 'http', retryAt, requestId } = {},
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
@@ -10,6 +13,7 @@ export class ApiError extends Error {
     this.fields = fields
     this.kind = kind
     this.retryAt = retryAt
+    this.requestId = requestId
   }
 }
 
@@ -212,6 +216,7 @@ export class RestClient {
             code: payload.code,
             fields: payload.fields,
             retryAt: Number.isFinite(retryAt) ? retryAt : undefined,
+            requestId: getHeader(response.headers, 'X-Request-ID') || undefined,
           },
         )
         if (access === 'protected')

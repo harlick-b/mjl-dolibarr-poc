@@ -15,7 +15,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.keycloak_contract import APP_ROLES
+from app.auth.keycloak_contract import APP_ROLES, KeycloakContractError
 from app.auth.keycloak_oidc import KeycloakOIDC, KeycloakProtocolError, TokenResult
 from app.auth.models import Context, User
 from app.auth.policy import normalize_email, normalize_full_name
@@ -100,8 +100,27 @@ class KeycloakLogin:
                 if value.full_name is not None
                 else None,
             )
+        except KeycloakContractError as error:
+            safe_reasons = {
+                "application_access_missing",
+                "business_role_missing",
+                "issuer_invalid",
+                "multiple_business_roles",
+                "partner_role_forbidden",
+                "role_claims_invalid",
+                "role_unsupported",
+                "roles_invalid",
+                "roles_missing",
+                "subject_missing",
+            }
+            reason = (
+                error.args[0]
+                if error.args and error.args[0] in safe_reasons
+                else "identity_invalid"
+            )
+            raise AuthError(403, f"sso_{reason}") from None
         except (ValueError, KeyError, TypeError):
-            raise AuthError(403, "sso_denied") from None
+            raise AuthError(403, "sso_identity_invalid") from None
 
     def start(self, secret: str | None, csrf: str | None) -> str:
         if not self.available:
@@ -138,22 +157,33 @@ class KeycloakLogin:
         if not self.available:
             raise AuthError(503, "sso_unavailable")
         with Session(self.auth.engine) as db, db.begin():
-            context = self.auth.context(db, secret)
+            try:
+                context = self.auth.context(db, secret)
+            except AuthError as error:
+                if error.code == "session_expired":
+                    raise AuthError(400, "sso_session_invalid") from None
+                raise
             flow = db.get(SSORequest, context.id, with_for_update=True)
-            if (
-                context.state != "anonymous"
-                or not flow
-                or not secrets.compare_digest(flow.state_hash, digest(state))
-                or flow.expires_at <= self.auth.now(db)
-            ):
-                raise AuthError(400, "sso_invalid")
+            if context.state != "anonymous":
+                raise AuthError(400, "sso_session_not_anonymous")
+            if not flow:
+                raise AuthError(400, "sso_flow_missing")
+            if not secrets.compare_digest(flow.state_hash, digest(state)):
+                raise AuthError(400, "sso_state_mismatch")
+            if flow.expires_at <= self.auth.now(db):
+                raise AuthError(400, "sso_request_expired")
             credentials = self.open(flow.credentials)
             db.delete(flow)
             context.state = "revoked"
             self.auth.audit(db, "sso_callback", "anonymous", context.id)
         if error or not code:
             raise AuthError(
-                400, "sso_cancelled" if error == "access_denied" else "sso_invalid"
+                400,
+                "sso_cancelled"
+                if error == "access_denied"
+                else "sso_provider_rejected"
+                if error
+                else "sso_request_invalid",
             )
         try:
             with self.client_factory() as client:
@@ -224,8 +254,10 @@ class KeycloakLogin:
             raise AuthError(503, "sso_unavailable") from None
 
     def update_identity(self, db: Session, user: User, identity: SSOIdentity) -> None:
-        if user.auth_type != "keycloak" or user.state != "active":
-            raise AuthError(403, "sso_denied")
+        if user.auth_type != "keycloak":
+            raise AuthError(403, "sso_account_auth_type_mismatch")
+        if user.state != "active":
+            raise AuthError(403, "sso_account_inactive")
         if (user.email, user.role, user.full_name) != (
             identity.email,
             identity.role,

@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.auth.keycloak_contract import KeycloakContractError
 from app.auth.keycloak_oidc import TokenResult
 from app.auth.ministry_identity import ministry_identity
 
@@ -25,6 +26,29 @@ def test_confirmed_agent_is_mapped_without_requiring_email_verified():
     )
     assert result.role == "AGENT_SAISIE"
     assert result.email == "agent@example.test"
+
+
+def test_confirmed_sigre_and_admin_roles_map_to_platform_admin():
+    result = ministry_identity(
+        TokenResult(
+            identity={
+                "iss": "https://sso.example.test/realms/Justice",
+                "sub": "admin-person",
+                "email": "admin@example.test",
+            },
+            access_token="",
+            refresh_token="",
+            id_token="",
+            expires_at=100,
+            authorization={
+                "realm_access": {"roles": ["sigre"]},
+                "resource_access": {"finex": {"roles": ["sigre_admin"]}},
+            },
+        ),
+        client_id="finex",
+    )
+
+    assert result.role == "ADMIN_PLATEFORME"
 
 
 @pytest.mark.parametrize(
@@ -52,6 +76,44 @@ def test_unsupported_conflicting_or_unadmitted_roles_deny(roles):
                 id_token="",
                 expires_at=100,
                 authorization={"realm_access": {"roles": roles}},
+            ),
+            client_id="finex",
+        )
+
+
+def test_missing_ministry_application_access_has_a_safe_reason_code():
+    with pytest.raises(KeycloakContractError, match="application_access_missing"):
+        ministry_identity(
+            TokenResult(
+                identity={
+                    "iss": "issuer",
+                    "sub": "person",
+                    "email": "person@example.test",
+                },
+                access_token="",
+                refresh_token="",
+                id_token="",
+                expires_at=100,
+                authorization={"realm_access": {"roles": ["sigre_admin"]}},
+            ),
+            client_id="finex",
+        )
+
+
+def test_unsupported_ministry_role_has_a_safe_reason_code():
+    with pytest.raises(KeycloakContractError, match="role_unsupported"):
+        ministry_identity(
+            TokenResult(
+                identity={
+                    "iss": "issuer",
+                    "sub": "person",
+                    "email": "person@example.test",
+                },
+                access_token="",
+                refresh_token="",
+                id_token="",
+                expires_at=100,
+                authorization={"realm_access": {"roles": ["sigre", "sigre_custom"]}},
             ),
             client_id="finex",
         )

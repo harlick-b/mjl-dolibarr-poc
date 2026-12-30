@@ -111,6 +111,12 @@ ten-second deadline. Renewed identity changes reuse the established 401/cache
 purge flow rather than introducing another browser identity notification contract.
 Logout closes local access before opening the provider confirmation page.
 
+The VM-only login presentation follows the supplied login reference without
+changing staging or local sign-in. Known SSO failures keep bounded reason codes
+in server logs and expose a request reference for support; provider payloads,
+tokens and personal details remain excluded. Existing API and security-log
+boundaries own the implementation; no diagnostic framework is added.
+
 The VM `/auth/callback` alias is an exact Nginx internal rewrite to the existing
 versioned API handler. It reuses the API proxy protections; the backend retains
 the externally configured redirect URI and exact same-origin validation.

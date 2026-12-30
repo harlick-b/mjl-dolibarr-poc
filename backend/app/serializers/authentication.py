@@ -47,12 +47,14 @@ class Anonymous(BaseModel):
     state: Literal["anonymous"]
     csrf: str
     sso: Literal["disabled", "unavailable", "ready"] = "disabled"
+    standard_login_enabled: bool = True
 
 
 class Pending(BaseModel):
     state: Literal["pending"]
     csrf: str
     email: str
+    standard_login_enabled: bool = True
 
 
 class Verified(BaseModel):
@@ -60,6 +62,7 @@ class Verified(BaseModel):
     csrf: str
     user: SessionIdentity
     expires_at: datetime
+    standard_login_enabled: bool = True
 
 
 class Invited(BaseModel):

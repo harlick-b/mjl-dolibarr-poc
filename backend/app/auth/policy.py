@@ -35,6 +35,7 @@ class Policy(BaseModel):
     concurrent_sessions: str
     origin: str
     key: str = Field(repr=False)
+    standard_login_enabled: bool = True
     mailbox: Path | None = None
     resend_api_key: str | None = Field(default=None, repr=False)
     email_from: str | None = None

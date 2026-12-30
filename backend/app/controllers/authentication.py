@@ -2670,6 +2670,10 @@ class AuthService:
                 or user.state != "active"
                 or not user.application_access
                 or user.role == "PARTENAIRE"
+                or (
+                    not self.policy.standard_login_enabled
+                    and user.auth_type != "keycloak"
+                )
                 or not secrets.compare_digest(
                     context.proof or "", self.user_proof(user)
                 )
@@ -2711,6 +2715,7 @@ class AuthService:
         result: dict[str, object] = {
             "state": context.state,
             "csrf": self.csrf_token(context.id),
+            "standard_login_enabled": self.policy.standard_login_enabled,
         }
         if context.state == "pending":
             pending_user = db.get(User, context.user_id)

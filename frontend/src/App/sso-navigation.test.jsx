@@ -78,11 +78,29 @@ test('failed ministry login allows retry without switching to standard login', a
     screen.getByRole('button', { name: 'Connexion ministère' }),
   )
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'momentanément indisponible',
+    'SIGRE ne peut pas terminer la connexion pour le moment',
   )
   expect(
     screen.getByRole('button', { name: 'Connexion ministère' }),
   ).toBeEnabled()
+  expect(assign).not.toHaveBeenCalled()
+})
+
+test('failed ministry login displays the server request reference', async () => {
+  mocks.auth.mockRejectedValue(
+    Object.assign(new Error('Unavailable'), {
+      requestId: '11111111-1111-4111-8111-111111111111',
+    }),
+  )
+  const assign = mount(
+    <KeycloakLogin session={{ sso: 'ready', csrf: 'synthetic-csrf' }} />,
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Connexion ministère' }),
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Référence de suivi : 11111111-1111-4111-8111-111111111111',
+  )
   expect(assign).not.toHaveBeenCalled()
 })
 

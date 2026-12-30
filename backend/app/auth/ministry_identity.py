@@ -1,6 +1,6 @@
 """Ministry role mapping from the OIDC client's verified access-token claims."""
 
-from app.auth.keycloak_contract import map_verified_identity
+from app.auth.keycloak_contract import KeycloakContractError, map_verified_identity
 from app.auth.keycloak_oidc import TokenResult
 from app.controllers.keycloak_login import SSOIdentity
 
@@ -17,21 +17,21 @@ def ministry_identity(token: TokenResult, *, client_id: str) -> SSOIdentity:
     realm = claims.get("realm_access", {})
     resources = claims.get("resource_access", {})
     if not isinstance(realm, dict) or not isinstance(resources, dict):
-        raise ValueError("Invalid role claims")
+        raise KeycloakContractError("role_claims_invalid")
     client = resources.get(client_id, {})
     if not isinstance(client, dict):
-        raise ValueError("Invalid client role claims")
+        raise KeycloakContractError("role_claims_invalid")
     roles: set[str] = set()
     for source in (realm, client):
         values = source.get("roles", [])
         if not isinstance(values, list) or not all(
             isinstance(value, str) and value for value in values
         ):
-            raise ValueError("Invalid role list")
+            raise KeycloakContractError("role_claims_invalid")
         roles.update(values)
     # Reader/custom/unknown SIGRE roles must not be ignored alongside a valid role.
     if any(role.startswith("sigre_") and role not in ROLE_MAPPING for role in roles):
-        raise ValueError("Unsupported SIGRE role")
+        raise KeycloakContractError("role_unsupported")
     identity = map_verified_identity(
         {
             "iss": token.identity["iss"],

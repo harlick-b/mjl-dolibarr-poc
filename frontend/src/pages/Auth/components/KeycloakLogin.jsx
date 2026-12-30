@@ -9,6 +9,9 @@ export function KeycloakLogin({ session, disabled }) {
   const reason = useRouterState({
     select: (state) => state.location.search.sso,
   })
+  const reference = useRouterState({
+    select: (state) => state.location.search.sso_ref,
+  })
   const mutation = useMutation({
     mutationKey: ['auth', 'keycloak'],
     retry: false,
@@ -25,31 +28,71 @@ export function KeycloakLogin({ session, disabled }) {
     },
     meta: { localError: true },
   })
-  if (!session?.sso || session.sso === 'disabled') return null
+  const standardLoginEnabled = session?.standard_login_enabled !== false
+  if (!session?.sso || (session.sso === 'disabled' && standardLoginEnabled))
+    return null
   const messages = {
-    denied: strings.ssoDenied,
+    access_missing: strings.ssoAccessMissing,
+    role_incompatible: strings.ssoRoleIncompatible,
+    identity_unverified: strings.ssoIdentityUnverified,
+    account_inactive: strings.ssoAccountInactive,
+    account_login_method_mismatch: strings.ssoAccountLoginMethodMismatch,
+    email_conflict: strings.ssoConflict,
+    application_unavailable: strings.ssoApplicationUnavailable,
+    request_expired: strings.ssoRequestExpired,
+    provider_rejected: strings.ssoProviderRejected,
+    provider_failure: strings.ssoProviderFailure,
+    provider_unavailable: strings.ssoProviderFailure,
+    denied: strings.ssoIdentityUnverified,
     conflict: strings.ssoConflict,
     cancelled: strings.ssoCancelled,
-    unavailable: strings.ssoUnavailable,
-    invalid: strings.ssoInvalid,
+    unavailable: strings.ssoProviderFailure,
+    invalid: strings.ssoRequestExpired,
   }
   const message = mutation.isError
-    ? strings.ssoUnavailable
+    ? mutation.error?.code === 'sso_unavailable'
+      ? strings.ssoProviderFailure
+      : strings.ssoApplicationUnavailable
     : messages[reason] ||
-      (session.sso !== 'ready' ? strings.ssoUnavailable : null)
+      (session.sso !== 'ready' ? strings.ssoProviderFailure : null)
+  const candidateReference = reference || mutation.error?.requestId
+  const supportReference =
+    typeof candidateReference === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      candidateReference,
+    )
+      ? candidateReference
+      : undefined
   return (
-    <section aria-label={strings.ssoLogin} className="grid gap-3 mb-6">
-      {message && <p role="alert">{message}</p>}
+    <section
+      aria-label={strings.ssoLogin}
+      className={standardLoginEnabled ? 'grid gap-3 mb-6' : 'grid w-full gap-3'}
+    >
+      {message && (
+        <div role="alert" className="grid gap-1 text-sm leading-5 text-danger">
+          <p className="m-0">{message}</p>
+          {supportReference && (
+            <p className="m-0 wrap-anywhere">
+              {strings.ssoReference}{' '}
+              <span className="font-medium">{supportReference}</span>
+            </p>
+          )}
+        </div>
+      )}
       <Button
+        className={
+          !standardLoginEnabled
+            ? 'h-[46px] min-h-[46px] w-full rounded-card'
+            : undefined
+        }
         type="button"
         variant="auth"
         loading={mutation.isPending}
         disabled={disabled || mutation.isPending || session.sso !== 'ready'}
         onClick={() => mutation.mutate()}
       >
-        {strings.ssoLogin}
+        {standardLoginEnabled ? strings.ssoLogin : strings.loginSubmit}
       </Button>
-      <h2 className="mt-4 text-sm font-semibold">{strings.standardLogin}</h2>
     </section>
   )
 }

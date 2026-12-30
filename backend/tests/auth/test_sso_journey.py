@@ -1,8 +1,10 @@
 """Complete browser flows against generated identities, never ministry accounts."""
 
+import json
 from contextlib import nullcontext
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.keycloak_contract import map_verified_identity
 from app.auth.models import Audit, Context, User
-from app.auth.sso_models import SSOSession
+from app.auth.sso_models import SSOIdentityBinding, SSORequest, SSOSession
 from app.controllers.keycloak_login import KeycloakLogin, SSOIdentity
 from AppMain.asgi import create_app
 from tests.auth.test_keycloak_oidc import provider as provider_fixture
@@ -21,7 +23,7 @@ from tests.planning.test_planning import planning as planning_fixture
 provider = provider_fixture
 planning = planning_fixture
 admin = admin_fixture
-ORIGIN = "https://app.example.com"
+ORIGIN = "https://127.0.0.1"
 
 
 def synthetic_identity(token):
@@ -44,16 +46,25 @@ def synthetic_identity(token):
 
 
 @pytest.fixture
-def browser(auth_env, provider):
+def browser(auth_env, provider, monkeypatch, tmp_path):
     protocol, metadata, claims, _, _ = provider
+    protocol.settings = protocol.settings.model_copy(
+        update={"redirect_uri": ORIGIN + "/api/v1/auth/keycloak/callback"}
+    )
     claims["roles"] = ["test_access", "test_agent"]
     metadata["end_session_endpoint"] = (
         metadata["issuer"] + "/protocol/openid-connect/logout"
     )
-    with TestClient(create_app(auth_env.url), base_url=ORIGIN) as client:
+    # Build middleware and handlers with the same HTTPS cookie policy.
+    policy_file = tmp_path / "sso-policy.json"
+    policy_file.write_text(json.dumps({**auth_env.config, "origin": ORIGIN}))
+    with monkeypatch.context() as policy_env:
+        policy_env.setenv("MJL_AUTH_POLICY_FILE", str(policy_file))
+        application = create_app(auth_env.url)
+    with TestClient(application, base_url=ORIGIN) as client:
         auth = client.app.state.auth
         auth.policy = auth.policy.model_copy(
-            update={"lifecycle_database": auth.engine.url.database, "origin": ORIGIN}
+            update={"lifecycle_database": auth.engine.url.database}
         )
         auth.provision_context("test-operator", "Synthetic SSO journey")
         auth.sso = KeycloakLogin(
@@ -84,6 +95,16 @@ def login(client, claims):
     return client.get("/api/v1/auth/session").json()
 
 
+def assert_login_failure(response, reason):
+    location = urlsplit(response.headers["location"])
+    query = parse_qs(location.query)
+    assert response.status_code == 303
+    assert location.path == "/login"
+    assert query["sso"] == [reason]
+    assert len(query["sso_ref"]) == 1
+    UUID(query["sso_ref"][0])
+
+
 def expire_token(auth):
     with Session(auth.engine) as db, db.begin():
         for stored in db.scalars(select(SSOSession)):
@@ -105,10 +126,10 @@ def test_login_enrollment_refresh_logout_and_replay(browser):
         assert user.password_hash is None and user.auth_type == "keycloak"
     expire_token(auth)
     assert client.get("/api/v1/auth/session").json()["state"] == "verified"
-    assert (
-        client.get(callback, follow_redirects=False).headers["location"]
-        == "/login?sso=invalid"
-    )
+    replay = client.get(callback, follow_redirects=False)
+    replay_query = parse_qs(urlsplit(replay.headers["location"]).query)
+    assert replay_query["sso"] == ["request_expired"]
+    assert len(replay_query["sso_ref"]) == 1
     logout = client.post(
         "/api/v1/auth/logout",
         json={},
@@ -158,14 +179,19 @@ def test_expired_session_can_sign_in_again(browser, change):
 
 
 @pytest.mark.parametrize(
-    "roles",
-    [[], ["test_agent"], ["test_access"], ["test_access", "test_agent", "test_admin"]],
+    ("roles", "reason"),
+    [
+        ([], "access_missing"),
+        (["test_agent"], "access_missing"),
+        (["test_access"], "role_incompatible"),
+        (["test_access", "test_agent", "test_admin"], "role_incompatible"),
+    ],
 )
-def test_denied_roles_never_create_account(browser, roles):
+def test_denied_roles_never_create_account(browser, roles, reason):
     client, auth, claims = browser
     claims["roles"] = roles
     result = client.get(start(client, claims), follow_redirects=False)
-    assert result.headers["location"] == "/login?sso=denied"
+    assert_login_failure(result, reason)
     with Session(auth.engine) as db:
         assert db.scalar(select(User)) is None
     assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
@@ -184,7 +210,7 @@ def test_email_collision_never_links_accounts(browser):
             )
         )
     result = client.get(start(client, claims), follow_redirects=False)
-    assert result.headers["location"] == "/login?sso=conflict"
+    assert_login_failure(result, "email_conflict")
     with Session(auth.engine) as db:
         users = list(db.scalars(select(User)))
         assert len(users) == 1 and users[0].auth_type == "standard"
@@ -204,10 +230,92 @@ def test_callback_binding_and_cancellation(browser, failure):
     else:
         callback += "&state=duplicate"
     result = client.get(callback, follow_redirects=False)
-    expected = "cancelled" if failure == "cancelled" else "invalid"
-    assert result.headers["location"] == "/login?sso=" + expected
+    expected = "cancelled" if failure == "cancelled" else "request_expired"
+    assert_login_failure(result, expected)
     with Session(auth.engine) as db:
         assert db.scalar(select(User)) is None
+
+
+def test_vm_sso_only_blocks_standard_auth_without_blocking_ministry_sso(browser):
+    client, auth, claims = browser
+    auth.policy = auth.policy.model_copy(update={"standard_login_enabled": False})
+    session = client.get("/api/v1/auth/session").json()
+    assert session["standard_login_enabled"] is False
+    headers = {"Origin": ORIGIN, "X-CSRF-Token": session["csrf"]}
+    requests = [
+        (
+            "/api/v1/auth/login",
+            {"email": claims["email"], "password": "Synthetic!93"},
+        ),
+        ("/api/v1/auth/otp/verify", {"code": "123456"}),
+        ("/api/v1/auth/otp/resend", {}),
+        (
+            "/api/v1/auth/invitations/inspect",
+            {"selector": "test", "verifier": "test"},
+        ),
+        (
+            "/api/v1/auth/invitations/accept",
+            {
+                "selector": "test",
+                "verifier": "test",
+                "password": "Synthetic!93",
+                "confirmation": "Synthetic!93",
+            },
+        ),
+        ("/api/v1/auth/password-reset/requests", {"email": claims["email"]}),
+        (
+            "/api/v1/auth/password-reset/inspect",
+            {"selector": "test", "verifier": "test"},
+        ),
+        (
+            "/api/v1/auth/password-reset/complete",
+            {
+                "selector": "test",
+                "verifier": "test",
+                "password": "Synthetic!93",
+                "confirmation": "Synthetic!93",
+            },
+        ),
+    ]
+    for path, body in requests:
+        response = client.post(path, json=body, headers=headers)
+        assert response.status_code == 403, path
+        assert response.json()["code"] == "authentication_method_disabled", path
+
+    signed_in = login(client, claims)
+    assert signed_in["state"] == "verified"
+    assert signed_in["user"]["identity_source"] == "keycloak"
+
+
+def test_vm_sso_only_rejects_existing_standard_session(browser):
+    client, auth, _ = browser
+    with Session(auth.engine) as db, db.begin():
+        user = User(
+            email="standard@example.test",
+            full_name="Standard User",
+            role="AGENT_SAISIE",
+            state="active",
+            password_hash="existing-test-hash",
+            auth_type="standard",
+        )
+        db.add(user)
+        db.flush()
+        _, secret = auth.new_context(db, user)
+    auth.policy = auth.policy.model_copy(update={"standard_login_enabled": False})
+    client.cookies.set(
+        auth.policy.cookie_name, secret, domain="127.0.0.1", path="/"
+    )
+
+    response = client.get("/api/v1/auth/session")
+
+    assert response.status_code == 401
+    assert "Max-Age=0" in response.headers["set-cookie"]
+
+    refreshed = client.get("/api/v1/auth/session")
+
+    assert refreshed.status_code == 200
+    assert refreshed.json()["state"] == "anonymous"
+    assert refreshed.json()["standard_login_enabled"] is False
 
 
 def test_gateway_callback_keeps_external_uri_through_login(browser, provider):
@@ -236,9 +344,166 @@ def test_gateway_callback_keeps_external_uri_through_login(browser, provider):
     assert parse_qs(token_request.content.decode())["redirect_uri"] == [
         ORIGIN + "/auth/callback"
     ]
-    assert client.get(callback, follow_redirects=False).headers["location"] == (
-        "/login?sso=invalid"
+    replay = client.get(callback, follow_redirects=False)
+    replay_query = parse_qs(urlsplit(replay.headers["location"]).query)
+    assert replay_query["sso"] == ["request_expired"]
+    assert len(replay_query["sso_ref"]) == 1
+
+
+def test_missing_ministry_access_has_a_clear_message_status_and_log_reference(browser):
+    client, auth, claims = browser
+    claims["roles"] = ["test_agent"]
+    callback = start(client, claims)
+    events = []
+    auth.security_log.emit = lambda *args: events.append(args)
+
+    result = client.get(callback, follow_redirects=False)
+
+    assert result.status_code == 303
+    query = parse_qs(urlsplit(result.headers["location"]).query)
+    assert query["sso"] == ["access_missing"]
+    assert len(query["sso_ref"]) == 1
+    assert events[0][0:3] == (
+        "authentication_failure",
+        "anonymous",
+        "sso_application_access_missing",
     )
+    assert events[0][3] == query["sso_ref"][0]
+
+
+@pytest.mark.parametrize(
+    ("roles", "outcome", "public_reason"),
+    [
+        (["test_agent"], "sso_application_access_missing", "access_missing"),
+        (
+            ["test_access", "test_agent", "test_admin"],
+            "sso_multiple_business_roles",
+            "role_incompatible",
+        ),
+    ],
+)
+def test_sso_logs_distinguish_identity_contract_failures_without_claim_values(
+    browser, roles, outcome, public_reason
+):
+    client, auth, claims = browser
+    claims["roles"] = roles
+    callback = start(client, claims)
+    events = []
+    auth.security_log.emit = lambda *args: events.append(args)
+
+    result = client.get(callback, follow_redirects=False)
+
+    query = parse_qs(urlsplit(result.headers["location"]).query)
+    assert result.status_code == 303
+    assert query["sso"] == [public_reason]
+    assert events[0][2] == outcome
+    assert events[0][3] == query["sso_ref"][0]
+    assert all(role not in repr(events) for role in roles)
+
+
+def test_sso_state_mismatch_has_its_own_safe_log_outcome(browser):
+    client, auth, claims = browser
+    callback = start(client, claims)
+    callback = callback.rsplit("=", 1)[0] + "=different-state"
+    events = []
+    auth.security_log.emit = lambda *args: events.append(args)
+
+    result = client.get(callback, follow_redirects=False)
+
+    query = parse_qs(urlsplit(result.headers["location"]).query)
+    assert query["sso"] == ["request_expired"]
+    assert events[0][2] == "sso_state_mismatch"
+    assert events[0][3] == query["sso_ref"][0]
+
+
+@pytest.mark.parametrize(
+    ("flow_change", "outcome"),
+    [("missing", "sso_flow_missing"), ("expired", "sso_flow_expired")],
+)
+def test_sso_callback_logs_missing_and_expired_flows_separately(
+    browser, flow_change, outcome
+):
+    client, auth, claims = browser
+    callback = start(client, claims)
+    with Session(auth.engine) as db, db.begin():
+        flow = db.scalar(select(SSORequest))
+        if flow_change == "missing":
+            db.delete(flow)
+        else:
+            flow.expires_at = auth.now(db) - timedelta(seconds=1)
+    events = []
+    auth.security_log.emit = lambda *args: events.append(args)
+
+    result = client.get(callback, follow_redirects=False)
+
+    query = parse_qs(urlsplit(result.headers["location"]).query)
+    assert query["sso"] == ["request_expired"]
+    assert events[0][2] == outcome
+    assert events[0][3] == query["sso_ref"][0]
+
+
+def test_sso_login_method_mismatch_is_not_reported_as_disabled(browser):
+    client, auth, claims = browser
+    # Exercise an inconsistent binding without changing an immutable login type.
+    with Session(auth.engine) as db, db.begin():
+        user = User(
+            email=claims["email"],
+            full_name="Standard User",
+            role="AGENT_SAISIE",
+            state="active",
+            auth_type="standard",
+            password_hash="synthetic-unused-hash",
+        )
+        db.add(user)
+        db.flush()
+        db.add(
+            SSOIdentityBinding(
+                user_id=user.id, issuer=claims["iss"], subject=claims["sub"]
+            )
+        )
+    callback = start(client, claims)
+    events = []
+    auth.security_log.emit = lambda *args: events.append(args)
+
+    result = client.get(callback, follow_redirects=False)
+
+    query = parse_qs(urlsplit(result.headers["location"]).query)
+    assert query["sso"] == ["account_login_method_mismatch"]
+    assert events[0][2] == "sso_account_auth_type_mismatch"
+    assert events[0][3] == query["sso_ref"][0]
+
+
+def test_sso_start_failure_returns_a_request_reference_and_safe_log(browser, provider):
+    from app.auth.keycloak_oidc import KeycloakProtocolError
+
+    client, auth, _ = browser
+    protocol = provider[0]
+    session = client.get("/api/v1/auth/session").json()
+    events = []
+    auth.security_log.emit = lambda *args: events.append(args)
+
+    def unavailable():
+        raise KeycloakProtocolError("private provider detail")
+
+    protocol.discover = unavailable
+    response = client.post(
+        "/api/v1/auth/keycloak/start",
+        json={},
+        headers={"Origin": ORIGIN, "X-CSRF-Token": session["csrf"]},
+    )
+
+    reference = response.headers["x-request-id"]
+    assert response.status_code == 503
+    assert response.json()["code"] == "sso_unavailable"
+    assert response.json()["message"] == "Service indisponible."
+    assert len(reference) == 36
+    assert "private provider detail" not in response.text
+    assert events[0][0:3] == (
+        "authentication_failure",
+        "anonymous",
+        "sso_start_provider_failure",
+    )
+    assert events[0][3] == reference
 
 
 @pytest.mark.parametrize(
@@ -492,7 +757,7 @@ def test_ministry_role_removal_waiting_and_admission_withdrawal(ministry_browser
     expire_token(auth)
     assert client.get("/api/v1/auth/session").status_code == 401
     result = client.get(start(client, claims), follow_redirects=False)
-    assert result.headers["location"] == "/login?sso=denied"
+    assert_login_failure(result, "access_missing")
     assert client.get("/api/v1/auth/session").json()["state"] == "anonymous"
 
 
@@ -500,6 +765,6 @@ def test_ministry_conflicting_reader_role_never_enrolls(ministry_browser):
     client, auth, claims = ministry_browser
     claims["_access"]["realm_access"]["roles"] = ["sigre", "sigre_admin", "sigre_gs"]
     result = client.get(start(client, claims), follow_redirects=False)
-    assert result.headers["location"] == "/login?sso=denied"
+    assert_login_failure(result, "role_incompatible")
     with Session(auth.engine) as db:
         assert db.scalar(select(User)) is None
