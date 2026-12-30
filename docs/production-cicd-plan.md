@@ -9,9 +9,13 @@ results and known failures are in [verification history](verification-history.md
 ## Current deployment strategy — 30 December 2026
 
 This section supersedes conflicting historical sequencing and infrastructure
-assumptions below. The compatibility changes are committed on `preprod` at
-`970011fb7ae92b96285951cc3592a6e4ce11dd7b`; local images are built and scanned,
-but no new VM verification has been performed. Preserve SSO and the
+assumptions below. The initial deployment compatibility changes are committed on
+`preprod` at `970011fb7ae92b96285951cc3592a6e4ce11dd7b`; the current source also
+includes the separately reviewed auth-key compatibility commit `2eedf35b`. The
+initial images are built and scanned. Read-only VM checks have confirmed SMTP
+STARTTLS, Keycloak discovery, database login and the available port; MinIO
+object operations remain untested under the read-only limit. The replacement
+images from `2eedf35b` remain to be built. Preserve SSO and the
 four-role release (Admin, Agent, Supervisor, Validator). Modular permissions,
 GS/Observateur/PTF access, the new dashboard and inherited broad-test repairs
 remain deferred. Preserve unrelated changes and the existing backend virtualenv.
@@ -72,18 +76,22 @@ auth-key compatibility change and has not yet been built.
    general verified-TLS recommendation remain documented.
 3. **Freeze and verify the candidate.** Complete. The full candidate was reviewed
    independently, corrected findings were returned to the same reviewer, and the
-   approved December 30 changes were committed at
+   initial December 30 changes were committed at
    `970011fb7ae92b96285951cc3592a6e4ce11dd7b`. The auth-key compatibility change
-   was separately reviewed, corrected and re-reviewed. Focused settings checks
-   passed (44 passed, one known host-stalled test excluded), with Ruff and diff
-   checks passing. Its built backend reports migration head `0065_vm_attachment_limit`.
-4. **Build a two-image offline release.** Complete locally. Both `linux/amd64`
+   was separately reviewed, corrected and re-reviewed, then committed and pushed
+   to `preprod` as `2eedf35b`. This is the current replacement-image source.
+   Focused settings checks passed (44 passed, one known host-stalled test
+   excluded), with Ruff and diff
+   checks passing. The initial `970011fb` backend reports migration head
+   `0065_vm_attachment_limit`; repeat that check on the replacement image.
+4. **Build a two-image offline release.** The initial package is complete. Both `linux/amd64`
    images are labelled with the exact source commit; Compose passed validation;
    the actual backend import/DB mode and gateway Nginx/HTTP checks passed. Both
    exact archives passed the pinned HIGH/CRITICAL Trivy gate with zero findings.
-   The initial checksummed package is at `/tmp/sigre-release-20261230-970011fb`;
-   it was transferred and loaded but predates the auth-key compatibility change.
-   Build a replacement package and run the same image/config/security checks.
+   The initial checksummed package is at `/tmp/sigre-release-20261230-970011fb`,
+   built from `970011fb`; it was transferred and loaded but predates the auth-key
+   compatibility change. Build the replacement package from `2eedf35b` and run
+   the same image/config/security checks.
 5. **Prepare the real operator procedure.** The existing automated release/deploy
    tools assume a PostgreSQL image and local HTTPS certificate files. They are not
    established as compatible with this ministry-managed PostgreSQL and HTTPS setup.

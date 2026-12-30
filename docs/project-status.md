@@ -19,19 +19,23 @@ The current Vault `auth_key` is canonical Base64 for 32 bytes; the loaded Decemb
 30 image rejected it because it accepted only lowercase hexadecimal. The local
 validator now accepts either secure representation and converts Base64 only at
 SIGRE's internal policy boundary. A replacement image still needs review, build,
-transfer and a repeat key check on the VM. The `preprod` candidate is committed at
-`970011fb7ae92b96285951cc3592a6e4ce11dd7b`. It implements SMTP compatibility,
-the internal HTTP gateway, removal of the Vault gateway dependency and the
-ministry-confirmed PostgreSQL mode. A read-only service diagnostic is included
-only in the local release package, not committed as application tooling.
+transfer and a repeat key check on the VM. The current `preprod` source candidate
+is commit `2eedf35b` (full SHA recorded by Git); it includes the ministry Base64
+auth-key compatibility on top of the already-built December 30 package source
+`970011fb7ae92b96285951cc3592a6e4ce11dd7b`. That initial package implements
+SMTP compatibility, the internal HTTP gateway, removal of the Vault gateway
+dependency and the ministry-confirmed PostgreSQL mode. A read-only service
+diagnostic is included only in the local release package, not committed as
+application tooling.
 Focused verification passed: 72 host tests (one deselected), 71 container tests
 including the host-stalled case, and one disposable gateway integration test.
 Independent source reviews found no blocking defects; documentation findings were
-corrected. Both `linux/amd64` images were built from that commit, checked locally,
-and scanned from the exact archives with the pinned Trivy HIGH/CRITICAL gate; both
-scans reported zero findings. The checksummed offline package is
-`/tmp/sigre-release-20261230-970011fb`. The user removed the older December 28
-images after loading this candidate. The replacement image has not been built,
+corrected. Both initial `linux/amd64` images were built from `970011fb`, checked
+locally, and scanned from the exact archives with the pinned Trivy HIGH/CRITICAL gate; both
+scans reported zero findings. The initial checksummed offline package is
+`/tmp/sigre-release-20261230-970011fb`, sourced from `970011fb`. The user removed
+the older December 28 images after loading this candidate. A replacement package
+must be built from current source `2eedf35b`; it has not yet been built,
 transferred or loaded; SIGRE has not been activated. Real SSO login and
 object-level MinIO operations remain untested.
 
