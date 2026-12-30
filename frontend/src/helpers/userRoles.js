@@ -134,9 +134,10 @@ export const pageForPath = (path) => {
 export function authorization(session) {
   const user = session?.state === 'verified' ? session.user : null
   const waiting = user?.role === null && user.application_access === true
+  const profile = user?.role_profile ?? user?.role
   const policy =
-    user && user.application_access !== false && isKnownRole(user.role)
-      ? roles[user.role]
+    user && user.application_access !== false && isKnownRole(profile)
+      ? roles[profile]
       : null
   const actionCapabilities = {
     business: ['activity.read'],
@@ -186,7 +187,7 @@ export function authorization(session) {
     if (!policy) return false
     if (
       ['partner', 'partnerExport'].includes(capability) &&
-      user.role !== 'PARTENAIRE'
+      profile !== 'PARTENAIRE'
     )
       return false
     if (
@@ -199,14 +200,14 @@ export function authorization(session) {
         'projectCatalogue',
         'ptaCatalogue',
       ].includes(capability) &&
-      user.role === 'PARTENAIRE'
+      profile === 'PARTENAIRE'
     )
       return false
     if (capability === 'dashboard' && !Array.isArray(user.permissions))
       return policy.capabilities.includes('business')
     if (
       capability === 'catalog' &&
-      ['GARDE_DES_SCEAUX', 'OBSERVATEUR'].includes(user.role)
+      ['GARDE_DES_SCEAUX', 'OBSERVATEUR'].includes(profile)
     )
       return (
         !Array.isArray(user.permissions) ||
@@ -223,7 +224,7 @@ export function authorization(session) {
       (['partnerCatalogue', 'projectCatalogue'].includes(capability) &&
         policy.capabilities.includes('catalog')) ||
       policy.capabilities.includes(capability) ||
-      Boolean(legacyCapabilities[capability]?.includes(user.role))
+      Boolean(legacyCapabilities[capability]?.includes(profile))
     )
   }
 

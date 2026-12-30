@@ -45,7 +45,7 @@ def build_annual_pta_export(
         data = annual_pta_export_data(
             db,
             identifier,
-            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            submitted_only=actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
         )
         pta = data.pta
         rows = data.rows

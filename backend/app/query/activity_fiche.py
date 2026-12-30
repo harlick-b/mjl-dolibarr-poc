@@ -7,7 +7,7 @@ from typing import Any, cast
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, load_only
 
-from app.auth.models import Audit, User
+from app.auth.models import Audit, RoleDefinition, User
 from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
@@ -454,6 +454,9 @@ def projection(
         if submitted_only
         else audits,
         "submitted_only": submitted_only,
+        "role_labels": dict(
+            db.execute(select(RoleDefinition.id, RoleDefinition.name)).all()
+        ),
         "actors": actors,
         "actor_facts": actor_facts,
         "generated_at": generated_at,
@@ -464,6 +467,7 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
     activity: Activity = data["activity"]
     snapshot: dict[str, Any] = data["snapshot"]
     actors: dict[str, str] = data["actors"]
+    role_labels = data.get("role_labels", ROLE_LABELS)
     actor_facts = data.get("actor_facts", {})
     current_subtasks: dict[str, Subtask] = data["subtasks"]
     approved_rows = []
@@ -691,7 +695,7 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
                 )
             detail = (
                 f"{actors.get(decision.actor_id, 'Utilisateur indisponible')} · "
-                f"{ROLE_LABELS.get(decision.actor_role, decision.actor_role)}"
+                f"{role_labels.get(decision.actor_role, 'Rôle indisponible')}"
             )
             decided_revision = revisions_by_id[decision.revision_id]
             detail += (
@@ -758,7 +762,7 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
         for decision in decisions:
             detail = (
                 f"{actors.get(decision.actor_id, 'Utilisateur indisponible')} · "
-                f"{ROLE_LABELS.get(decision.actor_role, decision.actor_role)}"
+                f"{role_labels.get(decision.actor_role, 'Rôle indisponible')}"
             )
             if decision.reason:
                 detail += f" · Motif : {decision.reason}"

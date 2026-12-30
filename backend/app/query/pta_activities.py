@@ -82,7 +82,7 @@ def list_pta_activities(
                 or_(
                     (
                         submitted_field("name")
-                        if actor.role in OVERSIGHT
+                        if actor.role_profile in OVERSIGHT
                         else Activity.name
                     ).ilike(pattern),
                     Activity.reference.ilike(pattern),
@@ -164,12 +164,12 @@ def list_pta_activities(
             func.coalesce(
                 approved_start, sql_cast(submitted_field("planned_start"), Date)
             )
-            if actor.role in OVERSIGHT
+            if actor.role_profile in OVERSIGHT
             else func.coalesce(approved_start, Activity.planned_start)
         )
         effective_end = (
             func.coalesce(approved_end, sql_cast(submitted_field("planned_end"), Date))
-            if actor.role in OVERSIGHT
+            if actor.role_profile in OVERSIGHT
             else func.coalesce(approved_end, Activity.planned_end)
         )
         if period_from:

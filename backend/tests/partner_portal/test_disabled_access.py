@@ -6,7 +6,7 @@ from tests.planning.test_planning import planning as planning
 from tests.planning.test_planning import references
 
 
-def test_partner_invitation_and_document_sharing_are_disabled(planning):
+def test_partner_link_requires_separate_action_and_sharing_stays_disabled(planning):
     partner, _, _ = references(planning)
     invited = planning["admin"].post(
         "/api/v1/access/invitations",
@@ -35,7 +35,7 @@ def test_partner_invitation_and_document_sharing_are_disabled(planning):
     assert planning["validator"].get("/api/v1/projects/").status_code == 200
 
 
-def test_partner_login_remains_closed_while_fixture_sessions_read_prepared_portal(
+def test_partner_login_is_open_and_portal_keeps_resource_boundaries(
     planning,
 ):
     from fastapi.testclient import TestClient
@@ -46,7 +46,7 @@ def test_partner_login_remains_closed_while_fixture_sessions_read_prepared_porta
 
     partner, _, _ = references(planning)
     auth = planning["auth"]
-    # Disposable historical identity: provisioning it through the app is forbidden.
+    # Disposable linked identity; ordinary authentication is now available.
     with Session(auth.engine) as db, db.begin():
         user = User(
             email="old-partner@example.test",
@@ -77,5 +77,4 @@ def test_partner_login_remains_closed_while_fixture_sessions_read_prepared_porta
             headers=headers(client),
             json={"email": "old-partner@example.test", "password": PASSWORD},
         )
-        assert response.status_code == 401
-        assert response.json()["code"] == "credentials_invalid"
+        assert response.status_code == 202

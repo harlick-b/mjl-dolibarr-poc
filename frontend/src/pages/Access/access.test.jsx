@@ -1,4 +1,5 @@
-import { selectOption } from '@/test/select-option'
+import { onlineManager } from '@tanstack/react-query'
+import { selectOption as selectLoadedOption } from '@/test/select-option'
 import {
   act,
   fireEvent,
@@ -7,13 +8,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { App, makeRouter } from '@/App/router'
 import { toast } from 'sonner'
 
 test('Admin sees the empty account view and invitation action', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -47,7 +48,7 @@ test('Admin sees the empty account view and invitation action', async () => {
     await screen.findByRole('button', { name: 'Inviter un utilisateur' }),
   ).toBeVisible()
   expect(
-    screen.getByRole('heading', { name: 'Utilisateurs', exact: true }),
+    screen.getByRole('heading', { name: 'Administration', exact: true }),
   ).toBeVisible()
   expect(await screen.findByText('Aucun utilisateur')).toBeVisible()
 })
@@ -70,7 +71,7 @@ test('Users exposes reference filters, count and no invitation delivery duplicat
       },
     },
   ]
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -87,10 +88,9 @@ test('Users exposes reference filters, count and no invitation delivery duplicat
   mount()
   expect(await screen.findByText('1 utilisateur')).toBeVisible()
   expect(
-    screen.getByPlaceholderText('Rechercher un utilisateur…'),
+    screen.getByPlaceholderText('Rechercher par nom ou adresse e-mail'),
   ).toBeVisible()
   expect(screen.queryByText('Envoyée · Envoyée')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Filtres' }))
   expect(screen.getByLabelText('Rôle')).toBeVisible()
   expect(screen.queryByLabelText('État du compte')).not.toBeInTheDocument()
 })
@@ -126,10 +126,12 @@ test('Users keeps loaded rows and controls available during a filtered refresh',
     if (url.includes('q=absent')) return filtered
     return Promise.resolve(new Response(JSON.stringify(initial)))
   })
-  vi.stubGlobal('fetch', fetch)
+  stubFetch('fetch', fetch)
   mount()
   expect(await screen.findByText('Olive Agent')).toBeVisible()
-  const search = screen.getByPlaceholderText('Rechercher un utilisateur…')
+  const search = screen.getByPlaceholderText(
+    'Rechercher par nom ou adresse e-mail',
+  )
   fireEvent.change(search, { target: { value: 'absent' } })
   await waitFor(() =>
     expect(
@@ -150,7 +152,7 @@ test('Users keeps loaded rows and controls available during a filtered refresh',
 test('successful invitation reports through a toast', async () => {
   const success = vi.spyOn(toast, 'success').mockImplementation(() => '')
   let invitationBody
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url, options = {}) => {
       if (options.method === 'POST') invitationBody = JSON.parse(options.body)
@@ -204,7 +206,7 @@ test('successful invitation reports through a toast', async () => {
 
 test('failed invitation keeps the dialog and entered values available', async () => {
   let userReads = 0
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url, options = {}) => {
       if (String(url).includes('/users?')) userReads += 1
@@ -266,7 +268,7 @@ test('failed invitation keeps the dialog and entered values available', async ()
 })
 
 test('cancelling an invitation returns focus to its opening action', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -322,7 +324,7 @@ function mount(initialEntry = '/access/users') {
 }
 
 test('invitation links open the Users page without opening a dialog', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -337,7 +339,7 @@ test('invitation links open the Users page without opening a dialog', async () =
     ),
   )
   mount('/access/users?invite=true')
-  await screen.findByRole('heading', { name: 'Utilisateurs', exact: true })
+  await screen.findByRole('heading', { name: 'Administration', exact: true })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   delete HTMLDialogElement.prototype.showModal
   delete HTMLDialogElement.prototype.close
@@ -347,7 +349,7 @@ test('non-Admin sees denial and never requests the account lists', async () => {
   const fetch = vi.fn(() =>
     Promise.resolve(new Response(JSON.stringify(session('AGENT_SAISIE')))),
   )
-  vi.stubGlobal('fetch', fetch)
+  stubFetch('fetch', fetch)
   mount()
   expect(
     await screen.findByRole('heading', { name: 'Accès refusé' }),
@@ -367,7 +369,7 @@ test('non-Admin sees denial and never requests the account lists', async () => {
 })
 
 test('unavailable identity shows login without a privileged view', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn(() => Promise.resolve(new Response('{}', { status: 503 }))),
   )
@@ -383,7 +385,7 @@ test('unavailable identity shows login without a privileged view', async () => {
 })
 
 test('malformed or unavailable account responses show retry instead of stale rows', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -402,7 +404,7 @@ test('malformed or unavailable account responses show retry instead of stale row
 })
 
 test('pending identity redirects to the usable OTP screen', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn(() =>
       Promise.resolve(
@@ -425,7 +427,7 @@ test('pending identity redirects to the usable OTP screen', async () => {
 
 test('offline invalidation cancels lists and ignores late responses', async () => {
   const pending = []
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       url.includes('/auth/')
@@ -434,7 +436,7 @@ test('offline invalidation cancels lists and ignores late responses', async () =
     ),
   )
   const router = mount()
-  await screen.findByRole('heading', { name: 'Utilisateurs', exact: true })
+  await screen.findByRole('heading', { name: 'Administration', exact: true })
   await waitFor(() => expect(pending).toHaveLength(1))
   await act(async () => {
     window.dispatchEvent(new Event('offline'))
@@ -468,7 +470,7 @@ test('offline invalidation cancels lists and ignores late responses', async () =
 })
 
 test('a direct list denial stays local to the Admin view', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -526,7 +528,7 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
       version: 3,
     },
   ]
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -544,12 +546,17 @@ test('ordinary active rows expose lifecycle actions but Admin and inactive rows 
     ),
   )
   mount()
+  await openActions('ordinary@example.test')
   expect(
     await screen.findAllByRole('button', { name: 'Désactiver' }),
   ).toHaveLength(1)
   expect(
     screen.getAllByRole('button', { name: 'Modifier le rôle' }),
   ).toHaveLength(1)
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Désactiver' }), {
+    key: 'Escape',
+  })
+  await openActions('invited-admin@example.test')
   expect(screen.getByRole('button', { name: 'Renvoyer' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Révoquer' })).toBeVisible()
   expect(screen.getAllByText('Actif')).toHaveLength(2)
@@ -568,7 +575,7 @@ test('an open role-change dialog follows the current query record', async () => 
     state: 'active',
     version: 2,
   }
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url, options = {}) => {
       if (String(url).includes('/auth/'))
@@ -594,6 +601,7 @@ test('an open role-change dialog follows the current query record', async () => 
   }
   try {
     const router = mount()
+    await openActions('ordinary@example.test')
     fireEvent.click(
       await screen.findByRole('button', { name: 'Modifier le rôle' }),
     )
@@ -645,7 +653,7 @@ test('an open role-change dialog follows the current query record', async () => 
   }
 })
 
-test('Admin can invite an Admin while Partner is absent from invitation choices', async () => {
+test('Admin can invite an Admin and select a PTF without binding it during invitation', async () => {
   let invitationBody
   const fetch = vi.fn((url, options = {}) => {
     if (options.method === 'POST') {
@@ -670,7 +678,7 @@ test('Admin can invite an Admin while Partner is absent from invitation choices'
       new Response(JSON.stringify({ items: [], total: 0, page: 1, size: 20 })),
     )
   })
-  vi.stubGlobal('fetch', fetch)
+  stubFetch('fetch', fetch)
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
   }
@@ -691,13 +699,16 @@ test('Admin can invite an Admin while Partner is absent from invitation choices'
   fireEvent.change(within(dialog).getByLabelText('Adresse e-mail *'), {
     target: { value: 'admin@example.test' },
   })
+  await waitFor(() =>
+    expect(within(dialog).getByLabelText('Rôle')).toBeEnabled(),
+  )
   fireEvent.keyDown(within(dialog).getByLabelText('Rôle'), { key: 'ArrowDown' })
   expect(
     await screen.findByRole('option', { name: 'Admin technique' }),
   ).toBeVisible()
   expect(
-    screen.queryByRole('option', { name: 'Partenaire' }),
-  ).not.toBeInTheDocument()
+    screen.getByRole('option', { name: 'Partenaire technique et financier' }),
+  ).toBeVisible()
   fireEvent.click(screen.getByRole('option', { name: 'Admin technique' }))
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Envoyer l’invitation' }),
@@ -742,7 +753,7 @@ test('late lifecycle completion after offline invalidation cannot restore protec
       ),
     )
   })
-  vi.stubGlobal('fetch', fetch)
+  stubFetch('fetch', fetch)
   // jsdom lacks native dialog methods; browser tests verify the real behavior.
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
@@ -752,6 +763,7 @@ test('late lifecycle completion after offline invalidation cannot restore protec
   }
   try {
     const router = mount()
+    await openActions('ordinary@example.test')
     fireEvent.click(await screen.findByRole('button', { name: 'Désactiver' }))
     fireEvent.click(
       screen.getByRole('button', { name: 'Confirmer la désactivation' }),
@@ -788,7 +800,7 @@ test('late lifecycle completion after offline invalidation cannot restore protec
 })
 
 test('Admin navigation keeps filters but never exposes pagination', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -803,7 +815,7 @@ test('Admin navigation keeps filters but never exposes pagination', async () => 
     ),
   )
   const router = mount()
-  await screen.findByRole('heading', { name: 'Utilisateurs', exact: true })
+  await screen.findByRole('heading', { name: 'Administration', exact: true })
   await act(() => router.navigate({ to: '/access/users' }))
   expect(router.state.location.searchStr).toBe('')
   await act(() =>
@@ -830,7 +842,7 @@ test('users page session failure clears the stale session and opens login withou
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ state: 'anonymous', csrf: 'new' })),
     )
-  vi.stubGlobal('fetch', fetch)
+  stubFetch('fetch', fetch)
   mount()
   expect(
     await screen.findByLabelText('Mot de passe *', { exact: true }),
@@ -859,7 +871,7 @@ test('an admitted account without a role sees only the waiting message and logou
       return new Response(JSON.stringify(waiting))
     throw new Error(`Unexpected protected request: ${url}`)
   })
-  vi.stubGlobal('fetch', fetch)
+  stubFetch('fetch', fetch)
   mount('/planning')
   expect(
     await screen.findByRole('heading', {
@@ -893,7 +905,7 @@ test('Admin withdraws application access and sees the persisted access state aft
     application_access: true,
     identity_source: 'standard',
   }
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn(async (url, options = {}) => {
       if (String(url).includes('/auth/session'))
@@ -910,6 +922,7 @@ test('Admin withdraws application access and sees the persisted access state aft
     }),
   )
   mount()
+  await openActions('Access Agent')
   fireEvent.click(
     await screen.findByRole('button', { name: 'Modifier l’accès' }),
   )
@@ -950,7 +963,7 @@ test('Admin assigns a waiting account only after choosing a role and cannot edit
     identity_source: 'keycloak',
   }
   const writes = []
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn(async (url, options = {}) => {
       if (String(url).includes('/auth/session'))
@@ -968,6 +981,7 @@ test('Admin assigns a waiting account only after choosing a role and cannot edit
   )
   try {
     mount()
+    await openActions('Waiting Role')
     const buttons = await screen.findAllByRole('button', {
       name: 'Modifier le rôle',
     })
@@ -1007,7 +1021,7 @@ test('Admin assigns a waiting account only after choosing a role and cannot edit
 })
 
 test('GS reads accounts without invitation or account mutation controls', async () => {
-  vi.stubGlobal(
+  stubFetch(
     'fetch',
     vi.fn((url) =>
       Promise.resolve(
@@ -1052,3 +1066,44 @@ test('GS reads accounts without invitation or account mutation controls', async 
     }),
   ).toBeNull()
 })
+
+async function openActions(name) {
+  fireEvent.click(
+    await screen.findByRole('button', { name: `Actions pour ${name}` }),
+  )
+}
+function stubFetch(name, handler) {
+  const roles = [
+    ['ADMIN_PLATEFORME', 'Admin technique'],
+    ['AGENT_SAISIE', 'Agent de saisie'],
+    ['AGENT_VERIFICATEUR', 'Agent superviseur et prévalidateur'],
+    ['VALIDATEUR_DEFINITIF', 'Validateur définitif'],
+    ['PARTENAIRE', 'Partenaire technique et financier'],
+  ].map(([id, name]) => ({ id, name, profile: id, active: true }))
+  vi.stubGlobal(
+    name,
+    vi.fn((url, options) =>
+      String(url).includes('/access/roles/')
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({
+                data: roles,
+                count: roles.length,
+                next: null,
+                previous: null,
+                object: 'list',
+              }),
+            ),
+          )
+        : handler(url, options),
+    ),
+  )
+}
+
+async function selectOption(control, label) {
+  await waitFor(() => expect(control).toBeEnabled())
+  return selectLoadedOption(control, label)
+}
+
+// Offline tests unmount Query's event listener before the global cleanup event.
+beforeEach(() => onlineManager.setOnline(true))

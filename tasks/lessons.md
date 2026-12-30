@@ -339,3 +339,9 @@ implementation boundaries; [README](../README.md) owns setup.
   only the controller's input payload. Cover cancellation and grouped context as
   well as event rows; otherwise a hidden request can still reveal its identity
   or current state through a related read.
+
+- Opening custom-role assignment requires separating the stored role identifier,
+  immutable reference profile and human name across all consumers: session/profile
+  validation, routing, protected read projections, reminders and audit display.
+  Test a copied protected role and a custom operational role through their real
+  workflows; native-role-only checks can hide broken access or labels.

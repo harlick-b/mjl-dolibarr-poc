@@ -82,7 +82,8 @@ function History({ session, onDenied }) {
     ['history.business_export', 'history.administration_export'].some((key) =>
       session.user.permissions.includes(key),
     )
-  const isValidator = session.user.role === 'VALIDATEUR_DEFINITIF'
+  const isValidator =
+    (session.user.role_profile ?? session.user.role) === 'VALIDATEUR_DEFINITIF'
   const handleDenied = (error) => {
     if (![401, 403, 404].includes(error.status)) return
     download.cancel()

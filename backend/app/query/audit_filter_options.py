@@ -72,7 +72,7 @@ def visible_audit_condition(db: Session, actor: AuthorizedUser) -> ColumnElement
             .exists()
         )
 
-    if actor.role in OVERSIGHT:
+    if actor.role_profile in OVERSIGHT:
         condition &= ~Audit.action.in_(
             ("activity.replace", "activity.amendment_open", "activity.amendment_cancel")
         )
@@ -123,7 +123,7 @@ def authorized_history_actions(
     if actor.role == "ADMIN_PLATEFORME":
         return BUSINESS_ACTIONS
     business = readable_business_actions(db, actor)
-    if actor.role == "VALIDATEUR_DEFINITIF":
+    if actor.role_profile == "VALIDATEUR_DEFINITIF":
         business = tuple(
             action for action in business if action in visible_actions(actor.role)
         )
@@ -280,7 +280,7 @@ def filter_options_page(
                 conditions.append(
                     (
                         submitted_field("name")
-                        if kind == "activity" and actor.role in OVERSIGHT
+                        if kind == "activity" and actor.role_profile in OVERSIGHT
                         else model.name
                     ).icontains(needle, autoescape=True)
                 )
@@ -305,7 +305,7 @@ def filter_options_page(
         )
         plans = (
             submitted_plans(db, rows)
-            if kind == "activity" and actor.role in OVERSIGHT
+            if kind == "activity" and actor.role_profile in OVERSIGHT
             else {}
         )
         names = (
@@ -322,7 +322,7 @@ def filter_options_page(
                 "label": (row.full_name or row.email)
                 if kind == "actor"
                 else names.get(row.id, "Activité")
-                if actor.role in OVERSIGHT and kind == "activity"
+                if actor.role_profile in OVERSIGHT and kind == "activity"
                 else row.name,
             }
             for row in rows

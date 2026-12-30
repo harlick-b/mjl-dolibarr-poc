@@ -193,3 +193,23 @@ choices. BusinessModal supplies focus/dialog behavior to the small shared
 ConfirmationModal, reused for Roles and the existing PTF confirmation only. Existing
 forms, helpText rules, tokens and reference composition govern the screens. The
 header-only role-ID reference does not replace the rest of the approved layout.
+
+### S5 step 2 — Users and individual permissions (December 30)
+
+The existing Users page/size contract remains; source/admission filters apply before
+count/pagination. Role options reuse the actor-scoped role Query cache; partner
+options use cursor 60/100 pagination. The Users projection supplies human role and
+partner names and eligible actions; the server still authorizes every command.
+Migration 0068 uses the existing role FK and immutable profile to open assignment,
+protects partner bindings at database level, and separates permission versioning
+from session revocation. Exceptions and their preview use the same evaluator;
+transactions and atomic audit stay in the use case under the existing lifecycle lock.
+
+The individual drawer reuses BusinessModal and existing form controls. React owns
+only its draft, Query owns persisted data and previews, and RestClient owns requests.
+Transient refresh/preview errors preserve drafts; explicit conflict reload starts
+from the latest saved state. Existing invitations/lifecycle actions remain, with
+SSO source restrictions enforced on server and UI. Custom roles use their profile
+for protected visibility/routing and their name for display, retaining their own ID
+for assignment. The Users table locally keeps words intact and scrolls when its
+content cannot fit; no fixed cell widths or shared table redesign are introduced.

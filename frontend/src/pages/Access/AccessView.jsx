@@ -1,8 +1,12 @@
+import { RoleOptions } from './RoleOptions'
+import { UserPermissions } from './UserPermissions'
+import { PartnerLink } from './PartnerLink'
+import * as Popover from '@radix-ui/react-popover'
+import { Ellipsis, Plus } from 'lucide-react'
 import { AdministrationTabs } from './AdministrationTabs'
 import { Urls } from '@/data/Urls'
 import { ApiUrls } from '@/data/ApiUrls'
 import { Select } from '@/components/ui/select'
-import { ListFilters } from '@/components/shared/ListFilters'
 import { EmptyTable } from '@/components/shared/EmptyContent'
 import { AdminShell, AdminMain } from '@/components/shared/layout'
 import useGetUser from '@/hooks/useGetUser'
@@ -29,6 +33,7 @@ import { Pagination as SharedPagination } from '@/components/shared/Pagination'
 import { requiredFieldFeedbackHandlers } from '@/components/ui/required-field-feedback'
 import { useScopedPagination } from '@/hooks/useScopedPagination'
 import { appTitle } from '@/data/Branding'
+import { RetryableError } from '@/components/shared/RetryableError'
 import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 
 const states = {
@@ -102,7 +107,9 @@ function listQuery(api, principal, kind, filters, onDenied) {
             (item) =>
               !item.id ||
               !item.email ||
-              (item.role !== null && !roleLabels[item.role]) ||
+              (item.role !== null &&
+                !item.role_name &&
+                !roleLabels[item.role]) ||
               !states[item.state],
           )
         )
@@ -134,6 +141,8 @@ function Accounts({ session, onDenied = () => {}, checking }) {
   const pageScope = new URLSearchParams({
     q: search.q || '',
     role: search.role || '',
+    identity_source: search.identity_source || '',
+    application_access: search.application_access || '',
   }).toString()
   const [page, setPage] = useScopedPagination(pageScope, 1)
   const alive = useRef(true)
@@ -171,6 +180,12 @@ function Accounts({ session, onDenied = () => {}, checking }) {
     size: 20,
     ...(search.q ? { q: search.q } : {}),
     ...(search.role ? { role: search.role } : {}),
+    ...(search.identity_source
+      ? { identity_source: search.identity_source }
+      : {}),
+    ...(search.application_access
+      ? { application_access: search.application_access }
+      : {}),
   }
   const users = useQuery(
     listQuery(api, session.user.id, 'users', userFilters, denied),
@@ -194,6 +209,8 @@ function Accounts({ session, onDenied = () => {}, checking }) {
   const refreshAccess = async () => {
     await client.invalidateQueries({ queryKey: ['access', session.user.id] })
     await client.invalidateQueries({ queryKey: ['audit-history'] })
+    await client.invalidateQueries({ queryKey: ['access-roles'] })
+    await client.invalidateQueries({ queryKey: ['user-permissions'] })
   }
   async function submit(event, dialog, close) {
     event.preventDefault()
@@ -312,7 +329,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
             className="flex flex-wrap items-center justify-between gap-4 mb-6 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:text-xl [&_h2]:font-semibold"
             data-ui="access-heading"
           >
-            <h1>Utilisateurs</h1>
+            <h1>Administration</h1>
             <div className="flex items-center gap-3">
               {session.user.role === 'ADMIN_PLATEFORME' && (
                 <Button
@@ -321,7 +338,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                     setInviteOpen(true)
                   }}
                 >
-                  Inviter un utilisateur
+                  <Plus size={16} aria-hidden="true" /> Inviter un utilisateur
                 </Button>
               )}
             </div>
@@ -339,33 +356,66 @@ function Accounts({ session, onDenied = () => {}, checking }) {
             className="overflow-hidden rounded-panel border border-border bg-white"
             aria-busy={users.isFetching}
           >
-            <ListFilters
-              value={search.q}
-              onSearch={(q) => void changeSearch({ q: q.trim(), page: 1 })}
-              label={strings.userSearchPlaceholder}
-              active={Boolean(search.role)}
-              onReset={() => void changeSearch({ q: '', role: '', page: 1 })}
-              disabled={users.isPending}
-              showReset={false}
-            >
+            <div className="grid items-end gap-4 p-5 sm:grid-cols-2 xl:grid-cols-[1.6fr_0.9fr_1.3fr_1fr] [&_label]:grid [&_label]:gap-2 [&_label]:text-xs [&_input]:w-full [&_input]:max-w-full">
+              <label>
+                Utilisateur
+                <input
+                  type="search"
+                  aria-label={strings.userSearchPlaceholder}
+                  placeholder="Rechercher par nom ou adresse e-mail"
+                  value={search.q}
+                  onChange={(event) =>
+                    void changeSearch({ q: event.target.value, page: 1 })
+                  }
+                />
+              </label>
+              <label>
+                Authentification
+                <Select
+                  value={search.identity_source || ''}
+                  onChange={(event) =>
+                    void changeSearch({
+                      identity_source: event.target.value,
+                      page: 1,
+                    })
+                  }
+                >
+                  <option value="">Toutes</option>
+                  <option value="standard">Standard</option>
+                  <option value="keycloak">SSO</option>
+                </Select>
+              </label>
               <label>
                 {strings.roleFilter}
-                <Select
+                <RoleOptions
                   value={search.role}
                   onChange={(event) =>
                     void changeSearch({ role: event.target.value, page: 1 })
                   }
+                  emptyLabel={strings.allRoles}
+                />
+              </label>
+              <label>
+                Accès à SIGRE
+                <Select
+                  value={search.application_access || ''}
+                  onChange={(event) =>
+                    void changeSearch({
+                      application_access: event.target.value,
+                      page: 1,
+                    })
+                  }
                 >
-                  <option value="">{strings.allRoles}</option>
-                  {Object.entries(roleLabels).map(([code, label]) => (
-                    <option key={code} value={code}>
-                      {label}
-                    </option>
-                  ))}
+                  <option value="">Tous</option>
+                  <option value="true">Autorisé</option>
+                  <option value="false">Retiré</option>
                 </Select>
               </label>
-            </ListFilters>
-            {(search.q || search.role) && (
+            </div>
+            {(search.q ||
+              search.role ||
+              search.identity_source ||
+              search.application_access) && (
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 text-[0.8125rem]">
                 {search.q && (
                   <Button
@@ -396,7 +446,13 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                   variant="ghost"
                   size="sm"
                   onClick={() =>
-                    void changeSearch({ q: '', role: '', page: 1 })
+                    void changeSearch({
+                      q: '',
+                      role: '',
+                      identity_source: '',
+                      application_access: '',
+                      page: 1,
+                    })
                   }
                 >
                   {strings.resetFilters}
@@ -421,7 +477,10 @@ function Accounts({ session, onDenied = () => {}, checking }) {
             <ListState
               query={users}
               empty={
-                search.q || search.role ? (
+                search.q ||
+                search.role ||
+                search.identity_source ||
+                search.application_access ? (
                   <EmptyState
                     action={
                       <Button
@@ -430,6 +489,8 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                           void changeSearch({
                             q: '',
                             role: '',
+                            identity_source: '',
+                            application_access: '',
                             page: 1,
                           })
                         }
@@ -450,11 +511,12 @@ function Accounts({ session, onDenied = () => {}, checking }) {
               }
             >
               <div className="relative overflow-auto bg-white">
-                <table>
+                <table className="[&_td]:![overflow-wrap:normal] [&_th]:whitespace-nowrap [&_td:nth-child(2)]:whitespace-nowrap [&_td:nth-child(4)]:whitespace-nowrap [&_td:nth-child(5)]:whitespace-nowrap [&_td:last-child]:whitespace-nowrap [&_button]:whitespace-nowrap">
                   <caption className="sr-only">Comptes utilisateurs</caption>
                   <thead>
                     <tr>
                       <th>{strings.userName}</th>
+                      <th>Authentification</th>
                       <th>Rôle</th>
                       <th>{strings.applicationAccess}</th>
                       <th>État</th>
@@ -474,7 +536,19 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                             </small>
                           )}
                         </td>
-                        <td>{roleLabels[u.role] || strings.noRole}</td>
+                        <td>
+                          {u.identity_source === 'keycloak'
+                            ? 'SSO'
+                            : 'Standard'}
+                        </td>
+                        <td>
+                          {u.role_name || roleLabels[u.role] || strings.noRole}
+                          {u.partner_name && (
+                            <small className="block mt-1 text-muted-foreground">
+                              {u.partner_name}
+                            </small>
+                          )}
+                        </td>
                         <td>
                           {u.application_access === false
                             ? strings.accessDenied
@@ -500,6 +574,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
                         </td>
                         <td>
                           <AccountActions
+                            session={session}
                             readOnly={session.user.role !== 'ADMIN_PLATEFORME'}
                             user={u}
                             actorId={session.user.id}
@@ -539,6 +614,7 @@ function Accounts({ session, onDenied = () => {}, checking }) {
 }
 
 function AccountActions({
+  session,
   readOnly = false,
   user,
   actorId,
@@ -563,71 +639,90 @@ function AccountActions({
   const canManageInvitation =
     user.role !== 'ADMIN_PLATEFORME' ||
     Boolean(user.invitation?.allowed_actions?.length)
-  if (readOnly) return null
+  const opener = useRef(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const actions =
+    user.allowed_actions ??
+    (user.state === 'active' &&
+    user.role !== 'ADMIN_PLATEFORME' &&
+    user.identity_source !== 'keycloak'
+      ? ['access', 'role', 'deactivate']
+      : [])
+  const commands = [
+    ['link_partner', 'Associer un partenaire'],
+    ['role', strings.manageRole],
+    ['access', strings.manageAccess],
+    ['deactivate', 'Désactiver'],
+  ].filter(([key]) => actions.includes(key))
+  if (
+    user.invitation &&
+    canManageInvitation &&
+    ['prepared', 'delivered'].includes(user.invitation.state) &&
+    user.identity_source !== 'keycloak'
+  ) {
+    commands.push(['resend', 'Renvoyer'], ['revoke', 'Révoquer'])
+  }
   return (
-    <div className="flex flex-wrap gap-3 text-primary">
-      {user.state === 'active' &&
-        user.role !== 'ADMIN_PLATEFORME' &&
-        user.id !== actorId &&
-        user.identity_source !== 'keycloak' && (
-          <>
+    <div className="flex items-center justify-end gap-3 text-primary">
+      <Button
+        variant="ghost"
+        className="font-normal"
+        type="button"
+        onClick={() => open('permissions')}
+      >
+        {readOnly || user.role === 'ADMIN_PLATEFORME'
+          ? 'Consulter'
+          : 'Permissions'}
+      </Button>
+      {!readOnly && user.id !== actorId && commands.length > 0 && (
+        <Popover.Root open={menuOpen} onOpenChange={setMenuOpen}>
+          <Popover.Trigger asChild>
             <Button
-              variant="outline"
+              ref={opener}
+              variant="ghost"
               size="sm"
-              type="button"
+              aria-label={`Actions pour ${user.full_name || user.email}`}
               disabled={pending}
-              onClick={() => open('access')}
             >
-              {strings.manageAccess}
+              <Ellipsis size={20} />
             </Button>
-            {user.role !== 'PARTENAIRE' && (
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
-                disabled={pending}
-                onClick={() => open('role')}
-              >
-                {strings.manageRole}
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              disabled={pending}
-              onClick={() => open('deactivate')}
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              align="end"
+              className="z-50 min-w-48 rounded-panel border border-border bg-white p-1 shadow-lg"
             >
-              Désactiver
-            </Button>
-          </>
-        )}
-      {user.invitation &&
-        canManageInvitation &&
-        ['prepared', 'delivered'].includes(user.invitation.state) && (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              disabled={pending}
-              onClick={() => open('resend')}
-            >
-              Renvoyer
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              disabled={pending}
-              onClick={() => open('revoke')}
-            >
-              Révoquer
-            </Button>
-          </>
-        )}
-      {kind && (
+              {commands.map(([key, label]) => (
+                <Button
+                  key={key}
+                  variant="ghost"
+                  className="w-full justify-start font-normal"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    open(key)
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
+      {kind === 'permissions' && (
+        <UserPermissions account={user} session={session} onClose={close} />
+      )}
+      {kind === 'link_partner' && (
+        <PartnerLink
+          account={user}
+          session={session}
+          onClose={close}
+          opener={opener}
+        />
+      )}
+      {kind && !['permissions', 'link_partner'].includes(kind) && (
         <AccessDialog
+          opener={opener}
           dialog={{ kind, item }}
           pending={pending}
           notice={error}
@@ -666,7 +761,10 @@ function ListState({ query, empty, children }) {
         <span />
       </div>
     )
-  if (query.isError)
+  if (
+    query.isError &&
+    (!query.data || [401, 403].includes(query.error?.status))
+  )
     return (
       <section
         className="p-6 border border-border rounded-panel bg-background grid justify-items-start gap-4 [&_h3]:font-semibold [&_>_p]:text-muted-foreground"
@@ -678,7 +776,14 @@ function ListState({ query, empty, children }) {
       </section>
     )
   return query.data?.items.length ? (
-    children
+    <>
+      {query.isError && (
+        <RetryableError onRetry={() => query.refetch()}>
+          {strings.listRetryPrompt}
+        </RetryableError>
+      )}
+      {children}
+    </>
   ) : typeof empty === 'string' ? (
     <p className="p-4 border border-border rounded-card bg-white mb-4">
       {empty}
@@ -706,7 +811,7 @@ function Pagination({ query, page, change, label }) {
     </div>
   )
 }
-function AccessDialog({ dialog, pending, notice, close, submit }) {
+function AccessDialog({ dialog, pending, notice, close, submit, opener }) {
   const draftVersion = useRef(null)
   const [inviteRole, setInviteRole] = useState('AGENT_SAISIE')
   const [roleDraft, setRoleDraft] = useState(dialog.item?.role || '')
@@ -732,6 +837,7 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
       open
       onClose={close}
       label={title}
+      opener={opener}
       closeDisabled={pending}
       className="[&_input]:max-w-full [&_select]:max-w-full"
     >
@@ -813,15 +919,15 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                     required
                     autoComplete="given-name"
                   />
+                  {fieldErrors.first_name && (
+                    <span
+                      id="invite-first-name-error"
+                      className="text-sm text-destructive"
+                    >
+                      {fieldErrors.first_name}
+                    </span>
+                  )}
                 </label>
-                {fieldErrors.first_name && (
-                  <span
-                    id="invite-first-name-error"
-                    className="text-sm text-destructive"
-                  >
-                    {fieldErrors.first_name}
-                  </span>
-                )}
                 <label>
                   {strings.lastName} *
                   <input
@@ -840,15 +946,15 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
                     required
                     autoComplete="family-name"
                   />
+                  {fieldErrors.last_name && (
+                    <span
+                      id="invite-last-name-error"
+                      className="text-sm text-destructive"
+                    >
+                      {fieldErrors.last_name}
+                    </span>
+                  )}
                 </label>
-                {fieldErrors.last_name && (
-                  <span
-                    id="invite-last-name-error"
-                    className="text-sm text-destructive"
-                  >
-                    {fieldErrors.last_name}
-                  </span>
-                )}
               </div>
               <label>
                 Adresse e-mail *
@@ -874,27 +980,13 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
               )}
               <label>
                 Rôle
-                <Select
+                <RoleOptions
                   name="role"
                   value={inviteRole}
                   onChange={(event) => setInviteRole(event.target.value)}
-                >
-                  <option value="">{strings.noRole}</option>
-                  {Object.entries(roleLabels)
-                    .filter(([role]) =>
-                      [
-                        'ADMIN_PLATEFORME',
-                        'AGENT_SAISIE',
-                        'AGENT_VERIFICATEUR',
-                        'VALIDATEUR_DEFINITIF',
-                      ].includes(role),
-                    )
-                    .map(([r, l]) => (
-                      <option key={r} value={r}>
-                        {l}
-                      </option>
-                    ))}
-                </Select>
+                  activeOnly
+                  emptyLabel={strings.noRole}
+                />
               </label>
             </div>
           ) : dialog.kind === 'access' ? (
@@ -912,46 +1004,40 @@ function AccessDialog({ dialog, pending, notice, close, submit }) {
             </div>
           ) : dialog.kind === 'role' ? (
             <div className="grid gap-6">
-              <p>{dialog.item.email}</p>
+              <div>
+                <p className="font-medium text-navy">{dialog.item.full_name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {dialog.item.email}
+                </p>
+              </div>
               <label>
                 {strings.newRole} *
-                <Select
+                <RoleOptions
                   name="role"
                   value={roleDraft}
+                  activeOnly
+                  allowAdmin={false}
                   required
                   aria-invalid={Boolean(fieldErrors.role)}
                   aria-describedby={
                     fieldErrors.role ? 'account-role-error' : undefined
                   }
+                  emptyLabel={strings.chooseRole}
                   onChange={(event) => {
                     draftVersion.current ??= dialog.item.version
                     setRoleDraft(event.target.value)
                   }}
-                >
-                  <option value="" disabled>
-                    {strings.chooseRole}
-                  </option>
-                  {Object.entries(roleLabels)
-                    .filter(([role]) =>
-                      [
-                        'AGENT_SAISIE',
-                        'AGENT_VERIFICATEUR',
-                        'VALIDATEUR_DEFINITIF',
-                      ].includes(role),
-                    )
-                    .map(([role, label]) => (
-                      <option key={role} value={role}>
-                        {label}
-                      </option>
-                    ))}
-                </Select>
+                />
               </label>
               {fieldErrors.role && (
                 <span id="account-role-error" className="text-sm text-danger">
                   {fieldErrors.role}
                 </span>
               )}
-              <p>{strings.roleExplanation}</p>
+              <p>
+                {strings.roleExplanation} Les permissions personnalisées seront
+                supprimées.
+              </p>
             </div>
           ) : (
             <p>

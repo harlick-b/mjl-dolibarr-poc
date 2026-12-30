@@ -805,3 +805,59 @@ def test_failed_fiche_audit_prevents_delivery(planning, extension):
             )
             is None
         )
+
+
+def test_custom_reviewer_role_is_readable_in_history_and_exports(planning, auth_env):
+    from sqlalchemy import text
+
+    from tests.planning.test_planning import login_existing
+
+    admin_client, reviewer = planning["admin"], planning["supervisor"]
+    source = admin_client.get("/api/v1/access/roles/AGENT_VERIFICATEUR/").json()
+    role = post(
+        admin_client,
+        "/api/v1/access/roles/",
+        {
+            "name": "Contrôle des programmes",
+            "source_id": source["id"],
+            "source_version": source["version"],
+            "permissions": source["permissions"],
+        },
+    )
+    assert role.status_code == 201, role.text
+    role = role.json()
+    user_id = reviewer.get("/api/v1/auth/session").json()["user"]["id"]
+    user = next(
+        u
+        for u in admin_client.get("/api/v1/access/users").json()["items"]
+        if u["id"] == user_id
+    )
+    assigned = patch(
+        admin_client,
+        f"/api/v1/access/users/{user_id}",
+        {
+            "expected_version": user["version"],
+            "role": role["id"],
+        },
+    )
+    assert assigned.status_code == 200, assigned.text
+    with planning["auth"].engine.begin() as db:
+        db.execute(
+            text(
+                "UPDATE auth_otp SET sent_at=sent_at-interval '2 minutes' "
+                "WHERE user_id=:id"
+            ),
+            {"id": user_id},
+        )
+    assert reviewer.get("/api/v1/auth/session").status_code == 401
+    login_existing(reviewer, auth_env.mailbox, "supervisor@example.test")
+    activity, _ = approved_activity(planning)
+    content = pdf_text(planning["agent"].get(fiche_path(activity)))
+    assert "Contrôle des programmes" in content
+    assert role["id"] not in content
+    from app.audit.presentation import projected_rows
+
+    with Session(planning["auth"].engine) as db:
+        events = list(db.scalars(select(Audit).where(Audit.actor == user_id)))
+        history = projected_rows(db, events, include_actor_role=True)
+        assert any(e["actor"]["role"] == "Contrôle des programmes" for e in history)

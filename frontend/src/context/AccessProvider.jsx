@@ -63,7 +63,7 @@ function validateSession(value) {
     !nonEmpty(value.user.id) ||
     !nonEmpty(value.user.email) ||
     value.user.application_access === false ||
-    (!isKnownRole(value.user.role) &&
+    (!isKnownRole(value.user.role_profile ?? value.user.role) &&
       !(value.user.role === null && value.user.application_access === true)) ||
     !Number.isFinite(expires) ||
     expires <= Date.now()

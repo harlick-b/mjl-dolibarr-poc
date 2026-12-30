@@ -1,4 +1,5 @@
 ACTION_LABELS = {
+    "account_permissions_change": "Permissions individuelles modifiées",
     "role_create": "Rôle créé",
     "role_configure": "Permissions du rôle modifiées",
     "role_restore": "Permissions du rôle restaurées",
@@ -132,6 +133,7 @@ BUSINESS_ACTIONS = tuple(
     )
     and action not in {"activity.fiche_generated", "pta.export"}
 ) + (
+    "account_permissions_change",
     "role_create",
     "role_configure",
     "role_restore",

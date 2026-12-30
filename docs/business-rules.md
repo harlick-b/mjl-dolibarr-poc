@@ -17,10 +17,8 @@ Partner access. Phase 4 application admission is implemented and reviewed. S1 ad
 catalogue, storage and evaluator. S2 extends action enforcement to the business
 catalogue, PTA, programming, assignments, reviews and their notifications. S3
 extends action enforcement to execution and finance and is independently reviewed;
-S4 protects cross-cutting reads and documents. S5 step 1 adds role administration;
-public assignment of custom roles, individual exception management and reader-profile
-provisioning remain pending in step 2. The latest decisions below
-supersede the phase 3 blanket Partner disablement as a target, not as delivered code. The
+S4 protects cross-cutting reads and documents. S5 steps 1–2 add role administration, custom-role assignment, individual exceptions
+and protected reader provisioning. The integrated S5 step 3 review remains pending. S4 and S5 replace the phase 3 blanket Partner disablement with scoped read-only access. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
 - Application access is a separate entitlement, provisionally named
@@ -98,8 +96,8 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
 - S1–S4 and the action permission split are implemented and reviewed.
-  S5 step 1 implements role administration. Users, exceptions and public profile
-  assignment remain the next step; S6 is not opened. SSO integration and
+  S5 steps 1–2 implement role administration, Users, individual exceptions and public
+  profile assignment. The integrated S5 step 3 remains; S6 is not opened. SSO integration and
   deployment proceed independently on `preprod`
   in another session, under the latest approved sequencing. The
   [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.
@@ -117,11 +115,12 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
 
 The [revised phase 4 plan](client-meeting-plan.md#révision-de-phase-4--stratégie-approuvée-du-28-décembre)
 owns sequencing, implementation proposals, visual dependencies and verification.
-These are approved targets, not delivered configurable permissions.
+S5 steps 1–2 deliver configurable roles and individual permissions; the integrated
+workflow review remains pending.
 
 The fixed-role table and role-specific workflows below describe the baseline
 from which permissions must be derived; they do not prohibit this approved
-customization. Public role assignment remains limited to the existing internal profiles until S5.
+customization. S5 step 2 opens assignment to active catalogue roles within the protected boundaries above.
 
 ### Baseline hierarchy and responsibilities
 
@@ -193,14 +192,13 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Admin                              | Invite/manage accounts, including other Admin accounts, and consult/export global audit. No business mutation.                                                                                                                       |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
-Admins may assign or change one of the three existing business roles for an
-active standard account, including a waiting account without a role. The account
+Admins may assign an active catalogue role to an eligible standard account,
+including a waiting account without a role. Admin cannot be assigned through a role change. The account
 must be verified and have no current Activity assignment. Self changes, Admin
-targets, Partner targets and Keycloak-managed accounts remain protected. Changes
+targets, already linked PTF accounts and Keycloak-managed accounts remain protected. Changes
 preserve application admission, revoke existing sessions and record the old and
 new role atomically; the first assignment explicitly records an absent old role.
-Initial role selection when inviting a user remains available. Custom role
-definitions and individual exceptions are still pending in phase 4.
+Initial role selection when inviting a user remains available. Custom role definitions and individual exceptions are available in S5 steps 1–2.
 
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
@@ -525,8 +523,8 @@ supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
 
-Phase 3 disabled external Partner access. Phase 4 must replace that blanket
-refusal with the PTF scope above; it is not yet implemented. Explicit document
+Phase 3 disabled external Partner access. S4 and S5 step 2 replace that blanket
+refusal with the PTF scope above, including protected document access and partner linkage. Explicit document
 sharing is not required for PTF access for now, and share/unshare controls remain
 disabled. Existing sharing metadata/history is retained, not rewritten into new
 sharing events. Document withdrawal still revokes protected delivery; already

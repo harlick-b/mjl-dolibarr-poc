@@ -145,9 +145,12 @@ impact confirmation, native restoration and unused-custom activation lifecycle.
 Migration 0067 adds names, stable directory keys, creation timestamps and versions.
 The role identifier appears only in the permission header. Shared confirmations
 also serve the prepared PTF modal. Existing Users actions remain unchanged.
-Custom assignment remains blocked by the existing database/provisioning guards;
-Users, exceptions and the public PTF-link API belong to S5 step 2. S6 and deployment
-are not opened. Verification and independent review evidence are in the plan.
+S5 step 2 implements Users source/admission filters, custom-role invitation and
+assignment, individual inherited/allow/deny choices with server preview and audit,
+and the existing PTF modal’s protected API. Migration 0068 opens custom assignment
+and versions exceptions separately from authentication sessions. Protected profile
+ceilings and partner bindings remain enforced. S5 step 3 integrated review, S6 and
+deployment are not opened. Verification and independent review evidence are in the plan.
 Existing configuration documentation governs SSO preparation; no connection or
 deployment occurred.
 

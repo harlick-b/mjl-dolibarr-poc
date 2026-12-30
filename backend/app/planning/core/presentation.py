@@ -224,7 +224,8 @@ def activity_rows(
     actor_id: str,
     actor_role: str,
 ) -> list[dict[str, Any]]:
-    rights = permissions_for(db, db.get_one(User, actor_id))
+    actor = db.get_one(User, actor_id)
+    rights = permissions_for(db, actor)
     ids = [row.id for row in rows]
     operations = dict(
         db.execute(
@@ -293,7 +294,7 @@ def activity_rows(
             )
         )
     )
-    published = submitted_plans(db, rows) if actor_role in OVERSIGHT else {}
+    published = submitted_plans(db, rows) if actor.role_profile in OVERSIGHT else {}
     result = [
         {
             "id": row.id,
@@ -330,7 +331,7 @@ def activity_rows(
         for row in rows
     ]
 
-    if actor_role in OVERSIGHT:
+    if actor.role_profile in OVERSIGHT:
         for item, row in zip(result, rows, strict=True):
             plan = published[cast(str, row.current_revision_id)]
             for field in ("name", "allocation", "planned_start", "planned_end"):

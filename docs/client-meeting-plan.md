@@ -1,6 +1,6 @@
 # Plan des changements après la réunion client
 
-24 décembre 2026. **S1–S4 autorisées ; S5–S6 restent à autoriser dans cette session.**
+24 décembre 2026. **S1–S4 réalisées ; S5 étapes 1–2 autorisées ; étape 3 et S6 non ouvertes.**
 La révision A–G du 28 décembre ci-dessous remplace les anciennes étapes restantes.
 Elle a été revue avant S1, puis S2 a été autorisée séparément. La phase 1 a été revue et corrigée.
 La phase 2 a été complétée après les constats de revue ; vérification et revues
@@ -1071,6 +1071,108 @@ l’ajout implicite de pouvoirs ou la suppression d’actions existantes.
    partenaire lié/non lié. Comparer les rendus aux références desktop puis vérifier
    mobile, clavier et zoom. Agent indépendant sans édition, corrections et retour
    au même réviseur ; preuves du candidat et mise à jour de ce plan/statut.
+
+##### S5 étape 2 — Utilisateurs et exceptions, 30 décembre
+
+L’autorisation « ok start » ouvre cette étape uniquement. Livraison UI/API : filtres
+source/admission, invitations et affectations au catalogue actif, consultation et
+exceptions individuelles, aperçu des droits calculé par le serveur, liaison PTF via
+le modal approuvé. Le compte garde un rôle ; les exceptions ne modifient ni son
+profil ni ses limites. Les changements de rôle effacent les exceptions et les
+consignent avec les noms lisibles ; les changements de permissions seuls conservent
+la session et prennent effet dès la requête suivante. Les comptes SSO restent
+gérés par Keycloak pour identité, admission, affectation et cycle de vie ; leurs
+exceptions et leur périmètre partenaire sont locaux. Aucun raccordement externe.
+
+Migration `0068_user_permissions` : retrait de la contrainte de rôles fixes au
+profit de la FK existante, liaison partenaire contrôlée par profil et immuable,
+version des exceptions distincte de la version de sécurité du compte. Le downgrade
+refuse de perdre des affectations personnalisées ou des versions de permissions.
+Le profil de référence remplace les comparaisons au rôle natif dans les lectures
+protégées et les rappels ; noms de rôles personnalisés disponibles dans la session,
+la liste et le profil personnel. Ces adaptations rendent l’affectation utilisable
+sans nouvelle abstraction de permissions.
+
+La revue a fait corriger : rappel des Agents personnalisés, audit de réaffectation,
+cache des options partagé avec Rôles, profil personnel personnalisé, conservation
+du brouillon après échec de rafraîchissement/aperçu, message de reprise, états vides
+filtrés, erreurs des champs nom/prénom et retour du focus. Les rendus utilisent
+les composants approuvés ; l’affichage mobile conserve les mots et le défilement
+local du tableau, sans largeur fixe de cellule.
+
+Restent hors de cette étape : **S5 étape 3**, revue intégrée des parcours S1–S4
+(incluant restauration, concurrence et interactions complètes), puis SSO/recette
+externe sur `preprod`. Les tests de contrats SSO locaux ne sont pas une connexion
+Keycloak ni une validation de déploiement.
+
+Preuves du candidat applicatif : manifeste `/tmp/s5-users-candidate.sha256`,
+SHA-256 `2cc19dba7c4cb0729bdf4f726dcda2abf92212ac4398153815e268e59ed672d0`.
+Migration 0068 : SHA-256
+`719a3b33dc8220b7e802adbc9cdf8c8241838224792e09b22af726ec8937ada6`.
+
+- PostgreSQL 14 jetable, fixture `TEST_DATABASE_URL` ; chaque test crée et détruit
+  sa propre base. `pytest -q tests/webapi/test_user_permissions.py
+  tests/auth/permissions/test_user_migration.py tests/auth/permissions/test_migration.py
+  tests/auth/test_access.py tests/auth/test_application_access.py
+  tests/partner_portal/test_disabled_access.py tests/webapi/test_reader_permissions.py`
+  : **28 réussites, 22 échecs**, 313,93 s (`/tmp/s5-users-adjacent.log`). Les tests
+  dédiés aux exceptions, invitation personnalisée, PTF, lecteurs copiés et migration
+  passent ; aucune réussite globale de cette commande n’est revendiquée.
+- Comparaison isolée avec `340d8b9f` par `git archive HEAD backend` :
+  `pytest -q tests/auth/test_access.py --tb=short` donne **9 réussites, 16 échecs**
+  (`/tmp/s5-users-access-baseline.log`). Le test d’invitation standard et
+  `tests/auth/test_application_access.py` donnent **5 réussites, 4 échecs**
+  (`/tmp/s5-users-baseline.log`). **19 des 22 identifiants d’échec reproduisent
+  le commit précédent** : fixtures non provisionnées, ancien contrat de session
+  ou ancienne migration. Aucun contrôle serveur n’a été affaibli pour les faire passer.
+- Les trois échecs propres au candidat sont corrigés : première affectation garde
+  une ancienne valeur de rôle `null` dans l’audit ; le test de liaison reconnaît
+  désormais le message exact du trigger de profil. Rerun ciblé des contrats natifs,
+  de ces trois cas et des quatre nouveaux tests API : **7 réussites, 3 échecs**
+  (`/tmp/s5-users-contract-rerun.log`). Les trois cas corrigés passent. Les trois
+  contrats natifs exposaient ensuite leur fixture sans environnement vérifié ;
+  ils provisionnent maintenant explicitement leur base via le mécanisme existant.
+  Dernier rerun `pytest -q tests/auth/test_access.py::test_each_business_role_accepts_and_authenticates_but_cannot_admin` :
+  **3 réussites** (`/tmp/s5-users-native-contract.log`).
+- `pytest -q tests/execution/test_reminders.py -k exact_due_cycle` : **2 réussites**
+  native/copie, 18,22 s (`/tmp/s5-users-reminder-final.log`), après correction d’un
+  contexte synthétique périmé. Run précédent de huit tests : 7 réussites, cette
+  seule fixture en échec (`/tmp/s5-users-backend-final.log`). Les lecteurs copiés
+  avaient aussi passé le run ciblé 5/5 (`/tmp/s5-users-readers.log`).
+- `npm run test:unit -- src/pages/Access/access.test.jsx
+  src/pages/Access/user-permissions.test.jsx src/pages/Access/roles.test.jsx
+  src/pages/Access/PartnerLinkModal.test.jsx src/pages/Profile/ProfileView.test.jsx` :
+  **35 réussites** (`/tmp/s5-users-ui-final.log`). Après correction de reprise de
+  rafraîchissement et ajout de son scénario : rerun Access/drawer **25 réussites**
+  (`/tmp/s5-users-ui-rerun.log`). Les premiers runs UI échouaient sur attentes
+  anciennes et état offline de fixture ; ces résultats ne sont pas masqués.
+- `node /tmp/s5-users-browser.mjs` : desktop 1849×961, mobile 360×800 et viewport
+  924×480 ; drawer, reprise d’aperçu conservant les choix, focus du modal,
+  invitation et hôte PTF. Style calculé de retour à la ligne vérifié. API simulée,
+  aucune donnée persistante ; reflow étroit et non zoom natif 200 %.
+- `npm run build`, Ruff contrôle/format, Prettier et diff --check réussissent.
+  ESLint des fichiers touchés : zéro erreur, un avertissement préexistant dans
+  AccessProvider. Mypy : **88 erreurs de référence**, aucune nouvelle ; pas de
+  succès global du typage. Logs `/tmp/s5-users-{build,ruff,prettier,eslint,mypy}.log`.
+- Revues indépendantes sécurité et UI, sans édition par les réviseurs : corrections
+  réinspectées ; la revue UI a également comparé les captures finales. Revue locale
+  seulement, sans recette client, lecteur d’écran, SSO externe ou déploiement.
+
+Revue avant commit du 30 décembre : identifiants de rôles personnalisés remplacés
+par leurs noms dans les projections d’audit et de fiche ; résultat de sauvegarde
+incertain traité par rechargement explicite, sans perdre le brouillon ; titre du
+drawer mobile corrigé. Les deux réviseurs indépendants ont clos leurs constats.
+Candidat final : `/tmp/s5-users-reviewed-candidate.sha256`, SHA-256 `71c54b9c3764802e3a8920071ea41d3245b47de5ec6c533ead6a589d7b8c15cd`.
+Migration 0068 inchangée. Vérifications ciblées finales :
+- `pytest -q tests/reports/test_fiche.py::test_custom_reviewer_role_is_readable_in_history_and_exports` :
+  **1 réussite**, `/tmp/s5-review-fiche-rerun.log`, après correction de la fixture de reconnexion.
+- Le contrôle adjacent `test_closed_activity_fiche_contains_authoritative_history_and_is_audited`
+  échoue sur `reversement_approval_required`, reproduit à l’identique sur `340d8b9f`
+  (`/tmp/s5-review-fiche-baseline.log`) ; aucune réussite globale revendiquée.
+- `npm run test:unit -- src/pages/Access/user-permissions.test.jsx` : **3 réussites**,
+  `/tmp/s5-review-ui-final.log`, incluant réponse perdue après commit serveur.
+- `node /tmp/s5-users-browser.mjs` réussit ; nouvelle capture mobile inspectée.
+  API simulée ; `npm run build` réussi, Ruff ciblé et `git diff --check` réussis.
 
 ##### S5 étape 1 — réalisation du 30 décembre
 

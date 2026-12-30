@@ -1,4 +1,7 @@
 export const ApiUrls = Object.freeze({
+  userPermissions: (id) => `/api/v1/access/users/${id}/permissions`,
+  partnerOptions: '/api/v1/access/partner-options/',
+  userPartner: (id) => `/api/v1/access/users/${id}/partner`,
   authentication: Object.freeze({
     session: '/api/v1/auth/session',
     'invitations/inspect': '/api/v1/auth/invitations/inspect',

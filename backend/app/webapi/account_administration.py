@@ -1,16 +1,22 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
+from app.auth.models import User
 from app.controllers.account_administration import (
     change_application_access,
     change_invitation,
     change_lifecycle,
     create_invitation,
+    link_partner,
 )
-from app.planning.core.service import principal
+from app.controllers.authentication import AuthError
+from app.controllers.user_permissions import change_permissions, permission_view
+from app.core.pagination import list_args
+from app.planning.core.models import Partner
+from app.planning.core.service import CONTEXT, list_rows, principal
 from app.query import account_administration as account_query
 from app.serializers.account_administration import (
     ApplicationAccess,
@@ -19,6 +25,8 @@ from app.serializers.account_administration import (
     InvitationItem,
     Invitations,
     Invite,
+    PartnerLink,
+    PartnerOptions,
     RoleChange,
     UserFilters,
     UserItem,
@@ -26,6 +34,7 @@ from app.serializers.account_administration import (
     Version,
 )
 from app.serializers.authentication import ErrorResponse
+from app.serializers.user_permissions import PermissionChanges, UserPermissions
 from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
@@ -82,6 +91,7 @@ def users(
         result = account_query.users(db, filters)
         if actor.role != "ADMIN_PLATEFORME":
             for item in result.items:
+                item.allowed_actions = ["permissions"]
                 if item.invitation:
                     item.invitation.allowed_actions = []
         return result
@@ -167,3 +177,86 @@ def application_access(
     identifier: str, body: ApplicationAccess, request: Request, auth: Auth
 ) -> UserItem:
     return change_application_access(identifier, body, auth, *evidence(request, auth))
+
+
+@router.get("/users/{identifier}/permissions", response_model=UserPermissions)
+def permission_details(identifier: str, request: Request, auth: Auth) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(
+            db, auth, evidence(request, auth)[0], permission="accounts.read"
+        )
+        user = db.get(User, identifier)
+        if not user:
+            raise AuthError(404, "account_not_found")
+        return permission_view(db, user, editable=actor.role == "ADMIN_PLATEFORME")
+
+
+@router.patch(
+    "/users/{identifier}/permissions",
+    response_model=UserPermissions,
+    openapi_extra=MUTATION_HEADERS,
+)
+def permissions_update(
+    identifier: str, body: PermissionChanges, request: Request, auth: Auth
+) -> dict[str, Any]:
+    return change_permissions(identifier, body, auth, *evidence(request, auth))
+
+
+@router.post(
+    "/users/{identifier}/permissions/preview",
+    response_model=UserPermissions,
+    openapi_extra=MUTATION_HEADERS,
+)
+def permissions_preview(
+    identifier: str, body: PermissionChanges, request: Request, auth: Auth
+) -> dict[str, Any]:
+    return change_permissions(
+        identifier, body, auth, *evidence(request, auth), preview=True
+    )
+
+
+@router.post(
+    "/users/{identifier}/partner", status_code=204, openapi_extra=MUTATION_HEADERS
+)
+def partner_link(
+    identifier: str, body: PartnerLink, request: Request, auth: Auth
+) -> None:
+    link_partner(
+        identifier,
+        body.partner_id,
+        body.expected_version,
+        auth,
+        *evidence(request, auth),
+    )
+
+
+@router.get("/partner-options/", response_model=PartnerOptions)
+def partner_options(
+    request: Request,
+    auth: Auth,
+    args: Annotated[tuple[int, str | None], Depends(list_args)],
+    q: Annotated[str, Query(max_length=200)] = "",
+) -> dict[str, Any]:
+    with Session(auth.engine) as db, db.begin():
+        actor = principal(
+            db, auth, evidence(request, auth)[0], permission="accounts.link_partner"
+        )
+        return list_rows(
+            db,
+            auth,
+            Partner,
+            "access/partner-options/",
+            q,
+            actor.role,
+            *args,
+            serializer=lambda row, role: {"id": row.id, "name": row.name},
+            where=(
+                Partner.context_id == CONTEXT,
+                Partner.active.is_(True),
+                Partner.name.ilike(
+                    "%"
+                    + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                    + "%"
+                ),
+            ),
+        )

@@ -54,6 +54,7 @@ def public_changes(
     identity_labels: dict[str, str] | None = None,
     operation_type_labels: dict[str, str] | None = None,
     *,
+    role_labels: dict[str, str] | None = None,
     human_activity: bool = False,
     can_read_expenses: bool = True,
 ) -> list[dict[str, str | None]]:
@@ -92,8 +93,8 @@ def public_changes(
             result.append(
                 {
                     "field": label,
-                    "before": display_value(old, key),
-                    "after": display_value(new, key),
+                    "before": display_value(old, key, role_labels),
+                    "after": display_value(new, key, role_labels),
                 }
             )
     for side in (before, after):
@@ -209,9 +210,13 @@ def public_changes(
     return result
 
 
-def display_value(value: object, field: str) -> str | None:
+def display_value(
+    value: object, field: str, role_labels: dict[str, str] | None = None
+) -> str | None:
     if value is None:
         return None
+    if field == "role" and role_labels and str(value) in role_labels:
+        return role_labels[str(value)]
     if field not in {"state", "user_state", "role"} and not isinstance(value, bool):
         return str(value)
     return {
@@ -343,7 +348,9 @@ def recorded_execution_subject(
     return None
 
 
-def recorded_actor_role(row: Audit) -> str | None:
+def recorded_actor_role(
+    row: Audit, role_labels: dict[str, str] | None = None
+) -> str | None:
     facts = row.business if isinstance(row.business, dict) else {}
     for candidate in (facts.get("decision"), facts.get("revision"), facts):
         if (
@@ -351,7 +358,7 @@ def recorded_actor_role(row: Audit) -> str | None:
             and candidate.get("actor_id") == row.actor
             and isinstance(candidate.get("actor_role"), str)
         ):
-            return display_value(candidate["actor_role"], "role")
+            return display_value(candidate["actor_role"], "role", role_labels)
     return None
 
 
@@ -364,6 +371,7 @@ def projected_rows(
     submitted_only: bool = False,
     can_read_expenses: bool = True,
 ) -> list[dict[str, Any]]:
+    role_labels = dict(db.execute(select(RoleDefinition.id, RoleDefinition.name)).all())
     submitted_names: dict[str, str] = {}
     if submitted_only:
         activity_ids = {activity_identifier(row) for row in rows}
@@ -531,7 +539,7 @@ def projected_rows(
                         "email": user.email,
                         "full_name": user.full_name,
                         **(
-                            {"role": recorded_actor_role(row)}
+                            {"role": recorded_actor_role(row, role_labels)}
                             if include_actor_role
                             else {}
                         ),
@@ -543,6 +551,7 @@ def projected_rows(
                     row,
                     identity_labels,
                     operation_type_labels,
+                    role_labels=role_labels,
                     human_activity=include_actor_role or human_details,
                     can_read_expenses=can_read_expenses,
                 )

@@ -1,4 +1,5 @@
 # ruff: noqa: F401, F811
+import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -24,7 +25,10 @@ def reader(planning, role="OBSERVATEUR"):
     return client
 
 
-def test_oversight_reads_submitted_plan_without_amendment_text_or_files(planning):
+@pytest.mark.parametrize("copied_profile", [None, "OBSERVATEUR", "GARDE_DES_SCEAUX"])
+def test_oversight_reads_submitted_plan_without_amendment_text_or_files(
+    planning, copied_profile
+):
     item, category = approved_activity(planning)
     approved_file = upload(planning["agent"], item["id"], name="approved.png").json()
     draft = open_amendment(planning, item, reason="Confidential draft reason")
@@ -32,7 +36,24 @@ def test_oversight_reads_submitted_plan_without_amendment_text_or_files(planning
         planning, draft, category, "Unsubmitted secret description"
     )
     secret_file = upload(planning["agent"], item["id"], name="draft-secret.png").json()
-    client = reader(planning)
+    role = "OBSERVATEUR"
+    if copied_profile:
+        from tests.planning.test_planning import post
+
+        original = (
+            planning["admin"].get(f"/api/v1/access/roles/{copied_profile}/").json()
+        )
+        role = post(
+            planning["admin"],
+            "/api/v1/access/roles/",
+            {
+                "name": "Lecture protégée",
+                "source_id": copied_profile,
+                "source_version": original["version"],
+                "permissions": original["permissions"],
+            },
+        ).json()["id"]
+    client = reader(planning, role)
     path = f"/api/v1/activities/{item['id']}"
     response = client.get(path + "/")
     assert response.status_code == 200, response.text
@@ -117,7 +138,8 @@ def test_gs_accounts_and_observer_boundaries_and_immediate_read_denial(planning)
     assert client.get(f"/api/v1/ptas/{item['pta_id']}/dashboard/").status_code == 403
 
 
-def test_ptf_reads_only_linked_approved_documents_without_sharing(planning):
+@pytest.mark.parametrize("copied", [False, True])
+def test_ptf_reads_only_linked_approved_documents_without_sharing(planning, copied):
     from fastapi.testclient import TestClient
 
     from app.planning.core.models import Project
@@ -129,12 +151,27 @@ def test_ptf_reads_only_linked_approved_documents_without_sharing(planning):
     document = upload(planning["agent"], item["id"]).json()
     other_document = upload(planning["agent"], other["id"]).json()
     auth = planning["auth"]
+    role = "PARTENAIRE"
+    if copied:
+        from tests.planning.test_planning import post
+
+        original = planning["admin"].get("/api/v1/access/roles/PARTENAIRE/").json()
+        role = post(
+            planning["admin"],
+            "/api/v1/access/roles/",
+            {
+                "name": "PTF copie",
+                "source_id": "PARTENAIRE",
+                "source_version": original["version"],
+                "permissions": original["permissions"],
+            },
+        ).json()["id"]
     with Session(auth.engine) as db, db.begin():
         partner_id = db.get(Project, item["project_id"]).partner_id
         user = User(
             email="reader-partner@example.test",
             full_name="PTF test",
-            role="PARTENAIRE",
+            role=role,
             partner_id=partner_id,
             state="active",
             password_hash=auth.hasher.hash(PASSWORD),

@@ -15,7 +15,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -69,15 +69,6 @@ class User(Base):
             name="auth_user_profile_names",
         ),
         CheckConstraint(
-            "role IN ('ADMIN_PLATEFORME','AGENT_SAISIE',"
-            "'AGENT_VERIFICATEUR','VALIDATEUR_DEFINITIF','GARDE_DES_SCEAUX','OBSERVATEUR','PARTENAIRE')",
-            name="auth_user_role_check",
-        ),
-        CheckConstraint(
-            "partner_id IS NULL OR role IS NOT DISTINCT FROM 'PARTENAIRE'",
-            name="auth_user_partner_binding",
-        ),
-        CheckConstraint(
             "identity_source IN ('standard','keycloak')",
             name="auth_user_identity_source",
         ),
@@ -101,6 +92,13 @@ class User(Base):
         ForeignKey("auth_role.id", name="auth_user_role_definition"),
         nullable=True,
     )
+    permissions_version: Mapped[int] = mapped_column(Integer, server_default="1")
+    role_definition: Mapped[RoleDefinition | None] = relationship()
+
+    @property
+    def role_profile(self) -> str | None:
+        return self.role_definition.profile if self.role_definition else None
+
     application_access: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true")
     )

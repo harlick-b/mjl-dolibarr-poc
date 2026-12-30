@@ -64,7 +64,9 @@ def _require_upload_access(
         if reversement_status(db, parent, lock=True) != "declared":
             raise AuthError(409, "reversement_required")
         return
-    if actor.role != "AGENT_SAISIE" or is_assigned_agent(db, parent.id, actor.id):
+    if actor.role_profile != "AGENT_SAISIE" or is_assigned_agent(
+        db, parent.id, actor.id
+    ):
         return
     raise AuthError(403, "activity_assignment_required")
 
@@ -249,7 +251,7 @@ def read_activity_document_content(
         item = db.get(ActivityDocument, document_id)
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
             raise AuthError(404, "document_not_found")
-        if actor.role in OVERSIGHT and not db.scalar(
+        if actor.role_profile in OVERSIGHT and not db.scalar(
             select(ActivityDocument.id).where(
                 ActivityDocument.id == item.id, published_document_condition()
             )

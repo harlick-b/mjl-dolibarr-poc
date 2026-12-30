@@ -271,6 +271,11 @@ def test_each_business_role_accepts_and_authenticates_but_cannot_admin(
         json={"email": email, "full_name": "Business User", "role": role},
     ).json()
     with TestClient(admin.app, base_url="http://localhost") as recipient:
+        auth = recipient.app.state.auth
+        auth.policy = auth.policy.model_copy(
+            update={"lifecycle_database": auth.engine.url.database}
+        )
+        auth.provision_context("test", "Verify account isolation")
         h = headers(recipient)
         body = {
             **proof(auth_env.mailbox, email),
@@ -292,6 +297,9 @@ def test_each_business_role_accepts_and_authenticates_but_cannot_admin(
             "full_name",
             "application_access",
             "identity_source",
+            "permissions",
+            "role_name",
+            "role_profile",
         }
         assert identity["application_access"] is True
         assert identity["identity_source"] == "standard"

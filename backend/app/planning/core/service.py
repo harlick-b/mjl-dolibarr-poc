@@ -282,7 +282,7 @@ def visible_activity_condition(actor_id: str) -> Any:
 
 def require_activity_visible(db: Session, item: Activity, actor: User) -> None:
     if (
-        actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+        actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
         and not item.current_revision_id
     ):
         raise AuthError(404, "activity_not_found")
@@ -298,7 +298,7 @@ def require_agent_assignment(
     db: Session, activity_id: str, actor: User, *, required: bool = False
 ) -> None:
     # Command callers hold the mutation lock until commit, including reassignment.
-    if (required or actor.role == "AGENT_SAISIE") and not is_assigned_agent(
+    if (required or actor.role_profile == "AGENT_SAISIE") and not is_assigned_agent(
         db, activity_id, actor.id
     ):
         raise AuthError(403, "activity_assignment_required")
@@ -802,7 +802,7 @@ def activity_item(
     }
     from app.planning.core.reader_projection import OVERSIGHT
 
-    if role in OVERSIGHT:
+    if (db.get_one(User, actor_id).role_profile if actor_id else role) in OVERSIGHT:
         submitted = db.get(ActivityRevision, item.current_revision_id)
         if not submitted:
             raise AuthError(404, "activity_not_found")

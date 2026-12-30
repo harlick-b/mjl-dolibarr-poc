@@ -42,7 +42,7 @@ def build_activity_fiche(
             db,
             activity,
             auth.now(db),
-            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            submitted_only=actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
             include_documents=permissions_for(db, actor).allows("document.read"),
         )
         template = activity_fiche.template_projection(projection)
@@ -104,7 +104,7 @@ def build_activity_fiche_xlsx(
             db,
             activity,
             auth.now(db),
-            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            submitted_only=actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
             include_documents=permissions_for(db, actor).allows("document.read"),
         )
         template = activity_fiche.template_projection(projection)

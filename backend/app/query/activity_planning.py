@@ -103,7 +103,7 @@ def amendment_detail(
         actor = principal(db, auth, secret, permission="activity.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         submitted = None
-        if actor.role in OVERSIGHT:
+        if actor.role_profile in OVERSIGHT:
             submitted = db.scalar(
                 select(ActivityRevision)
                 .where(
@@ -230,7 +230,7 @@ def activity_revisions(
             )
         for audit in (
             []
-            if actor.role in OVERSIGHT
+            if actor.role_profile in OVERSIGHT
             else db.scalars(
                 select(Audit).where(
                     Audit.target == item.id,

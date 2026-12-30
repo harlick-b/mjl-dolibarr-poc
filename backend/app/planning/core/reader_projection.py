@@ -6,14 +6,19 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.auth.models import User
+from app.auth.models import RoleDefinition, User
 from app.planning.core.models import Activity, ActivityRevision
 
 OVERSIGHT = frozenset({"GARDE_DES_SCEAUX", "OBSERVATEUR"})
 
 
 def oversight_actor(actor_id: str) -> ColumnElement[bool]:
-    return select(User.id).where(User.id == actor_id, User.role.in_(OVERSIGHT)).exists()
+    return (
+        select(User.id)
+        .join(RoleDefinition, RoleDefinition.id == User.role)
+        .where(User.id == actor_id, RoleDefinition.profile.in_(OVERSIGHT))
+        .exists()
+    )
 
 
 def submitted_field(name: str) -> ColumnElement[str]:

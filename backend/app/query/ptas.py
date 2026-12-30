@@ -284,7 +284,7 @@ def retrieve_pta_dashboard(
             **metrics,
             "finance": dashboard_finance_data(db, pta, metrics) if financial else None,
             "attention": dashboard_attention_data(db, pta, actor)
-            if actor.role not in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+            if actor.role_profile not in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
             else {"count": 0, "items": []},
         }
 

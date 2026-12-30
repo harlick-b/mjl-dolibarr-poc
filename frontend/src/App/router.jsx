@@ -227,7 +227,9 @@ function NotFoundContent() {
   const access = useAccess()
   const destination =
     access.status === 'verified'
-      ? workspacePath(access.session.user.role)
+      ? workspacePath(
+          access.session.user.role_profile ?? access.session.user.role,
+        )
       : Urls.home
   return (
     <FallbackState
@@ -380,6 +382,12 @@ export function makeRouter(history, componentOverrides = {}) {
     validateSearch: (search) => ({
       q: String(search.q || '').slice(0, 200),
       role: String(search.role || '').slice(0, 32),
+      identity_source: ['standard', 'keycloak'].includes(search.identity_source)
+        ? search.identity_source
+        : '',
+      application_access: ['true', 'false'].includes(search.application_access)
+        ? search.application_access
+        : '',
     }),
   })
   const accessRoles = createRoute({

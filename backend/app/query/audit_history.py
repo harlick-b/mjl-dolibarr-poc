@@ -74,7 +74,7 @@ def history_page(
             filters,
             ACTION_LABELS,
             actions,
-            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            submitted_only=actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
         )
         if not activity_id:
             base_conditions.append(significant_history_condition())
@@ -139,7 +139,7 @@ def history_page(
             human_details=True,
             can_read_expenses=actor.role == "ADMIN_PLATEFORME"
             or permissions_for(db, actor).allows("expense.read"),
-            submitted_only=actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
+            submitted_only=actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"},
         )
         if activity_id:
             data = [

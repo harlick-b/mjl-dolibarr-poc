@@ -22,7 +22,7 @@ def retrieve_activity_execution(
         item = get_activity(db, identifier, actor=actor, shared=True)
         result = execution_detail(db, item, actor.role, actor.id)
         if (
-            actor.role in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
+            actor.role_profile in {"GARDE_DES_SCEAUX", "OBSERVATEUR"}
             and item.state == "amendment_draft"
         ):
             result["state"] = "approved"

@@ -37,7 +37,9 @@ class SessionIdentity(BaseModel):
     full_name: str | None = None
     id: str
     email: str
-    role: Role | None
+    role: str | None
+    role_profile: str | None = None
+    role_name: str | None = None
     application_access: bool = True
     identity_source: Literal["standard", "keycloak"] = "standard"
 

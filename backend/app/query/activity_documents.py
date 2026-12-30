@@ -172,7 +172,7 @@ def list_activity_documents(
         cursor = Cursor(auth, "activity_documents", f"{actor.id}:{activity_id}", limit)
         marker, direction = cursor.decode(token)
         base = [ActivityDocument.activity_id == activity_id]
-        if actor.role in OVERSIGHT:
+        if actor.role_profile in OVERSIGHT:
             base.append(published_document_condition())
         conditions = list(base)
         if marker:
@@ -272,7 +272,7 @@ def get_activity_document(
         )
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
             raise AuthError(404, "document_not_found")
-        if actor.role in OVERSIGHT and not db.scalar(
+        if actor.role_profile in OVERSIGHT and not db.scalar(
             select(ActivityDocument.id).where(
                 ActivityDocument.id == item.id, published_document_condition()
             )
