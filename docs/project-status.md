@@ -9,14 +9,19 @@ Updated 2026-12-30. Implemented code is not production acceptance.
 The ministry response is incorporated in the [current deployment strategy](production-cicd-plan.md#current-deployment-strategy--30-december-2026).
 It requests SMTP host mapping, internal HTTP on available port 8080 behind its
 HTTPS proxy, removal of the supplied `gateway_address` dependency, and retests of
-updated `auth_key` and MinIO permissions. The uncommitted `preprod` candidate based
-on `2cff1d76` implements SMTP compatibility, the internal HTTP gateway and removal
-of the Vault gateway dependency. A read-only service diagnostic is provided.
+updated `auth_key` and MinIO permissions. The `preprod` candidate is committed at
+`970011fb7ae92b96285951cc3592a6e4ce11dd7b`. It implements SMTP compatibility,
+the internal HTTP gateway, removal of the Vault gateway dependency and the
+ministry-confirmed PostgreSQL mode. A read-only service diagnostic is included
+only in the local release package, not committed as application tooling.
 Focused verification passed: 72 host tests (one deselected), 71 container tests
 including the host-stalled case, and one disposable gateway integration test.
 Independent source reviews found no blocking defects; documentation findings were
-corrected. These checks use current source/configuration with existing runtime
-images; no rebuilt image, post-reply VM result or activation is claimed.
+corrected. Both `linux/amd64` images were built from that commit, checked locally,
+and scanned from the exact archives with the pinned Trivy HIGH/CRITICAL gate; both
+scans reported zero findings. The checksummed offline package is
+`/tmp/sigre-release-20261230-970011fb`. No post-reply VM result, transfer, image
+load or activation is claimed.
 The user has now authorized adapting SIGRE to the ministry-confirmed
 `DB_SSLMODE=disable`; the candidate omits the PostgreSQL CA mount. PostgreSQL
 traffic is unencrypted, and SIGRE's general verified-TLS recommendation remains
@@ -24,8 +29,9 @@ documented. The latest user restriction permits **read-only VM checks only**,
 including MinIO; no upload/download-version test involving writes is authorized.
 Prior Keycloak discovery passed but real SSO login remains untested. New ministry
 assurances are not service test results. Historical evidence below retains its
-original candidate/date scope; the current candidate still needs final focused
-checks, rebuilt-image checks and live handoff steps.
+original candidate/date scope. The current candidate still needs read-only VM
+checks, confirmation that port 8080 is available, the ministry's proxy follow-up,
+and later real SSO/service acceptance.
 
 ## Current product boundary
 

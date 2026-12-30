@@ -119,13 +119,15 @@ service reachability, and does not establish deployment readiness.
 
 ## Read-only checks while deployment is pending
 
-`check_services.py` can run inside the already-loaded `20261228-a014a1a2` image.
-From the operator workstation, stream the local script to the VM over SSH; this
-does not create a persistent script file on the VM:
+The local release directory contains a one-off `check_services.py` diagnostic;
+it is not application tooling in the repository. It can run inside the already-
+loaded `20261228-a014a1a2` image. From the operator workstation, stream it to
+the VM over SSH; this does not create a persistent VM file:
 
 ```sh
 ssh "$SSH_TARGET" 'ss -ltn "( sport = :8080 )"'
-CHECK_SERVICES_B64="$(base64 < deploy/vm/check_services.py | tr -d '\n')"
+RELEASE_DIR=/tmp/sigre-release-20261230-970011fb
+CHECK_SERVICES_B64="$(base64 < "$RELEASE_DIR/check_services.py" | tr -d '\n')"
 ssh -t "$SSH_TARGET" "printf '%s' '$CHECK_SERVICES_B64' | base64 -d | sudo docker run --rm -i --pull never \
   --add-host mail.justice.bj:172.17.57.96 \
   --mount type=bind,src=/etc/mjl/sigre-vault-bootstrap,dst=/run/secrets/mjl-vault-bootstrap,readonly \

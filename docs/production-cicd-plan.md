@@ -9,9 +9,9 @@ results and known failures are in [verification history](verification-history.md
 ## Current deployment strategy — 30 December 2026
 
 This section supersedes conflicting historical sequencing and infrastructure
-assumptions below. The independent compatibility changes are implemented in the
-uncommitted `preprod` candidate based on `2cff1d76`; new VM verification has not
-been performed. Preserve SSO and the
+assumptions below. The compatibility changes are committed on `preprod` at
+`970011fb7ae92b96285951cc3592a6e4ce11dd7b`; local images are built and scanned,
+but no new VM verification has been performed. Preserve SSO and the
 four-role release (Admin, Agent, Supervisor, Validator). Modular permissions,
 GS/Observateur/PTF access, the new dashboard and inherited broad-test repairs
 remain deferred. Preserve unrelated changes and the existing backend virtualenv.
@@ -50,8 +50,10 @@ replace with our preferred practices.
 This is the work plan for the locally authorized candidate. VM transfer, migrations
 and activation remain separate operator steps. Use the standalone
 [managed-environment deployment skill](../skills/managed-environment-deployment/SKILL.md)
-for this work. The previous `20261228-a014a1a2` images on the VM predate the
-uncommitted `preprod` candidate and do not contain its compatibility changes.
+for this work. The previous `20261228-a014a1a2` images on the VM predate this
+candidate and do not contain its compatibility changes. The replacement package
+is prepared locally at `/tmp/sigre-release-20261230-970011fb` and has not been
+transferred to the VM.
 
 1. **Finish independent checks.** On the VM, the user can run the prepared
    read-only service diagnostic and check port 8080 availability. This retests the
@@ -67,18 +69,16 @@ uncommitted `preprod` candidate and do not contain its compatibility changes.
    a PostgreSQL CA mount. This lets the app reach the ministry database as configured,
    with unencrypted PostgreSQL traffic. Record the consequence and preserve the
    general verified-TLS recommendation in the security guide.
-3. **Freeze and verify the candidate.** Review the complete `preprod` diff,
-   preserve unrelated work, run focused tests for the final changes and obtain an
-   independent review. Record the exact source revision and migration head used for
-   the images. The existing focused checks used the previous runtime and mounted
-   candidate source; they are not checks of newly built image artifacts.
-4. **Build a two-image offline release.** Build `linux/amd64` backend and HTTP
-   gateway images from that identified source, validate Compose and test the actual
-   built images, including gateway behavior and relevant backend imports/settings.
-   Scan both final artifacts against the release security gate; package the images,
-   matching Compose file, source/image identities, verification evidence and SHA-256
-   checksums. The earlier image scan passed for an older release only. If the gate
-   fails, assess findings on the new artifacts before declaring a release ready.
+3. **Freeze and verify the candidate.** Complete. The full candidate was reviewed
+   independently, corrected findings were returned to the same reviewer, and the
+   approved changes were committed at `970011fb7ae92b96285951cc3592a6e4ce11dd7b`.
+   Its built backend reports migration head `0065_vm_attachment_limit`.
+4. **Build a two-image offline release.** Complete locally. Both `linux/amd64`
+   images are labelled with the exact source commit; Compose passed validation;
+   the actual backend import/DB mode and gateway Nginx/HTTP checks passed. Both
+   exact archives passed the pinned HIGH/CRITICAL Trivy gate with zero findings.
+   The checksummed package is at `/tmp/sigre-release-20261230-970011fb`. It has
+   not been transferred or loaded on the VM.
 5. **Prepare the real operator procedure.** The existing automated release/deploy
    tools assume a PostgreSQL image and local HTTPS certificate files. They are not
    established as compatible with this ministry-managed PostgreSQL and HTTPS setup.
@@ -97,9 +97,9 @@ uncommitted `preprod` candidate and do not contain its compatibility changes.
 
 The plan assumes the ministry supplies the managed infrastructure; it does not
 require an additional proxy location or source-IP question to continue independent
-work. No new VM operation, image build or activation has occurred in this planning
-slice. The release and activation procedure must be reviewed against the final
-candidate before execution.
+work. Local source review, image builds and artifact scans are complete. No new VM
+operation, transfer or activation has occurred. Live service checks and any later
+startup procedure remain separate from this local preparation.
 
 ### Authorization and evidence boundary
 
@@ -124,7 +124,7 @@ candidate before execution.
 | SMTP | Add `mail.justice.bj:172.17.57.96`; previous port 587 probes were refused on bridge and host networks. Vault supplies text `"true"`, rejected by our parser. | The candidate maps `"true"` on port 587 to STARTTLS and adds `extra_hosts` to the backend. Retest resolution and verified STARTTLS with the ministry mapping in a temporary diagnostic container; the actual handshake remains unverified. No email sending. |
 | HTTP/HTTPS | Ministry owns public HTTPS and certificates; internal SIGRE HTTP should use port 8080 if available. | Inspect port availability read-only. The candidate publishes gateway port 8080 on VM interfaces; keep backend private, public HTTPS origin, secure cookies, CSRF and SSO callback behaviour. Report port 8080 to the ministry and let it handle proxy follow-up. Do not treat proxy location or source IP as a prerequisite without a demonstrated need. |
 | MinIO | Ministry reports access granted. Earlier bucket and versioning inspections returned `AccessDenied`; settings format passed. | Repeat those targeted read-only checks with current credentials. Do not create an `activity/` folder or files. Denied inspection does not prove denied file access. With no stored files, upload and retrieval cannot be established; retain this explicit verification gap and request policy confirmation only if needed. |
-| `gateway_address` | Ministry requests removal of the Vault dependency; previous value was not a plain IP address. | Trace all uses and establish trust across ministry proxy → SIGRE gateway → backend before removing the dependency. Derive or configure trust within the deployment where possible; never trust arbitrary forwarded headers or callers. The dependency is removed in the candidate; do not require additional topology details unless a demonstrated issue requires them. |
+| `gateway_address` | Ministry requests removal of the Vault dependency; previous value was not a plain IP address. | The candidate removes the Vault field and uses the fixed private Compose gateway address. Local gateway checks reject spoofed forwarded headers. VM proxy routing remains for the ministry after port 8080 is communicated. |
 | `auth_key` | Ministry reports an updated Vault value. Previous value failed the application's format check. | Retest unchanged validation without displaying the secret. Do not weaken validation or reuse the previous failure as evidence about the new value. |
 | SSO | Earlier configuration/callback checks and Keycloak discovery passed from the VM. | Preserve them through the proxy changes. Client-secret acceptance, real login, roles and sessions remain untested. Discovery is not end-to-end acceptance. |
 | PostgreSQL | Ministry confirms `DB_SSLMODE=disable`, TLS disabled and app/database on the same VM. Prior endpoint probe responded but declined TLS. | Candidate now uses `sslmode=disable` and has no CA mount dependency. This matches the ministry setting; PostgreSQL traffic is unencrypted. The security guide retains verified TLS as SIGRE's general recommendation. |
@@ -147,8 +147,9 @@ origin unchanged; Vault `gateway_address` dependency removed in favour of the
 fixed private Compose gateway address; Vault-provided PostgreSQL mode follows
 `DB_SSLMODE=disable`, with PostgreSQL CA mount removed. Legacy local rehearsal
 retains its explicit TLS image target.
-The diagnostic script checks the updated auth key, SMTP and MinIO without sending
-mail or performing object operations. Auth-key validation is unchanged.
+The local release package contains a one-off diagnostic script for checking the
+updated auth key, SMTP and MinIO without sending mail or performing object
+operations. It is not committed to the branch. Auth-key validation is unchanged.
 
 Evidence for the working tree based on `2cff1d76` (30 December):
 
@@ -160,27 +161,33 @@ Evidence for the working tree based on `2cff1d76` (30 December):
   application-composition test, using current backend source mounted read-only in
   `mjl-backend:20261228-a014a1a2`, network disabled. Command:
   `python -m pytest tests/core/test_vm_settings.py tests/auth/test_client_address.py tests/auth/test_mail_smtp.py tests/auth/test_keycloak_oidc.py -q -p no:cacheprovider --tb=short`.
-- Read-only diagnostic tests: `python -m pytest ../scripts/tests/test_vm_service_checks.py -q`
-  are included in the host result above; fakes expose no object-write or email-send
-  methods, and verify that one denied inspection does not stop the remaining checks.
+- One-off read-only diagnostic tests ran before commit and remain out of the branch
+  per the repository deployment lesson; fakes expose no object-write or email-send
+  methods and verify checks continue after a denied inspection.
 - Gateway integration after default host binding changed to `0.0.0.0:8080`:
   `python -m pytest scripts/tests/test_vm_ministry_gateway.py -q` **1 passed**
   with disposable local containers. Current mounted Nginx configuration
   preserves callbacks, relative redirects, headers and maintenance handling and
   rejects spoofed forwarding. This uses existing images, not rebuilt release artifacts.
 - Ruff check and format check passed for the six changed Python files.
-- Two independent review-only agents found no blocking source/security defect;
-  their documentation consistency findings were corrected. Review is not live acceptance.
+- Independent source and standards reviews found no remaining blocking findings;
+  documentation findings were corrected and re-reviewed. Review is not live acceptance.
 
-Pending: read-only VM script results and port availability. The template now
+Built-artifact checks: backend import and ministry PostgreSQL mode parsing passed;
+the backend reports migration head `0065_vm_attachment_limit`; the built gateway
+passed Nginx configuration and `/login`/HSTS checks over an isolated local Docker
+network. The packaged Compose file validated; both exact archives passed the pinned
+Trivy HIGH/CRITICAL gate with zero findings. `sha256sum -c SHA256SUMS` passed.
+
+Pending: read-only VM service checks and port 8080 availability. The template now
 publishes 8080 on VM interfaces for the ministry handoff. The ministry owns proxy
 follow-up after we communicate the port; its location/source is not currently a
 required question.
 Until visitor-IP handling is established, rate limits group visitors by the
 ministry proxy address. Public secure-cookie
-and real SSO behaviour remain end-to-end checks after startup. New source-labelled
-images, artifact/security checks and inventory export remain a separate release
-step; no new image or deployment is claimed. Broad-suite repairs stay deferred.
+and real SSO behaviour remain end-to-end checks after startup. The two-image local
+release is ready for later operator transfer; no transfer, VM load or deployment is
+claimed. Broad-suite repairs stay deferred.
 
 ### PostgreSQL investigation findings
 
