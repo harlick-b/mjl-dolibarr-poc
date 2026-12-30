@@ -66,9 +66,11 @@ transferred to the VM.
    internal HTTP on port 8080 across VM interfaces by default; confirm availability
    read-only and then provide the port to the ministry for its proxy follow-up.
    SIGRE now uses the confirmed `DB_SSLMODE=disable`, and Compose no longer requires
-   a PostgreSQL CA mount. This lets the app reach the ministry database as configured,
-   with unencrypted PostgreSQL traffic. Record the consequence and preserve the
-   general verified-TLS recommendation in the security guide.
+   a PostgreSQL CA mount. This removes the known connection-mode mismatch; actual
+   database connectivity and application startup remain to be verified. If the
+   connection succeeds, PostgreSQL traffic will be unencrypted. Record that
+   consequence and preserve the general verified-TLS recommendation in the security
+   guide.
 3. **Freeze and verify the candidate.** Complete. The full candidate was reviewed
    independently, corrected findings were returned to the same reviewer, and the
    approved changes were committed at `970011fb7ae92b96285951cc3592a6e4ce11dd7b`.
@@ -156,7 +158,9 @@ Evidence for the working tree based on `2cff1d76` (30 December):
 - Host focused run after PostgreSQL mode and binding changes: **72 passed, 1
   deselected** across VM settings, client address, SMTP, Keycloak OIDC and
   diagnostic-script tests. The existing application-composition test stalled in
-  the host runtime; the run was interrupted, not passed.
+  the host runtime; it was excluded from this host run, not passed. Executed from
+  the backend directory with the existing project virtualenv:
+  `/home/yoann/Documents/Projects/mjl-dolibarr-poc/backend/.venv/bin/python -m pytest tests/core/test_vm_settings.py tests/auth/test_client_address.py tests/auth/test_mail_smtp.py tests/auth/test_keycloak_oidc.py ../scripts/tests/test_vm_service_checks.py -k 'not application_selects_shared_minio_storage_without_changing_default' -q --tb=short`.
 - Container focused run after those changes: **71 passed**, including that
   application-composition test, using current backend source mounted read-only in
   `mjl-backend:20261228-a014a1a2`, network disabled. Command:
