@@ -94,7 +94,7 @@ starts the server through `uvicorn AppMain.vm:create_app --factory`.
 | `environment` | `vm-preprod` or `vm-production` |
 | `database_url` | Runtime PostgreSQL credentials; explicit client host/port/name and ministry-confirmed `sslmode=disable`. `DB_SCHEMA` must be `public`. Not an operator/migration credential. |
 | `app_base_url` | HTTPS origin, without credentials, path, query or fragment |
-| `auth_key` | At least 64 lowercase hexadecimal characters, generated securely |
+| `auth_key` | Cryptographically random key material of at least 32 bytes, supplied as 64 or more lowercase hexadecimal characters or canonical standard/URL-safe Base64 |
 | `smtp.host`, `smtp.port` | Mail server host and integer port 1–65535 |
 | `smtp.security` | `MAIL_USE_TLS` accepts `starttls` or `ssl` (TLS-on-connect). Ministry text `"true"` on port 587 maps to STARTTLS; it never falls back to plaintext. `"true"` on other ports and `"false"` are rejected |
 | `smtp.sender`, `smtp.reply_to` | Valid sender and optional reply address |

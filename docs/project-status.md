@@ -7,11 +7,19 @@ Updated 2026-12-30. Implemented code is not production acceptance.
 ## Current deployment follow-up — 30 December 2026
 
 The ministry response is incorporated in the [current deployment strategy](production-cicd-plan.md#current-deployment-strategy--30-december-2026).
-It requests SMTP host mapping, internal HTTP on available port 8080 behind its
-HTTPS proxy, removal of the supplied `gateway_address` dependency, and retests of
-the ministry-confirmed `auth_key` format and MinIO permissions. The ministry says
-the current key now matches the expected format; VM validation with the release
-candidate remains pending. The `preprod` candidate is committed at
+It supplied the SMTP host mapping, owns HTTPS and proxy routing, requested HTTP
+on port 8080, removed the need for Vault `gateway_address`, confirmed MinIO
+read/write access, and specified PostgreSQL's connection mode. VM read-only
+checks confirmed SMTP STARTTLS on port 587, Keycloak discovery, PostgreSQL login
+with `SELECT 1`, and that port 8080 had no listener. MinIO bucket and versioning
+metadata checks returned `AccessDenied`; no object operations were run, and the
+ministry's read/write confirmation is recorded separately.
+
+The current Vault `auth_key` is canonical Base64 for 32 bytes; the loaded December
+30 image rejected it because it accepted only lowercase hexadecimal. The local
+validator now accepts either secure representation and converts Base64 only at
+SIGRE's internal policy boundary. A replacement image still needs review, build,
+transfer and a repeat key check on the VM. The `preprod` candidate is committed at
 `970011fb7ae92b96285951cc3592a6e4ce11dd7b`. It implements SMTP compatibility,
 the internal HTTP gateway, removal of the Vault gateway dependency and the
 ministry-confirmed PostgreSQL mode. A read-only service diagnostic is included
@@ -22,18 +30,18 @@ Independent source reviews found no blocking defects; documentation findings wer
 corrected. Both `linux/amd64` images were built from that commit, checked locally,
 and scanned from the exact archives with the pinned Trivy HIGH/CRITICAL gate; both
 scans reported zero findings. The checksummed offline package is
-`/tmp/sigre-release-20261230-970011fb`. No post-reply VM result, transfer, image
-load or activation is claimed.
-The user has now authorized adapting SIGRE to the ministry-confirmed
-`DB_SSLMODE=disable`; the candidate omits the PostgreSQL CA mount. PostgreSQL
-traffic is unencrypted, and SIGRE's general verified-TLS recommendation remains
+`/tmp/sigre-release-20261230-970011fb`. The user removed the older December 28
+images after loading this candidate. The replacement image has not been built,
+transferred or loaded; SIGRE has not been activated. Real SSO login and
+object-level MinIO operations remain untested.
+
+SIGRE now follows the ministry-confirmed `DB_SSLMODE=disable`; PostgreSQL traffic
+is unencrypted, and SIGRE's general verified-TLS recommendation remains
 documented. The latest user restriction permits **read-only VM checks only**,
 including MinIO; no upload/download-version test involving writes is authorized.
-Prior Keycloak discovery passed but real SSO login remains untested. New ministry
-assurances are not service test results. Historical evidence below retains its
-original candidate/date scope. The current candidate still needs read-only VM
-checks, confirmation that port 8080 is available, the ministry's proxy follow-up,
-and later real SSO/service acceptance.
+Historical evidence below retains its original candidate/date scope. Port 8080
+is available; the ministry will handle its proxy follow-up after the port is
+communicated. Service acceptance follows application activation.
 
 ## Current product boundary
 

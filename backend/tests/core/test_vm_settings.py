@@ -1,5 +1,7 @@
 import asyncio
+import base64
 import traceback
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -95,6 +97,46 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
         assert auth.mail.sender == "SIGRE <noreply@example.com>"
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "auth_key",
+    [
+        base64.b64encode(bytes(range(32))).decode("ascii"),
+        base64.urlsafe_b64encode(bytes([255]) * 32).decode("ascii"),
+    ],
+)
+def test_vm_auth_key_accepts_base64_with_at_least_256_bits(auth_key):
+    payload = settings_payload()
+    payload["auth_key"] = auth_key
+
+    settings = load_vm_settings(payload)
+
+    assert settings.auth_key.get_secret_value() == auth_key
+
+
+def test_vm_base64_auth_key_signs_existing_planning_cursor():
+    from app.planning.core.service import Cursor
+
+    key_bytes = bytes(range(32))
+    payload = settings_payload()
+    payload["auth_key"] = base64.b64encode(key_bytes).decode("ascii")
+    settings = load_vm_settings(payload)
+    cursor = Cursor(
+        SimpleNamespace(policy=settings.auth_policy()), "pta", "project", 60
+    )
+
+    token = cursor.encode("marker", "next")
+
+    assert cursor.decode(token) == ("marker", "next")
+
+
+def test_vm_auth_key_rejects_base64_with_less_than_256_bits():
+    payload = settings_payload()
+    payload["auth_key"] = base64.b64encode(bytes(range(31))).decode("ascii")
+
+    with pytest.raises(ValueError, match="^Invalid VM settings from Vault$"):
+        load_vm_settings(payload)
 
 
 @pytest.mark.parametrize(

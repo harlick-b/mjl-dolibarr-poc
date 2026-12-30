@@ -37,8 +37,8 @@ replace with our preferred practices.
   questions and uncertainty must not stop independent work. Ministry assurances are
   accepted as their direction; report actual test results separately.
 - The candidate publishes HTTP port 8080 on VM interfaces for the ministry handoff.
-  Confirm host port availability with a read-only check, then communicate the port
-  and let the ministry handle its proxy follow-up. Do not make proxy topology or
+  Host port availability was confirmed read-only; communicate the port and let the
+  ministry handle its proxy follow-up. Do not make proxy topology or
   source-IP details prerequisites. Original visitor addresses are not taken from
   arbitrary proxy headers; note the effect on rate limits if it matters during testing.
 - The user has authorized the application to use the ministry-confirmed PostgreSQL
@@ -50,37 +50,40 @@ replace with our preferred practices.
 This is the work plan for the locally authorized candidate. VM transfer, migrations
 and activation remain separate operator steps. Use the standalone
 [managed-environment deployment skill](../skills/managed-environment-deployment/SKILL.md)
-for this work. The previous `20261228-a014a1a2` images on the VM predate this
-candidate and do not contain its compatibility changes. The replacement package
-is prepared locally at `/tmp/sigre-release-20261230-970011fb` and has not been
-transferred to the VM.
+for this work. The December 30 package was transferred and its images loaded on the
+VM; those images have since been removed after the read-only checks. The older
+December 28 images were also removed. A replacement package is needed for the
+auth-key compatibility change and has not yet been built.
 
-1. **Finish independent checks.** On the VM, the user can run the prepared
-   read-only service diagnostic and check port 8080 availability. This retests the
-   updated key, ministry SMTP mapping and MinIO bucket/versioning inspections;
-   no emails or MinIO object operations. The results do not prove file upload or
-   download, nor real SSO. Run the diagnostic without requiring a persistent script
-   file on the VM when a reviewed stdin-based command is available. It authenticates
-   to Vault and may generate service audit records.
-2. **Adapt the candidate to the ministry contract.** The gateway now publishes
-   internal HTTP on port 8080 across VM interfaces by default; confirm availability
-   read-only and then provide the port to the ministry for its proxy follow-up.
-   SIGRE now uses the confirmed `DB_SSLMODE=disable`, and Compose no longer requires
-   a PostgreSQL CA mount. This removes the known connection-mode mismatch; actual
-   database connectivity and application startup remain to be verified. If the
-   connection succeeds, PostgreSQL traffic will be unencrypted. Record that
-   consequence and preserve the general verified-TLS recommendation in the security
-   guide.
+1. **Complete pre-build VM checks.** Complete within the user's read-only limit.
+   SMTP hostname mapping and verified STARTTLS passed; Keycloak discovery passed;
+   Vault settings and the auth-key encoding were inspected without printing values;
+   PostgreSQL login and `SELECT 1` passed with the ministry's mode; port 8080 had no
+   listener. MinIO bucket/versioning metadata returned `AccessDenied`, while the
+   ministry separately confirmed SIGRE read/write access. No object operation or
+   email was performed. No further pre-build VM check is currently available under
+   the read-only restriction.
+2. **Adapt the candidate to the ministry contract.** Complete in source. The
+   gateway publishes internal HTTP on port 8080, Vault `gateway_address` is no
+   longer required, and SIGRE uses `DB_SSLMODE=disable` without a PostgreSQL CA
+   mount. The auth-key validator now accepts the ministry's canonical Base64 key
+   and preserves hex compatibility; Base64 is converted only at the internal
+   policy boundary. PostgreSQL traffic is unencrypted; this consequence and the
+   general verified-TLS recommendation remain documented.
 3. **Freeze and verify the candidate.** Complete. The full candidate was reviewed
    independently, corrected findings were returned to the same reviewer, and the
-   approved changes were committed at `970011fb7ae92b96285951cc3592a6e4ce11dd7b`.
-   Its built backend reports migration head `0065_vm_attachment_limit`.
+   approved December 30 changes were committed at
+   `970011fb7ae92b96285951cc3592a6e4ce11dd7b`. The auth-key compatibility change
+   was separately reviewed, corrected and re-reviewed. Focused settings checks
+   passed (44 passed, one known host-stalled test excluded), with Ruff and diff
+   checks passing. Its built backend reports migration head `0065_vm_attachment_limit`.
 4. **Build a two-image offline release.** Complete locally. Both `linux/amd64`
    images are labelled with the exact source commit; Compose passed validation;
    the actual backend import/DB mode and gateway Nginx/HTTP checks passed. Both
    exact archives passed the pinned HIGH/CRITICAL Trivy gate with zero findings.
-   The checksummed package is at `/tmp/sigre-release-20261230-970011fb`. It has
-   not been transferred or loaded on the VM.
+   The initial checksummed package is at `/tmp/sigre-release-20261230-970011fb`;
+   it was transferred and loaded but predates the auth-key compatibility change.
+   Build a replacement package and run the same image/config/security checks.
 5. **Prepare the real operator procedure.** The existing automated release/deploy
    tools assume a PostgreSQL image and local HTTPS certificate files. They are not
    established as compatible with this ministry-managed PostgreSQL and HTTPS setup.
@@ -99,9 +102,9 @@ transferred to the VM.
 
 The plan assumes the ministry supplies the managed infrastructure; it does not
 require an additional proxy location or source-IP question to continue independent
-work. Local source review, image builds and artifact scans are complete. No new VM
-operation, transfer or activation has occurred. Live service checks and any later
-startup procedure remain separate from this local preparation.
+work. The initial image build, artifact scans, transfer and load are complete; the
+replacement build for Base64 auth-key support remains. The application has not been
+activated. Real SSO login and object-level MinIO operations remain untested.
 
 ### Authorization and evidence boundary
 
@@ -116,20 +119,20 @@ startup procedure remain separate from this local preparation.
   modify ministry-managed infrastructure. Ask only about a demonstrated blocker after inspecting
   available evidence and the ministry's supplied directions.
 - PostgreSQL integration does not block independent SMTP, gateway, settings or
-  storage checks. The candidate follows the confirmed database mode; live database
-  reachability and application startup still require VM-side verification.
+  storage checks. The candidate follows the confirmed database mode; basic VM
+  database login passed, while full application startup remains unverified.
 
 ### Ministry answers and outstanding verification
 
 | Area | Confirmed direction / prior evidence | Next work and limit |
 | --- | --- | --- |
-| SMTP | Add `mail.justice.bj:172.17.57.96`; previous port 587 probes were refused on bridge and host networks. Vault supplies text `"true"`, rejected by our parser. | The candidate maps `"true"` on port 587 to STARTTLS and adds `extra_hosts` to the backend. Retest resolution and verified STARTTLS with the ministry mapping in a temporary diagnostic container; the actual handshake remains unverified. No email sending. |
-| HTTP/HTTPS | Ministry owns public HTTPS and certificates; internal SIGRE HTTP should use port 8080 if available. | Inspect port availability read-only. The candidate publishes gateway port 8080 on VM interfaces; keep backend private, public HTTPS origin, secure cookies, CSRF and SSO callback behaviour. Report port 8080 to the ministry and let it handle proxy follow-up. Do not treat proxy location or source IP as a prerequisite without a demonstrated need. |
-| MinIO | Ministry reports access granted. Earlier bucket and versioning inspections returned `AccessDenied`; settings format passed. | Repeat those targeted read-only checks with current credentials. Do not create an `activity/` folder or files. Denied inspection does not prove denied file access. With no stored files, upload and retrieval cannot be established; retain this explicit verification gap and request policy confirmation only if needed. |
+| SMTP | Ministry supplied `mail.justice.bj:172.17.57.96`; Vault supplies text `"true"` on port 587. | VM read-only check passed hostname mapping and verified STARTTLS on port 587. No authentication or email sending was attempted. |
+| HTTP/HTTPS | Ministry owns public HTTPS and certificates; internal SIGRE HTTP should use port 8080 if available. | VM check found no listener on port 8080. Candidate publishes gateway port 8080 on VM interfaces; keep backend private, public HTTPS origin, secure cookies, CSRF and SSO callback behaviour. Communicate port 8080 to the ministry for its proxy follow-up. |
+| MinIO | Ministry confirms SIGRE has read/write access. Earlier bucket and versioning inspections returned `AccessDenied`. | Current read-only inspections also returned `AccessDenied` for bucket and versioning metadata. This does not establish whether object reads/writes work. No object operation was attempted because writes/test files are not authorized. Record the ministry confirmation; do not ask again for the same access confirmation. Versioning remains unverified. |
 | `gateway_address` | Ministry requests removal of the Vault dependency; previous value was not a plain IP address. | The candidate removes the Vault field and uses the fixed private Compose gateway address. Local gateway checks reject spoofed forwarded headers. VM proxy routing remains for the ministry after port 8080 is communicated. |
-| `auth_key` | Ministry confirms the current Vault value now follows the application's expected format. A previous value failed the format check. | Retest the existing format validation on the VM without displaying the secret. Keep the validation unchanged; the ministry confirmation is not a result from the release candidate's check. |
-| SSO | Earlier configuration/callback checks and Keycloak discovery passed from the VM. | Preserve them through the proxy changes. Client-secret acceptance, real login, roles and sessions remain untested. Discovery is not end-to-end acceptance. |
-| PostgreSQL | Ministry confirms `DB_SSLMODE=disable`, TLS disabled and app/database on the same VM. Prior endpoint probe responded but declined TLS. | Candidate now uses `sslmode=disable` and has no CA mount dependency. This matches the ministry setting; PostgreSQL traffic is unencrypted. The security guide retains verified TLS as SIGRE's general recommendation. |
+| `auth_key` | The VM check found the current Vault value is canonical Base64 decoding to 32 bytes. The previous image only accepted lowercase hexadecimal. | The local validator now accepts canonical standard/URL-safe Base64 of at least 32 decoded bytes, while retaining the existing hex format. Build and retest a new image on the VM without displaying the secret. |
+| SSO | Earlier configuration/callback checks and Keycloak discovery passed from the VM. | Discovery passed; preserve the public HTTPS origin, secure cookies and callback path through proxy setup. Client-secret acceptance, real login, roles and sessions remain untested. Discovery is not end-to-end acceptance. |
+| PostgreSQL | Ministry confirms `DB_SSLMODE=disable`, TLS disabled and app/database on the same VM. | Current candidate used Vault settings to connect and run read-only `SELECT 1` successfully. It uses `sslmode=disable` and has no CA mount dependency. PostgreSQL traffic is unencrypted. The security guide retains verified TLS as SIGRE's general recommendation. |
 
 ### Previous sequencing (superseded)
 
@@ -150,9 +153,11 @@ fixed private Compose gateway address; Vault-provided PostgreSQL mode follows
 `DB_SSLMODE=disable`, with PostgreSQL CA mount removed. Legacy local rehearsal
 retains its explicit TLS image target.
 The local release package contains a one-off diagnostic script for checking the
-ministry-confirmed auth-key format, SMTP and MinIO without sending mail or
-performing object operations. It is not committed to the branch. Auth-key
-validation is unchanged.
+auth-key format, SMTP and MinIO without sending mail or performing object
+operations. It is not committed to the branch. The current package predates the
+Base64 validator change and cannot pass the application's auth-key check; build
+a replacement backend image/package before activation or the next application
+settings check.
 
 Evidence for the working tree based on `2cff1d76` (30 December):
 
@@ -184,15 +189,24 @@ passed Nginx configuration and `/login`/HSTS checks over an isolated local Docke
 network. The packaged Compose file validated; both exact archives passed the pinned
 Trivy HIGH/CRITICAL gate with zero findings. `sha256sum -c SHA256SUMS` passed.
 
-Pending: read-only VM service checks and port 8080 availability. The template now
-publishes 8080 on VM interfaces for the ministry handoff. The ministry owns proxy
-follow-up after we communicate the port; its location/source is not currently a
-required question.
+VM checks completed against the December 30 image: SMTP STARTTLS passed, the
+PostgreSQL login and read-only `SELECT 1` passed, Keycloak discovery passed, and
+port 8080 had no listener. MinIO bucket/versioning metadata checks returned
+`AccessDenied`; the ministry separately confirms object read/write access, and no
+object operation was attempted. The old image rejected the ministry's Base64
+`auth_key`, which the replacement code now supports.
+
+Pending: build and verify the replacement images/package, transfer and load them,
+then repeat the Vault key check. Starting SIGRE is a separate operator step.
+Communicate port 8080 to the ministry for its proxy follow-up. Real SSO login
+remains untested. Any MinIO
+object-level validation would require an authorized write test; the ministry's
+read/write confirmation is the current evidence.
 Until visitor-IP handling is established, rate limits group visitors by the
 ministry proxy address. Public secure-cookie
 and real SSO behaviour remain end-to-end checks after startup. The two-image local
-release is ready for later operator transfer; no transfer, VM load or deployment is
-claimed. Broad-suite repairs stay deferred.
+December 30 release was transferred and loaded, but its application was not
+activated. Broad-suite repairs stay deferred.
 
 ### PostgreSQL investigation findings
 

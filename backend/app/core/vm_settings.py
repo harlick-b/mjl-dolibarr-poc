@@ -4,6 +4,8 @@ The Vault adapter supplies this mapping after authenticated retrieval.
 This contract covers database/auth/SMTP/storage, not full deployment readiness.
 """
 
+import base64
+import binascii
 import re
 from collections.abc import Mapping
 from typing import Literal, Self
@@ -243,12 +245,26 @@ class VMSettings(BaseModel):
     @field_validator("auth_key")
     @classmethod
     def validate_key(cls, value: SecretStr) -> SecretStr:
-        if not re.fullmatch(r"[a-f0-9]{64,}", value.get_secret_value()):
+        key = value.get_secret_value()
+        if re.fullmatch(r"[a-f0-9]{64,}", key):
+            return value
+        try:
+            decoded = base64.b64decode(key, altchars=b"-_", validate=True)
+        except (binascii.Error, ValueError):
+            decoded = b""
+        canonical_base64 = {
+            base64.b64encode(decoded).decode("ascii"),
+            base64.urlsafe_b64encode(decoded).decode("ascii"),
+        }
+        if len(decoded) < 32 or key not in canonical_base64:
             raise ValueError("Invalid authentication key")
         return value
 
     def auth_policy(self) -> Policy:
         """Adapt validated values to the existing auth/mail policy, without IO."""
+        key = self.auth_key.get_secret_value()
+        if not re.fullmatch(r"[a-f0-9]{64,}", key):
+            key = base64.b64decode(key, altchars=b"-_", validate=True).hex()
         return Policy(
             fixture="vm-v1",
             password_min=12,
@@ -265,7 +281,7 @@ class VMSettings(BaseModel):
             ip_limit=120,
             concurrent_sessions="independent",
             origin=self.app_base_url,
-            key=self.auth_key.get_secret_value(),
+            key=key,
             smtp_host=self.smtp.host,
             smtp_port=self.smtp.port,
             smtp_security=self.smtp.security,

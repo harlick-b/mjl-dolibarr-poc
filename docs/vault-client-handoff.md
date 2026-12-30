@@ -13,7 +13,7 @@ Le secret existant comprend trois champs de type texte :
 | --- | --- |
 | `environment` | `vm-preprod` |
 | `app_base_url` | `https://pprod-finex.justice.bj` |
-| `auth_key` | Conserver la valeur mise à jour par le ministère ; notre équipe vérifiera son format sans l’afficher. |
+| `auth_key` | Clé aléatoire d'au moins 32 octets. SIGRE accepte une valeur hexadécimale minuscule de 64 caractères ou plus, ou une représentation Base64 standard/URL-safe canonique. Ne pas transmettre la valeur. |
 
 L’accès en lecture suivant est requis pour l’AppRole SIGRE. La lecture du secret
 a déjà été vérifiée depuis la VM :
@@ -58,15 +58,21 @@ Le ministère gère HTTPS et les certificats publics. SIGRE prépare une entrée
 interne sur le port 8080, sous réserve de disponibilité. Le ministère assurera
 le routage après communication du port retenu. Le paramètre Vault `gateway_address` n'est plus requis : la confiance
 entre les conteneurs SIGRE appartient à notre configuration de déploiement.
-Notre équipe vérifiera la disponibilité du port et l'interface d'écoute, puis
-vous communiquera le port retenu pour votre configuration du proxy.
+Le contrôle en lecture seule sur la VM confirme qu'aucun service n'écoute sur le
+port 8080. SIGRE utilisera ce port interne ; nous vous le communiquons pour votre
+configuration du proxy.
 
-MinIO : répéter uniquement les inspections du bucket et du versioning après la
-mise à jour des droits. Aucun dépôt, remplacement ou effacement n'est autorisé.
-Si les inspections restent refusées, demander confirmation des droits sur les
-objets et du versioning, sans conclure que le stockage de fichiers est interdit.
+MinIO : le ministère confirme les droits de lecture et d'écriture de SIGRE. Les
+inspections en lecture seule du bucket et du versioning répondent néanmoins
+`AccessDenied`. Aucun objet n'a été lu ou écrit ; aucun fichier de test ne sera
+créé durant cette phase. Le versioning reste à vérifier si nécessaire.
 
-**État :** le ministère indique avoir mis à jour `auth_key` ; sa validation reste
-à refaire. Les instructions de ce document décrivent le candidat, pas une
-configuration déjà activée sur la VM.
+**État :** la valeur actuellement lue dans Vault est un Base64 canonique de
+32 octets. L'image précédente la refusait car elle n'acceptait que l'hexadécimal.
+La validation locale accepte maintenant les deux formats et convertit Base64 en
+hexadécimal uniquement pour l'usage interne de SIGRE. La nouvelle image doit être
+revue, construite, transférée et vérifiée sur la VM. L'application n'est pas
+encore activée. La connexion PostgreSQL et le test `SELECT 1` ont réussi ; SMTP
+STARTTLS et la découverte Keycloak ont aussi été vérifiés. Aucun vrai login SSO
+ni opération sur un objet MinIO n'a été testé.
 Ne pas transmettre `auth_key` ni les mots de passe par courriel.
