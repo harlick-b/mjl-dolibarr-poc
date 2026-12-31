@@ -33,6 +33,7 @@ export function RoleCreateModal({
           if (Object.keys(next).length) return false
           onContinue({
             name: name.trim(),
+            creationUncertain: Boolean(initial?.creationUncertain),
             ...(mode === 'copy'
               ? { source_id: original.id, source_version: original.version }
               : {}),

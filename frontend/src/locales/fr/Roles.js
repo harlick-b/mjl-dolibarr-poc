@@ -40,6 +40,13 @@ export const strings = {
   retry: 'Réessayer',
   stale: 'Ce rôle a été modifié. Rechargez-le pour reprendre la configuration.',
   reload: 'Recharger le rôle',
+  reloadReplaces:
+    'Le rechargement remplacera vos modifications par les permissions enregistrées.',
+  refreshFailed:
+    'Le rechargement a échoué. Vos modifications sont conservées. Réessayez de recharger le rôle avant d’enregistrer.',
+  creationUncertain:
+    'La confirmation n’a pas été reçue. Le rôle a peut-être été créé. Vérifiez la liste des rôles avant toute nouvelle création.',
+  checkRoles: 'Consulter les rôles',
   missingName: 'Renseignez le nom du rôle.',
   missingSource: 'Choisissez un rôle à copier.',
   required: (names) => `Sélectionnez aussi : ${names.join(', ')}.`,

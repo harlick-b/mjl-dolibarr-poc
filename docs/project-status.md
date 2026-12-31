@@ -5,6 +5,47 @@ itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
 
+## Role administration follow-up — 31 December 2026
+
+Three UI findings are corrected: uncertain creation cannot
+be blindly retried from its draft; transient reload failures preserve unsaved
+permissions; invalid dependencies receive visible keyboard focus. No API or
+business-rule change. The [meeting plan](client-meeting-plan.md#corrections-de-ladministration-des-rôles--31-décembre-2026)
+records the bounded scope and verification. Independent review cleared these
+three corrections; desktop and mobile dependency-focus checks passed. No merge,
+push or deployment is included.
+
+Local SSO browser checks used actual FastAPI/PostgreSQL and a synthetic provider,
+not client Keycloak. Sign-in, renewal, admission-only waiting, admission withdrawal
+and clear refusal messages were exercised. The reproduced P1 provider-logout
+finding is now corrected: HTTP 204 preserves status/headers
+when the caller requests the response envelope; ordinary callers still receive
+`null`. Verification: 49 focused frontend tests passed and 9 local SSO browser
+scenarios passed, including provider logout and refusal of protected navigation
+after logout. Independent review cleared this bounded fix. The provider is
+synthetic; this does not establish client Keycloak/VM acceptance.
+
+GS, Observateur, PTF and custom-role SSO sign-in are still rejected by the current
+four-role ministry mapper. UI tests confirmed this documented integration limit;
+it is not compatible with claiming the full modular-role SSO rollout complete.
+Actual client Keycloak/VM acceptance remains unverified.
+
+## Financial-request UI checks — 31 December 2026
+
+Seven local browser scenarios passed against actual FastAPI/disposable PostgreSQL:
+amount/file limits, cancellation, return and resubmission, distinct reviewers,
+response-loss recovery without duplicate requests, partial virement and payment
+confirmation, and mobile zero-spending approval. No captured JavaScript errors or
+confirmed functional defects in these scenarios. The zero-spending modal repeats
+its title; this minor UX cleanup remains open. No finance implementation changed.
+The [meeting plan](client-meeting-plan.md#recette-ui-des-demandes-financières--31-décembre-2026)
+records evidence and limits: reversement, additional funding, full settlement/
+closure and valid attachment download remain outside this run. A subsequent
+independent test-quality audit found forced reloads/direct navigation, incomplete
+visible-outcome assertions and a runner that does not propagate scenario failures.
+The recorded seven passes remain focused integration evidence, not a continuous
+real-user journey audit. No finance defect is inferred solely from these test gaps.
+
 ## Main / preprod integration candidate
 
 The [integration plan](main-preprod-integration-plan.md) records the candidate

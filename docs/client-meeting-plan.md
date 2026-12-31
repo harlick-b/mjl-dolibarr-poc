@@ -2590,3 +2590,109 @@ le contenu destiné au commit ; pas de nouvelle suite runtime pour ces seules
 corrections documentaires. Les résultats S1 ci-dessus restent ceux du candidat
 applicatif inchangé. La possibilité d’avancer le SSO est une proposition discutée,
 pas un changement du séquencement approuvé ni une autorisation de déploiement.
+
+### Corrections de l’administration des rôles — 31 décembre 2026
+
+Périmètre autorisé après recette UI : trois corrections, sans changement d’API,
+identifiant de rôle, règle métier ou configuration de déploiement.
+
+- Une création dont la réponse est incertaine conserve le brouillon et bloque
+  une nouvelle soumission, même après modification de ses informations. Le
+  message invite à consulter les rôles. Un refus de validation explicite reste
+  corrigeable. Cette protection UI ne garantit pas l’unicité entre onglets ou
+  nouvelles sessions ; une API idempotente reste une proposition distincte.
+- Un échec temporaire du rechargement du rôle ou du catalogue conserve l’éditeur.
+  Après conflit, les écritures restent bloquées jusqu’au rechargement réussi,
+  annoncé comme remplaçant les modifications. Les refus d’accès restent appliqués.
+  La création recharge aussi son catalogue pour permettre la reprise.
+- Une soumission avec prérequis manquant révèle et focalise la permission concernée,
+  en retirant le filtre de recherche si nécessaire. Aucun droit n’est ajouté
+  automatiquement.
+
+Candidat : arbre de travail sur `2fefe6c5`. Vérification locale : 12 parcours
+Chromium contre FastAPI/PostgreSQL jetable réussis, dont les trois défauts
+reproduits avant correction, sans erreur JavaScript capturée. Commande backend :
+`.venv/bin/python -m pytest -p tests.conftest /tmp/test_permission_fixed.py -s -q --confcutdir=/tmp`,
+avec base jetable fournie par `TEST_DATABASE_URL` ; résultats détaillés dans
+`/tmp/permission-ui-fixed-results.json` (le succès du harnais seul ne suffit pas).
+Frontend : `vitest run src/pages/Access/roles.test.jsx` : 7 réussis après correction
+du test de reprise du catalogue. Le passage précédent incluant `access.test.jsx`
+et `user-permissions.test.jsx` avait 32 réussis et ce test en échec ; les 26 tests
+adjacents avaient réussi. ESLint des fichiers modifiés et `git diff --check` réussis.
+Revue indépendante finale : aucun constat bloquant restant pour ces corrections.
+La vérification mobile ciblée à 390 × 844 a aussi réussi : contrôle invalide focalisé
+et prérequis dans la zone visible (`/tmp/permission-mobile-focus-results.json`,
+2 assertions réussies). Empreinte SHA-256 du diff frontend testé :
+`fd03daacb0452f80dd9c4f8df1bd048d1de35c7b50c775e3cec3ec2d71e4be43`.
+
+Recette UI SSO distincte : `/tmp/test_sso_ui.py`, même commande pytest et base
+jetable, déclenche Chromium sans simuler les réponses de l’application. Seul le
+fournisseur est synthétique ; ses jetons signés sont vérifiés par le vrai client
+OIDC. L’adresse de retour HTTP locale est une adaptation du harnais, pas une
+configuration de déploiement. Le premier passage avait une mauvaise attente sur
+le libellé du bouton SSO ; il n’est pas une preuve de réussite. Le passage corrigé
+comptait 8 scénarios réussis et 1 échoué (déconnexion fournisseur). Le contrôle ciblé
+avec attente de navigation a reproduit cet échec, confirmé indépendamment : réponse
+204 privée de ses en-têtes par RestClient. Correction autorisée : conserver
+l’enveloppe demandée pour 204, sans changer le `null` des appels ordinaires.
+Le test de régression a échoué avant correction, puis les 49 tests ciblés ont réussi :
+`vitest run src/helpers/RestClient/rest-client.test.js src/helpers/RestClient/rest-client-adapter.test.js src/pages/Auth/index.test.jsx src/App/sso-navigation.test.jsx`.
+Le nouveau passage Chromium compte 9 scénarios réussis (`/tmp/sso-ui-results.json`,
+`/tmp/sso-ui-fixed-run.log`), dont logout fournisseur et refus de navigation protégée
+après logout. Revue indépendante : aucun constat bloquant. Les refus
+GS/Observateur/PTF/personnalisé restent des limites attendues du mapper actuel,
+pas des connexions réussies. Aucun compte client ni réglage Keycloak modifié.
+
+L’intégration des rôles ne nécessite pas de nouvelle décision métier : ajouter
+`sigre_gs`, `sigre_obs`, `sigre_ptf` et résoudre les identifiants des rôles
+personnalisés actifs depuis le catalogue SIGRE. Conserver le refus des rôles
+inconnus/inactifs ou multiples, les plafonds protégés, la portée partenaire,
+l’effacement des exceptions lors d’un changement de rôle et la cohérence entre
+callback et renouvellement. La DSI crée/affecte les clés correspondantes dans
+Keycloak. Cette intégration reste distincte du correctif logout.
+
+### Recette UI des demandes financières — 31 décembre 2026
+
+Candidat : même arbre de travail sur `2fefe6c5`, incluant le correctif logout ;
+aucun code financier modifié. Chromium utilise FastAPI et PostgreSQL jetable,
+avec comptes et activités synthétiques supprimés en fin de passage. Les mutations
+financières sont effectuées par l’interface ; les lectures API vérifient la
+persistance. Commande : `.venv/bin/python -m pytest -p tests.conftest /tmp/test_finance_ui.py -s -q --confcutdir=/tmp`,
+avec `TEST_DATABASE_URL` jetable. Le passage final (`/tmp/finance-ui-run6.log`,
+`/tmp/finance-ui-results.json`) réussit les 7 scénarios, sans erreur JavaScript capturée :
+
+- Montants nuls/hors plafond refusés, pièce dépassant 30 MiB refusée, création puis
+  annulation motivée persistée.
+- Retour du Superviseur avec motif obligatoire, motif consultable par l’Agent,
+  nouvelle demande après retour.
+- Décaissement partiel prévalidé et autorisé par deux intervenants distincts ;
+  l’Agent ne dispose pas des actions de revue.
+- Réponse de création perdue après enregistrement réel : interception attestée,
+  récupération de la demande, une seule demande en attente et total final exact.
+- Virement plafonné au reliquat d’un décaissement approuvé, puis les deux étapes
+  de revue. Deux décaissements de 100 000 ne permettent pas de rattacher un
+  virement de 200 000 à un seul d’entre eux.
+- Confirmation du virement externe de 100 000 : date et confirmation explicite
+  obligatoires, déclaration persistée après rechargement.
+- Déclaration sans dépense à 390 px : absence de débordement horizontal, motif
+  obligatoire, soumission et deux étapes de revue, état approuvé persisté sans
+  décaissement artificiel. Capture examinée : `/tmp/finance-mobile.png`.
+
+Les passages précédents ne sont pas déclarés réussis. Les attentes ont été
+corrigées pour la récupération de demande et le plafond par décaissement.
+L’audit ultérieur constate toutefois que les navigations directes et rechargements
+systématiques contournent le parcours naturel : ils ne permettent pas d’exclure
+un défaut de mise à jour de l’interface. L’attribution antérieure de tous ces
+échecs au harnais était trop large.
+Aucun défaut fonctionnel confirmé sur les parcours ci-dessus. Limites : règlement
+partiel seulement ; reversement, financement complémentaire, clôture complète,
+téléchargement d’une pièce valide et vraie configuration client restent à tester.
+Observation UX mineure : la modale sans dépense répète son titre dans un surtitre
+et un second titre ; simplification à prévoir, sans modifier ici l’interface.
+La première revue a confirmé les résultats consignés. L’audit indépendant de la
+fidélité des parcours a ensuite identifié des limites : résultats souvent vérifiés
+par API plutôt que sur l’écran, sélection du premier élément à examiner, sélection
+de fichier sans passer par le bouton et harnais qui ne propage pas les scénarios
+en échec à son code de sortie. Le JSON du passage 6 confirme bien sept réussites,
+mais celles-ci restent des contrôles d’intégration ciblés, pas une recette complète
+d’usage réel. Ces limites doivent guider une future correction des tests.

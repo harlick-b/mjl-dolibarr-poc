@@ -1,5 +1,5 @@
 import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { toast } from 'sonner'
@@ -21,9 +21,15 @@ export function RolePermissions({
   onSaved,
   onEditInfo,
   onReload,
+  refreshError,
 }) {
   const { api } = useAPI()
   const client = useQueryClient()
+  const formRef = useRef(null)
+  const [creationUncertain, setCreationUncertain] = useState(
+    Boolean(role.creationUncertain),
+  )
+  const [conflict, setConflict] = useState(false)
   const [selected, setSelected] = useState(role.permissions)
   const [search, setSearch] = useState('')
   const [error, setError] = useState(null)
@@ -64,10 +70,20 @@ export function RolePermissions({
     mutationFn: ({ path, method, body }) =>
       api.request(path, { method, body, csrf: session.csrf }),
   })
+  const blocked = creationUncertain || conflict || Boolean(refreshError)
   const request = async (action, values = selected) => {
+    if (blocked) return false
     setAttempted(true)
     setError(null)
-    if (action === 'save' && Object.keys(missing).length) return false
+    if (action === 'save' && Object.keys(missing).length) {
+      setSearch('')
+      requestAnimationFrame(() => {
+        const control = formRef.current?.querySelector('[aria-invalid="true"]')
+        control?.focus()
+        control?.scrollIntoView?.({ block: 'center' })
+      })
+      return false
+    }
     if (creating) return save('create')
     try {
       if (action === 'save' || action === 'restore') {
@@ -80,10 +96,12 @@ export function RolePermissions({
       } else setConfirmation({ action })
     } catch (failure) {
       setError(failure)
+      if (failure.status === 409) setConflict(true)
     }
     return false
   }
   const save = async (action) => {
+    if (blocked) return false
     setError(null)
     try {
       const result = await mutation.mutateAsync({
@@ -134,6 +152,19 @@ export function RolePermissions({
       onSaved(result)
     } catch (failure) {
       setError(failure)
+      if (
+        action === 'create' &&
+        (!failure.status ||
+          failure.status >= 500 ||
+          failure.status === 408 ||
+          failure.kind === 'malformed')
+      ) {
+        setCreationUncertain(true)
+      }
+      if (!creating && failure.status === 409) {
+        setConflict(true)
+        setConfirmation(null)
+      }
     }
     return false
   }
@@ -160,7 +191,9 @@ export function RolePermissions({
         {creating && (
           <Button
             variant="ghost"
-            onClick={() => onEditInfo({ ...role, permissions: selected })}
+            onClick={() =>
+              onEditInfo({ ...role, permissions: selected, creationUncertain })
+            }
           >
             {t.editInfo}
           </Button>
@@ -207,6 +240,7 @@ export function RolePermissions({
         </dl>
       )}
       <BusinessForm
+        formRef={formRef}
         dirty={changed}
         noValidate
         onSubmit={() => request('save')}
@@ -273,20 +307,35 @@ export function RolePermissions({
               {t.noMatches}
             </p>
           )}
-          {error && !confirmation && (
+          {(creationUncertain || refreshError || error) && !confirmation && (
             <p role="alert" className="mt-4 text-sm text-destructive">
-              {error.message}
+              {creationUncertain
+                ? t.creationUncertain
+                : refreshError
+                  ? t.refreshFailed
+                  : error.message}
             </p>
           )}
-          {error?.status === 409 && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onReload({ ...role, permissions: selected })}
-            >
-              {t.reload}
+          {creationUncertain && (
+            <Button type="button" variant="outline" onClick={onBack}>
+              {t.checkRoles}
             </Button>
           )}
+          {(conflict || refreshError || error?.status === 409) &&
+            !creationUncertain && (
+              <div>
+                {!creating && (
+                  <p className="mt-4 text-sm">{t.reloadReplaces}</p>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onReload({ ...role, permissions: selected })}
+                >
+                  {t.reload}
+                </Button>
+              </div>
+            )}
         </div>
         {editable && (
           <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-4 border-t border-border bg-white px-6 py-4">
@@ -299,7 +348,7 @@ export function RolePermissions({
                     <Button
                       type="button"
                       variant="ghost"
-                      disabled={mutation.isPending}
+                      disabled={mutation.isPending || blocked}
                       onClick={() =>
                         request(
                           'restore',
@@ -319,7 +368,7 @@ export function RolePermissions({
                     <Button
                       type="button"
                       variant="ghost"
-                      disabled={mutation.isPending}
+                      disabled={mutation.isPending || blocked}
                       onClick={() => request('status')}
                     >
                       {role.active ? t.deactivate : t.reactivate}
@@ -338,7 +387,7 @@ export function RolePermissions({
                 {t.cancel}
               </Button>
               <Button
-                disabled={!changed || mutation.isPending}
+                disabled={!changed || mutation.isPending || blocked}
                 aria-busy={mutation.isPending}
               >
                 {creating ? t.createFinal : t.save}

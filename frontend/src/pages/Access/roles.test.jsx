@@ -52,9 +52,17 @@ const role = {
   permissions: ['partner.read', 'project.read'],
   allowed_actions: ['configure', 'restore', 'copy'],
 }
-function mount({ staleCopy = false } = {}) {
+function mount({
+  staleCopy = false,
+  lostCreate = false,
+  reloadFailure = false,
+  invalidCreate = false,
+  catalogueFailure = false,
+} = {}) {
   const rows = [{ ...role }]
   const writes = []
+  let detailReads = 0
+  let catalogueReads = 0
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, options = {}) => {
@@ -70,9 +78,30 @@ function mount({ staleCopy = false } = {}) {
           },
           expires_at: new Date(Date.now() + 60000).toISOString(),
         }
-      else if (url.includes('/permissions/')) data = { permissions: catalogue }
+      else if (url.includes('/permissions/')) {
+        catalogueReads += 1
+        if (catalogueFailure && catalogueReads === 2)
+          throw new TypeError('Failed to fetch')
+        data = { permissions: catalogue }
+      } else if (reloadFailure && url.includes('/impact/'))
+        return new Response(
+          JSON.stringify({
+            code: 'role_stale',
+            message: 'Ce rôle a été modifié.',
+          }),
+          { status: 409 },
+        )
       else if (options.method === 'POST') {
         writes.push(JSON.parse(options.body))
+        if (invalidCreate && writes.length === 1)
+          return new Response(
+            JSON.stringify({
+              code: 'invalid',
+              message: 'Vérifiez les permissions.',
+            }),
+            { status: 422 },
+          )
+        if (lostCreate) throw new TypeError('Failed to fetch')
         if (staleCopy && writes.length === 1) {
           rows[0] = { ...rows[0], version: 2 }
           return new Response(
@@ -91,8 +120,15 @@ function mount({ staleCopy = false } = {}) {
           permissions: writes.at(-1).permissions,
         }
         rows.push(data)
-      } else if (url.includes('/AGENT_SAISIE/')) data = rows[0]
-      else
+      } else if (url.includes('/AGENT_SAISIE/')) {
+        detailReads += 1
+        if (reloadFailure && detailReads === 2)
+          throw new TypeError('Failed to fetch')
+        data =
+          reloadFailure && detailReads > 2
+            ? { ...rows[0], version: 2, permissions: [] }
+            : rows[0]
+      } else
         data = {
           object: 'list',
           data: rows,
@@ -162,6 +198,10 @@ test('a hidden missing prerequisite still gives visible feedback without writing
     'Vérifiez les informations saisies.',
   )
   expect(writes).toHaveLength(0)
+  await waitFor(() =>
+    expect(screen.getByLabelText('Consulter les projets')).toHaveFocus(),
+  )
+  expect(screen.getByLabelText('Consulter les partenaires')).not.toBeChecked()
 })
 
 test('copy creation recovers from a changed source and preserves chosen permissions', async () => {
@@ -206,4 +246,119 @@ test('copy creation recovers from a changed source and preserves chosen permissi
   expect(
     fetch.mock.calls.some(([url]) => String(url).includes('/roles/new/')),
   ).toBe(false)
+})
+
+test('uncertain creation cannot be retried after editing draft information', async () => {
+  const writes = mount({ lostCreate: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Créer un rôle' }))
+  fireEvent.change(screen.getByLabelText('Nom du rôle *'), {
+    target: { value: 'Lecture' },
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Configurer les permissions' }),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Créer le rôle' }))
+  await screen.findByRole('alert')
+  expect(screen.getByRole('button', { name: 'Créer le rôle' })).toBeDisabled()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Modifier les informations' }),
+  )
+  fireEvent.change(screen.getByLabelText('Nom du rôle *'), {
+    target: { value: 'Lecture modifiée' },
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Configurer les permissions' }),
+  )
+  expect(
+    await screen.findByRole('button', { name: 'Créer le rôle' }),
+  ).toBeDisabled()
+  expect(writes).toHaveLength(1)
+})
+
+test('a failed conflict reload retains edits until an explicit reload succeeds', async () => {
+  mount({ reloadFailure: true })
+  fireEvent.click(await screen.findByRole('link', { name: 'Configurer' }))
+  fireEvent.click(await screen.findByLabelText('Consulter les projets'))
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Enregistrer les modifications' }),
+  )
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Recharger le rôle' }),
+  )
+  await screen.findByText(/Le rechargement a échoué/)
+  expect(screen.getByLabelText('Consulter les partenaires')).toBeChecked()
+  expect(screen.getByLabelText('Consulter les projets')).not.toBeChecked()
+  expect(
+    screen.getByRole('button', { name: 'Enregistrer les modifications' }),
+  ).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Recharger le rôle' }))
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText('Consulter les partenaires'),
+    ).not.toBeChecked(),
+  )
+  expect(screen.queryByText(/Le rechargement a échoué/)).not.toBeInTheDocument()
+})
+
+test('a definitive create validation rejection remains correctable', async () => {
+  const writes = mount({ invalidCreate: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Créer un rôle' }))
+  fireEvent.change(screen.getByLabelText('Nom du rôle *'), {
+    target: { value: 'Lecture corrigée' },
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Configurer les permissions' }),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Créer le rôle' }))
+  await screen.findByRole('alert')
+  fireEvent.click(screen.getByLabelText('Consulter les partenaires'))
+  fireEvent.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+  expect(
+    await screen.findByRole('cell', { name: 'Lecture corrigée' }),
+  ).toBeVisible()
+  expect(writes).toHaveLength(2)
+})
+
+test('creating recovers a failed catalogue refresh without losing its draft', async () => {
+  mount({ catalogueFailure: true, staleCopy: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Créer un rôle' }))
+  fireEvent.change(screen.getByLabelText('Nom du rôle *'), {
+    target: { value: 'Lecture conservée' },
+  })
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Configurer les permissions' }),
+  )
+  fireEvent.click(await screen.findByLabelText('Consulter les partenaires'))
+  fireEvent.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Recharger le rôle' }),
+  )
+  const firstModal = await screen.findByRole('dialog', {
+    name: 'Créer un rôle',
+  })
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.filter(([url]) => url.includes('/permissions/')),
+    ).toHaveLength(2),
+  )
+  fireEvent.click(
+    within(firstModal).getByRole('button', {
+      name: 'Configurer les permissions',
+    }),
+  )
+  await screen.findByText(/Le rechargement a échoué/)
+  expect(screen.getByLabelText('Consulter les partenaires')).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Recharger le rôle' }))
+  const modal = await screen.findByRole('dialog', { name: 'Créer un rôle' })
+  fireEvent.click(
+    within(modal).getByRole('button', { name: 'Configurer les permissions' }),
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Créer le rôle' })).toBeEnabled(),
+  )
+  expect(screen.getByLabelText('Consulter les partenaires')).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Créer le rôle' }))
+  expect(
+    await screen.findByRole('cell', { name: 'Lecture conservée' }),
+  ).toBeVisible()
 })
