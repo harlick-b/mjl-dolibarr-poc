@@ -99,8 +99,10 @@ production readiness or authorization for more work.
 
 ## Skills, memory and Git
 
-The default merge mode is squash and merge. Use another mode only when the user
-explicitly requests it. Obtain merge authorization before executing a merge.
+The default merge mode is squash and merge for feature branches. Approved
+exception: integrate main into preprod with a regular merge commit so Git records
+the shared ancestry. Preserve preprod deployment configuration; never replace its
+tree wholesale with main. Obtain authorization before executing each merge.
 
 Prefer repository skills in skills/<name>/SKILL.md; global skills are read-only.
 Route architecture to codebase-design, unclear product choices to grill-with-docs,
