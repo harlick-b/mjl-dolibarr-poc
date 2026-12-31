@@ -32,7 +32,7 @@ def test_account_types_enforce_password_rules_and_shared_email_uniqueness(auth_e
                     email="sso@example.test",
                     role="AGENT_SAISIE",
                     state="active",
-                    auth_type="keycloak",
+                    identity_source="keycloak",
                 )
             )
         with Session(engine) as db:
@@ -48,14 +48,14 @@ def test_account_types_enforce_password_rules_and_shared_email_uniqueness(auth_e
                 email="bad-password@example.test",
                 role="AGENT_SAISIE",
                 state="active",
-                auth_type="keycloak",
+                identity_source="keycloak",
                 password_hash="forbidden",
             ),
             User(
                 email="missing-password@example.test",
                 role="AGENT_SAISIE",
                 state="active",
-                auth_type="standard",
+                identity_source="standard",
             ),
         ):
             with pytest.raises(IntegrityError), Session(engine) as db, db.begin():
@@ -78,7 +78,7 @@ def test_keycloak_cannot_request_password_or_receive_duplicate_invitation(
             email="sso@example.test",
             role="AGENT_SAISIE",
             state="active",
-            auth_type="keycloak",
+            identity_source="keycloak",
         )
         db.add(user)
         db.flush()
@@ -128,7 +128,7 @@ def test_keycloak_rejects_local_login_and_even_valid_local_credential_links(
             email="sso@example.test",
             role="AGENT_SAISIE",
             state="active",
-            auth_type="keycloak",
+            identity_source="keycloak",
         )
         db.add(user)
         db.flush()
@@ -182,7 +182,7 @@ def test_keycloak_rejects_local_login_and_even_valid_local_credential_links(
 
 
 def test_migration_preserves_existing_standard_credentials(auth_env):
-    reset_database_to_revision(auth_env.url, "0061_financial_storage")
+    reset_database_to_revision(auth_env.url, "0070_financial_storage")
     engine = create_engine(auth_env.url)
     try:
         with engine.begin() as db:
@@ -194,40 +194,43 @@ def test_migration_preserves_existing_standard_credentials(auth_env):
             """)
             )
             before = db.execute(text("SELECT * FROM auth_user")).mappings().one()
-        command.upgrade(Config("alembic.ini"), "0062_account_login_types")
+        command.upgrade(Config("alembic.ini"), "0071_sso_credentials")
         with engine.connect() as db:
             after = dict(db.execute(text("SELECT * FROM auth_user")).mappings().one())
-            assert after.pop("auth_type") == "standard"
+            assert after["identity_source"] == "standard"
             assert after == dict(before)
         with pytest.raises(IntegrityError), engine.begin() as db:
             db.execute(
-                text("UPDATE auth_user SET auth_type='keycloak',password_hash=NULL")
+                text(
+                    "UPDATE auth_user SET identity_source='keycloak',password_hash=NULL"
+                )
             )
-        command.downgrade(Config("alembic.ini"), "0061_financial_storage")
+        command.downgrade(Config("alembic.ini"), "0070_financial_storage")
         with engine.connect() as db:
             assert dict(
                 db.execute(text("SELECT * FROM auth_user")).mappings().one()
             ) == dict(before)
-        command.upgrade(Config("alembic.ini"), "0062_account_login_types")
+        command.upgrade(Config("alembic.ini"), "0071_sso_credentials")
         # Exercise the predecessor schema without using the newer ORM columns.
         with engine.begin() as db:
             db.execute(
                 text(
-                    "INSERT INTO auth_user(id,email,role,state,version,auth_type) "
+                    "INSERT INTO auth_user(id,email,role,state,version,"
+                    "identity_source) "
                     "VALUES ('sso-old','sso@example.test','AGENT_SAISIE',"
                     "'active',1,'keycloak')"
                 )
             )
         with pytest.raises(RuntimeError, match="Refusing to discard Keycloak"):
-            command.downgrade(Config("alembic.ini"), "0061_financial_storage")
+            command.downgrade(Config("alembic.ini"), "0070_financial_storage")
         with engine.connect() as db:
             assert (
                 db.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0062_account_login_types"
+                == "0071_sso_credentials"
             )
             assert db.execute(
                 text(
-                    "SELECT auth_type, password_hash FROM auth_user "
+                    "SELECT identity_source, password_hash FROM auth_user "
                     "WHERE email='sso@example.test'"
                 )
             ).one() == ("keycloak", None)
@@ -246,7 +249,7 @@ def test_concurrent_cross_type_email_registration_has_one_winner(auth_env):
                         email="shared@example.test",
                         role="AGENT_SAISIE",
                         state="pending",
-                        auth_type=kind,
+                        identity_source=kind,
                     )
                 )
                 db.flush()

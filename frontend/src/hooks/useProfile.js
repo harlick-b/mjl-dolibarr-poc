@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ApiUrls } from '@/data/ApiUrls'
-import { roleLabels } from '@/helpers/userRoles'
 import useAPI from '@/hooks/useAPI'
 
 function validProfile(result) {
   return (
     result &&
     typeof result.email === 'string' &&
-    Boolean(roleLabels[result.role]) &&
+    typeof result.role === 'string' &&
+    result.role.length > 0 &&
     ['full_name', 'first_name', 'last_name'].every(
       (key) => result[key] === null || typeof result[key] === 'string',
     )

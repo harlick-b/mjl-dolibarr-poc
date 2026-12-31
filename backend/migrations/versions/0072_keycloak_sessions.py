@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0063_keycloak_sessions"
-down_revision = "0062_account_login_types"
+revision = "0072_keycloak_sessions"
+down_revision = "0071_sso_credentials"
 branch_labels = None
 depends_on = None
 

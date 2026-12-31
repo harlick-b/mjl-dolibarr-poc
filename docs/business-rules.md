@@ -7,64 +7,57 @@ Code and tests show implementation; they do not override approved requirements
 or establish user acceptance. Ask about genuine contradictions or missing
 business choices; do not invent exception workflows.
 
-## Client VM requirements
+## Latest target decision — 2026-12-30
 
-The approved VM target uses Docker, Vault for all application settings and
-secrets, SMTP and private MinIO storage. On 2026-12-16 the user approved a protected
-persistent `.env` for Vault bootstrap connection details and AppRole credentials
-only; application/service settings still come exclusively from Vault. Use the
-client-prepared PostgreSQL database rather than a local VM database container.
-The client manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
-The 2026-12-30 decision supersedes the 2026-12-17 independent-login decision for
-VM deployments: Ministry SSO is the only sign-in method there. Local password
-login, OTP, invitation acceptance and password recovery are disabled in VM
-runtime; local development and staging retain their existing local-auth behavior.
-This batch changes authentication only; business permissions and role remodeling
-remain separate work.
-For Keycloak login, DSI controls identity, professional account lifecycle,
-application admission (`sigre`) and at most one role. The early release approved
-on 28 December supports `sigre_admin`, `sigre_agent_saisie`,
-`sigre_agent_verificateur` and `sigre_validateur_definitif`. GS (`sigre_gs`),
-Observateur (`sigre_obs`), PTF (`sigre_ptf`) and custom roles remain unavailable.
-Unsupported or conflicting SIGRE roles deny access; never map them to another role.
-Admission without a role shows only the shared waiting screen and logout, with no
-business data. Missing admission cannot be repaired by a retained role.
-The app retains resource access and no-self-validation. Adapt to the existing ministry configuration,
-without changing Keycloak. Respect its token/session lifetimes for SSO; local
-development and staging standard login do not perform a Keycloak check.
-Keycloak is the sole VM login. Accounts
-have exactly one authentication type and at most one business role. A normalized email
-address is unique across both types inside SIGRE; reject collisions without
-linking, merging or converting accounts. Keycloak accounts have no local password
-and cannot use standard login, invitation acceptance or password recovery to gain
-one. Keycloak supplies their roles and identity; local profile changes and account
-deactivation are unavailable for SSO accounts. Standard accounts remain app-managed
-in local development and staging.
-The user accepts the ministry identity email without a separate email-verification
-confirmation; consume it only after verified authentication and retain collision
-refusal. SIGRE will own detailed permissions for both login sources in the later
-modular integration; this slice retains fixed permissions and no permission UI.
-The user confirms no existing accounts on the target VM; no account reconciliation
-or migration of client users is needed. Existing staging accounts must be preserved.
+SSO through Keycloak is the sole target connection mode for all users, including
+Admins and PTF. This supersedes the standard-account delivery target below;
+the branches do not yet implement the complete target. Keycloak owns identity,
+authentication, admission and assigned role; SIGRE retains role definitions, detailed permissions,
+individual exceptions and partner scope. No implicit local-login fallback or
+account conversion is added. The [SSO-only impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
+records required changes and branch ownership; planning is not deployment authority.
 
-Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
-client-connected startup and Keycloak enforcement remain unverified/unfinished.
-See [project status](project-status.md) for capability
-and [the remaining plan](production-cicd-plan.md) for integration dependencies.
-The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
+## Integration scope — 2026-12-30
+
+Main owns the shared product baseline, including configurable roles, detailed
+permissions, individual exceptions and protected reader scopes. Preprod's earlier
+four-role release and blanket Partner denial describe its bounded implementation;
+they do not replace the latest approved product rules below.
+
+Preprod `9988e525` implements the authentication-only slice: VM local password
+login, OTP, invitation acceptance and password recovery are disabled, with an
+SSO-only login page and safe failure references. Its retained local/staging
+standard-login behavior is a compatibility boundary of that slice, not a reversal
+of the all-user SSO target. Account administration and role/permission integration
+remain separately owned. The shared integration candidate includes login/authentication support; the broader account and role work remains separately owned.
+
+Keycloak owns identity, admission, assigned role and professional lifecycle;
+SIGRE owns role definitions, detailed permissions, exceptions, Partner linkage
+and business safeguards. An admitted person with no role sees waiting/logout
+only. No local grant can restore withdrawn admission. Verified issuer/subject
+identify an SSO account; normalized email conflicts must not link or convert
+accounts, and SSO accounts cannot acquire a local password. The approved ministry
+email-trust decision does not waive verification of the provider's response.
+
+The user confirms no validation operations have occurred and authorizes a one-time
+reset of the SIGRE validation database without backup. Other environments and
+future operational data must be preserved; reset is not a routine deployment step. See the
+[integration plan](main-preprod-integration-plan.md) for migration paths and
+[project status](project-status.md) for branch-specific implementation evidence.
+Deployment-specific values, configuration and operator procedures stay on preprod.
 
 ## Domain and roles
 
 ### Client meeting decisions — 2026-12-24
 
 The following approved target changes supersede the affected baseline rules
-below. This preprod integration brings phases 1–3, including 30 MiB attachments
-and disabled external Partner access, plus standard-account admission and fixed
-business-role assignment. Configurable permissions, exceptions, GS, Observateur
-and partner-scoped PTF consultation are deferred in this release; their target
-rules below do not authorize enabling them. The separate consolidated dashboard
-is also excluded. The latest decisions below
-supersede the phase 3 blanket Partner disablement as a target, not as delivered code. The
+below. Phases 1–3 are committed, including 30 MiB attachments and disabled external
+Partner access. Phase 4 application admission is implemented and reviewed. S1 adds the permission
+catalogue, storage and evaluator. S2 extends action enforcement to the business
+catalogue, PTA, programming, assignments, reviews and their notifications. S3
+extends action enforcement to execution and finance and is independently reviewed;
+S4 protects cross-cutting reads and documents. S5 steps 1–2 add role administration, custom-role assignment, individual exceptions
+and protected reader provisioning. The integrated S5 step 3 review is complete locally; external acceptance remains separate. S4 and S5 replace the phase 3 blanket Partner disablement with scoped read-only access. The
 [meeting plan](client-meeting-plan.md) tracks the phased work.
 
 - Application access is a separate entitlement, provisionally named
@@ -72,15 +65,37 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
   sees only a short waiting message through the shared fallback-page component,
   with logout available and no business data. Without application access, a
   retained role or individual grant cannot authorize entry.
-- A person has one role, with optional individual permission exceptions.
-  Every current Admin can create/manage business roles and grant or remove
-  permissions for standard email/password users. DSI provisions SSO users and
-  manages their application access and business roles in Keycloak; permission
-  management there is the preferred target, subject to its available configuration.
-  Local Admin controls must not override SSO rights. Actions, rather than fixed role names,
-  define the permission catalog. Individual choices are **Selon le rôle**,
-  **Autoriser**, **Refuser**; explicit refusal overrides a role grant, and
-  returning to the role setting removes the exception.
+- A person has at most one role. The December 28 final strategy supersedes
+  Keycloak ownership of detailed SSO permissions: SIGRE owns one shared role
+  catalogue, role permissions and individual exceptions for standard **and SSO**
+  accounts. Every current Admin manages eligible roles and exceptions. Keycloak
+  remains authoritative for SSO identity, authentication, admission, assigned role
+  and professional lifecycle; local permissions cannot override those properties.
+  Standard accounts remain administered in SIGRE.
+- A role has an immutable reference profile and stable unique technical identifier.
+  Agent, Supervisor and Validator profiles may receive any existing business
+  action, never administrative actions, subject to assignment/authorship/workflow
+  safeguards. Profile compatibility is not the historical default grant set.
+  Creating from scratch opens the permission editor with all business permissions
+  unchecked, without asking for a reference profile. It creates an ordinary internal
+  business role; account/role administration remains reserved for Admin. Creating
+  from an existing role preserves its source boundaries and independent permissions;
+  Admin cannot be copied. Creation completes only on the final permission-page save.
+  Copies are independent. Native roles cannot be deleted/deactivated; configurable
+  ones can be restored to their approved defaults. Admin is immutable, cannot be
+  used as a custom-role template/profile and has no individual exceptions.
+  Custom roles can be deactivated only when unused, including pending invitations;
+  they can be reactivated but not permanently deleted. Recheck invitation eligibility
+  at acceptance. The same role definitions apply to both identity sources.
+- Individual choices are **Selon le rôle**, **Autoriser**, **Refuser**. Keep explicit
+  choices even if currently redundant; inheritance deletes the exception. Deny
+  overrides a role grant; Allow never overrides profile ceilings, prerequisites,
+  record visibility or workflow safeguards. Role permission edits/restoration
+  preserve compatible exceptions. Actual role reassignment or authoritative role
+  removal clears all exceptions atomically with audit, for both sources. Admission
+  withdrawal alone preserves them; a technical authentication failure is not role
+  removal. Local permission changes take effect on subsequent requests without
+  requiring manual logout/login.
 - **Garde des Sceaux (GS)** is the Minister of Justice's role and is always
   read-only. It can consult business records, documents, business history,
   users/accounts and account administration history, and use navigation,
@@ -97,7 +112,7 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
   to one Partner using the shared business modal in the established style.
   An unlinked PTF receives no business data. The linkage is application resource
   scope, including for SSO users; it cannot grant entry, change a Keycloak role
-  or override Keycloak permissions. PTF retains approved business visibility and
+  or override Keycloak admission or role assignment. PTF retains approved business visibility and
   definitive financial information after Activity closure, with the existing
   sanitized projections. All current documents on its Partner's approved
   Activities are accessible without explicit sharing; withdrawn documents and
@@ -119,26 +134,32 @@ supersede the phase 3 blanket Partner disablement as a target, not as delivered 
 - All attachments have an approved target limit of **30 MiB per file**
   (31,457,280 bytes), including Activity and financial-request attachments.
   Existing format, content, authorization and immutability checks remain.
-- The earlier sequencing prepared access entitlement and modular permissions
-  before SSO. The early-release decision below superseded that sequence and
-  retained independent login at that time. The 30 December decision later made SSO
-  the sole VM login; local development and staging standard login remain
-  independent. The
-  [Keycloak handoff](sso-keycloak.md) preserves the historical `preprod`
-  configuration and technical checks. The eight actual Keycloak keys
-  and their correspondence were confirmed on December 28; the client reports
-  them enabled. `sigre` is the entry entitlement and `sigre_gs` maps to GS.
-  `sigre_obs` maps to Observateur and `sigre_ptf` to the Partner-scoped PTF
-  category defined above. The client configures detailed permissions later;
-  delivery establishes the permission controls, mapping and enforcement.
-  The user has advanced the fixed-role SSO release ahead of modular phase 4.
-  Its locally wired adapter follows the VM contract above; actual ministry login
-  remains to be verified. Role keys alone do not establish live access.
-  Standard-user administration remains in SIGRE; SSO-user administration belongs to DSI.
+- S1–S4 and the action permission split are implemented and reviewed.
+  S5 steps 1–2 implement role administration, Users, individual exceptions and public
+  profile assignment. The integrated S5 step 3 is complete locally. SSO integration and
+  deployment proceed independently on `preprod`
+  in another session, under the latest approved sequencing. The
+  [Keycloak handoff](sso-keycloak.md) records preprod evidence and external inputs.
+  The eight client-confirmed keys remain authoritative: `sigre` is admission,
+  `sigre_gs` is GS, `sigre_obs` is Observateur and `sigre_ptf` is PTF. Custom SIGRE
+  roles have stable corresponding Keycloak identifiers created/assigned by DSI;
+  resolution must not require a deployment. Unknown/inactive or conflicting SIGRE
+  roles deny access; no automatic role creation. No Authorization Services or
+  permission claims are required; detailed permissions are local to SIGRE.
+- No standard-to-SSO account conversion is required: the user confirms there are
+  no existing users to convert. Do not automatically link by email; keep verified
+  issuer/subject identity and safe email-conflict refusal. Preserve repository
+  records and historical evidence during migrations. Provision the local SSO
+  representation only after verified authentication, without directory import.
+
+The [revised phase 4 plan](client-meeting-plan.md#révision-de-phase-4--stratégie-approuvée-du-28-décembre)
+owns sequencing, implementation proposals, visual dependencies and verification.
+S5 steps 1–2 deliver configurable roles and individual permissions; the integrated
+workflow review is complete locally, with evidence and limitations in the plan.
 
 The fixed-role table and role-specific workflows below describe the baseline
 from which permissions must be derived; they do not prohibit this approved
-customization. Current code still uses fixed internal roles; phase 4 will update that baseline.
+customization. S5 step 2 opens assignment to active catalogue roles within the protected boundaries above.
 
 ### Baseline hierarchy and responsibilities
 
@@ -210,14 +231,13 @@ Activity creation always belongs to a PTA matching its planned start year.
 | Admin                              | Invite/manage accounts, including other Admin accounts, and consult/export global audit. No business mutation.                                                                                                                       |
 | Partner user                       | Read-only portal permanently bound to exactly one Partner. No internal role or scope switching.                                                                                                                                      |
 
-Admins may assign or change one of the three existing business roles for an
-active standard account, including a waiting account without a role. The account
+Admins may assign an active catalogue role to an eligible standard account,
+including a waiting account without a role. Admin cannot be assigned through a role change. The account
 must be verified and have no current Activity assignment. Self changes, Admin
-targets, Partner targets and Keycloak-managed accounts remain protected. Changes
+targets, already linked PTF accounts and Keycloak-managed accounts remain protected. Changes
 preserve application admission, revoke existing sessions and record the old and
 new role atomically; the first assignment explicitly records an absent old role.
-Initial role selection when inviting a user remains available. Custom role
-definitions and individual exceptions are still pending in phase 4.
+Initial role selection when inviting a user remains available. Custom role definitions and individual exceptions are available in S5 steps 1–2.
 
 Internal identities have one exclusive role. Assignments identify responsibility and control Agent editing, submission and
 execution. An Agent creator is automatically assigned. Supervisor/Validator
@@ -236,20 +256,17 @@ frontend from several API pages.
 
 ## Accounts and mail
 
-For local development and staging, access remains Admin-invited, email/password
-followed by email OTP; no public signup, remembered devices or LDAP/SSO dependency
-for those standard-login environments. The VM Keycloak journey follows the
-requirements above and the current
-[integration plan](production-cicd-plan.md); standard admission never grants
-a ministry identity or overrides provider roles. Invitations bind normalized identity,
+Access is Admin-invited, email/password followed by email OTP; no public signup,
+remembered devices or LDAP/SSO dependency for standard login. The deferred
+Keycloak connection is documented in [the SSO handoff](sso-keycloak.md);
+preparing application access does not enable SSO. Invitations bind normalized identity,
 role and security version. Only delivered, current, unexpired single-use proof
 activates a pending account. Acceptance/reset never signs the user in.
 Eligible resend rotates proof; revocation is terminal and cannot be bypassed
 by recreating the same pending identity. Commit invitation/audit before sending;
 mark only the matching eligible generation delivered. Report failure truthfully.
-In local development and staging, an authenticated Admin may invite another
-Admin. Additional Admin accounts use the ordinary invitation, acceptance, login
-and password-recovery flows. The
+An authenticated Admin may invite another Admin. Additional Admin accounts use
+the ordinary invitation, acceptance, login and password-recovery flows. The
 first Admin remains a guarded, one-time operator bootstrap account: its recovery
 and application-level invitation reissue remain disabled. Pending invitations
 for subsequently invited Admins may be resent or revoked. Admin role changes
@@ -545,8 +562,8 @@ supporting document after recording that Reversement. Withdrawal preserves
 history and revokes download/preview. Optional correction is a new upload linked
 to the withdrawn item. No restoration or general versioning is enabled.
 
-Phase 3 disabled external Partner access. Phase 4 must replace that blanket
-refusal with the PTF scope above; it is not yet implemented. Explicit document
+Phase 3 disabled external Partner access. S4 and S5 step 2 replace that blanket
+refusal with the PTF scope above, including protected document access and partner linkage. Explicit document
 sharing is not required for PTF access for now, and share/unshare controls remain
 disabled. Existing sharing metadata/history is retained, not rewritten into new
 sharing events. Document withdrawal still revokes protected delivery; already

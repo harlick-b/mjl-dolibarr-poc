@@ -4,10 +4,14 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
+from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import FundingDecision, FundingRequest
 from app.planning.core.service import CONTEXT, is_assigned_agent
 from app.planning.finance import actor_display_names
+from app.planning.finance.reviewer_eligibility import financial_actions
 
 
 def decisions(db: Session, request_id: str) -> list[FundingDecision]:
@@ -21,21 +25,25 @@ def decisions(db: Session, request_id: str) -> list[FundingDecision]:
 
 
 def allowed_actions(
-    role: str, actor_id: str, request: FundingRequest, rows: list[FundingDecision]
+    rights: EffectivePermissions,
+    actor_id: str,
+    request: FundingRequest,
+    rows: list[FundingDecision],
+    *,
+    assigned: bool = False,
+    can_manage: bool = False,
+    processing: bool = True,
 ) -> list[str]:
-    result = ["read"]
-    excluded = set(cast(list[str], request.snapshot.get("excluded_reviewer_ids", [])))
-    if role == "AGENT_SAISIE" and request.state in {"submitted", "prevalidated"}:
-        result.append("cancel")
-    if actor_id in excluded:
-        return result
-    if role == "AGENT_VERIFICATEUR" and request.state == "submitted":
-        result.extend(["prevalidate", "return"])
-    if role == "VALIDATEUR_DEFINITIF" and request.state == "prevalidated":
-        prevalidation = next((row for row in rows if row.stage == "supervisor"), None)
-        if prevalidation and prevalidation.actor_id != actor_id:
-            result.extend(["approve", "return"])
-    return result
+    return financial_actions(
+        rights,
+        "funding",
+        actor_id,
+        request.state,
+        set(cast(list[str], request.snapshot.get("excluded_reviewer_ids", []))),
+        rows,
+        responsible=assigned or can_manage,
+        processing=processing,
+    )
 
 
 def _output(
@@ -44,6 +52,7 @@ def _output(
     actor_id: str,
     rows: list[FundingDecision],
     actors: dict[str, str],
+    rights: EffectivePermissions,
     *,
     assigned: bool,
 ) -> dict[str, Any]:
@@ -83,9 +92,9 @@ def _output(
             }
             for row in rows
         ],
-        "allowed_actions": ["read"]
-        if role == "AGENT_SAISIE" and not assigned
-        else allowed_actions(role, actor_id, request, rows),
+        "allowed_actions": allowed_actions(
+            rights, actor_id, request, rows, assigned=bool(assigned)
+        ),
     }
 
 
@@ -99,6 +108,7 @@ def outputs(
 ) -> list[dict[str, Any]]:
     if not requests:
         return []
+    rights = permissions_for(db, db.get_one(User, actor_id))
     request_ids = [request.id for request in requests]
     decision_rows = list(
         db.scalars(
@@ -120,6 +130,7 @@ def outputs(
             actor_id,
             rows_by_request[request.id],
             actors,
+            rights,
             assigned=assigned,
         )
         for request in requests
@@ -136,7 +147,7 @@ def output(
 ) -> dict[str, Any]:
     is_assigned = (
         is_assigned_agent(db, request.activity_id, actor_id)
-        if role == "AGENT_SAISIE" and assigned is None
+        if assigned is None
         else bool(assigned)
     )
     return outputs(db, [request], role, actor_id, assigned=is_assigned)[0]

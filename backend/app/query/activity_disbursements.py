@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import DisbursementRequest
 from app.planning.core.service import (
@@ -31,7 +32,7 @@ def retrieve_activity_disbursement(
     request_id: str,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         result = output(
             db, exact_request(db, item.id, request_id), actor.role, actor.id
@@ -49,8 +50,9 @@ def retrieve_activity_disbursement_attachment(
 ) -> AttachmentDownload:
     storage = storage or PostgresRequestAttachmentStore()
     with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.download")
+        if not permissions_for(db, actor).allows("finance.read"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor, shared=True)
         snapshot = attachment_download(exact_request(db, item.id, request_id))
 
@@ -59,7 +61,9 @@ def retrieve_activity_disbursement_attachment(
     content = storage.read(snapshot)
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.download")
+        if not permissions_for(db, actor).allows("finance.read"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor, shared=True)
         current = attachment_download(exact_request(db, item.id, request_id))
 
@@ -76,7 +80,7 @@ def list_activity_disbursements(
     token: str | None,
 ) -> dict[str, Any]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=True)
         cursor = Cursor(auth, "disbursement-requests", item.id, limit)
         marker, direction = cursor.decode(token)
@@ -132,9 +136,7 @@ def list_activity_disbursements(
             )
             return f"{base}?{query}"
 
-        assigned = actor.role == "AGENT_SAISIE" and is_assigned_agent(
-            db, item.id, actor.id
-        )
+        assigned = is_assigned_agent(db, item.id, actor.id)
         return {
             "object": "list",
             "count": total,

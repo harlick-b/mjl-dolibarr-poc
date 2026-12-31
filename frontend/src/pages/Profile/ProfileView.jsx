@@ -145,7 +145,9 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
             {profile.full_name || profile.email}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {roleLabels[profile.role]}
+            {access.user.role_name ||
+              roleLabels[profile.role] ||
+              'Rôle personnalisé'}
           </p>
         </div>
       </div>
@@ -206,7 +208,11 @@ function ProfileForm({ profile, onReload, onUpdate, isUpdating }) {
           <label>
             {strings.role}
             <input
-              value={roleLabels[profile.role]}
+              value={
+                access.user.role_name ||
+                roleLabels[profile.role] ||
+                'Rôle personnalisé'
+              }
               readOnly
               className="bg-background! text-muted-foreground"
             />

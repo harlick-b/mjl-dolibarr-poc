@@ -396,6 +396,7 @@ export function amendmentHistoryFetch({
 export function renderProjectsForClosure({
   failCloseOnce = false,
   failEditOnce = false,
+  permissions,
 } = {}) {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true
@@ -429,6 +430,7 @@ export function renderProjectsForClosure({
               id: 'validator',
               email: 'validator@example.test',
               role: 'VALIDATEUR_DEFINITIF',
+              permissions,
             },
             expires_at: new Date(Date.now() + 60_000).toISOString(),
           }),

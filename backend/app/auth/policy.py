@@ -45,7 +45,7 @@ class Policy(BaseModel):
     smtp_security: str | None = None
     smtp_username: str | None = None
     smtp_password: str | None = Field(default=None, repr=False)
-    vm_gateway_address: str | None = None
+    trusted_proxy_address: str | None = None
     # Operator attestation, only after verifying a fresh isolated database.
     lifecycle_database: str | None = None
     recovery_fixture: str | None = None
@@ -218,7 +218,7 @@ def load_policy(url: str | URL) -> Policy | None:
                 origin=origin_value.rstrip("/"),
                 key=key,
                 mailbox=mailbox,
-                vm_gateway_address=str(gateway_ip),
+                trusted_proxy_address=str(gateway_ip),
                 lifecycle_database=parsed_url.database,
                 recovery_fixture=recovery_fixture,
                 recovery_seconds=600,
@@ -229,6 +229,7 @@ def load_policy(url: str | URL) -> Policy | None:
             )
         except (KeyError, ValueError):
             raise ValueError("Invalid VM authentication configuration") from None
+
     if (
         mode != "synthetic"
         or os.environ.get("MJL_ENVIRONMENT") != "isolated-test"

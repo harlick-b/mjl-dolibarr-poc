@@ -12,6 +12,7 @@ def configured_access(admin):
     auth.policy = auth.policy.model_copy(
         update={"lifecycle_database": auth.engine.url.database}
     )
+    auth.provision_context("test-operator", "Application access tests")
 
 
 def test_access_without_role_waits_and_access_revocation_ends_session(admin, auth_env):
@@ -211,7 +212,7 @@ def test_local_admin_cannot_override_keycloak_access_or_own_access(admin, auth_e
             full_name="Directory User",
             role="AGENT_SAISIE",
             state="active",
-            auth_type="keycloak",
+            identity_source="keycloak",
         )
         db.add(target)
         db.flush()
@@ -260,7 +261,7 @@ def test_application_access_migration_preserves_existing_accounts_and_refuses_lo
 
     config = Config("alembic.ini")
     before = admin.get("/api/v1/access/users").json()["items"][0]
-    command.downgrade(config, "0063_keycloak_sessions")
+    command.downgrade(config, "0060_attachment_limit")
     command.upgrade(config, "head")
     after = admin.get("/api/v1/access/users").json()["items"][0]
     assert after["id"] == before["id"]
@@ -280,7 +281,7 @@ def test_application_access_migration_preserves_existing_accounts_and_refuses_lo
     with pytest.raises(
         RuntimeError, match="Refusing to discard application access decisions"
     ):
-        command.downgrade(config, "0063_keycloak_sessions")
+        command.downgrade(config, "0060_attachment_limit")
     assert any(
         x["email"] == "migration-waiting@example.test" and x["role"] is None
         for x in admin.get("/api/v1/access/users").json()["items"]
@@ -311,7 +312,7 @@ def test_unassigned_account_cannot_have_partner_binding(admin):
         partner_id = partner.id
     with (
         Session(auth.engine) as db,
-        pytest.raises(IntegrityError, match="auth_user_partner_binding"),
+        pytest.raises(IntegrityError, match="Partner scope requires a partner profile"),
         db.begin(),
     ):
         db.add(
@@ -393,7 +394,7 @@ def test_admin_assigns_waiting_account_without_changing_admission(
                 email="sso-role@example.test",
                 role="AGENT_SAISIE",
                 state="active",
-                auth_type="keycloak",
+                identity_source="keycloak",
             )
             db.add(sso)
             db.flush()

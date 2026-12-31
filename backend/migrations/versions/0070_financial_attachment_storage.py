@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0061_financial_storage"
-down_revision = "0060_object_storage_references"
+revision = "0070_financial_storage"
+down_revision = "0069_object_storage_references"
 branch_labels = None
 depends_on = None
 
@@ -21,7 +21,7 @@ COMPLETE = (
     "attachment_storage_version IS NULL) OR (attachment_name IS NOT NULL AND "
     "attachment_media_type IS NOT NULL AND attachment_size IS NOT "
     "NULL AND attachment_size > 0 "
-    "AND attachment_size <= 20971520 AND attachment_sha256 IS NOT NULL AND "
+    "AND attachment_size <= 31457280 AND attachment_sha256 IS NOT NULL AND "
     "((attachment_storage_backend = 'postgres' AND "
     "attachment_content IS NOT NULL AND "
     "attachment_storage_key IS NULL AND attachment_storage_version IS NULL) OR "
@@ -37,7 +37,7 @@ LEGACY_COMPLETE = (
     "(attachment_name IS NOT NULL "
     "AND attachment_media_type IS NOT NULL AND attachment_size > 0 "
     "AND attachment_size <= "
-    "20971520 AND attachment_sha256 IS NOT NULL AND "
+    "31457280 AND attachment_sha256 IS NOT NULL AND "
     "attachment_content IS NOT NULL) "
 )
 

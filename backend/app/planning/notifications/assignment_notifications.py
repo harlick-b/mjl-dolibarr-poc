@@ -3,6 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthService
 from app.planning.core.models import (
@@ -12,6 +13,7 @@ from app.planning.core.models import (
     AnnualPTA,
     Project,
 )
+from app.planning.core.permission_eligibility import RESPONSIBILITY_ACTIONS
 from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     activity_action_url,
@@ -75,10 +77,11 @@ def deliver_assignment_notification(auth: AuthService, identifier: str) -> str |
             if activity
             else None
         )
+        rights = permissions_for(db, recipient) if recipient else None
         if (
             recipient
-            and recipient.state == "active"
-            and recipient.role == "AGENT_SAISIE"
+            and rights
+            and any(rights.allows(action) for action in RESPONSIBILITY_ACTIONS)
             and assigner
             and activity
             and assignment

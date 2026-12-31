@@ -10,14 +10,14 @@ from tests.conftest import reset_database_to_revision
 
 
 def test_predecessor_upgrade_preserves_accounts_and_guards_waiting_state(auth_env):
-    reset_database_to_revision(auth_env.url, "0063_keycloak_sessions")
+    reset_database_to_revision(auth_env.url, "0068_user_permissions")
     engine = create_engine(auth_env.url)
     try:
         with engine.begin() as db:
             db.execute(
                 text(
                     "INSERT INTO auth_user(id,email,role,state,password_hash,"
-                    "version,auth_type) "
+                    "version,identity_source) "
                     "VALUES ('standard','local@example.test','AGENT_SAISIE',"
                     "'active','retained',7,'standard')"
                 )
@@ -26,9 +26,9 @@ def test_predecessor_upgrade_preserves_accounts_and_guards_waiting_state(auth_en
         command.upgrade(Config("alembic.ini"), "head")
         with engine.connect() as db:
             after = dict(db.execute(text("SELECT * FROM auth_user")).mappings().one())
-            assert after.pop("application_access") is True
+            assert after["application_access"] is True
             assert after == before
-        command.downgrade(Config("alembic.ini"), "0063_keycloak_sessions")
+        command.downgrade(Config("alembic.ini"), "0068_user_permissions")
         with engine.connect() as db:
             assert (
                 dict(db.execute(text("SELECT * FROM auth_user")).mappings().one())
@@ -38,7 +38,8 @@ def test_predecessor_upgrade_preserves_accounts_and_guards_waiting_state(auth_en
         with engine.begin() as db:
             db.execute(
                 text(
-                    "INSERT INTO auth_user(id,email,role,state,version,auth_type) "
+                    "INSERT INTO auth_user(id,email,role,state,version,"
+                    "identity_source) "
                     "VALUES ('waiting','sso@example.test',NULL,'active',1,'keycloak')"
                 )
             )
@@ -48,17 +49,15 @@ def test_predecessor_upgrade_preserves_accounts_and_guards_waiting_state(auth_en
                     "UPDATE auth_user SET password_hash='forbidden' WHERE id='waiting'"
                 )
             )
-        with pytest.raises(
-            RuntimeError, match="Refusing to discard application access"
-        ):
-            command.downgrade(Config("alembic.ini"), "0063_keycloak_sessions")
+        with pytest.raises(RuntimeError, match="Refusing to discard Keycloak"):
+            command.downgrade(Config("alembic.ini"), "0068_user_permissions")
         with engine.connect() as db:
             assert db.execute(
                 text("SELECT role,password_hash FROM auth_user WHERE id='waiting'")
             ).one() == (None, None)
             assert (
                 db.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0065_vm_attachment_limit"
+                == "0072_keycloak_sessions"
             )
     finally:
         engine.dispose()

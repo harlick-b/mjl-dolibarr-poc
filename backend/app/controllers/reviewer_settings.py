@@ -1,10 +1,12 @@
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import User
 from app.controllers.authentication import AuthError, AuthService
 from app.controllers.projects import _project_supervisor_ids, _set_project_supervisors
 from app.planning.core.models import OwnershipContext, ProjectSupervisor
+from app.planning.core.permission_eligibility import review_condition
 from app.planning.core.service import CONTEXT, locked_mutation, principal
 from app.query.projects import get_project
 from app.serializers.projects import ReviewerSettings
@@ -13,8 +15,8 @@ from app.serializers.projects import ReviewerSettings
 def _eligible(db: Session, user_id: str | None, role: str) -> User | None:
     if user_id is None:
         return None
-    user = db.get(User, user_id)
-    if not user or user.state != "active" or user.role != role:
+    user = db.scalar(select(User).where(User.id == user_id, review_condition(role)))
+    if not user:
         raise AuthError(409, "reviewer_ineligible")
     return user
 
@@ -32,7 +34,7 @@ def update_reviewer_settings(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="project.edit",
             mutation=True,
         )
         project = get_project(db, identifier, lock=True)
@@ -45,9 +47,9 @@ def update_reviewer_settings(
         ):
             raise AuthError(409, "reviewer_settings_stale")
         if body.supervisor_id != project.supervisor_id:
-            _eligible(db, body.supervisor_id, "AGENT_VERIFICATEUR")
+            _eligible(db, body.supervisor_id, "supervisor")
         if body.validator_recipient_id != context.validator_recipient_id:
-            _eligible(db, body.validator_recipient_id, "VALIDATEUR_DEFINITIF")
+            _eligible(db, body.validator_recipient_id, "validator")
         supervisor_id = body.supervisor_id
         previous_supervisor = project.supervisor_id
         previous_validator = context.validator_recipient_id
@@ -113,9 +115,12 @@ def reviewer_options(
     auth: AuthService, credentials: tuple[str | None, str | None]
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        principal(
-            db, auth, credentials[0], credentials[1], roles={"VALIDATEUR_DEFINITIF"}
+        actor = principal(
+            db, auth, credentials[0], credentials[1], permission="project.read"
         )
+        rights = permissions_for(db, actor)
+        if not (rights.allows("project.create") or rights.allows("project.edit")):
+            raise AuthError(403, "business_forbidden")
         context = db.get(OwnershipContext, CONTEXT)
         if context is None:
             raise AuthError(409, "eligibility_unverified")
@@ -126,12 +131,18 @@ def reviewer_options(
                 )
             )
         )
+        supervisor_ids = set(
+            db.scalars(select(User.id).where(review_condition("supervisor")))
+        )
+        validator_ids = set(
+            db.scalars(select(User.id).where(review_condition("validator")))
+        )
         users = list(
             db.scalars(
                 select(User)
                 .where(
                     or_(
-                        User.role.in_(("AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF")),
+                        User.id.in_(supervisor_ids | validator_ids),
                         User.id.in_(assigned_ids),
                         User.id == context.validator_recipient_id,
                     ),
@@ -144,21 +155,19 @@ def reviewer_options(
                 {
                     "id": u.id,
                     "full_name": u.full_name,
-                    "eligible": u.state == "active" and u.role == "AGENT_VERIFICATEUR",
+                    "eligible": u.id in supervisor_ids,
                 }
                 for u in users
-                if u.role == "AGENT_VERIFICATEUR" or u.id in assigned_ids
+                if u.id in supervisor_ids or u.id in assigned_ids
             ],
             "validators": [
                 {
                     "id": u.id,
                     "full_name": u.full_name,
-                    "eligible": u.state == "active"
-                    and u.role == "VALIDATEUR_DEFINITIF",
+                    "eligible": u.id in validator_ids,
                 }
                 for u in users
-                if u.role == "VALIDATEUR_DEFINITIF"
-                or u.id == context.validator_recipient_id
+                if u.id in validator_ids or u.id == context.validator_recipient_id
             ],
             "validator_recipient_id": context.validator_recipient_id,
             "reviewer_version": context.reviewer_version,

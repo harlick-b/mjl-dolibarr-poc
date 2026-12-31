@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.controllers.financial_attachments import prepare_attachment
 from app.planning.core.models import (
@@ -31,7 +32,10 @@ from app.planning.finance.reversement_request import (
     output,
     processing_allowed,
 )
-from app.planning.finance.reviewer_eligibility import financial_review_exclusions
+from app.planning.finance.reviewer_eligibility import (
+    financial_review_exclusions,
+    review_permission,
+)
 from app.planning.finance.virement import settlement_ready_for_reversement
 from app.planning.notifications.financial_notifications import (
     mark_review_handled,
@@ -56,11 +60,21 @@ def submit(
     storage: PostgresRequestAttachmentStore | None = None,
 ) -> Result:
     attachment = prepare_attachment(
-        auth, credentials, identifier, attachment, storage, reversement=True
+        auth,
+        credentials,
+        identifier,
+        attachment,
+        storage,
+        permission="repayment.request",
+        reversement=True,
     )
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
+        actor = principal(
+            db, auth, *credentials, permission="repayment.request", mutation=True
+        )
+        if attachment and not permissions_for(db, actor).allows("document.upload"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor)
         db.refresh(item, with_for_update=True)
         if (
@@ -150,7 +164,7 @@ def decide(
             db,
             auth,
             *credentials,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="finance.read",
             mutation=True,
         )
         item = get_activity(db, identifier, actor=actor)
@@ -168,8 +182,11 @@ def decide(
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         rows = decisions(db, req.id)
+        rights = permissions_for(db, actor)
+        if not rights.allows(review_permission("repayment", req.state, body.decision)):
+            raise AuthError(403, "business_forbidden")
         actions = allowed_actions(
-            actor.role, actor.id, req, rows, processing=processing_allowed(item)
+            rights, actor.id, req, rows, processing=processing_allowed(item)
         )
         if body.decision not in actions:
             raise AuthError(409, "decision_ineligible")
@@ -179,7 +196,7 @@ def decide(
             raise AuthError(422, "input_invalid")
         now = auth.now(db)
         before = req.state
-        stage = "supervisor" if actor.role == "AGENT_VERIFICATEUR" else "validator"
+        stage = "supervisor" if req.state == "submitted" else "validator"
         outcome = {
             "prevalidate": "prevalidated",
             "approve": "approved",
@@ -267,7 +284,9 @@ def cancel(
 ) -> Result:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
+        actor = principal(
+            db, auth, *credentials, permission="repayment.cancel_request", mutation=True
+        )
         item = get_activity(db, identifier, actor=actor)
         db.refresh(item, with_for_update=True)
         req = db.scalar(

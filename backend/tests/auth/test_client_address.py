@@ -74,7 +74,7 @@ def test_vm_endpoint_limit_separates_gateway_visitors_and_rejects_private_forger
     limited_keys: list[str] = []
     policy = SimpleNamespace(
         fixture="vm-rehearsal-v1",
-        vm_gateway_address="192.168.240.254",
+        trusted_proxy_address="192.168.240.254",
         ip_window_seconds=60,
         ip_limit=120,
         secure=True,

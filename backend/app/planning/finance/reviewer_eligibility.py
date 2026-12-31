@@ -1,10 +1,20 @@
+from collections.abc import Sequence, Set
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import Audit
-from app.planning.core.models import Activity, ActivityContributor
+from app.auth.permissions import EffectivePermissions
+from app.planning.core.models import (
+    Activity,
+    ActivityContributor,
+    DisbursementDecision,
+    FundingDecision,
+    ReversementDecision,
+    VirementDecision,
+    ZeroSpendingDecision,
+)
 
 EXECUTION_AUTHOR_ACTIONS = {
     "operation.execution_started",
@@ -47,3 +57,58 @@ def expense_correction_excludes(
         activity.amendment_correction_amount is not None
         and actor_id in snapshot["expense_correction"]["excluded_reviewer_ids"]
     )
+
+
+def review_permission(kind: str, state: str, decision: str) -> str:
+    action = (
+        ("return_first" if state == "submitted" else "return_final")
+        if decision == "return"
+        else decision
+    )
+    return f"{kind}.{action}"
+
+
+def financial_actions(
+    rights: EffectivePermissions,
+    kind: str,
+    actor_id: str,
+    state: str,
+    excluded: Set[str],
+    rows: Sequence[
+        FundingDecision
+        | DisbursementDecision
+        | VirementDecision
+        | ReversementDecision
+        | ZeroSpendingDecision
+    ],
+    *,
+    responsible: bool = False,
+    processing: bool = True,
+) -> list[str]:
+    result = ["read"]
+    if (
+        responsible
+        and state in {"submitted", "prevalidated"}
+        and rights.allows(f"{kind}.cancel_request")
+    ):
+        result.append("cancel")
+    if not processing or actor_id in excluded:
+        return result
+    candidates: tuple[str, ...]
+    if state == "submitted":
+        candidates = ("prevalidate", "return")
+    elif state == "prevalidated" and any(
+        row.stage == "supervisor"
+        and row.outcome == "prevalidated"
+        and row.actor_id != actor_id
+        for row in rows
+    ):
+        candidates = ("approve", "return")
+    else:
+        candidates = ()
+    result.extend(
+        action
+        for action in candidates
+        if rights.allows(review_permission(kind, state, action))
+    )
+    return result

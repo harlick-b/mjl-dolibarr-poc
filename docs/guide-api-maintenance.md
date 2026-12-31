@@ -1,11 +1,5 @@
 # Guide de l’API et de maintenance de SIGRE
 
-> Périmètre daté : ce livrable décrit les sources du 8 décembre 2026, et non
-> l’ensemble de la configuration VM actuelle. Les ajouts MinIO et Vault ne sont
-> pas tous décrits ici. Actualiser ce document avant remise au client selon le
-> [plan documentaire](plan-livrables-documentaires.md). L’[état du projet](project-status.md)
-> et le [guide VM](../deploy/vm/README.md) décrivent les limites actuelles.
-
 ## 1. Objet et périmètre
 
 Ce guide s’adresse à l’équipe technique qui reprend le développement ou le support
@@ -22,7 +16,10 @@ Le guide décrit les parcours internes. Le contrat joint `api/openapi.json` est
 l’export intégral généré par l’application : ses identifiants, valeurs codées et
 libellés techniques restent ceux du logiciel. Il ne constitue pas une API publique
 ouverte aux systèmes tiers. Une interconnexion externe et le SSO demandent un
-travail distinct ; le SSO attend encore son raccordement au service de la DSI et sa vérification.
+travail distinct. Le parcours Keycloak développé sur `preprod` n’est pas importé
+dans cette API sur `main` ; le raccordement réel reste différé. La
+[note SSO](sso-keycloak.md) décrit la configuration connue et les prérequis
+encore ouverts. Le présent catalogue n’atteste pas la disponibilité de routes SSO.
 
 Le guide explique les règles d’utilisation ; le contrat joint donne les formes
 exactes des paramètres, des corps JSON et des réponses. Pour comprendre un appel :
@@ -814,10 +811,6 @@ sur la base configurée avant démarrage. Il faut donc connaître la destination
 `DATABASE_URL` avant de le lancer. Les tests d’intégration utilisent une autre base,
 jetable et isolée. Une base de développement partagée ne doit jamais servir de
 cible de nettoyage ou de test de migration destructif.
-
-Les variables ci-dessous concernent le développement et staging uniquement.
-Pour la VM, tous les paramètres applicatifs et secrets doivent venir de Vault ;
-leur récupération reste à intégrer.
 
 | Paramètre                                        | Rôle                                                                                           |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |

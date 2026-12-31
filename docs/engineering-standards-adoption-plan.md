@@ -1,6 +1,6 @@
 # Engineering standards adoption
 
-Updated 2026-12-14. This page records current project adaptations and remaining
+Updated 2026-12-30. This page records current project adaptations and remaining
 adoption work. Historical implementation logs and test transcripts belong in
 Git history or the relevant review record.
 
@@ -15,7 +15,7 @@ Git history or the relevant review record.
   introduced.
 - Controlled forms use submit-time validation, inline French field errors and a
   plain summary. API messages are preserved when safe; authentication failures
-  stay generic. See the reusable
+  use bounded, non-sensitive explanations and otherwise remain generic. See the reusable
   [form-error skill](../skills/form-error-experience/SKILL.md).
 - Planning and execution lists use actor-scoped reads, bounded pagination and
   separate temporary form state. Browser-local selection memory does not change
@@ -38,89 +38,6 @@ remain in their owner; closed popovers unmount so they cannot intercept dialog E
 The reviewer creation shortcut navigates through an effect with stable dependencies,
 avoiding repeated redirects caused by newly allocated navigation props.
 
-- VM integration retains the pure ASGI security middleware so document responses
-  stream without buffering. Safe form errors coexist with generic authentication
-  failures and `Retry-After`; the grouped history endpoints share the existing
-  request budget and private-response cache policy.
-- The VM settings boundary validates an explicit mapping from the Vault
-  adapter, with no environment/file fallback. It reuses the auth policy and SMTP
-  transport, hides secret inputs in errors, and adds no HTTP/API contract or
-  provider framework. The web factory now loads fixed records from the protected
-  bootstrap mount; client activation and job CLI integration remain gated.
-- Activity document and Partner-logo byte storage use injected PostgreSQL or
-  S3-compatible implementations. Use cases retain authorization and audit;
-  remote writes occur before the final database commit and delivery rechecks the
-  current reference before returning bytes. PostgreSQL remains staging's default;
-  Vault startup and client-service verification remain gated. Local real-MinIO
-  coverage now verifies protected delivery and outages. Remote document readers
-  use captured scalar references outside the database session and reauthorize
-  before delivery; no API contract or additional abstraction is introduced.
-- Financial attachments reuse the same object client for décaissement, virement
-  and reversement. Submission preauthorizes before remote writes, then rechecks
-  financial rules in its existing atomic transaction. Reads use scalar snapshots
-  and fresh authorization after remote I/O. Migration `0061_financial_storage`
-  preserves PostgreSQL rows and protects immutable remote references; no frontend
-  contract or financial approval rule changes.
-- Schema integrity uses two exact whole-manifest fingerprints for the current
-  migration head: freshly migrated and independently reviewed PostgreSQL 17
-  restored definitions. Repeated and populated restores establish the second
-  representation; altered rules remain rejected. No runtime normalization,
-  learning or per-object mixing is allowed. Revalidate both expectations after
-  schema changes, including real dump/restore checks.
-
-VM configuration composition reuses the existing auth service, SMTP transport and
-job/operator use cases. The VM policy supplies the existing security-log bound
-explicitly; legacy staging retains its environment setting. No API/data contract
-or additional service layer is introduced.
-
-The isolated Vault protocol client accepts bootstrap values explicitly in memory,
-uses one AppRole token per retrieval session, bounds streamed responses, disables
-environment transport settings and returns sanitized errors. It does not read
-files/environment, wire VM startup or choose credential delivery; those remain
-caller responsibilities. The VM adapter now reads the agreed owner-only bootstrap
-file and composes the fixed service/application records. PostgreSQL uses
-`verify-full` and a fixed read-only CA mount; SMTP requires an explicit mode.
-No environment fallback, new provider framework or public API contract is added.
-
-The first Keycloak slice validates the client-supplied VM record and carries it
-through the existing application factory without changing staging or standard
-authentication. The standalone OIDC client uses Authlib's code-flow claims
-validation and joserfc signatures, restricts discovery endpoints to the configured
-HTTPS origin, and disables environment transport settings and redirects. Provider
-errors and token representations omit secrets. The protocol boundary is consumed by `KeycloakLogin`, which owns short database
-transactions around external calls. The existing auth middleware renews SSO
-sessions; transactional guards independently reject expired provider authority.
-No role mapping is guessed from configuration field names. An explicit verified
-claim adapter remains absent in production until the ministry contract is known.
-
-Account separation uses the existing User model and credential workflows:
-an immutable login-type column and database checks preserve standard accounts
-and prevent password credentials on Keycloak accounts. Existing email uniqueness
-and user IDs remain shared. Guards reuse existing invitation/recovery/OTP errors;
-no new public API or provider abstraction is added. Schema integrity includes
-the new constraints and trigger in both fresh and restored database manifests.
-
-The browser journey reuses opaque app cookies, CSRF, rate limits, existing
-security headers and audit. Three additive tables bind external identity, consume
-login state once and encrypt refresh credentials with a domain-separated key
-from the existing app key. One committed renewal claim prevents concurrent reuse
-of a rotating token; uncertain renewal requires signing in again. React uses the
-shared RestClient/Query and a small auth-owned component; it stores no provider
-tokens. Session verification retries only `sso_renewing`, within its existing
-ten-second deadline. Renewed identity changes reuse the established 401/cache
-purge flow rather than introducing another browser identity notification contract.
-Logout closes local access before opening the provider confirmation page.
-
-The VM-only login presentation follows the supplied login reference without
-changing staging or local sign-in. Known SSO failures keep bounded reason codes
-in server logs and expose a request reference for support; provider payloads,
-tokens and personal details remain excluded. Existing API and security-log
-boundaries own the implementation; no diagnostic framework is added.
-
-The VM `/auth/callback` alias is an exact Nginx internal rewrite to the existing
-versioned API handler. It reuses the API proxy protections; the backend retains
-the externally configured redirect URI and exact same-origin validation.
-
 ## Remaining adoption work
 
 - Apply the accepted API/UI standards to newly modified modules and keep their
@@ -133,32 +50,39 @@ the externally configured redirect URI and exact same-origin validation.
 The standards, business rules and security guide are the authorities. This page
 does not authorize a feature, migration or deployment.
 
+### Phase 3 — attachment and external-access adaptation
 
-### Early SSO admission — 28 December 2026
+The existing bounded raw-body attachment readers and four database constraints
+share the 30 MiB file ceiling; financial metadata keeps its separate 20,000-byte
+bound. Migration 0060 updates the schema-integrity manifest, preserves evidence
+and refuses a destructive downgrade. FileSelection reuses the existing form
+feedback seam for associated submit-time errors. Partner denial is centralized
+in authentication context resolution and login, with invitation validation and
+direct document-sharing rejection; no new permission framework is introduced.
+Existing pagination and immutable response contracts are preserved.
 
-The existing authentication/controller and cookie/CSRF boundaries remain owners.
-The verified OIDC result carries access claims only on the backend. A single
-ministry mapper supplies existing login transactions; no provider framework or
-browser token state. The existing immutable `auth_type` column is exposed as
-`identity_source` in session/account projections, aligning the future permission
-contract without adding duplicate stored identity sources. `AuthorizedUser` reuses
-the permission branch's static narrowing after the non-null role guard; no second
-ORM entity or runtime wrapper. Nullable-role account display and the shared waiting
-screen use the existing Router/Query, locales, Helmet and fallback components.
-Historical Partner labels remain displayable without authorizing Partner entry.
-Existing account-list pagination is unchanged by this bounded SSO slice.
+### Phase 4 — première étape : admission indépendante
 
+L’entrée dans SIGRE reste contrôlée par `AuthService.context` et `principal` dans
+la transaction existante. Un rôle absent est autorisé pour la session d’attente,
+jamais pour un principal métier. `AuthorizedUser` est uniquement un raffinement
+de type après ce contrôle ; à l’exécution il reste le même objet ORM `User`.
+Aucun nouveau modèle de persistance ni copie de l’utilisateur n’est créé par ce
+type. La mutation d’accès garde le verrou/version et l’audit atomique existants.
+Le GET historique Utilisateurs conserve son contrat de pagination existant ; le
+nouveau PATCH n’ajoute pas de collection. La future gestion des rôles utilisera
+le contrat curseur du guide. L’attente intercepte l’arbre protégé avant montage,
+sans requête métier et sans nouveau cache de permissions côté navigateur.
 
-### Main/preprod integration — 28 December 2026
+### Phase 4 — affectation des rôles existants
 
-Retain preprod's applied schema lineage, immutable `auth_type`, storage references,
-PDF validation and token verification. Main's standard-account UI/API uses the
-same projected `identity_source`, backed solely by `auth_type`; no second column
-or permission framework is imported. `0065_vm_attachment_limit` raises size checks
-without changing storage backend/reference completeness or immutability. Gateway
-request allowance becomes 31 MiB so the 30 MiB file limit can pass with request
-metadata; actual file validation remains 30 MiB. Account lists retain the existing
-legacy pagination contract from both source branches; no unrelated rewrite.
+Le PATCH de compte réutilise `RoleChange | Deactivation`, le cas d’usage existant,
+son verrou, sa version et son audit atomique. Le formulaire réutilise BusinessModal,
+RestClient/Query, les erreurs de champ et Sonner ; aucune collection ni migration
+n’est ajoutée. L’audit accepte une valeur nulle uniquement pour `before_role` de
+`account_role_change`, afin de représenter honnêtement la première affectation.
+Cette adaptation du contrat JSON ne change pas le schéma SQL. Le catalogue de
+rôles personnalisés et les exceptions restent une étape suivante.
 
 
 ### Saved percentage normalization — 28 December 2026
@@ -169,14 +93,165 @@ integer form validation; fractional values must not be rounded into valid input.
 Routed regression checks cover task and subtask weights and the actual
 submission/version-refresh flow. No new standard exception is needed.
 
+### Phase 4 — S1 permission foundation
 
-### Ministry deployment compatibility — 30 December 2026
+The pure catalogue/evaluator owns action defaults, ceilings and dependencies;
+`permissions_for` loads current actor rights once per protected read, without
+committing or caching across requests. Existing PTA queries retain principal and
+resource checks, cursor contracts and response shapes. Three minimal tables and a
+frozen migration seed precede public administration; the user-role constraint
+continues to prevent assignment of new profiles. Role lifecycle metadata and write
+APIs belong to S5, provider identities to S6. No generic policy engine is added.
 
-Reuse the Vault settings adapter and existing SMTP transport; accept ministry
-text `"true"` only as STARTTLS on port 587, retaining explicit encrypted modes.
-The fixed private Compose gateway identity is deployment-owned rather than a
-ministry Vault field. Keep generic forwarding trust disabled and preserve public
-HTTPS origins, cookie/CSRF protections and callback routing behind internal HTTP.
-Share gateway request handling between explicit legacy TLS and ministry HTTP
-build targets; staging and business API/UI contracts are unchanged. No new
-API/UI standard exception or data migration is introduced.
+PTA list/detail denial reuses the shared fallback and clears protected Query data
+while preserving the active observer. Recovery derives from the current query
+result rather than a permanent local flag. RestClient, localization, Router and
+existing mutation ownership remain unchanged. See the S1 bilan in the meeting
+plan for migration, runtime and independent-review evidence and the known baseline
+schema discrepancy.
+
+
+### Phase 4 — S2 programming and responsibilities
+
+Action checks reuse existing controllers and transaction/audit ownership. A finite
+SQL predicate shares the catalogue's profiles, exceptions and dependencies with
+the pure evaluator; candidate lists apply it before count and pagination. Business
+state, visibility, responsibility and contribution safeguards remain in their use
+cases. There is no generic workflow engine. Review-stage constraints and strict
+response models preserve the actual historical actor role across profiles.
+
+Session projection carries current effective actions. The existing access coordinator
+coalesces session reads following protected responses, fences late results by access
+generation and invalidates business queries only when actions change. This extends
+the existing session owner rather than adding a permissions store; resource actions
+still determine record commands. No visual redesign or new administrative UI.
+S3 replaces financial correction recipient rules with current action checks.
+Final evidence and remaining baseline failures belong to the S2 bilan in the meeting
+plan; public configurable roles remain closed until the coverage gate in S5.
+
+### Phase 4 — S3 execution and financial actions
+
+Execution keeps its combined form and API, but authorizes progress/completion/
+observation separately from spending. Unchanged fields preserve their stored
+values; an actor with neither action cannot create a normalization-only write.
+Financial controllers retain transactions, frozen author exclusions and review
+stages. One finite action selector shares stage/action checks between projections
+and commands; each workflow still owns its financial guards and audit.
+Migration 0064 separates the historical actor role from the review stage without
+rewriting decisions or weakening immutable evidence guards.
+
+Assignment/reviewer candidate SQL groups catalogue actions only when their profile
+ceilings, prerequisites and Admin defaults match. This avoids the observed request
+timeout from repeating the entire correlated expression for every action, while
+filtering before count/pagination and retaining per-action denial. SQL/evaluator
+parity is checked with grouped grants, exceptions, dependencies and inactive roles.
+Financial notices and delivery recheck the specific request action; review queues
+include expense-correction permissions. Existing UI forms, Router/Query ownership,
+French feedback and modal layouts remain. Protected reads/documents and new
+reader profiles remain S4; role administration remains S5.
+
+### Phase 4 — S4 protected reads and document publication
+
+Existing queries retain their transaction, cursor and export boundaries. Protected
+readers use submitted snapshots for facts, filters and counts; permission denials
+also gate existing document/export controls. No new page or client state owner.
+Migration 0065 records immutable document/revision publication, keeps unknown
+legacy origin unclassified and permits only the first PTF Partner binding. The
+binding use case shares Admin authorization, lifecycle serialization and atomic
+audit; its public endpoint belongs to S5. Financial attachments reuse upload
+permission in their existing transactions. The December 30 PTF modal reuses
+BusinessModal, Button and Radix Popover inside the native dialog, with localized
+French labels and a separate confirmation. React owns only the temporary choice
+and confirmation; its future S5 host owns Query search/pagination/mutation and
+RestClient, authorization, conflict refresh and success feedback. No route or
+permission-management framework is introduced by the prepared modal.
+
+### Permission split — mixed read responses (December 30)
+
+The approved catalogue split reuses the S1–S4 evaluator and query/controller
+seams. Shared execution responses disclose `readable_sections`; unavailable
+physical, expense and finance values are `null`, never fabricated zero values.
+Execution context can authorize physical **or** financial consultation, while
+mutations retain their independent action, assignment and workflow safeguards.
+React suppresses denied sections and their requests/actions. Document metadata
+and byte delivery (including previews) use separate permissions; financial
+attachments follow the same rule. History filtering occurs before pagination,
+including financial corrections recorded under existing Activity event names;
+cursor totals use that same authorized set. PTA metadata remains readable without
+activity access, with nullable child summaries/plans. State filters use the same
+financial-read projection as detail responses. React excludes denied child queries
+from both fetching and loading-state dependencies.
+Frozen migrations map stored grants/exceptions rather than effective privileges,
+and refuse a lossy downgrade. These are adaptations of the approved API/UI
+contracts, not new workflows or an authorization for S5 screens.
+
+
+### S5 step 1 — Roles administration (December 30)
+
+Roles reuse the existing evaluator, admission guard, account lifecycle lock and
+atomic audit. Migration 0067 stores role names, stable directory keys, optimistic
+versions and creation time; downgrade refuses to discard custom/configured metadata.
+Role entities use cursor 60/100 pagination ordered by creation time and ID, with
+batched counts/grants. The bounded, code-owned permission catalogue is configuration,
+returned as `{permissions: [...]}` rather than a cursor entity list. No separate
+permission evaluator is added. Existing Users page/size semantics remain; its role
+filter accepts a bounded ID so role counts can link to it without opening assignment.
+
+Router owns role selection, Query owns server data and React owns unsaved permission
+choices. BusinessModal supplies focus/dialog behavior to the small shared
+ConfirmationModal, reused for Roles and the existing PTF confirmation only. Existing
+forms, helpText rules, tokens and reference composition govern the screens. The
+header-only role-ID reference does not replace the rest of the approved layout.
+
+### S5 step 2 — Users and individual permissions (December 30)
+
+The existing Users page/size contract remains; source/admission filters apply before
+count/pagination. Role options reuse the actor-scoped role Query cache; partner
+options use cursor 60/100 pagination. The Users projection supplies human role and
+partner names and eligible actions; the server still authorizes every command.
+Migration 0068 uses the existing role FK and immutable profile to open assignment,
+protects partner bindings at database level, and separates permission versioning
+from session revocation. Exceptions and their preview use the same evaluator;
+transactions and atomic audit stay in the use case under the existing lifecycle lock.
+
+The individual drawer reuses BusinessModal and existing form controls. React owns
+only its draft, Query owns persisted data and previews, and RestClient owns requests.
+Transient refresh/preview errors preserve drafts; explicit conflict reload starts
+from the latest saved state. Existing invitations/lifecycle actions remain, with
+SSO source restrictions enforced on server and UI. Custom roles use their profile
+for protected visibility/routing and their name for display, retaining their own ID
+for assignment. The Users table locally keeps words intact and scrolls when its
+content cannot fit; no fixed cell widths or shared table redesign are introduced.
+
+### Shared SSO/storage integration — 30 December 2026
+
+The existing S1–S5 adaptations above remain the main baseline. Preprod's
+historical choice to exclude the permission framework is superseded for this
+integration; its implementation is not copied over main's evaluator.
+
+The reusable SSO flow keeps verified provider responses on the backend and uses
+the existing authentication transactions, session owner, cookie/CSRF protections,
+Router/Query and localized UI. The login screen and safe diagnostics reuse those
+seams. Support references connect public failures to predefined log outcomes;
+no tokens or raw provider data reach the browser or logs. These adaptations are
+implemented in the shared integration candidate; live acceptance remains separate.
+
+The stored identity source uses main's `identity_source`, preserving
+preprod's immutable login-origin/passwordless constraints. Do not retain two
+independent truth fields or mistake a projected field for migrated storage.
+Forward revisions 0069–0072 extend the existing main migration chain.
+
+Reusable storage adapters retain use-case authorization, transactions and atomic
+audit. Preserve captured object references, reauthorization after remote I/O,
+private delivery and the 30 MiB file limit while integrating main's granular
+permissions. Normal upgrades preserve PostgreSQL content and MinIO version
+references; the explicit one-time validation-database reset is the scoped exception.
+SMTP remains a transport implementation behind the existing mail boundary.
+No new provider framework, permission engine or public API exception is needed.
+
+Deployment wiring and operator settings stay on preprod. The shared target schema
+and its integrity manifest must be verified from a fresh database and main's
+existing head; the old validation VM schema may be reset under explicit authorization;
+preprod's old fingerprints cannot validate main's new permission schema. See the
+[integration plan](main-preprod-integration-plan.md). Existing adaptation records
+retain their original phase scope; they do not assert combined-release readiness.

@@ -1,11 +1,5 @@
 # Référentiel des données de SIGRE
 
-> Périmètre daté : ce livrable décrit les sources du 8 décembre 2026, et non
-> l’ensemble de la configuration VM actuelle. Les ajouts MinIO et Vault ne sont
-> pas tous décrits ici. Actualiser ce document avant remise au client selon le
-> [plan documentaire](plan-livrables-documentaires.md). L’[état du projet](project-status.md)
-> et le [guide VM](../deploy/vm/README.md) décrivent les limites actuelles.
-
 Version du 8 décembre 2026.
 
 ## 1. Objet et plan de lecture

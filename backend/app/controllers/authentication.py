@@ -20,6 +20,7 @@ from app.auth.models import (
     Context,
     Invitation,
     Recovery,
+    RoleDefinition,
     User,
 )
 from app.auth.policy import Policy, normalize_email, normalize_full_name
@@ -167,6 +168,9 @@ class AuthService:
             for name in (
                 "alembic_version",
                 "auth_user",
+                "auth_role",
+                "auth_role_permission",
+                "auth_permission_exception",
                 "auth_invitation",
                 "auth_audit",
                 "auth_context",
@@ -205,6 +209,7 @@ class AuthService:
                 "pta_financial_workflow_notification",
                 "pta_reviewer_summary_delivery",
                 "pta_activity_document",
+                "pta_document_publication",
                 "pta_activity_document_withdrawal",
                 "pta_zero_spending_declaration",
                 "pta_zero_spending_decision",
@@ -216,7 +221,7 @@ class AuthService:
         revisions = list(
             db.scalars(text("SELECT version_num FROM public.alembic_version"))
         )
-        if revisions != ["0065_vm_attachment_limit"]:
+        if revisions != ["0072_keycloak_sessions"]:
             raise AuthError(409, "eligibility_unverified")
         required_constraints = {
             "reviewed_expense_consistent",
@@ -302,9 +307,8 @@ class AuthService:
             "document_sharing_version",
             "document_withdrawal_reason",
             "document_withdrawal_not_self",
-            "auth_user_partner_binding",
             "auth_user_partner_immutable",
-            "auth_user_login_type",
+            "auth_user_identity_source",
             "auth_user_login_credentials",
             "auth_user_login_type_immutable",
             "reviewer_summary_recipient_day_once",
@@ -396,7 +400,8 @@ class AuthService:
                      'pta_validate_reversement_approval_link',
                      'pta_validate_activity_closure',
                      'pta_reject_closed_financial_change',
-                     'pta_preserve_activity_document')
+                     'pta_preserve_activity_document',
+                     'pta_validate_document_publication')
                      OR p.proname IN ('pta_preserve_zero_spending',
                        'pta_validate_zero_spending_state',
                        'pta_validate_activity_document_withdrawal',
@@ -408,14 +413,12 @@ class AuthService:
         ]
         encoded_manifest = json.dumps(manifest, separators=(",", ":"))
         manifest_hash = hashlib.sha256(encoded_manifest.encode()).hexdigest()
-        # Whole-schema variants for 0065_vm_attachment_limit, independently reviewed.
-        # PostgreSQL 17 dump/restore re-renders equivalent CHECK/index expressions.
-        # Revalidate both after migrations; never learn hashes from a live database.
+        # Measured on PostgreSQL 17 at 0072_keycloak_sessions. Restore renders
+        # equivalent array casts and AND grouping differently; neither is learned
+        # from a live deployment.
         if manifest_hash not in {
-            # Fresh migration.
-            "9483efecd9ef85f644aca2ade8e0fca8dcd16066cbcc6489da3618eed0de54ac",
-            # PostgreSQL 17 restore.
-            "0da9080f6ce9a11c1d10d49979bd106e2c46856ff4a30aed8414b8f5dfbf05ce",
+            "01b67799ba3f367f2a26c0b09f738374d7750f31e5d7a719a404b613434cc355",
+            "c7cc15a2fb79161475487a26685e7cd4af64b0c4a2c08054b46c2e74e856ca4d",
         }:
             raise AuthError(409, "eligibility_unverified")
         if require_context:
@@ -502,6 +505,8 @@ class AuthService:
             return
         if details is not None:
             allowed = {
+                "partner_name",
+                "before_partner_name",
                 "before_first_name",
                 "before_last_name",
                 "first_name",
@@ -584,6 +589,8 @@ class AuthService:
                     200
                     if key
                     in {
+                        "partner_name",
+                        "before_partner_name",
                         "reason",
                         "before_full_name",
                         "full_name",
@@ -2048,7 +2055,7 @@ class AuthService:
     def prepare_invitation(
         self, db: Session, user: User, invitation: Invitation, actor: str, action: str
     ) -> tuple[str, str, str, str, str]:
-        if user.auth_type != "standard":
+        if user.identity_source != "standard":
             raise AuthError(409, "account_ineligible")
         secret = secrets.token_urlsafe(32)
         previous = invitation.state or "prepared"
@@ -2094,7 +2101,7 @@ class AuthService:
         }
 
     def invitation_bound(self, db: Session, user: User, invitation: Invitation) -> bool:
-        if user.auth_type != "standard":
+        if user.identity_source != "standard":
             return False
         facts = db.scalar(
             select(Audit.details)
@@ -2125,12 +2132,13 @@ class AuthService:
         try:
             with Session(self.engine) as lookup:
                 invitee = lookup.execute(
-                    select(User.full_name, User.role)
+                    select(User.full_name, RoleDefinition.name.label("role_name"))
+                    .outerjoin(RoleDefinition, RoleDefinition.id == User.role)
                     .join(Invitation, Invitation.user_id == User.id)
                     .where(
                         Invitation.id == selector,
                         User.email == email,
-                        User.auth_type == "standard",
+                        User.identity_source == "standard",
                     )
                 ).one_or_none()
                 if invitee is None:
@@ -2139,13 +2147,7 @@ class AuthService:
                 email,
                 "invitation",
                 recipient_name=invitee.full_name,
-                role_label={
-                    "AGENT_SAISIE": "Agent de saisie",
-                    "AGENT_VERIFICATEUR": "Superviseur",
-                    "VALIDATEUR_DEFINITIF": "Validateur définitif",
-                    "ADMIN_PLATEFORME": "Admin technique",
-                    "PARTENAIRE": "Partenaire",
-                }.get(invitee.role, "Accès à SIGRE"),
+                role_label=invitee.role_name or "Accès à SIGRE",
                 action_url=link,
                 expiration_text=duration_label(self.policy.invitation_seconds),
             )
@@ -2164,6 +2166,10 @@ class AuthService:
                 or invitation.generation != generation
                 or invitation.state != "prepared"
                 or user.state != "pending"
+                or (
+                    user.role is not None
+                    and (not user.role_definition or not user.role_definition.active)
+                )
                 or not self.invitation_bound(db, user, invitation)
             ):
                 raise AuthError(409, "delivery_superseded")
@@ -2239,7 +2245,7 @@ class AuthService:
             if (
                 not user
                 or user.state != "active"
-                or user.auth_type != "standard"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
             ):
                 return None
@@ -2298,7 +2304,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
-                or user.auth_type != "standard"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
@@ -2334,7 +2340,7 @@ class AuthService:
                 or recovery.generation != generation
                 or recovery.state != "prepared"
                 or user.state != "active"
-                or user.auth_type != "standard"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or recovery.expires_at <= self.now(db)
                 or not secrets.compare_digest(
@@ -2387,7 +2393,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
-                or user.auth_type != "standard"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(recovery.verifier, digest(verifier))
                 or not secrets.compare_digest(
@@ -2423,7 +2429,7 @@ class AuthService:
                 or recovery.state != "delivered"
                 or recovery.expires_at <= self.now(db)
                 or user.state != "active"
-                or user.auth_type != "standard"
+                or user.identity_source != "standard"
                 or self.is_bootstrap_admin(db, user.id)
                 or not secrets.compare_digest(
                     recovery.user_proof, self.user_proof(user)
@@ -2563,6 +2569,10 @@ class AuthService:
                 not invitation
                 or not user
                 or user.state != "pending"
+                or (
+                    user.role is not None
+                    and (not user.role_definition or not user.role_definition.active)
+                )
                 or not self.invitation_bound(db, user, invitation)
                 or invitation.state != "delivered"
                 or invitation.expires_at <= self.now(db)
@@ -2669,17 +2679,20 @@ class AuthService:
                 not user
                 or user.state != "active"
                 or not user.application_access
-                or user.role == "PARTENAIRE"
+                or (
+                    user.role is not None
+                    and (not user.role_definition or not user.role_definition.active)
+                )
                 or (
                     not self.policy.standard_login_enabled
-                    and user.auth_type != "keycloak"
+                    and user.identity_source != "keycloak"
                 )
                 or not secrets.compare_digest(
                     context.proof or "", self.user_proof(user)
                 )
             ):
                 raise AuthError(401, "session_expired")
-            if user.auth_type == "keycloak" and sso_authority:
+            if user.identity_source == "keycloak" and sso_authority:
                 from app.auth.sso_models import SSOSession
 
                 session = db.get(SSOSession, context.id)
@@ -2705,7 +2718,7 @@ class AuthService:
             raise AuthError(401, "otp_required")
         user = db.get(User, context.user_id)
         assert user
-        if user.role is None or (roles is not None and user.role not in roles):
+        if user.role is None or (roles is not None and user.role_profile not in roles):
             raise AuthError(403, forbidden)
         if mutation and not secrets.compare_digest(context.csrf, digest(csrf or "")):
             raise AuthError(403, "csrf_invalid")
@@ -2732,13 +2745,21 @@ class AuthService:
         if context.state == "verified":
             user = db.get(User, context.user_id)
             assert user
+            from app.auth.authorization import permissions_for
+
+            rights = permissions_for(db, user)
             result["user"] = {
+                "permissions": [key for key in rights.decisions if rights.allows(key)],
                 "id": user.id,
                 "email": user.email,
                 "full_name": user.full_name,
                 "role": user.role,
+                "role_profile": user.role_profile,
+                "role_name": user.role_definition.name
+                if user.role_definition
+                else None,
                 "application_access": user.application_access,
-                "identity_source": user.auth_type,
+                "identity_source": user.identity_source,
             }
             result["expires_at"] = min(
                 context.expires_at, context.last_activity + timedelta(seconds=86400)
@@ -2790,7 +2811,7 @@ class AuthService:
     def prepare_otp(
         self, db: Session, user: User, context: Context, otp: OTP | None
     ) -> tuple[str, str]:
-        if user.auth_type != "standard":
+        if user.identity_source != "standard":
             raise AuthError(401, "credentials_invalid")
         now = self.now(db)
         code = f"{secrets.randbelow(1000000):06d}"
@@ -2870,7 +2891,9 @@ class AuthService:
                     and account_ok
                     and self.hasher.verify(
                         user.password_hash
-                        if user and user.auth_type == "standard" and user.password_hash
+                        if user
+                        and user.identity_source == "standard"
+                        and user.password_hash
                         else self.dummy_hash,
                         password,
                     )
@@ -2898,9 +2921,12 @@ class AuthService:
                 not valid
                 or not user
                 or user.state != "active"
-                or user.auth_type != "standard"
-                or user.role == "PARTENAIRE"
                 or not user.application_access
+                or (
+                    user.role is not None
+                    and (not user.role_definition or not user.role_definition.active)
+                )
+                or user.identity_source != "standard"
             ):
                 error = AuthError(401, "credentials_invalid")
             else:
@@ -2985,7 +3011,7 @@ class AuthService:
             now = self.now(db)
             if (
                 not user
-                or user.auth_type != "standard"
+                or user.identity_source != "standard"
                 or not otp
                 or otp.context_id != context.id
             ):

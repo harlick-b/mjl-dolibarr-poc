@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ReversementDeclaration, ReversementRequest
 from app.planning.core.service import (
@@ -28,7 +29,7 @@ def retrieve(
     auth: AuthService, session_id: str | None, identifier: str, request_id: str
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
             select(ReversementRequest).where(
@@ -59,8 +60,9 @@ def retrieve_attachment(
 ) -> AttachmentDownload:
     storage = storage or PostgresRequestAttachmentStore()
     with Session(auth.engine) as db, db.begin():
-        locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.download")
+        if not permissions_for(db, actor).allows("finance.read"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
             select(ReversementRequest).where(
@@ -77,7 +79,9 @@ def retrieve_attachment(
     content = storage.read(snapshot)
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="document.download")
+        if not permissions_for(db, actor).allows("finance.read"):
+            raise AuthError(403, "business_forbidden")
         item = get_activity(db, identifier, actor=actor, shared=False)
         row = db.scalar(
             select(ReversementRequest).where(
@@ -102,7 +106,7 @@ def listing(
     token: str | None,
 ) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
-        actor = principal(db, auth, session_id)
+        actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
         cursor = Cursor(auth, "reversement-requests", item.id, limit)
         marker, direction = cursor.decode(token)
@@ -158,6 +162,7 @@ def listing(
         )
         if (
             can_manage
+            and permissions_for(db, actor).allows("repayment.request")
             and processing_allowed(item)
             and item.allocation is not None
             and not has_declaration

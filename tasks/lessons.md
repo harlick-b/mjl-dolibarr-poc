@@ -50,6 +50,14 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Design and interaction
 
+- Users/permissions review missed composition and copy defects despite screenshots
+  and passing interactions. Account for each applicable reference state, especially
+  read-only versus editable views; record material differences and their actual
+  requirement-based justification. Inspect API-supplied labels and added UI bands,
+  not only locale text and component reuse. A captured image is evidence to review,
+  not proof that the comparison happened. Apply the repository visual-reference
+  and design-system skills for the comparison procedure.
+
 - A hidden, force-mounted Radix popover still owns dismissal listeners. Keep draft
   values in the parent and unmount the closed overlay; verify Escape in another
   dialog on the same page as well as inside the popover.
@@ -66,7 +74,9 @@ implementation boundaries; [README](../README.md) owns setup.
 - Compare supplied references against rendered populated pages, empty states,
   dialogs and narrow layouts. Inspect spacing, alignment, typography and controls,
   not just whether the page loads. Explicit user corrections override a reference
-  detail; business/security rules still govern permitted behavior.
+  detail; business/security rules still govern permitted behavior. Check inherited
+  font sizes/weights and the selected/open control state explicitly; a passing
+  interaction test or an unselected screenshot does not establish visual fidelity.
 - Loading belongs to the work being awaited: a submitting button, a dependent
   section or the page. Keep the verified navigation shell during ordinary reads;
   preserve entered values and button progress until the next auth screen is ready.
@@ -255,6 +265,10 @@ implementation boundaries; [README](../README.md) owns setup.
 - Before launching an existing app, identify its configured database and runtime.
   Compose can override .env and a new project name selects another volume.
   Healthy endpoints alone do not prove that existing accounts are being served.
+- Review Docker build exclusions against every Dockerfile sharing that context.
+  If CI runs tests inside the image, verify collection there; local test passes
+  do not prove the tests were packaged. Keep runtime-only exclusions in the
+  relevant Dockerfile-specific ignore file.
 - When CI generates a host file for a non-root container bind mount, verify its
   mode with the actual image user. A protective runner `umask` can make the file
   unreadable inside the container even though the same mount works locally.
@@ -348,3 +362,22 @@ implementation boundaries; [README](../README.md) owns setup.
   actions on narrow screens. Max-content minimums defeat wrapping; unconstrained
   text cells can collapse to a few characters. An absolutely positioned screen-reader
   label also needs a containing block inside a scrolling table to avoid page overflow.
+
+- Seed predecessor-migration fixtures with columns that existed at that revision,
+  not the current ORM model. Keep historical setup separate from current runtime
+  verification so newly added columns do not turn migration checks into setup errors.
+
+- Protected-reader projections must cover search predicates and filter-option
+  counts as well as returned labels. Sanitizing a detail or export after querying
+  live draft fields still discloses unpublished values through matches and totals.
+
+- When filtering audit visibility, inspect the persisted normalized facts, not
+  only the controller's input payload. Cover cancellation and grouped context as
+  well as event rows; otherwise a hidden request can still reveal its identity
+  or current state through a related read.
+
+- Opening custom-role assignment requires separating the stored role identifier,
+  immutable reference profile and human name across all consumers: session/profile
+  validation, routing, protected read projections, reminders and audit display.
+  Test a copied protected role and a custom operational role through their real
+  workflows; native-role-only checks can hide broken access or labels.

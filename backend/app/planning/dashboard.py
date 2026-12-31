@@ -5,6 +5,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.auth.models import AuthorizedUser
 from app.controllers.authentication import AuthError
 from app.planning.core.models import (
@@ -26,7 +27,11 @@ from app.planning.core.models import (
     ZeroSpendingDecision,
     ZeroSpendingDeclaration,
 )
-from app.planning.core.service import activity_in_pta, allowed
+from app.planning.core.presentation import activity_review_action
+from app.planning.core.service import (
+    activity_in_pta,
+    visible_activity_condition,
+)
 from app.planning.operations.execution import (
     closed_reversement_statuses,
     reversement_status,
@@ -142,26 +147,11 @@ def dashboard_attention_data(
     activity_conditions = [
         activity_in_pta(pta),
         Activity.state != "withdrawn",
+        visible_activity_condition(actor.id),
     ]
-    if actor.role != "AGENT_SAISIE":
+    rights = permissions_for(db, actor)
+    if not (rights.allows("repayment.request") or rights.allows("repayment.declare")):
         activity_conditions.append(Activity.state != "closed")
-    else:
-        activity_conditions.append(
-            select(ActivityAssignment.id)
-            .where(
-                ActivityAssignment.activity_id == Activity.id,
-                ActivityAssignment.agent_id == actor.id,
-                or_(
-                    ActivityAssignment.ended_at.is_(None),
-                    and_(
-                        Activity.state == "closed",
-                        Activity.closed_at.is_not(None),
-                        ActivityAssignment.ended_at == Activity.closed_at,
-                    ),
-                ),
-            )
-            .exists()
-        )
     activities = {
         item.id: item
         for item in db.scalars(select(Activity).where(*activity_conditions))
@@ -213,7 +203,7 @@ def dashboard_attention_data(
             )
         )
 
-    if actor.role == "AGENT_SAISIE":
+    if rights.allows("planning.edit") or rights.allows("expense_correction.edit"):
         for item in activities.values():
             if (
                 item.id in assigned
@@ -237,10 +227,10 @@ def dashboard_attention_data(
                     ),
                     action="review_planning",
                 )
+    if rights.allows("repayment.declare"):
         _add_reversement_attention(db, activities, assigned, add)
-    else:
-        _add_planning_reviews(db, activities, actor, add)
-        _add_financial_reviews(db, activities, actor, add)
+    _add_planning_reviews(db, activities, actor, add)
+    _add_financial_reviews(db, activities, actor, add)
 
     selected: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -258,8 +248,12 @@ def _add_planning_reviews(
     actor: AuthorizedUser,
     add: Any,
 ) -> None:
-    target_state = "submitted" if actor.role == "AGENT_VERIFICATEUR" else "prevalidated"
-    candidates = [item for item in activities.values() if item.state == target_state]
+    rights = permissions_for(db, actor)
+    candidates = [
+        item
+        for item in activities.values()
+        if item.state in {"submitted", "prevalidated"}
+    ]
     if not candidates:
         return
     candidate_ids = {item.id for item in candidates}
@@ -284,28 +278,26 @@ def _add_planning_reviews(
             )
         )
     )
-    action = "prevalidate" if actor.role == "AGENT_VERIFICATEUR" else "approve"
-    reason = (
-        "planning_prevalidation"
-        if actor.role == "AGENT_VERIFICATEUR"
-        else "planning_approval"
-    )
     for item in candidates:
-        actions = allowed(
-            actor.role,
-            resource="activity",
+        excluded = (item.amendment_expense_facts or {}).get("excluded_reviewer_ids", [])
+        if not isinstance(excluded, list) or actor.id in excluded:
+            continue
+        action = activity_review_action(
+            rights=rights,
             state=item.state,
-            contributor=item.id in contributed,
-            prevalidator=item.current_revision_id in prevalidated,
-            amendment=item.amendment_id is not None,
-            withdrawal=item.withdrawal_id is not None,
-            transfer=item.transfer_id is not None,
+            activity_id=item.id,
+            revision_id=item.current_revision_id,
+            contributor_ids=contributed,
+            prevalidated_revision_ids=prevalidated,
+            expense_correction=bool(item.amendment_expense_facts),
         )
-        if action in actions:
+        if action:
             add(
                 item,
                 priority=0,
-                reason=reason,
+                reason="planning_prevalidation"
+                if item.state == "submitted"
+                else "planning_approval",
                 action="review_planning",
             )
 
@@ -316,7 +308,7 @@ def _add_financial_reviews(
     actor: AuthorizedUser,
     add: Any,
 ) -> None:
-    target_state = "submitted" if actor.role == "AGENT_VERIFICATEUR" else "prevalidated"
+    rights = permissions_for(db, actor)
     specs: tuple[tuple[Any, Any, str, str], ...] = (
         (FundingRequest, FundingDecision, "request_id", "funding"),
         (DisbursementRequest, DisbursementDecision, "request_id", "disbursement"),
@@ -333,14 +325,14 @@ def _add_financial_reviews(
             db.scalars(
                 select(request_model).where(
                     request_model.activity_id.in_(activities),
-                    request_model.state == target_state,
+                    request_model.state.in_(("submitted", "prevalidated")),
                 )
             )
         )
         if not requests:
             continue
         prevalidators: dict[str, str] = {}
-        if actor.role == "VALIDATEUR_DEFINITIF":
+        if any(request.state == "prevalidated" for request in requests):
             key = getattr(decision_model, decision_key)
             prevalidators = dict(
                 db.execute(
@@ -361,7 +353,7 @@ def _add_financial_reviews(
                 not isinstance(excluded, list)
                 or actor.id in excluded
                 or (
-                    actor.role == "VALIDATEUR_DEFINITIF"
+                    request.state == "prevalidated"
                     and (
                         request.id not in prevalidators
                         or prevalidators[request.id] == actor.id
@@ -369,9 +361,17 @@ def _add_financial_reviews(
                 )
             ):
                 continue
-            stage = (
-                "prevalidation" if actor.role == "AGENT_VERIFICATEUR" else "approval"
+            permission_kind = "transfer" if kind == "virement" else kind
+            actions = (
+                ("prevalidate", "return_first")
+                if request.state == "submitted"
+                else ("approve", "return_final")
             )
+            if not any(
+                rights.allows(f"{permission_kind}.{action}") for action in actions
+            ):
+                continue
+            stage = "prevalidation" if request.state == "submitted" else "approval"
             add(
                 activities[request.activity_id],
                 priority=1,

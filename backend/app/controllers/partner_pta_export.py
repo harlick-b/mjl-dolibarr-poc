@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.core.branding import APP_SLUG
 from app.partner_portal.access import partner_principal
@@ -32,7 +33,15 @@ def create_partner_pta_export(
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         auth.guard(db, *credentials)
-        actor, partner = partner_principal(db, auth, credentials[0])
+        actor, partner = partner_principal(
+            db, auth, credentials[0], permission="pta.export"
+        )
+        rights = permissions_for(db, actor)
+        if not all(
+            rights.allows(key)
+            for key in ("execution.read", "expense.read", "finance.read")
+        ):
+            raise AuthError(403, "business_forbidden")
         pta = db.get(AnnualPTA, pta_id)
         project = db.get(Project, pta.project_id) if pta else None
         if (

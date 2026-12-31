@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthService
 from app.planning.core.models import OperationType
 from app.planning.core.service import CONTEXT, clean, locked_mutation, principal
@@ -18,7 +19,7 @@ def create_task_category(
             auth,
             credentials[0],
             credentials[1],
-            roles={"AGENT_SAISIE", "VALIDATEUR_DEFINITIF"},
+            permission="category.create",
             mutation=True,
         )
         now = auth.now(db)
@@ -33,7 +34,9 @@ def create_task_category(
         )
         db.add(item)
         db.flush()
-        payload = task_category_item(item, actor.role)
+        payload = task_category_item(
+            item, actor.role, permissions=permissions_for(db, actor)
+        )
         auth.business_audit(
             db,
             "operation_type.create",

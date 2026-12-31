@@ -99,6 +99,9 @@ production readiness or authorization for more work.
 
 ## Skills, memory and Git
 
+The default merge mode is squash and merge. Use another mode only when the user
+explicitly requests it. Obtain merge authorization before executing a merge.
+
 Prefer repository skills in skills/<name>/SKILL.md; global skills are read-only.
 Route architecture to codebase-design, unclear product choices to grill-with-docs,
 domain changes to domain-modeling, bugs to diagnosing-bugs, behavioral work to tdd,

@@ -27,7 +27,7 @@ function mount(patch, initial = profile, identitySource = 'standard') {
         ? {
             state: 'verified',
             csrf: 'test',
-            user: { id: 'actor', ...profile, identity_source: identitySource },
+            user: { id: 'actor', ...initial, identity_source: identitySource },
             expires_at: new Date(Date.now() + 86400000).toISOString(),
           }
         : String(url).endsWith('/auth/profile/')
@@ -147,6 +147,17 @@ test('leaving profile aborts saving and ignores its late result', async () => {
   expect(
     screen.queryByText('Votre profil a été mis à jour.'),
   ).not.toBeInTheDocument()
+})
+
+test('custom role users can open their profile and see its human name', async () => {
+  mount(() => {}, {
+    ...profile,
+    role: 'custom-reader',
+    role_profile: 'AGENT_SAISIE',
+    role_name: 'Chargé de suivi',
+  })
+  expect(await screen.findByLabelText('Prénoms *')).toHaveValue('Jean')
+  expect(screen.getByLabelText('Rôle')).toHaveValue('Chargé de suivi')
 })
 
 test('ministry-managed names remain readable without local editing controls', async () => {

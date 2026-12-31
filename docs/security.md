@@ -4,50 +4,47 @@ Source verification date: 2026-10-22; requirements consolidated 2026-11-04.
 This guide defines requirements, not evidence of compliance or production readiness.
 Legal/source currency and external acceptance remain subject to the gates below.
 
-## Client VM requirements
+Target change, 2026-12-30: Keycloak SSO is now the only requested sign-in mode,
+including the first Admin. References below to local invitation/password/email
+OTP or operator-created login accounts describe the existing/historical baseline,
+not a fallback authorized for the SSO-only target. Keep session, authorization,
+MFA assurance and business-mail requirements; the
+[impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
+defines the complete target. The shared integration candidate includes SSO authentication and safe diagnostics;
+preprod owns VM activation and deployment configuration.
+This documentation reconciliation changes no runtime behavior.
 
-The approved VM target uses Docker, Vault for all application settings and
-secrets, SMTP and private MinIO storage. On 2026-12-16 the user approved a protected
-persistent `.env` for Vault bootstrap connection details and AppRole credentials
-only; application/service settings still come exclusively from Vault. Use the
-client-prepared PostgreSQL database rather than a local VM database container.
-The client manages Vault, MinIO and Keycloak. Staging retains its existing configuration.
-The 2026-12-30 decision supersedes the 2026-12-17 independent-login decision for
-VM deployments: Ministry SSO is the only sign-in method there. Local password
-login, OTP, invitation acceptance and password recovery are disabled in VM
-runtime; local development and staging retain their existing local-auth behavior.
-This batch changes authentication only; business permissions and role remodeling
-remain separate work.
-In local development and staging, standard login retains app-managed
-authentication, account status and roles; Keycloak disablement does not block
-an otherwise enabled standard-login account in those environments.
-For Keycloak login, DSI controls application admission (`sigre`) and at most one
-business role. The four-role early-release scope in [business rules](business-rules.md)
-applies: admission without a role permits waiting and logout only; unsupported or
-conflicting SIGRE roles deny access. The app retains resource access and
-no-self-validation. Adapt to the existing ministry configuration,
-without changing Keycloak. Respect its token/session lifetimes for SSO; there is
-no separate five-minute polling requirement or Keycloak check on local/staging
-standard login.
-Keycloak is the sole VM login. Accounts
-have exactly one authentication type and at most one business role. A normalized email
-address is unique across both types inside SIGRE; reject collisions without
-linking, merging or converting accounts. Keycloak accounts have no local password
-and cannot use standard login, invitation acceptance or password recovery to gain
-one. Keycloak owns their identity, roles and account lifecycle; local edits and
-deactivation are unavailable. Standard accounts remain app-managed in local
-development and staging.
-The user confirms no existing accounts on the target VM; no account reconciliation
-or migration of client users is needed. Existing staging accounts must be preserved.
+## Shared SSO integration contract
 
-Settings composition, SMTP, MinIO and the VM Vault loader are implemented locally;
-the local SSO journey checks provider authority before protected work. The ministry
-claim adapter is wired locally, using the email-trust decision and verified-token
-boundary documented below. Actual ministry claims, live login/session behavior
-and client-connected startup remain unverified.
-See [project status](project-status.md) for capability
-and [the remaining plan](production-cicd-plan.md) for integration dependencies.
-The user deploys through VPN/SSH; `preprod` pushes prepare candidates only.
+Keep main's permission engine and immutable business safeguards. Keycloak is
+responsible for verified identity, admission, assigned role and professional
+lifecycle; SIGRE remains responsible for detailed permissions and resource scope.
+The earlier four-role preprod release is an implementation limit, not a new
+restriction on the agreed shared product. No directory import, account linking,
+local override of external admission, or standard-to-SSO conversion is introduced.
+
+SSO accounts have no local password. Email uniqueness and verified issuer/subject
+binding remain enforced. The user accepts the ministry email without a separate
+email-verification confirmation; the backend must still verify the OIDC response
+before trusting identity claims. Keep token exchange and provider credentials on
+the server, preserve browser-flow binding, PKCE, cookie/CSRF protections and reject
+expired provider authority. Respect the configured provider/session lifetimes;
+no separate five-minute polling or instantaneous global logout is promised.
+
+User-facing failures may explain a known circumstance in simple French and show
+an opaque support reference. Logs use bounded predefined causes and that reference.
+Do not disclose tokens, authorization codes, cookies, credentials, identity claims,
+received role names, email addresses or raw provider errors. Unknown failures stay
+generic; clearer feedback is not permission to reveal account existence or secrets.
+Shared diagnostics are implemented in the integration candidate; they do not
+prove a successful live SSO login.
+
+Ministry deployment settings and approved environment-specific exceptions remain
+in preprod's deployment documentation. They are not silently generalized to main.
+The user explicitly authorizes one validation-database reset without backup,
+because no operations have occurred. Limit it to the SIGRE validation database;
+preserve other environments, ministry services and future operational data.
+Routine deployments continue to use forward migrations, never automatic resets.
 
 ## Authority and source register
 
@@ -78,14 +75,12 @@ Trust boundaries are browser to API, API to PostgreSQL/private storage, and
 application to email/hosting operators. The Ministry of Justice and Legislation owns the application; organizational
 and Partner scopes are authorization inputs, not a generic SaaS tenancy model.
 
-Local development and staging retain Admin invitation, password definition,
-email/password and email OTP. VM authentication uses the approved Ministry
-Keycloak login only; no public registration, additional identity provider or
-remembered device is authorized. Maximum idle and absolute session
-lifetimes are both 24 hours; standard-login expiry requires password and OTP
-again. SSO reauthentication follows the approved Keycloak flow. Email OTP
-is the approved mechanism, not a claim that independent evaluators accepted its
-assurance level. Actual delivery and security acceptance remain required.
+The shared candidate supports Keycloak SSO login, renewal and logout. Standard
+invitation/password/OTP code remains for the explicitly retained compatibility
+boundary; it is not a fallback for the SSO-only ministry deployment. Provider
+settings and VM activation remain on preprod. Live SSO verification and wider
+SSO account management remain separate from this integration.
+
 
 The [client meeting decisions](business-rules.md#client-meeting-decisions--2026-12-24)
 add application-access control, configurable action permissions and protected
@@ -99,16 +94,11 @@ to the planned implementation; hiding controls alone cannot enforce these rules.
 
 The FastAPI boundary uses opaque revocable server-side sessions and
 HttpOnly/Secure cookies, with the CSRF/origin and deployment routing contract
-in the engineering standard. New and reset passwords require 12 to 128 characters,
-including an uppercase letter, lowercase letter, decimal digit and non-whitespace
-special character. Existing passwords remain usable until an ordinary password
-reset. Passwords use a maintained adaptive password hash,
+in the engineering standard. Passwords use a maintained adaptive password hash,
 not an obsolete fast-hash example from an annex. No browser storage of bearer
-credentials. In local development and staging, standard bootstrap Admin
-creation must be a guarded, one-time operator action without default credentials
-or sample users; authenticated Admins may invite additional standard Admins.
-Those accounts use normal password recovery.
-Keycloak Admin accounts follow the separate SSO enrollment and login contract. The bootstrap
+credentials. First Admin creation must be a guarded, one-time operator action
+without default credentials or sample users. Authenticated Admins may invite
+additional Admins; those accounts use normal password recovery. The bootstrap
 Admin remains excluded from application recovery and invitation reissue.
 
 Role separation applies on the server to every resource/action and again inside
@@ -202,10 +192,9 @@ coverage does not establish completion of the underlying deliverable.
 | Modeling and dictionary                    | CLIENT-DOC-01   | 11, 20 (including MCD, MLD, SPD) |
 | Training and knowledge transfer            | CLIENT-DOC-01   | 14, 20                           |
 
-CLIENT-INFRA-01 retains Ministry constraints. The later 2026-12-30 decision
-supersedes its earlier independent-login clarification for VM authentication:
-Ministry SSO is the only VM sign-in method. Local development and staging
-standard login do not depend on LDAP/SSO. CLIENT-MIG-01 requires an empty-source/no-reprise assessment and client acceptance
+CLIENT-INFRA-01 retains Ministry constraints. Standard login has no LDAP/SSO
+dependency; the separate Keycloak connection remains deferred under the
+[documented contract](sso-keycloak.md). CLIENT-MIG-01 requires an empty-source/no-reprise assessment and client acceptance
 when no production data exists. Do not create data import tooling or backups of
 nonexistent data. A real future import requires the safeguards listed below.
 
@@ -278,38 +267,6 @@ Render/Supabase for ministry data, or enable production mode.
 Per-client staging abuse limits accept Cloudflare's single validated
 `CF-Connecting-IP` only alongside Render's `CF-Ray`; generic forwarded headers
 remain untrusted and other environments retain the socket address.
-
-The self-hosted VM policy is a separate production-preparation deliverable. Its
-disposable rehearsal requires HTTPS, a strong private authentication key, private
-PostgreSQL 17, an explicit disposable-data acknowledgment and a container-local
-test mailbox. Real VM modes forbid that mailbox and currently require approved
-SMTP settings retrieved from Vault. Nginx overwrites the VM client-address header and FastAPI trusts
-it only when the socket caller exactly matches Nginx's fixed private Compose
-address, owned by the deployment rather than Vault. The ministry release uses
-internal HTTP behind ministry-managed public HTTPS. SIGRE publishes port 8080 for
-the ministry proxy handoff; the ministry handles the public HTTPS route. Original
-visitor IP forwarding is not enabled; arbitrary forwarded headers remain ignored.
-For PostgreSQL, SIGRE generally recommends TLS with server verification. The ministry
-has confirmed `DB_SSLMODE=disable` for this VM, and the candidate follows that
-setting without a CA-file dependency. This leaves PostgreSQL traffic unencrypted;
-this deployment follows the ministry's managed VM/database configuration. Staging
-retains its existing configuration. This does not approve public ingress,
-real data, a provider/region, certificate custody, live email, backups or
-production operation; SEC-E1 through SEC-E6 remain open as applicable.
-
-The current client decision keeps daily PostgreSQL backups on the same VM for 30
-days, with an accepted data-loss window of 24 hours and a recovery target of four
-hours. Root-only configuration and backup directories, atomic publication,
-checksums, environment binding, serialized operations and empty-target restore
-guards protect the local recovery path. Root-owned operational copies prevent the
-scheduled service from executing a developer-writable checkout, and canonical
-path checks reject broad or symlink-traversing backup destinations. The host
-monitor detects failed, missing, stale, future-dated or low-space local backups
-and sends bounded encrypted-SMTP alerts without application data. Its recipient
-and mail credentials remain in a root-private file outside Git. Because the
-monitor shares the VM and its network, whole-VM outage detection, disk encryption,
-administrative access, the incident owner and the final client-VM restore
-rehearsal remain external operational evidence under MJL-SEC-10 and MJL-SEC-18.
 
 ## Evidence, status and maintenance
 
@@ -449,23 +406,36 @@ Do not invent a migration implementation if none has been designed yet.
 
 ### CLIENT-INFRA-01 - Infrastructure technique
 
+Target update, 2026-12-30: the user now requires SSO-only for all accounts. The
+historical hybrid statements below do not authorize a local-login fallback in
+that target. Implementation/cutover checks are tracked in the
+[impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre);
+no security control has been changed by this documentation update.
+
+
 Client wording:
 
 > Respecter les contraintes et obligations imposées par l'infrastructure du MJL (hébergement, connectivité, annuaire, SSO).
 
-Confirmed project clarification (updated 2026-12-17; login behavior superseded
-for VM deployments by the 2026-12-30 decision above):
+Confirmed project clarification:
 
-- Standard account creation and login were app-managed; neither depended on LDAP
-  or Keycloak. The later decision keeps local development and staging behavior,
-  but makes Ministry SSO the only VM sign-in method.
-- The client-required VM Keycloak login adapts to ministry configuration without
-  changing its service and is now the sole VM sign-in method.
-- Keycloak supplies SSO identity and roles; SIGRE retains resource authorization.
-  Disabling Keycloak access does not disable an enabled standard-login account
-  in local development and staging.
-- SSO creates separate Keycloak accounts; duplicate app email addresses are
-  rejected. No linking to standard accounts or conversion is authorized.
+- The Ministry identity service is Keycloak; its known configuration and source
+  evidence are recorded in [the SSO handoff](sso-keycloak.md).
+- The retained standard-account implementation uses invitation, password and email
+  OTP independently of Keycloak; it is not the approved SSO-only target. A
+  Keycloak outage or disablement does not disable an otherwise authorized
+  standard account in that retained implementation.
+- The shared candidate includes SSO authentication; preprod owns its activation. The public URL
+  is available but successful user login remains unverified. DSI owns SSO
+  provisioning, access and roles in Keycloak;
+  SIGRE owns the shared role definitions and detailed permissions, including local
+  individual exceptions for both standard and SSO users. SIGRE Admins cannot
+  override SSO identity, admission, assigned role or professional lifecycle.
+  Authorization Services is not required. Main contains the permission foundation
+  and administration work; broader SSO account management remains separately owned. See the revised
+  meeting plan for protected profiles and verification gates.
+- No directory import, ministry configuration change, account linking or
+  deployment is authorized by this documentation update.
 
 Infrastructure controls that genuinely depend on unknown target hosting/network parameters may remain `TO_VERIFY`.
 
@@ -504,23 +474,3 @@ operator access, retention duration, expiration, persistence across deployments,
 capacity/drop monitoring and incident-preservation procedure remain external
 configuration/verification decisions. Application tests do not satisfy these gates.
 Neither a per-worker volume cap nor an environment variable proves retention.
-
-
-### Early ministry SSO boundary — 28 December 2026
-
-The local production adapter consumes signed, issuer/subject-bound access claims
-from the confidential server code/refresh exchange. The verified ID token binds
-audience and nonce; access-token `azp` binds the requesting client, and both token
-expiries bound authority. These are not general API bearer tokens. Role parsing is
-limited to realm roles and the configured client's roles; unsupported/conflicting
-SIGRE roles and missing admission deny access. No arbitrary-field fallback or
-provider token enters React. The user accepts ministry-provided email without a
-separate `email_verified` requirement; unique email and issuer/subject bindings
-remain mandatory and automatic linking is forbidden.
-
-A waiting session can read its session and log out but cannot obtain a business
-principal. Reader roles remain unavailable. Provider authority is rechecked at token
-expiry; withdrawal takes effect by renewal, not by a new polling promise. Role
-changes invalidate older local sessions through the identity version. The shared
-waiting fallback and cache coordination prevent mounting business screens.
-Live ministry configuration and release gates in the existing plan remain unproven.

@@ -236,6 +236,8 @@ def test_role_change_and_deactivation_revoke_contexts(admin, ordinary):
     assert updated == {
         **item,
         "role": "VALIDATEUR_DEFINITIF",
+        "role_profile": "VALIDATEUR_DEFINITIF",
+        "role_name": target(admin)["role_name"],
         "version": item["version"] + 1,
     }
     assert ordinary.get("/api/v1/auth/session").status_code == 401
@@ -316,7 +318,8 @@ def test_unverified_actor_denied(admin, ordinary, actor):
 def test_invalid_lifecycle_payload(admin, ordinary, payload):
     enable(admin)
     item = target(admin)
-    assert change(admin, item, **payload).status_code == 422
+    expected = 403 if payload.get("role") == "ADMIN_PLATEFORME" else 422
+    assert change(admin, item, **payload).status_code == expected
     assert target(admin) == item
 
 
@@ -412,14 +415,16 @@ def test_patch_eligibility_denial_is_atomic(admin, ordinary, drift):
                 headers=h,
                 json={"expected_version": item["version"], **action},
             )
-            assert r.status_code == (
-                503 if drift == "read_failure" else 409
-            ), r.text
+            assert r.status_code == (503 if drift == "read_failure" else 409), r.text
     finally:
         if drift == "read_failure":
             event.remove(auth.engine, "before_cursor_execute", fail)
-    assert target(admin) == item
+    # An unknown schema also blocks list reads. Check persisted state directly.
     with auth.engine.connect() as db:
+        assert db.execute(
+            text("SELECT role,state,version FROM auth_user WHERE id=:id"),
+            {"id": item["id"]},
+        ).one() == (item["role"], item["state"], item["version"])
         assert (
             db.scalar(
                 text(
@@ -644,15 +649,18 @@ def test_authentication_lifecycle_serializes(
         ):
             attempted.set()
 
-    # Session has no success audit: pause after its User lock instead.
+    # Session reads and role changes use different audit paths. Pause after
+    # the real User lock/update so both lifecycle actions exercise serialization.
     def after(conn, cursor, statement, parameters, context, many):
         nonlocal paused
-        if (
-            first == "auth"
-            and auth_path == "session"
-            and not paused
-            and "auth_user" in statement
-            and ("FOR UPDATE" in statement or "FOR SHARE" in statement)
+        if not paused and (
+            (first == "mutation" and statement.startswith("UPDATE auth_user"))
+            or (
+                first == "auth"
+                and auth_path == "session"
+                and "auth_user" in statement
+                and ("FOR UPDATE" in statement or "FOR SHARE" in statement)
+            )
         ):
             paused = True
             entered.set()
@@ -740,21 +748,18 @@ def test_authentication_lifecycle_serializes(
         ({"deactivate": True}, {"role": "VALIDATEUR_DEFINITIF"}),
     ],
 )
-def test_concurrent_admin_writes_one_winner(admin, ordinary, pair, monkeypatch):
+def test_concurrent_admin_writes_one_winner(admin, ordinary, pair):
     enable(admin)
     item = target(admin)
     h = headers(admin)
     auth = admin.app.state.auth
     entered, release, attempted = Event(), Event(), Event()
-    original = auth.audit
 
-    def audit(db, name, *args, **kwargs):
-        if name.startswith("account_") and not entered.is_set():
+    # Both audit paths update the locked User row before commit.
+    def after(conn, cursor, statement, parameters, context, many):
+        if statement.startswith("UPDATE auth_user") and not entered.is_set():
             entered.set()
             assert release.wait(5)
-        return original(db, name, *args, **kwargs)
-
-    monkeypatch.setattr(auth, "audit", audit)
 
     def run(action):
         return admin.patch(
@@ -774,6 +779,7 @@ def test_concurrent_admin_writes_one_winner(admin, ordinary, pair, monkeypatch):
 
     event.listen(auth.engine, "before_cursor_execute", observe)
     event.listen(auth.engine, "checkout", bounded)
+    event.listen(auth.engine, "after_cursor_execute", after)
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             first = pool.submit(run, pair[0])
@@ -790,6 +796,7 @@ def test_concurrent_admin_writes_one_winner(admin, ordinary, pair, monkeypatch):
         release.set()
         event.remove(auth.engine, "before_cursor_execute", observe)
         event.remove(auth.engine, "checkout", bounded)
+        event.remove(auth.engine, "after_cursor_execute", after)
     assert target(admin)["version"] == item["version"] + 1
     with auth.engine.connect() as db:
         assert (

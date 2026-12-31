@@ -43,9 +43,11 @@ from app.webapi.projects import router as projects_router
 from app.webapi.pta_activities import router as pta_activities_router
 from app.webapi.pta_execution import router as pta_execution_router
 from app.webapi.ptas import router as ptas_router
+from app.webapi.roles import router as roles_router
 from app.webapi.task_categories import router as task_categories_router
 
 router = APIRouter()
+router.include_router(roles_router)
 router.include_router(authentication_router)
 router.include_router(account_administration_router)
 router.include_router(activity_creation_router)

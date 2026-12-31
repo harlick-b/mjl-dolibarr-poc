@@ -11,16 +11,10 @@ a PWA, but business operations require an internet connection. It is currently
 under development; see [project status](docs/project-status.md) for available
 features and remaining limits.
 
-## VM install-only handoff
-
-The client VM package is currently an inactive Docker handoff. See
-[`deploy/vm/README.md`](deploy/vm/README.md) and
-[`deploy/vm/compose.vm.vault.example.yaml`](deploy/vm/compose.vm.vault.example.yaml).
-It may be copied to the VM and images may be loaded after Docker Engine and
-Compose v2 are available, but services must remain stopped. The application
-does not start until the client-approved Vault connection and bootstrap identity
-are implemented. No credentials, certificates or environment configuration are
-included in the package.
+The [Keycloak integration guide](docs/sso-keycloak.md) describes the shared SSO
+login and session support. Runtime adapters supply provider settings explicitly;
+local startup below remains unchanged. Ministry deployment configuration remains
+on `preprod`. Source integration does not establish successful ministry login.
 
 ## Engineering standards
 
@@ -255,13 +249,6 @@ Free Render services sleep and share the workspace's monthly free-instance hours
 free Supabase projects can pause and have no automatic backups. Those limits make
 this staging package unsuitable for production or important data.
 
-## VM deployment documentation
-
-Use the [current VM guide](deploy/vm/README.md) for SSH image delivery, the Vault
-settings contract and activation gates. The [remaining plan](docs/production-cicd-plan.md)
-tracks unfinished integration. Retained environment-based scripts are documented
-only for [disposable legacy rehearsals](deploy/vm/legacy-rehearsal.md).
-
 ## Find your way around
 
 | Location                                                         | Contents                                                                                                  |
@@ -307,7 +294,7 @@ the database user must be able to create and drop test databases. Never point
 tests at your development data. From `backend/`, run `uv run pytest -q`, or a
 focused group such as `uv run pytest tests/auth -q`.
 
-For a disabled Partner access browser check using mocked API responses, build the frontend
+For Partner access browser checks using mocked API responses, build the frontend
 first, then run:
 
 ```bash
@@ -345,8 +332,8 @@ changing a rule, interface or setup requirement:
   each internal role.
 - [Technical architecture](docs/document-technique-architecture.md): UI, API,
   database and intended production topology.
-- [VM deployment guide](deploy/vm/README.md): install-only delivery, settings
-  contract and remaining activation/recovery gates.
+- VM operations runbook maintained on `preprod`: intended release,
+  backup and restore procedures for production operators.
 
 Include a short explanation of the change and the checks you ran in your pull
 request. Keep credentials, local configuration and test data out of commits.
@@ -366,9 +353,8 @@ Activate scheduling once after deploying the updated application:
   `staging`. It creates `mjl-staging-reviewer-summaries` and inherits the existing
   web service's settings; no manual copying of credentials is needed. Check the
   job's execution log after its first run. The cron job is billed separately.
-- **Production VM:** scheduling remains gated on Vault integration and client
-  verification. The existing environment-file installer is not compatible with
-  this target; see the [VM guide](deploy/vm/README.md#scheduled-work).
+- **Production VM:** use the installer and VM operations runbook maintained on
+  `preprod`, alongside the matching release configuration.
 
 Both schedules run Monday through Friday at 08:00 Africa/Porto-Novo
 (07:00 UTC). Select each project's Supervisor recipient and the global Validator
@@ -379,3 +365,9 @@ not retried that day. Verify the first delivery in the recipients' mailboxes.
 Only one scheduler should use each database. Development may share staging's
 database but must not run an additional timer; production uses its own database.
 These repository files prepare activation; they do not activate the live services.
+
+## VM deployment
+
+This branch owns VM configuration and release helpers. Use
+[the VM guide](deploy/vm/README.md) and [operations runbook](docs/vm-operations-runbook.md)
+for ministry-managed deployment; shared development setup remains above.

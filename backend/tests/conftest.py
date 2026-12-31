@@ -1,7 +1,6 @@
 import json
 import os
 import secrets
-import subprocess
 import uuid
 from pathlib import Path
 from typing import NamedTuple
@@ -81,63 +80,13 @@ def auth_env(monkeypatch, tmp_path):
     monkeypatch.setenv("MJL_ENVIRONMENT", "isolated-test")
     monkeypatch.setenv("MJL_AUTH_POLICY_FILE", str(policy_file))
     monkeypatch.setenv("DATABASE_URL", url)
-    runtime_user = None
     try:
         command.upgrade(Config("alembic.ini"), "head")
-        application_url = url
-        if os.environ.get("MJL_TEST_DATABASE_ROLE") == "runtime":
-            runtime_user = "mjl_test_runtime_" + uuid.uuid4().hex
-            runtime_password = secrets.token_hex(24)
-            command_args = ["psql", "--no-psqlrc", "--set=ON_ERROR_STOP=1"]
-            if base.host:
-                command_args.extend(("--host", base.host))
-            if base.port:
-                command_args.extend(("--port", str(base.port)))
-            if base.username:
-                command_args.extend(("--username", base.username))
-            command_args.extend(
-                (
-                    "--dbname",
-                    name,
-                    f"--set=owner_user={base.username}",
-                    f"--set=database_name={name}",
-                    f"--set=runtime_user={runtime_user}",
-                    f"--set=runtime_password={runtime_password}",
-                    "--file=../deploy/vm/provision-runtime-role.sql",
-                )
-            )
-            result = subprocess.run(
-                command_args,
-                cwd=Path(__file__).resolve().parents[1],
-                env={**os.environ, "PGPASSWORD": base.password or ""},
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            assert result.returncode == 0, result.stderr
-            application_url = base.set(
-                database=name,
-                username=runtime_user,
-                password=runtime_password,
-            ).render_as_string(hide_password=False)
-            monkeypatch.setenv("DATABASE_URL", application_url)
-        yield AuthEnvironment(application_url, mailbox, config)
+        yield AuthEnvironment(url, mailbox, config)
     finally:
         import shutil
 
         shutil.rmtree(mailbox, ignore_errors=True)
-        if runtime_user:
-            owner = create_engine(url)
-            with owner.begin() as connection:
-                role_exists = connection.scalar(
-                    text("SELECT 1 FROM pg_roles WHERE rolname=:name"),
-                    {"name": runtime_user},
-                )
-                if role_exists:
-                    connection.execute(text(f'DROP OWNED BY "{runtime_user}"'))
-            owner.dispose()
         with admin.connect() as connection:
             connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
-            if runtime_user:
-                connection.execute(text(f'DROP ROLE IF EXISTS "{runtime_user}"'))
         admin.dispose()

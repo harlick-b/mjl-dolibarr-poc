@@ -740,6 +740,7 @@ class ActivityDocument(Base):
             "id",
         ),
     )
+    origin_key: Mapped[str | None] = mapped_column(String(80))
     partner_shared: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     sharing_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
@@ -757,6 +758,16 @@ class ActivityDocument(Base):
     storage_version: Mapped[str | None] = mapped_column(String(256), nullable=True)
     uploaded_by_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DocumentPublication(Base):
+    __tablename__ = "pta_document_publication"
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("pta_activity_document.id"), primary_key=True
+    )
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("pta_activity_revision.id"), primary_key=True
+    )
 
 
 class ActivityDocumentWithdrawal(Base):
@@ -793,7 +804,8 @@ class ActivityContributor(Base):
             "activity_id", "user_id", "kind", name="activity_contributor_once"
         ),
         CheckConstraint(
-            "kind IN ('content','supervisor_creation','validator_creation')",
+            "kind IN ('content','supervisor_creation','validator_creation',"
+            "'brief_creation')",
             name="contribution_kind_allowed",
         ),
     )
@@ -863,10 +875,9 @@ class ActivityRevisionDecision(Base):
             name="decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage = 'supervisor' AND outcome IN ('prevalidated','returned') "
-            "AND actor_role = 'AGENT_VERIFICATEUR') OR "
-            "(stage = 'validator' AND outcome IN ('approved','returned') "
-            "AND actor_role = 'VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND ((stage = 'supervisor' "
+            "AND outcome IN ('prevalidated','returned')) OR "
+            "(stage = 'validator' AND outcome IN ('approved','returned')))",
             name="decision_stage_role_outcome",
         ),
         CheckConstraint(
@@ -1070,10 +1081,9 @@ class ZeroSpendingDecision(Base):
             name="zero_spending_decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage='supervisor' AND outcome IN ('prevalidated','returned') AND "
-            "actor_role='AGENT_VERIFICATEUR') OR "
-            "(stage='validator' AND outcome IN ('approved','returned') AND "
-            "actor_role='VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND "
+            "((stage='supervisor' AND outcome IN ('prevalidated','returned')) OR "
+            "(stage='validator' AND outcome IN ('approved','returned')))",
             name="zero_spending_decision_role_allowed",
         ),
         CheckConstraint(
@@ -1125,10 +1135,9 @@ class DisbursementDecision(Base):
             name="disbursement_decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage='supervisor' AND outcome IN ('prevalidated','returned') AND "
-            "actor_role='AGENT_VERIFICATEUR') OR "
-            "(stage='validator' AND outcome IN ('approved','returned') AND "
-            "actor_role='VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND "
+            "((stage='supervisor' AND outcome IN ('prevalidated','returned')) OR "
+            "(stage='validator' AND outcome IN ('approved','returned')))",
             name="disbursement_decision_role_allowed",
         ),
         CheckConstraint(
@@ -1268,10 +1277,9 @@ class VirementDecision(Base):
             name="virement_decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage='supervisor' AND outcome IN ('prevalidated','returned') AND "
-            "actor_role='AGENT_VERIFICATEUR') OR "
-            "(stage='validator' AND outcome IN ('approved','returned') AND "
-            "actor_role='VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND "
+            "((stage='supervisor' AND outcome IN ('prevalidated','returned')) OR "
+            "(stage='validator' AND outcome IN ('approved','returned')))",
             name="virement_decision_role_allowed",
         ),
         CheckConstraint(
@@ -1478,10 +1486,9 @@ class ReversementDecision(Base):
             name="reversement_decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage='supervisor' AND outcome IN ('prevalidated','returned') AND "
-            "actor_role='AGENT_VERIFICATEUR') OR (stage='validator' AND "
-            "outcome IN ('approved','returned') AND "
-            "actor_role='VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND "
+            "((stage='supervisor' AND outcome IN ('prevalidated','returned')) OR "
+            "(stage='validator' AND outcome IN ('approved','returned')))",
             name="reversement_decision_role_allowed",
         ),
         CheckConstraint(
@@ -1584,10 +1591,9 @@ class FundingDecision(Base):
             name="funding_decision_outcome_allowed",
         ),
         CheckConstraint(
-            "(stage='supervisor' AND outcome IN ('prevalidated','returned') AND "
-            "actor_role='AGENT_VERIFICATEUR') OR "
-            "(stage='validator' AND outcome IN ('approved','returned') AND "
-            "actor_role='VALIDATEUR_DEFINITIF')",
+            "length(btrim(actor_role)) > 0 AND "
+            "((stage='supervisor' AND outcome IN ('prevalidated','returned')) OR "
+            "(stage='validator' AND outcome IN ('approved','returned')))",
             name="funding_decision_role_allowed",
         ),
         CheckConstraint(

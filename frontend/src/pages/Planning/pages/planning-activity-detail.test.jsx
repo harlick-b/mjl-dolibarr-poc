@@ -1011,11 +1011,7 @@ test.each(['ADMIN_PLATEFORME', 'PARTENAIRE'])(
         )}
       />,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      role === 'PARTENAIRE'
-        ? 'Impossible de vérifier votre accès'
-        : 'Accès refusé',
-    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Accès refusé')
     if (role === 'ADMIN_PLATEFORME')
       expect(
         screen.getByRole('link', { name: 'Retour à mon espace' }),

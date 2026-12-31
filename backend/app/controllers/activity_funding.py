@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import FundingDecision, FundingRequest, Project
 from app.planning.core.service import (
@@ -21,7 +22,10 @@ from app.planning.finance.funding import (
     output,
 )
 from app.planning.finance.funding_basis import funding_basis
-from app.planning.finance.reviewer_eligibility import financial_review_exclusions
+from app.planning.finance.reviewer_eligibility import (
+    financial_review_exclusions,
+    review_permission,
+)
 from app.planning.notifications.financial_notifications import (
     mark_review_handled,
     record_agent_notifications,
@@ -49,8 +53,10 @@ def submit_activity_funding(
 ) -> ActivityFundingResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, *credentials, permission="funding.request", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         if item.approved_revision_id != body.expected_approved_revision_id:
@@ -115,10 +121,10 @@ def decide_activity_funding(
             db,
             auth,
             *credentials,
-            roles={"AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF"},
+            permission="finance.read",
             mutation=True,
         )
-        item = get_activity_for_command(db, identifier, actor)
+        item = get_activity_for_command(db, identifier, actor, assigned=False)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)
@@ -129,7 +135,12 @@ def decide_activity_funding(
         if reason:
             raise AuthError(409, reason)
         rows = decisions(db, financial.id)
-        actions = allowed_actions(actor.role, actor.id, financial, rows)
+        rights = permissions_for(db, actor)
+        if not rights.allows(
+            review_permission("funding", financial.state, body.decision)
+        ):
+            raise AuthError(403, "business_forbidden")
+        actions = allowed_actions(rights, actor.id, financial, rows)
         if body.decision not in actions:
             raise AuthError(409, "decision_ineligible")
         if body.decision == "return" and not body.reason:
@@ -138,7 +149,7 @@ def decide_activity_funding(
             raise AuthError(422, "input_invalid")
         before = financial.state
         now = auth.now(db)
-        if actor.role == "AGENT_VERIFICATEUR":
+        if financial.state == "submitted":
             stage = "supervisor"
             outcome = "prevalidated" if body.decision == "prevalidate" else "returned"
             financial.state = outcome
@@ -216,8 +227,10 @@ def cancel_activity_funding(
 ) -> ActivityFundingResult:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
-        item = get_activity_for_command(db, identifier, actor)
+        actor = principal(
+            db, auth, *credentials, permission="funding.cancel_request", mutation=True
+        )
+        item = get_activity_for_command(db, identifier, actor, assigned=True)
         if item.version != body.expected_version:
             raise AuthError(409, "activity_stale")
         financial = exact_request(db, item.id, request_id, lock=True)

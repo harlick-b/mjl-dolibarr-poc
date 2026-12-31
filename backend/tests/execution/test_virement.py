@@ -280,7 +280,9 @@ def test_execution_advances_external_confirmation_across_partial_virements(plann
     assert "declare_confirmation" in first_detail.json()["allowed_actions"]
 
 
-def test_agent_enters_virement_no_greater_than_approved_disbursement(planning):
+def test_agent_enters_virement_no_greater_than_approved_disbursement(
+    planning, financial_attachment_store
+):
     from tests.execution.test_documents import png
 
     activity, source = approved_disbursement(planning, requested_amount=250_000)
@@ -325,6 +327,18 @@ def test_agent_enters_virement_no_greater_than_approved_disbursement(planning):
     )
     assert downloaded.status_code == 200
     assert downloaded.content == content
+    if financial_attachment_store is not None:
+        from tests.webapi.test_programming_permissions import grant
+
+        objects = financial_attachment_store
+        objects.on_read = lambda: grant(
+            planning, "supervisor", "document.download", "deny"
+        )
+        path = str(downloaded.request.url)
+        assert planning["supervisor"].get(path).status_code == 403
+        reads = objects.reads
+        assert planning["supervisor"].get(path).status_code == 403
+        assert objects.reads == reads
 
 
 def test_confirmation_fails_closed_for_role_date_amount_and_noop(planning):
@@ -559,7 +573,9 @@ def test_confirmation_rechecks_the_locked_financial_basis(planning, monkeypatch)
 
     def stale(db, item):
         total, operations, authors = original(db, item)
-        return total + 1, operations, authors
+        # Partial disbursements are allowed; make the approved amount exceed
+        # the current financial basis, rather than merely increasing that basis.
+        return total - 1, operations, authors
 
     monkeypatch.setattr(virement_module, "verified_financial_basis", stale)
     response = post(
@@ -661,16 +677,18 @@ def test_confirmation_audit_failure_rolls_back_declaration(planning, monkeypatch
         return original(db, action, actor, target, business)
 
     monkeypatch.setattr(planning["auth"], "business_audit", fail)
-    with pytest.raises(RuntimeError, match="synthetic confirmation audit failure"):
-        post(
-            planning["agent"],
-            f"{virement_collection(activity)}{request['id']}/confirmation/",
-            {
-                "expected_version": request["activity_version"],
-                "transfer_date": "2026-10-28",
-                "note": None,
-            },
-        )
+    response = post(
+        planning["agent"],
+        f"{virement_collection(activity)}{request['id']}/confirmation/",
+        {
+            "expected_version": request["activity_version"],
+            "transfer_date": "2026-10-28",
+            "note": None,
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "synthetic" not in response.text
     detail = planning["validator"].get(
         f"{virement_collection(activity)}{request['id']}"
     )
@@ -692,13 +710,15 @@ def test_confirmation_evidence_refuses_destructive_downgrade(planning, auth_env)
     )
     assert declared.status_code == 201
     planning["auth"].engine.dispose()
-    with pytest.raises(Exception, match="Refusing destructive PTA-3D downgrade"):
+    with pytest.raises(
+        Exception, match="Refusing to discard reversement approval history"
+    ):
         command.downgrade(Config("alembic.ini"), "0012_pta3c")
     engine = create_engine(auth_env.url)
     try:
         with engine.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0027_pta_metadata"
+                "0072_keycloak_sessions"
             )
     finally:
         engine.dispose()
@@ -834,7 +854,7 @@ def test_return_and_direct_fresh_request_keep_disbursement_frozen(planning, revi
     assert stale.status_code == 409
 
 
-def test_submission_rejects_unapproved_source_and_client_amount(planning):
+def test_submission_rejects_unapproved_source_and_invalid_amount(planning):
     activity = finish_activity(planning)
     source = post(
         planning["agent"],
@@ -862,7 +882,7 @@ def test_submission_rejects_unapproved_source_and_client_amount(planning):
         {
             "expected_version": source.json()["activity_version"],
             "expected_disbursement_request_id": source.json()["id"],
-            "amount": "1",
+            "amount": "0",
         },
     )
     assert injected.status_code == 422
@@ -896,7 +916,7 @@ def test_submission_rejects_cancelled_sources(planning):
     ).json()
     cancelled = post(
         planning["agent"],
-        f"{disbursement_collection(cancelled_activity)}/{pending['id']}/cancellation/",
+        f"{disbursement_collection(cancelled_activity)}{pending['id']}/cancellation/",
         {
             "expected_version": pending["activity_version"],
             "reason": "Source annulée synthétique.",
@@ -970,6 +990,7 @@ def test_duplicate_submission_serializes_and_records_one_audit(planning):
     body = {
         "expected_version": source["activity_version"],
         "expected_disbursement_request_id": source["id"],
+        "amount": source["amount"],
     }
     auth = planning["admin"].app.state.auth
     responses = ordered_advisory_race(
@@ -1258,7 +1279,9 @@ def test_each_mutation_rechecks_the_locked_financial_basis(planning, monkeypatch
 
     def stale(db, item):
         total, operations, authors = original(db, item)
-        return total + 1, operations, authors
+        # Partial disbursements are allowed; make the approved amount exceed
+        # the current financial basis, rather than merely increasing that basis.
+        return total - 1, operations, authors
 
     monkeypatch.setattr(virement_module, "verified_financial_basis", stale)
     path = f"{virement_collection(activity)}{request['id']}"
@@ -1294,16 +1317,18 @@ def test_audit_failure_rolls_back_submission_and_activity_version(
         raise ValueError("audit rejected")
 
     monkeypatch.setattr(auth, "business_audit", fail)
-    with pytest.raises(ValueError, match="audit rejected"):
-        post(
-            planning["agent"],
-            virement_collection(activity),
-            {
-                "expected_version": source["activity_version"],
-                "expected_disbursement_request_id": source["id"],
-                "amount": source["amount"],
-            },
-        )
+    response = post(
+        planning["agent"],
+        virement_collection(activity),
+        {
+            "expected_version": source["activity_version"],
+            "expected_disbursement_request_id": source["id"],
+            "amount": source["amount"],
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "audit rejected" not in response.text
     with Session(auth.engine) as db:
         assert db.scalar(select(VirementRequest)) is None
         assert db.get(Activity, activity["id"]).version == source["activity_version"]
@@ -1482,29 +1507,33 @@ def test_audit_failure_rolls_back_decision_and_cancellation(planning, monkeypatc
 
     monkeypatch.setattr(auth, "business_audit", fail)
     path = f"{virement_collection(activity)}{request['id']}"
-    with pytest.raises(RuntimeError, match="synthetic virement audit failure"):
-        post(
-            planning["supervisor"],
-            f"{path}/decisions/",
-            {
-                "expected_version": request["activity_version"],
-                "decision": "prevalidate",
-            },
-        )
+    response = post(
+        planning["supervisor"],
+        f"{path}/decisions/",
+        {
+            "expected_version": request["activity_version"],
+            "decision": "prevalidate",
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "synthetic" not in response.text
     unchanged = planning["validator"].get(path).json()
     assert unchanged["state"] == "submitted"
     assert unchanged["decisions"] == []
     assert unchanged["activity_version"] == request["activity_version"]
     failed_action[0] = "virement.cancel"
-    with pytest.raises(RuntimeError, match="synthetic virement audit failure"):
-        post(
-            planning["agent"],
-            f"{path}/cancellation/",
-            {
-                "expected_version": request["activity_version"],
-                "reason": "Échec d’audit synthétique.",
-            },
-        )
+    response = post(
+        planning["agent"],
+        f"{path}/cancellation/",
+        {
+            "expected_version": request["activity_version"],
+            "reason": "Échec d’audit synthétique.",
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "synthetic" not in response.text
     unchanged = planning["validator"].get(path).json()
     assert unchanged["state"] == "submitted"
     assert unchanged["cancellation"] is None
@@ -1617,13 +1646,15 @@ def test_constraint_or_commit_failure_rolls_back_virement_transaction(
 def test_virement_evidence_refuses_destructive_downgrade(planning, auth_env):
     submit_virement(planning)
     planning["auth"].engine.dispose()
-    with pytest.raises(Exception, match="Refusing destructive PTA-3C downgrade"):
+    with pytest.raises(
+        Exception, match="Refusing to discard reversement approval history"
+    ):
         command.downgrade(Config("alembic.ini"), "0011_pta3b")
     engine = create_engine(auth_env.url)
     try:
         with engine.connect() as db:
             assert db.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0027_pta_metadata"
+                "0072_keycloak_sessions"
             )
     finally:
         engine.dispose()

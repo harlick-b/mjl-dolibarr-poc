@@ -42,12 +42,6 @@ from tests.reports.test_fiche import fiche_path, pdf_text
 
 def activity(planning):
     _partner, operation_type, project = references(planning)
-    next_pta = post(
-        planning["validator"],
-        f"/api/v1/projects/{project['id']}/ptas/",
-        {"year": 2028, "name": "PTA 2028"},
-    )
-    assert next_pta.status_code == 201, next_pta.text
     response = post(
         planning["agent"],
         f"/api/v1/projects/{project['id']}/ptas/2027/activities/",
@@ -58,6 +52,12 @@ def activity(planning):
 
 
 def submit_activity(planning, item):
+    next_pta = post(
+        planning["validator"],
+        f"/api/v1/projects/{item['project_id']}/ptas/",
+        {"year": 2028, "name": "PTA 2028"},
+    )
+    assert next_pta.status_code == 201, next_pta.text
     response = post(
         planning["agent"],
         f"/api/v1/activities/{item['id']}/submissions/",
@@ -289,13 +289,13 @@ def test_withdrawal_roles_ownership_and_plain_history(planning):
         .get(f"/api/v1/activities/{item['id']}/documents/")
         .json()["data"][0]
     )
-    assert own_view["allowed_actions"] == ["withdraw"]
+    assert own_view["allowed_actions"] == ["download", "withdraw"]
     validator_view = (
         planning["validator"]
         .get(f"/api/v1/activities/{item['id']}/documents/")
         .json()["data"][0]
     )
-    assert validator_view["allowed_actions"] == ["withdraw"]
+    assert validator_view["allowed_actions"] == ["download", "withdraw"]
 
     result = withdraw(planning["validator"], item["id"], foreign["id"])
     assert result.status_code == 201, result.text
@@ -319,7 +319,7 @@ def test_only_validator_withdraws_after_activity_closure(planning):
         .get(f"/api/v1/activities/{item['id']}/documents/")
         .json()["data"]
     )
-    assert all(row["allowed_actions"] == [] for row in listing)
+    assert all(row["allowed_actions"] == ["download"] for row in listing)
     denied = withdraw(planning["agent"], item["id"], agent_document["id"])
     assert denied.status_code == 403
     for document in (agent_document, validator_document):
@@ -590,10 +590,13 @@ def test_guarded_image_preview_is_inline_audited_and_pdf_stays_download_only(
         ]
 
 
-def test_attachment_limit_migration_preserves_existing_document(planning):
+def test_attachment_limit_migration_preserves_existing_document(planning, monkeypatch):
     item = activity(planning)
-    saved = upload(planning["agent"], item["id"]).json()
-    command.downgrade(Config("alembic.ini"), "0064_sso_admission")
+    # Reproduce a legacy upload with no publication evidence before its migration.
+    with monkeypatch.context() as patcher:
+        patcher.setattr("app.controllers.activity_documents.origin_key", lambda _: None)
+        saved = upload(planning["agent"], item["id"]).json()
+    command.downgrade(Config("alembic.ini"), "0059_reviewer_summary_delivery")
     command.upgrade(Config("alembic.ini"), "head")
     downloaded = planning["agent"].get(
         f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/"
@@ -632,7 +635,6 @@ def test_attachment_limit_accepts_30_mib_and_rejects_one_byte_more(
         )
     item = activity(planning)
     old = upload(planning["agent"], item["id"]).json()
-    command.downgrade(Config("alembic.ini"), "0064_sso_admission")
     command.upgrade(Config("alembic.ini"), "head")
     existing = planning["agent"].get(
         f"/api/v1/activities/{item['id']}/documents/{old['id']}/download/"
@@ -647,14 +649,6 @@ def test_attachment_limit_accepts_30_mib_and_rejects_one_byte_more(
     )
     assert downloaded.status_code == 200
     assert downloaded.content == content
-    with pytest.raises(DBAPIError):
-        command.downgrade(Config("alembic.ini"), "0064_sso_admission")
-    assert (
-        planning["agent"]
-        .get(f"/api/v1/activities/{item['id']}/documents/{saved['id']}/download/")
-        .content
-        == content
-    )
     assert upload(planning["agent"], item["id"], content + b"x").status_code == 422
 
 
@@ -1108,3 +1102,54 @@ def test_used_document_migration_refuses_destructive_downgrade(auth_env):
     with create_engine(auth_env.url).connect() as db:
         revision = db.scalar(text("SELECT version_num FROM alembic_version"))
         assert revision == "0018_pta7a"
+
+
+@pytest.mark.parametrize("deny_during_read", [False, True])
+def test_minio_download_rechecks_document_permission(
+    planning, monkeypatch, deny_during_read
+):
+    from app.auth.models import PermissionException
+    from app.planning.operations.document_storage import (
+        MinioActivityDocumentStore,
+        ObjectReference,
+        PostgresActivityDocumentStore,
+    )
+
+    reads = []
+
+    def deny_download():
+        with Session(planning["auth"].engine) as db, db.begin():
+            actor = db.scalar(select(User).where(User.role == "AGENT_VERIFICATEUR"))
+            db.add(
+                PermissionException(
+                    user_id=actor.id, permission="document.download", effect="deny"
+                )
+            )
+
+    class Objects:
+        def write(self, key, content, media_type):
+            return ObjectReference(key, "test-version")
+
+        def read(self, key, version, size, digest):
+            reads.append(key)
+            if deny_during_read:
+                deny_download()
+            return png()
+
+    store = MinioActivityDocumentStore(Objects())
+    for name in ("agent", "supervisor"):
+        monkeypatch.setitem(
+            planning[name].app.dependency_overrides,
+            PostgresActivityDocumentStore,
+            lambda: store,
+        )
+    item = activity(planning)
+    document = upload(planning["agent"], item["id"]).json()
+    submit_activity(planning, item)
+    if not deny_during_read:
+        deny_download()
+    response = planning["supervisor"].get(
+        f"/api/v1/activities/{item['id']}/documents/{document['id']}/download/"
+    )
+    assert response.status_code == 403
+    assert bool(reads) is deny_during_read

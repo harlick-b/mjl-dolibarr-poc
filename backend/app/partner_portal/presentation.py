@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError
 from app.planning.core.models import (
     Activity,
@@ -32,6 +33,8 @@ def activity_detail_data(
     activity: Activity,
     pta: AnnualPTA,
     project: Project,
+    *,
+    rights: EffectivePermissions | None = None,
 ) -> dict[str, Any]:
     revision = db.get(ActivityRevision, activity.approved_revision_id)
     if not revision or revision.activity_id != activity.id:
@@ -64,7 +67,7 @@ def activity_detail_data(
         row.id: row
         for row in db.scalars(select(Subtask).where(Subtask.id.in_(child_ids)))
     }
-    tasks = []
+    tasks: list[dict[str, Any]] = []
     weighted_progress: list[tuple[int, int]] = []
     progress_available = True
     for row in snapshot_operations:
@@ -238,7 +241,7 @@ def activity_detail_data(
             ),
             "closed_at": activity.closed_at.isoformat(),
         }
-    return {
+    result: dict[str, Any] = {
         "id": activity.id,
         "reference": activity.reference,
         "name": str(snapshot.get("name") or ""),
@@ -262,3 +265,18 @@ def activity_detail_data(
         "decisions": decisions,
         "finance": finance,
     }
+
+    if rights is not None:
+        if not rights.allows("finance.read"):
+            result["finance"] = None
+        if not rights.allows("execution.read"):
+            result["progress"] = None
+        for task in tasks:
+            for row in (task, *task["subtasks"]):
+                if not rights.allows("expense.read"):
+                    row["final_spending"] = None
+                if not rights.allows("execution.read"):
+                    row["progress"] = None
+        if result["finance"] and not rights.allows("expense.read"):
+            result["finance"]["final_spending"] = None
+    return result

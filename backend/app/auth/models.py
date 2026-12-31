@@ -9,15 +9,53 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class RoleDefinition(Base):
+    __tablename__ = "auth_role"
+    __table_args__ = (
+        CheckConstraint(
+            "profile IN ('ADMIN_PLATEFORME','AGENT_SAISIE','AGENT_VERIFICATEUR',"
+            "'VALIDATEUR_DEFINITIF','GARDE_DES_SCEAUX','OBSERVATEUR','PARTENAIRE')",
+            name="auth_role_profile",
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    profile: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    directory_key: Mapped[str] = mapped_column(String(80), unique=True)
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+
+class RolePermission(Base):
+    __tablename__ = "auth_role_permission"
+    role_id: Mapped[str] = mapped_column(ForeignKey("auth_role.id"), primary_key=True)
+    permission: Mapped[str] = mapped_column(String(80), primary_key=True)
+
+
+class PermissionException(Base):
+    __tablename__ = "auth_permission_exception"
+    __table_args__ = (
+        CheckConstraint("effect IN ('allow','deny')", name="auth_permission_effect"),
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("auth_user.id"), primary_key=True)
+    permission: Mapped[str] = mapped_column(String(80), primary_key=True)
+    effect: Mapped[str] = mapped_column(String(5))
 
 
 class User(Base):
@@ -31,24 +69,14 @@ class User(Base):
             name="auth_user_profile_names",
         ),
         CheckConstraint(
-            "role IN ('ADMIN_PLATEFORME','AGENT_SAISIE',"
-            "'AGENT_VERIFICATEUR','VALIDATEUR_DEFINITIF','PARTENAIRE')",
-            name="auth_user_role_check",
-        ),
-        CheckConstraint(
-            "(role IS NOT DISTINCT FROM 'PARTENAIRE' AND partner_id IS NOT NULL) OR "
-            "(role IS DISTINCT FROM 'PARTENAIRE' AND partner_id IS NULL)",
-            name="auth_user_partner_binding",
+            "identity_source IN ('standard','keycloak')",
+            name="auth_user_identity_source",
         ),
         CheckConstraint("state IN ('pending','active','inactive')"),
         CheckConstraint(
-            "auth_type IN ('standard','keycloak')", name="auth_user_login_type"
-        ),
-        CheckConstraint(
-            "(auth_type = 'standard' AND "
+            "(identity_source = 'standard' AND "
             "(state = 'pending' OR password_hash IS NOT NULL)) OR "
-            "(auth_type = 'keycloak' AND password_hash IS NULL "
-            "AND role IS DISTINCT FROM 'PARTENAIRE')",
+            "(identity_source = 'keycloak' AND password_hash IS NULL)",
             name="auth_user_login_credentials",
         ),
         CheckConstraint("email = lower(email)"),
@@ -65,14 +93,23 @@ class User(Base):
     first_name: Mapped[str | None] = mapped_column(String(100))
     last_name: Mapped[str | None] = mapped_column(String(100))
     role: Mapped[str | None] = mapped_column(
-        String(32).evaluates_none(), default="ADMIN_PLATEFORME"
+        String(32),
+        ForeignKey("auth_role.id", name="auth_user_role_definition"),
+        nullable=True,
     )
+    permissions_version: Mapped[int] = mapped_column(Integer, server_default="1")
+    role_definition: Mapped[RoleDefinition | None] = relationship()
+
+    @property
+    def role_profile(self) -> str | None:
+        return self.role_definition.profile if self.role_definition else None
+
     application_access: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true")
     )
     state: Mapped[str] = mapped_column(String(16), default="pending")
     password_hash: Mapped[str | None] = mapped_column(String(255))
-    auth_type: Mapped[str] = mapped_column(
+    identity_source: Mapped[str] = mapped_column(
         String(16), default="standard", server_default="standard"
     )
     version: Mapped[int] = mapped_column(default=1)

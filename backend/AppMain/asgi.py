@@ -16,6 +16,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth.client_address import client_address
+from app.auth.keycloak_settings import KeycloakSettings
 from app.auth.models import Context
 from app.auth.policy import Policy, load_policy
 from app.controllers.authentication import AuthError, AuthService, digest, request_id
@@ -24,7 +25,6 @@ from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
-from app.core.vm_settings import ObjectStorageSettings, VMSettings
 from app.planning.finance.attachment_storage import (
     MinioRequestAttachmentStore,
     PostgresRequestAttachmentStore,
@@ -34,6 +34,7 @@ from app.planning.operations.document_storage import (
     MinioActivityDocumentStore,
     MinioObjectStore,
     MinioPartnerLogoStore,
+    MinioSettings,
     PostgresActivityDocumentStore,
     PostgresPartnerLogoStore,
 )
@@ -177,8 +178,8 @@ class SecurityHeadersMiddleware:
             status_code=status,
             headers=security_headers(secure=self.secure),
         )
-        if request_id.get():
-            response.headers["X-Request-ID"] = request_id.get()
+        if correlation := request_id.get():
+            response.headers["X-Request-ID"] = correlation
         if str(scope.get("path", "")).startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         if retry_after is not None:
@@ -200,7 +201,7 @@ def endpoint_limit(request: Request) -> tuple[bool, int | None]:
     if not auth:
         return True, None
     address = client_address(
-        request, auth.policy.fixture, auth.policy.vm_gateway_address
+        request, auth.policy.fixture, auth.policy.trusted_proxy_address
     )
     with Session(auth.engine) as db, db.begin():
         key = "endpoint:" + address
@@ -274,21 +275,14 @@ def public_form_fields(
 def create_app(
     database_url: str | None = None,
     frontend_directory: Path | None = None,
-    storage_settings: ObjectStorageSettings | None = None,
+    storage_settings: MinioSettings | None = None,
     *,
-    vm_settings: VMSettings | None = None,
+    auth_policy: Policy | None = None,
+    keycloak_settings: KeycloakSettings | None = None,
 ) -> FastAPI:
-    if vm_settings is not None:
-        if any(value is not None for value in (database_url, storage_settings)):
-            raise ValueError("VM settings cannot be combined with legacy settings")
-        if vm_settings.storage.backend != "minio":
-            raise ValueError("VM settings require MinIO storage")
-        url = read_database_url(vm_settings.database_url.get_secret_value())
-        policy: Policy | None = vm_settings.auth_policy()
-        storage_settings = vm_settings.storage
-    else:
-        url = read_database_url(database_url)
-        policy = load_policy(url)
+    url = read_database_url(database_url)
+    policy = auth_policy if auth_policy is not None else load_policy(url)
+    if auth_policy is None:
         configured_frontend = os.environ.get("MJL_FRONTEND_DIRECTORY")
         frontend_directory = frontend_directory or (
             Path(configured_frontend) if configured_frontend else None
@@ -297,13 +291,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = make_engine(url)
-        app.state.keycloak = vm_settings.keycloak if vm_settings is not None else None
+        app.state.keycloak = keycloak_settings
         storage_overrides: list[type[object]] = []
         try:
-            if storage_settings and storage_settings.backend == "minio":
-                minio_settings = storage_settings.minio_settings()
-                assert minio_settings is not None
-                objects = MinioObjectStore(minio_settings)
+            if storage_settings is not None:
+                objects = MinioObjectStore(storage_settings)
                 app.dependency_overrides[PostgresActivityDocumentStore] = lambda: (
                     MinioActivityDocumentStore(objects)
                 )
@@ -321,7 +313,7 @@ def create_app(
                     ]
                 )
             app.state.auth = AuthService(app.state.engine, policy) if policy else None
-            if app.state.auth and vm_settings:
+            if app.state.auth and keycloak_settings:
                 from functools import partial
 
                 from app.auth.ministry_identity import ministry_identity
@@ -329,9 +321,9 @@ def create_app(
 
                 app.state.auth.sso = KeycloakLogin(
                     app.state.auth,
-                    vm_settings.keycloak,
+                    keycloak_settings,
                     resolve_identity=partial(
-                        ministry_identity, client_id=vm_settings.keycloak.client_id
+                        ministry_identity, client_id=keycloak_settings.client_id
                     ),
                 )
             yield
@@ -397,8 +389,8 @@ def create_app(
             payload,
             status_code=status,
         )
-        if request_id.get():
-            response.headers["X-Request-ID"] = request_id.get()
+        if correlation := request_id.get():
+            response.headers["X-Request-ID"] = correlation
         if retry_after is not None:
             response.headers["Retry-After"] = str(retry_after)
         if code == "session_expired" and policy:

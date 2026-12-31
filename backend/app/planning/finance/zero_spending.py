@@ -4,10 +4,14 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
+from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ZeroSpendingDecision, ZeroSpendingDeclaration
 from app.planning.core.service import CONTEXT, is_assigned_agent
 from app.planning.finance import actor_display_names
+from app.planning.finance.reviewer_eligibility import financial_actions
 
 
 def current_declaration(
@@ -33,32 +37,25 @@ def decisions(db: Session, declaration_id: str) -> list[ZeroSpendingDecision]:
 
 
 def allowed_actions(
-    role: str,
+    rights: EffectivePermissions,
     actor_id: str,
     declaration: ZeroSpendingDeclaration,
     rows: list[ZeroSpendingDecision],
     *,
     assigned: bool = False,
+    can_manage: bool = False,
+    processing: bool = True,
 ) -> list[str]:
-    result = ["read"]
-    if (
-        role == "AGENT_SAISIE"
-        and assigned
-        and declaration.state in {"submitted", "prevalidated"}
-    ):
-        result.append("cancel")
-    excluded = set(
-        cast(list[str], declaration.snapshot.get("excluded_reviewer_ids", []))
+    return financial_actions(
+        rights,
+        "zero_spending",
+        actor_id,
+        declaration.state,
+        set(cast(list[str], declaration.snapshot.get("excluded_reviewer_ids", []))),
+        rows,
+        responsible=assigned or can_manage,
+        processing=processing,
     )
-    if actor_id in excluded:
-        return result
-    if role == "AGENT_VERIFICATEUR" and declaration.state == "submitted":
-        result.extend(["prevalidate", "return"])
-    if role == "VALIDATEUR_DEFINITIF" and declaration.state == "prevalidated":
-        prevalidation = next((row for row in rows if row.stage == "supervisor"), None)
-        if prevalidation and prevalidation.actor_id != actor_id:
-            result.extend(["approve", "return"])
-    return result
 
 
 def output(
@@ -70,9 +67,8 @@ def output(
     assigned: bool | None = None,
 ) -> dict[str, Any]:
     if assigned is None:
-        assigned = role == "AGENT_SAISIE" and is_assigned_agent(
-            db, declaration.activity_id, actor_id
-        )
+        assigned = is_assigned_agent(db, declaration.activity_id, actor_id)
+    rights = permissions_for(db, db.get_one(User, actor_id))
     rows = decisions(db, declaration.id)
     actors = actor_display_names(db, (row.actor_id for row in rows))
     return {
@@ -107,7 +103,7 @@ def output(
             else None
         ),
         "allowed_actions": allowed_actions(
-            role, actor_id, declaration, rows, assigned=assigned
+            rights, actor_id, declaration, rows, assigned=assigned
         ),
     }
 

@@ -21,7 +21,16 @@ def load_settings_from_vault() -> VMSettings:
 
 def create_app() -> FastAPI:
     """Uvicorn factory for the VM image; never falls back to environment settings."""
-    return build_app(vm_settings=load_settings_from_vault())
+    settings = load_settings_from_vault()
+    storage = settings.storage.minio_settings()
+    if storage is None:
+        raise ValueError("VM settings require MinIO storage")
+    return build_app(
+        settings.database_url.get_secret_value(),
+        storage_settings=storage,
+        auth_policy=settings.auth_policy(),
+        keycloak_settings=settings.keycloak,
+    )
 
 
 def main() -> int:

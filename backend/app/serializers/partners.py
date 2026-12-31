@@ -2,19 +2,24 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import Partner
 from app.planning.core.service import allowed
 
 
 def partner_item(
-    item: Partner, role: str, *, include_logo_metadata: bool = False
+    item: Partner,
+    role: str,
+    *,
+    include_logo_metadata: bool = False,
+    permissions: EffectivePermissions | None = None,
 ) -> dict[str, object]:
     payload: dict[str, object] = {
         "description": item.description,
         "id": item.id,
         "name": item.name,
         "active": item.active,
-        "allowed_actions": allowed(role, resource="partner"),
+        "allowed_actions": allowed(role, resource="partner", permissions=permissions),
     }
     if include_logo_metadata:
         payload.update(

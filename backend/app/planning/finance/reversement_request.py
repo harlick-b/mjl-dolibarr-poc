@@ -3,9 +3,13 @@ from typing import cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permissions_for
+from app.auth.models import User
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import Activity, ReversementDecision, ReversementRequest
 from app.planning.finance import actor_display_names
 from app.planning.finance.request_attachments import attachment_output
+from app.planning.finance.reviewer_eligibility import financial_actions
 
 
 def decisions(db: Session, request_id: str) -> list[ReversementDecision]:
@@ -23,44 +27,25 @@ def processing_allowed(item: Activity) -> bool:
 
 
 def allowed_actions(
-    role: str,
+    rights: EffectivePermissions,
     actor_id: str,
     request: ReversementRequest,
     rows: list[ReversementDecision],
     *,
+    assigned: bool = False,
     can_manage: bool = False,
     processing: bool = True,
 ) -> list[str]:
-    result = ["read"]
-    excluded = {
-        value
-        for value in cast(
-            list[object], request.snapshot.get("excluded_reviewer_ids", [])
-        )
-        if isinstance(value, str)
-    }
-    if (
-        role == "AGENT_SAISIE"
-        and can_manage
-        and request.state in {"submitted", "prevalidated"}
-    ):
-        result.append("cancel")
-    if actor_id in excluded or not processing:
-        return result
-    if role == "AGENT_VERIFICATEUR" and request.state == "submitted":
-        result += ["prevalidate", "return"]
-    if (
-        role == "VALIDATEUR_DEFINITIF"
-        and request.state == "prevalidated"
-        and any(
-            r.stage == "supervisor"
-            and r.outcome == "prevalidated"
-            and r.actor_id != actor_id
-            for r in rows
-        )
-    ):
-        result += ["approve", "return"]
-    return result
+    return financial_actions(
+        rights,
+        "repayment",
+        actor_id,
+        request.state,
+        set(cast(list[str], request.snapshot.get("excluded_reviewer_ids", []))),
+        rows,
+        responsible=assigned or can_manage,
+        processing=processing,
+    )
 
 
 def output(
@@ -86,6 +71,7 @@ def outputs(
     can_manage: bool = False,
     processing: bool = True,
 ) -> list[dict[str, object]]:
+    rights = permissions_for(db, db.get_one(User, actor_id))
     if not requests:
         return []
     rows = list(
@@ -108,7 +94,7 @@ def outputs(
             request,
             by_request.get(request.id, []),
             names,
-            role,
+            rights,
             actor_id,
             can_manage=can_manage,
             processing=processing,
@@ -121,7 +107,7 @@ def request_output(
     request: ReversementRequest,
     rows: list[ReversementDecision],
     names: dict[str, str],
-    role: str,
+    rights: EffectivePermissions,
     actor_id: str,
     *,
     can_manage: bool,
@@ -136,8 +122,14 @@ def request_output(
         "submitter_id": request.submitter_id,
         "submitted_at": request.submitted_at.isoformat(),
         "observation": request.observation,
-        "attachment": attachment_output(request),
-        "snapshot": request.snapshot,
+        "attachment": attachment_output(request)
+        if rights.allows("document.read")
+        else None,
+        "snapshot": {
+            key: value
+            for key, value in request.snapshot.items()
+            if rights.allows("expense.read") or key not in {"spending", "operations"}
+        },
         "cancellation": {
             "actor_id": request.cancelled_by_id,
             "actor_name": names.get(
@@ -165,6 +157,11 @@ def request_output(
             for r in rows
         ],
         "allowed_actions": allowed_actions(
-            role, actor_id, request, rows, can_manage=can_manage, processing=processing
+            rights,
+            actor_id,
+            request,
+            rows,
+            can_manage=can_manage,
+            processing=processing,
         ),
     }

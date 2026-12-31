@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.auth.keycloak_contract import APP_ROLES, KeycloakContractError
 from app.auth.keycloak_oidc import KeycloakOIDC, KeycloakProtocolError, TokenResult
-from app.auth.models import Context, User
+from app.auth.keycloak_settings import KeycloakSettings
+from app.auth.models import Context, PermissionException, User
 from app.auth.policy import normalize_email, normalize_full_name
 from app.auth.sso_models import SSOIdentityBinding, SSORequest, SSOSession
 from app.controllers.authentication import AuthError, AuthService, digest
-from app.core.vm_settings import KeycloakSettings
 
 
 @dataclass(frozen=True)
@@ -159,8 +159,8 @@ class KeycloakLogin:
         with Session(self.auth.engine) as db, db.begin():
             try:
                 context = self.auth.context(db, secret)
-            except AuthError as error:
-                if error.code == "session_expired":
+            except AuthError as context_error:
+                if context_error.code == "session_expired":
                     raise AuthError(400, "sso_session_invalid") from None
                 raise
             flow = db.get(SSORequest, context.id, with_for_update=True)
@@ -217,7 +217,7 @@ class KeycloakLogin:
                         full_name=identity.full_name,
                         role=identity.role,
                         state="active",
-                        auth_type="keycloak",
+                        identity_source="keycloak",
                     )
                     db.add(user)
                     db.flush()
@@ -254,7 +254,7 @@ class KeycloakLogin:
             raise AuthError(503, "sso_unavailable") from None
 
     def update_identity(self, db: Session, user: User, identity: SSOIdentity) -> None:
-        if user.auth_type != "keycloak":
+        if user.identity_source != "keycloak":
             raise AuthError(403, "sso_account_auth_type_mismatch")
         if user.state != "active":
             raise AuthError(403, "sso_account_inactive")
@@ -264,6 +264,34 @@ class KeycloakLogin:
             identity.full_name,
         ):
             before = user.role
+            if before != identity.role:
+                from app.controllers.roles import record_role_audit
+
+                cleared = dict(
+                    db.execute(
+                        select(
+                            PermissionException.permission, PermissionException.effect
+                        ).where(PermissionException.user_id == user.id)
+                    ).all()
+                )
+                db.execute(
+                    delete(PermissionException).where(
+                        PermissionException.user_id == user.id
+                    )
+                )
+                user.permissions_version += 1
+                record_role_audit(
+                    db,
+                    "account_role_change",
+                    user.id,
+                    user.id,
+                    details={
+                        "before_role_id": before,
+                        "role_id": identity.role,
+                        "identity_source": "keycloak",
+                        "cleared_exceptions": cleared,
+                    },
+                )
             user.email, user.role = identity.email, identity.role
             user.full_name = identity.full_name
             user.first_name = user.last_name = None

@@ -1,11 +1,17 @@
 from typing import Literal, cast
 
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from app.auth.models import AuthorizedUser, Invitation, User
+from app.auth.models import (
+    AuthorizedUser,
+    Invitation,
+    PermissionException,
+    RoleDefinition,
+    User,
+)
 from app.controllers.authentication import AuthError, AuthService
-from app.query.account_administration import invitation_item
+from app.query.account_administration import account_actions, invitation_item
 from app.serializers.account_administration import (
     ApplicationAccess,
     Deactivation,
@@ -59,6 +65,8 @@ def create_invitation(
         actor = require_admin(db, auth, secret, csrf, mutation=True)
         if db.scalar(select(User.id).where(User.email == body.email)):
             raise AuthError(409, "account_exists")
+        if body.role is not None:
+            assignable_role(db, body.role, allow_admin=True)
         user = User(
             email=body.email,
             full_name=body.full_name,
@@ -98,7 +106,7 @@ def change_invitation(
         invitation = db.get(Invitation, identifier, with_for_update=True)
         if not user or not invitation:
             raise AuthError(404, "invitation_not_found")
-        if user.auth_type != "standard":
+        if user.identity_source != "standard":
             raise AuthError(403, "admin_target_forbidden")
         if user.role == "ADMIN_PLATEFORME" and (
             user.state != "pending" or auth.is_bootstrap_admin(db, user.id)
@@ -149,8 +157,8 @@ def change_lifecycle(
             raise AuthError(404, "account_not_found")
         if user.id == actor.id or user.role == "ADMIN_PLATEFORME":
             raise AuthError(403, "admin_target_forbidden")
-        if user.auth_type != "standard" or (
-            isinstance(body, RoleChange) and user.role == "PARTENAIRE"
+        if user.identity_source != "standard" or (
+            isinstance(body, RoleChange) and user.partner_id is not None
         ):
             raise AuthError(409, "account_ineligible")
         auth.lifecycle_eligible(db, user.id)
@@ -170,7 +178,25 @@ def change_lifecycle(
             }
             if isinstance(body, RoleChange):
                 facts["before_role"] = user.role
+                before_name = (
+                    user.role_definition.name if user.role_definition else None
+                )
+                target_role = assignable_role(db, body.role)
+                cleared = dict(
+                    db.execute(
+                        select(
+                            PermissionException.permission, PermissionException.effect
+                        ).where(PermissionException.user_id == user.id)
+                    ).all()
+                )
+                db.execute(
+                    delete(PermissionException).where(
+                        PermissionException.user_id == user.id
+                    )
+                )
+                user.permissions_version += 1
                 user.role = body.role
+                user.role_definition = target_role
                 action = "account_role_change"
             else:
                 user.state = "inactive"
@@ -197,15 +223,53 @@ def change_lifecycle(
                     "user_version": user.version,
                 }
             )
-            auth.audit(db, action, actor.id, user.id, details=facts)
+            if isinstance(body, RoleChange):
+                from app.auth.permissions import CATALOGUE
+                from app.controllers.roles import record_role_audit
+
+                labels = {"allow": "Autoriser", "deny": "Refuser"}
+                record_role_audit(
+                    db,
+                    action,
+                    actor.id,
+                    user.id,
+                    details={
+                        **{
+                            key: value
+                            for key, value in facts.items()
+                            if key not in {"before_role", "role"}
+                        },
+                        "before_role_id": facts["before_role"],
+                        "role_id": user.role,
+                        "identity_source": user.identity_source,
+                        "cleared_exceptions": cleared,
+                        "before": {
+                            "role": before_name,
+                            "permissions": "\n".join(
+                                f"{CATALOGUE[key].label} : {labels[effect]}"
+                                for key, effect in sorted(cleared.items())
+                            )
+                            or "Selon le rôle",
+                        },
+                        "after": {
+                            "role": target_role.name,
+                            "permissions": "Selon le rôle",
+                        },
+                    },
+                )
+            else:
+                auth.audit(db, action, actor.id, user.id, details=facts)
         return UserItem(
             partner_id=user.partner_id,
             application_access=user.application_access,
-            identity_source=cast(Literal["standard", "keycloak"], user.auth_type),
+            identity_source=cast(Literal["standard", "keycloak"], user.identity_source),
             id=user.id,
             email=user.email,
             full_name=user.full_name,
             role=cast(Role, user.role),
+            role_name=user.role_definition.name if user.role_definition else None,
+            role_profile=user.role_profile,
+            allowed_actions=account_actions(user),
             state=cast(Literal["pending", "active", "inactive"], user.state),
             version=user.version,
         )
@@ -225,8 +289,8 @@ def change_application_access(
         if not user:
             raise AuthError(404, "account_not_found")
         if (
-            user.auth_type != "standard"
-            or user.role in {"ADMIN_PLATEFORME", "PARTENAIRE"}
+            user.identity_source != "standard"
+            or user.role == "ADMIN_PLATEFORME"
             or user.id == actor.id
         ):
             raise AuthError(403, "admin_target_forbidden")
@@ -257,5 +321,61 @@ def change_application_access(
             state=cast(Literal["pending", "active", "inactive"], user.state),
             version=user.version,
             application_access=user.application_access,
-            identity_source=cast(Literal["standard", "keycloak"], user.auth_type),
+            identity_source=cast(Literal["standard", "keycloak"], user.identity_source),
         )
+
+
+def link_partner(
+    identifier: str,
+    partner_id: str,
+    expected_version: int,
+    auth: AuthService,
+    secret: str | None,
+    csrf: str | None,
+) -> None:
+    """Prepare the first permanent PTF binding; public administration opens in S5."""
+    from app.planning.core.models import Partner
+    from app.planning.core.service import CONTEXT
+
+    with Session(auth.engine) as db, db.begin():
+        db.execute(text("SELECT pg_advisory_xact_lock(1843201)"))
+        actor = require_admin(db, auth, secret, csrf, mutation=True)
+        user = db.get(User, identifier, with_for_update=True)
+        if not user:
+            raise AuthError(404, "account_not_found")
+        if (
+            user.role_profile != "PARTENAIRE"
+            or user.state != "active"
+            or user.partner_id
+        ):
+            raise AuthError(409, "account_ineligible")
+        if user.version != expected_version:
+            raise AuthError(409, "account_stale")
+        partner = db.get(Partner, partner_id, with_for_update=True)
+        if not partner or partner.context_id != CONTEXT or not partner.active:
+            raise AuthError(404, "partner_not_found")
+        user.partner_id = partner.id
+        user.version += 1
+        auth.audit(
+            db,
+            "account_partner_link",
+            actor.id,
+            user.id,
+            details={
+                "partner_id": partner.id,
+                "partner_name": partner.name,
+                "before_partner_name": "",
+                "user_version": user.version,
+            },
+        )
+
+
+def assignable_role(
+    db: Session, identifier: str, *, allow_admin: bool = False
+) -> RoleDefinition:
+    role = db.get(RoleDefinition, identifier, with_for_update=True)
+    if not role or not role.active:
+        raise AuthError(409, "role_unavailable", "Ce rôle n’est plus disponible.")
+    if role.profile == "ADMIN_PLATEFORME" and not allow_admin:
+        raise AuthError(403, "admin_target_forbidden")
+    return role

@@ -143,7 +143,7 @@ export function AccountMenu({ user }) {
             {name}
           </span>
           <small className="mt-1 block truncate text-xs text-muted-foreground">
-            {roleLabels[user.role]}
+            {user.role_name ?? roleLabels[user.role]}
           </small>
         </span>
         <ChevronUp

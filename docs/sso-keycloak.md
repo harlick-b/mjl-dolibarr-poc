@@ -6,11 +6,32 @@ ci-dessous qui décrivent une connexion locale parallèle pour `preprod`. Le
 périmètre courant concerne l’authentification seulement ; les permissions et la
 refonte des rôles sont suivies séparément.
 
-Mise à jour : 28 décembre 2026. Cette note transfère dans la documentation de
-`main` les informations SSO de la branche locale `preprod`, au commit
-`566957b293c9c661787f5d64bdae3e3152e0dff0` du 17 décembre 2026. Elle ne transfère
-aucun code, n’active aucune connexion et ne constitue pas une procédure de
-déploiement pour `main`. Le démarrage local reste décrit dans le [README](../README.md).
+Mise à jour du candidat d’intégration : 31 décembre 2026. Le code partagé inclut
+le parcours SSO, les sessions, les diagnostics et l’écran de connexion unique.
+Les paramètres Vault, adresses de déploiement et l’activation sur la VM restent
+sur `preprod`. Le démarrage local est décrit dans le [README](../README.md).
+
+Le modèle de `main` reste la référence : `identity_source`, rôles configurables,
+permissions et exceptions individuelles. Les migrations partagées suivent
+`0068_user_permissions` : `0069_object_storage_references`,
+`0070_financial_storage`, `0071_sso_credentials`, `0072_keycloak_sessions`.
+Le `0065_vm_attachment_limit` observé sur la VM appartient à l’ancienne lignée.
+Son remplacement utilise la réinitialisation de validation autorisée, jamais
+une réinitialisation automatique lors des prochaines mises à jour.
+
+Le périmètre actuel couvre la connexion et l’authentification. La correspondance
+SSO des rôles supplémentaires et la bascule de l’administration des comptes
+restent un chantier distinct. Le mapper existant accepte les quatre rôles
+ministère déjà pris en charge ; il ne reconnaît pas encore tous les lecteurs
+et rôles personnalisés de `main`. Aucun rôle externe supplémentaire n’est inventé.
+L’intégration du code ne prouve pas une connexion réussie sur la VM.
+
+## Historique et informations de raccordement
+
+Les sections suivantes conservent les observations et décisions antérieures.
+Les mentions de code absent de main ou d’import à réaliser sont historiques ;
+le périmètre du candidat actuel est celui décrit ci-dessus. Les adresses citées
+ne configurent pas l’application et ne remplacent pas l’adaptateur de déploiement.
 
 ## Sources et portée
 
@@ -119,46 +140,45 @@ personne autorisée à entrer mais sans rôle doit pouvoir se connecter à une p
 d’attente sans données métier. L’ancien adaptateur refuse ce cas ; il devra être
 adapté lors de l’intégration future, sans attribuer un rôle par défaut.
 
-La répartition des responsabilités est confirmée :
+### Répartition révisée le 28 décembre
 
-- **Comptes SSO :** la DSI ajoute les utilisateurs, autorise leur accès et gère
-  leurs rôles dans Keycloak. Elle doit aussi pouvoir y gérer les permissions si
-  la configuration le permet. Un Admin SIGRE ne peut pas modifier localement
-  ces droits ou contourner un refus de Keycloak. Le rattachement local d’un
-  compte PTF à son organisme est une portée métier administrée dans SIGRE,
-  y compris pour un compte SSO ; il ne remplace pas ces droits.
-- **Comptes standard :** les Admins SIGRE conservent la gestion des comptes,
-  rôles et exceptions dans l’application. L’écran local de gestion reste donc
-  prévu pour eux ; il ne devient pas un second centre de gestion des comptes SSO.
-- **SIGRE :** le serveur applique les droits de la source correspondant au
-  compte, puis les conditions du dossier, l’affectation et les garde-fous métier.
-  Il n’additionne pas les droits locaux et SSO pour contourner une restriction.
+Cette décision remplace la préférence antérieure pour des permissions détaillées
+SSO gérées dans Keycloak. Le [plan de phase 4](client-meeting-plan.md) est la
+source unique des lots et critères de livraison.
 
-Le rôle métier unique reste distinct des permissions d’action qui le composent.
-Recevoir plusieurs permissions ne signifie pas détenir plusieurs rôles métier.
+- **Keycloak / DSI** : identité professionnelle, authentification, admission,
+  affectation du rôle unique et cycle du compte SSO. Aucun remplacement local.
+- **SIGRE** : catalogue de rôles commun aux deux sources, définitions et permissions,
+  exceptions individuelles des comptes standard **et SSO**, plafonds, portées,
+  affectations, règles de décision, lien Partenaire et audit. Les Admins existants
+  peuvent administrer ces droits locaux, sans changer les propriétés externes.
+- **Comptes standard** : identité, authentification, admission et affectation
+  du rôle restent aussi administrées dans SIGRE, indépendamment de Keycloak.
 
-## Faisabilité de la gestion des permissions dans Keycloak
+Aucun Authorization Services ni claim de permission individuelle n’est requis.
+Un refus explicite local est calculé par SIGRE. Les modifications de permission
+locale ne changent pas Keycloak et prennent effet aux prochaines requêtes sans
+reconnexion manuelle. Les rôles GS/Observateur/PTF restent protégés.
 
-Keycloak propose des permissions par action, des politiques par rôle ou par
-utilisateur et une logique de refus. Leur combinaison doit être configurée pour
-que le refus explicite l’emporte. Ces fonctions nécessitent les Authorization
-Services activés pour le client ; les sources consultées n’établissent pas leur
-activation pour `finex`. Ce point relève de la vérification technique lors du
-raccordement différé, pas d’une nouvelle question de cadrage SSO. Voir le
-[guide officiel Authorization Services](https://www.keycloak.org/docs/latest/authorization_services/).
+Les comptes SSO sont représentés localement après authentification vérifiée ;
+c’est ensuite que leurs exceptions peuvent être éditées. Pas de synchronisation
+d’annuaire ni de comptes fictifs. Aucun compte standard à convertir selon le
+client : pas de flux de conversion ou de liaison automatique par email. Conserver
+issuer+subject vérifiés et refuser sans liaison les conflits d’email.
 
-Des rôles composites seuls additionnent des droits hérités : ils ne suffisent pas
-à retirer une permission héritée à une seule personne. Cette limite est décrite
-dans le [suivi officiel de Keycloak](https://github.com/keycloak/keycloak/issues/38159).
-Il faut vérifier une véritable exception de refus, pas seulement l’ajout de rôles.
+Créer un rôle personnalisé dans SIGRE produit un identifiant stable `sigre_*`
+à transmettre à la DSI ; elle crée et attribue le rôle correspondant dans
+Keycloak. SIGRE résout ce rôle actif dynamiquement, sans nouveau déploiement ni
+auto-création. Identifiants réservés/uniques, profil immuable et même définition
+pour les deux sources. Désactivation : aucune affectation locale ou invitation
+en attente ; confirmation DSI du retrait des affectations externes non observables.
+Un identifiant désactivé reste conservé et refusé s’il est reçu ultérieurement.
 
-Le guide MJL demande au prestataire de transmettre codes et libellés à la DSI,
-qui crée et attribue les rôles. Préparer le catalogue des actions SIGRE et les
-scénarios d’héritage/autorisation/refus pour cette équipe. La forme des politiques
-et de leur transmission au backend sera traitée à partir de la documentation
-disponible lors du raccordement. Ne pas prétendre qu’une politique est déjà
-active, ni remplacer les droits SSO par des exceptions locales. Aucune
-modification de Keycloak n’est exécutée par ce plan.
+Une réaffectation ou suppression autoritative du rôle efface toutes les exceptions
+avec audit ; un retrait d’admission seul les conserve. Une panne/claim malformé
+n’est pas un retrait autoritatif et ne déclenche pas d’effacement. Les affectations
+métier en cours ne peuvent empêcher un retrait externe ; conserver les preuves
+et utiliser les mécanismes existants de reprise/réaffectation.
 
 ## Clés Keycloak confirmées et préparation des essais
 
@@ -191,10 +211,12 @@ Leur activation signalée côté Keycloak ne prouve pas encore une connexion dan
 SIGRE. Le client `finex`, le realm et les adresses
 SSO documentés restent inchangés : les clés ne les remplacent pas.
 
-Ordre confirmé : terminer la phase 4 (rôles configurables, exceptions,
-GS/Observateur/PTF et rattachement Partenaire, vérifications et revue indépendante),
-puis reprendre le raccordement SSO
-pour les essais. Avant ces essais, préparer le catalogue des actions, la table
+Ordre révisé : S1 socle, S2 programmation, S3 réalisation/finance,
+S4 consultations protégées, puis S5 administration après couverture complète.
+Le raccordement Keycloak et la recette intégrée constituent S6, dans le même
+cycle de livraison. Sa vérification locale est distincte de la recette DSI ;
+une attente externe ne vaut pas clôture. Le [plan](client-meeting-plan.md)
+possède les contrats de slice et les critères de sortie. Avant ces essais, préparer le catalogue des actions, la table
 de correspondance et les cas de refus ; concilier le code et les migrations de
 `preprod` avec les changements de `main`, sans fusion aveugle. Le droit d’entrée
 local est déjà livré dans `da6e27c9`, mais le raccordement n’est pas encore actif
@@ -207,9 +229,9 @@ Ces comptes doivent permettre de vérifier les rôles supportés, l’absence de
 `sigre`, `sigre` seul, les rôles multiples et le retrait d’accès. Inclure PTF
 sans rattachement puis rattaché, l’isolation entre deux Partenaires et le refus
 d’écriture pour GS/Observateur/PTF. Les tests de
-permissions individuelles SSO nécessiteront aussi de vérifier le mécanisme
-Keycloak réellement configuré pour transmettre les droits et les refus ; huit
-clés de rôles ne prouvent pas que ce mécanisme est activé. Il ne s’agit pas de
+permissions individuelles SSO vérifieront les exceptions locales SIGRE, sans
+modifier le rôle Keycloak, ainsi que leur effacement après changement autoritatif
+de rôle et les rôles personnalisés sans déploiement. Il ne s’agit pas de
 nouvelles questions de configuration ni d’une autorisation de modifier le service
 client.
 
@@ -217,13 +239,13 @@ Travail technique à réaliser dans la future phase de raccordement :
 
 - Appliquer les clés confirmées ci-dessus au contrat documenté et vérifier leur
   réception dans les informations validées, sans rôle implicite ni valeur inventée.
-- Vérifier la gestion des permissions, la priorité du refus individuel et la
-  réception des droits effectifs à partir de la documentation disponible. Ne pas
-  déduire l’activation des Authorization Services d’une découverte OIDC réussie.
+- Vérifier les claims réels de rôle (realm/client), la résolution dynamique et
+  la priorité du refus individuel calculée localement. Authorization Services
+  n’est pas une dépendance de ce parcours.
 - Vérifier les informations d’identité et la fiabilité de l’email dans le
   parcours documenté. L’adaptateur de production reste actuellement non configuré ;
   les vérifications historiques ne constituent pas un essai réel de connexion.
-- Reprendre le code de `preprod` dans une phase distincte, en conciliant les
+- Reprendre le code de `preprod` dans le lot SSO distinct, en conciliant les
   permissions configurables, les comptes sans rôle, les protections
   Admin/GS/Observateur/PTF et le rattachement Partenaire. Remplacer le refus
   global Partenaire par une lecture limitée au Partenaire ; ne pas remettre
@@ -235,6 +257,6 @@ Travail technique à réaliser dans la future phase de raccordement :
 - Conserver les contrôles de dossier, d’affectation et de non-auto-validation
   côté serveur, ainsi que les cookies protégés et les jetons hors du navigateur.
 
-La décision actuelle est de préparer les droits d’accès maintenant et de
-connecter le SSO plus tard. Aucun accès VM, appel au fournisseur, essai réel,
+Le SSO suit le socle modulaire dans le même cycle de livraison ; la reprise
+de S6 attend une autorisation distincte selon le séquencement accepté ; S1 est terminée. Aucun accès VM, appel au fournisseur, essai réel,
 changement de configuration ou déploiement n’a été réalisé pour cette note.

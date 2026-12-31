@@ -45,7 +45,7 @@ def authorize_partner_logo_upload(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="partner.edit",
             mutation=True,
         )
         item = db.get(Partner, identifier)
@@ -71,7 +71,7 @@ def save_partner_logo(
                 auth,
                 credentials[0],
                 credentials[1],
-                roles={"VALIDATEUR_DEFINITIF"},
+                permission="partner.edit",
                 mutation=True,
             )
             item = db.get(Partner, identifier)
@@ -91,7 +91,7 @@ def save_partner_logo(
                 auth,
                 credentials[0],
                 credentials[1],
-                roles={"VALIDATEUR_DEFINITIF"},
+                permission="partner.edit",
                 mutation=True,
             )
             item = db.get(Partner, identifier, with_for_update=True)
@@ -123,7 +123,7 @@ def save_partner_logo(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="partner.edit",
             mutation=True,
         )
         item = db.get(Partner, identifier, with_for_update=True)
@@ -168,7 +168,7 @@ def delete_partner_logo(
             auth,
             credentials[0],
             credentials[1],
-            roles={"VALIDATEUR_DEFINITIF"},
+            permission="partner.edit",
             mutation=True,
         )
         item = db.get(Partner, identifier, with_for_update=True)

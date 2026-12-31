@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0060_object_storage_references"
-down_revision = "0059_reviewer_summary_delivery"
+revision = "0069_object_storage_references"
+down_revision = "0068_user_permissions"
 branch_labels = None
 depends_on = None
 

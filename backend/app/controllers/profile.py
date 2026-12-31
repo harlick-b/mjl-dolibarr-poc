@@ -17,7 +17,7 @@ def profile(
         user = auth.principal(
             db, secret, read_only=update is None, mutation=update is not None, csrf=csrf
         )
-        if update is not None and user.auth_type != "standard":
+        if update is not None and user.identity_source != "standard":
             raise AuthError(403, "business_forbidden")
         if update is not None:
             before = Names(

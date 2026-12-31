@@ -10,7 +10,7 @@ from joserfc import jwt
 from joserfc.jwk import RSAKey
 
 from app.auth.keycloak_oidc import KeycloakOIDC, KeycloakProtocolError
-from app.core.vm_settings import KeycloakSettings
+from app.auth.keycloak_settings import KeycloakSettings
 
 
 @pytest.fixture

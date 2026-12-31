@@ -2,11 +2,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.auth.permissions import EffectivePermissions
 from app.planning.core.models import Project
 from app.planning.core.service import allowed
 
 
-def project_item(item: Project, role: str) -> dict[str, object]:
+def project_item(
+    item: Project, role: str, *, permissions: EffectivePermissions | None = None
+) -> dict[str, object]:
     return {
         "id": item.id,
         "partner_id": item.partner_id,
@@ -14,7 +17,9 @@ def project_item(item: Project, role: str) -> dict[str, object]:
         "name": item.name,
         "state": item.state,
         "version": item.version,
-        "allowed_actions": allowed(role, resource="project", state=item.state),
+        "allowed_actions": allowed(
+            role, resource="project", state=item.state, permissions=permissions
+        ),
     }
 
 

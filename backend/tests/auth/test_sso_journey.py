@@ -123,7 +123,7 @@ def test_login_enrollment_refresh_logout_and_replay(browser):
         stored = db.scalar(select(SSOSession))
         assert "local-refresh-token" not in stored.credentials
         user = db.scalar(select(User))
-        assert user.password_hash is None and user.auth_type == "keycloak"
+        assert user.password_hash is None and user.identity_source == "keycloak"
     expire_token(auth)
     assert client.get("/api/v1/auth/session").json()["state"] == "verified"
     replay = client.get(callback, follow_redirects=False)
@@ -213,7 +213,7 @@ def test_email_collision_never_links_accounts(browser):
     assert_login_failure(result, "email_conflict")
     with Session(auth.engine) as db:
         users = list(db.scalars(select(User)))
-        assert len(users) == 1 and users[0].auth_type == "standard"
+        assert len(users) == 1 and users[0].identity_source == "standard"
         assert db.scalar(select(SSOSession)) is None
 
 
@@ -296,15 +296,13 @@ def test_vm_sso_only_rejects_existing_standard_session(browser):
             role="AGENT_SAISIE",
             state="active",
             password_hash="existing-test-hash",
-            auth_type="standard",
+            identity_source="standard",
         )
         db.add(user)
         db.flush()
         _, secret = auth.new_context(db, user)
     auth.policy = auth.policy.model_copy(update={"standard_login_enabled": False})
-    client.cookies.set(
-        auth.policy.cookie_name, secret, domain="127.0.0.1", path="/"
-    )
+    client.cookies.set(auth.policy.cookie_name, secret, domain="127.0.0.1", path="/")
 
     response = client.get("/api/v1/auth/session")
 
@@ -451,7 +449,7 @@ def test_sso_login_method_mismatch_is_not_reported_as_disabled(browser):
             full_name="Standard User",
             role="AGENT_SAISIE",
             state="active",
-            auth_type="standard",
+            identity_source="standard",
             password_hash="synthetic-unused-hash",
         )
         db.add(user)
@@ -577,7 +575,7 @@ def test_refresh_email_collision_closes_session_without_merging(browser):
     expire_token(auth)
     assert client.get("/api/v1/auth/session").status_code == 401
     with Session(auth.engine) as db:
-        sso_user = db.scalar(select(User).where(User.auth_type == "keycloak"))
+        sso_user = db.scalar(select(User).where(User.identity_source == "keycloak"))
         assert sso_user.email == "person@example.com"
         assert db.scalar(select(SSOSession)) is None
 
@@ -623,7 +621,7 @@ def test_sso_migration_refuses_to_discard_bound_identity(browser, alembic_head):
     client, auth, claims = browser
     login(client, claims)
     with pytest.raises(RuntimeError, match="Refusing to discard SSO identity"):
-        command.downgrade(Config("alembic.ini"), "0062_account_login_types")
+        command.downgrade(Config("alembic.ini"), "0071_sso_credentials")
     with Session(auth.engine) as db:
         assert (
             db.scalar(text("SELECT version_num FROM alembic_version")) == alembic_head
@@ -768,3 +766,30 @@ def test_ministry_conflicting_reader_role_never_enrolls(ministry_browser):
     assert_login_failure(result, "role_incompatible")
     with Session(auth.engine) as db:
         assert db.scalar(select(User)) is None
+
+
+def test_provider_role_change_clears_individual_exceptions(browser):
+    from app.auth.models import PermissionException
+
+    client, auth, claims = browser
+    signed_in = login(client, claims)
+    user_id = signed_in["user"]["id"]
+    with Session(auth.engine) as db, db.begin():
+        db.add(
+            PermissionException(
+                user_id=user_id, permission="document.download", effect="deny"
+            )
+        )
+        before_version = db.get(User, user_id).permissions_version
+    # An unchanged provider identity preserves administrator-managed exceptions.
+    expire_token(auth)
+    assert client.get("/api/v1/auth/session").status_code == 200
+    with Session(auth.engine) as db:
+        assert db.get(PermissionException, (user_id, "document.download")) is not None
+    claims.pop("nonce", None)
+    claims["roles"] = ["test_access", "test_admin"]
+    expire_token(auth)
+    assert client.get("/api/v1/auth/session").status_code == 401
+    with Session(auth.engine) as db:
+        assert db.get(PermissionException, (user_id, "document.download")) is None
+        assert db.get(User, user_id).permissions_version == before_version + 1

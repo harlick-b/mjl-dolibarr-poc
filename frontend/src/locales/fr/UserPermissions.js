@@ -1,0 +1,42 @@
+export const strings = {
+  selectedRoleLoading: 'Chargement du rôle…',
+  selectedRoleUnavailable: 'Rôle indisponible',
+  selectedRoleError: 'Le rôle sélectionné n’a pas pu être chargé.',
+  rolesError: 'Les rôles n’ont pas pu être chargés.',
+  retry: 'Réessayer',
+  moreRoles: 'Charger d’autres rôles',
+  title: (name) => `Permissions de ${name}`,
+  role: 'Rôle',
+  search: 'Rechercher une permission',
+  custom: 'Permissions personnalisées',
+  inherit: 'Selon le rôle',
+  allow: 'Autoriser',
+  deny: 'Refuser',
+  allowed: 'Autorisé',
+  denied: 'Refusé',
+  saved: 'Permissions enregistrées.',
+  save: 'Enregistrer',
+  cancel: 'Annuler',
+  reload: 'Recharger',
+  loading: 'Chargement des permissions…',
+  error: 'Les permissions n’ont pas pu être chargées.',
+  previewFailure: 'Les droits n’ont pas pu être vérifiés. Réessayez.',
+  unconfirmed:
+    'L’enregistrement n’a pas pu être confirmé. Rechargez les permissions pour vérifier les droits actuels.',
+  conflict: 'Les permissions ont changé. Rechargez-les avant de réessayer.',
+  pending: 'Vérification des permissions…',
+  noRole: 'Aucun rôle attribué',
+  empty: 'Aucune permission ne correspond à cette recherche.',
+  changes: (count) =>
+    `${count} permission${count > 1 ? 's' : ''} modifiée${count > 1 ? 's' : ''}`,
+  explicitAllow:
+    'Cette autorisation sera conservée si les permissions du rôle évoluent.',
+  explicitDeny: 'Ce refus sera conservé si les permissions du rôle évoluent.',
+  dependency: (names) => `Nécessite : ${names}.`,
+  reasons: {
+    access_denied:
+      'Le compte ou son accès est désactivé, ou son rôle est indisponible.',
+    dependency_denied: 'Une permission nécessaire n’est pas accordée.',
+    profile_ceiling: 'Cette action dépasse les limites de ce rôle.',
+  },
+}

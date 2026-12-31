@@ -119,3 +119,44 @@ def test_minio_logo_delivery_and_replacement_during_read(planning, monkeypatch):
     stale = client.get(read_path)
     assert stale.status_code == 409, stale.text
     assert _png() not in stale.content
+
+
+def test_minio_logo_uses_current_edit_permission_before_and_after_write(
+    planning, monkeypatch
+):
+    from tests.webapi.test_programming_permissions import grant
+
+    partner = post(
+        planning["validator"], "/api/v1/partners/", {"name": "Permission logo"}
+    ).json()
+    grant(planning, "agent", "partner.edit")
+    actor = planning["agent"]
+    writes = []
+
+    class Objects:
+        def write(self, key, content, media_type):
+            writes.append(key)
+            grant(planning, "agent", "partner.edit", "deny")
+            return ObjectReference(key, "isolated-version")
+
+    monkeypatch.setitem(
+        actor.app.dependency_overrides,
+        PostgresPartnerLogoStore,
+        lambda: MinioPartnerLogoStore(Objects()),
+    )
+    path = f"/api/v1/partners/{partner['id']}/logo/"
+    response = actor.put(
+        path + "?expected_version=1",
+        headers=headers(actor),
+        files={"file": ("logo.png", _png(), "image/png")},
+    )
+    assert response.status_code == 403
+    assert len(writes) == 1
+    assert planning["validator"].get(path).status_code == 404
+    denied = actor.put(
+        path + "?expected_version=1",
+        headers=headers(actor),
+        files={"file": ("logo.png", _png(), "image/png")},
+    )
+    assert denied.status_code == 403
+    assert len(writes) == 1

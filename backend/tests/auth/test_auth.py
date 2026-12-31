@@ -8,7 +8,9 @@ def messages(mailbox):
     return [json.loads(path.read_text()) for path in paths]
 
 
-def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, caplog):
+def test_public_errors_expose_only_safe_support_reference(
+    auth_env, monkeypatch, caplog
+):
     from fastapi.testclient import TestClient
     from sqlalchemy.exc import SQLAlchemyError
 
@@ -49,7 +51,13 @@ def test_public_errors_omit_internal_correlation_ids(auth_env, monkeypatch, capl
         for response, status in responses:
             assert response.status_code == status
             assert set(response.json()) == {"code", "message"}
-            assert "x-request-id" not in response.headers
+            from uuid import UUID
+
+            assert (
+                str(UUID(response.headers["x-request-id"]))
+                == response.headers["x-request-id"]
+            )
+            assert "private diagnostic" not in response.text
             assert response.headers["x-content-type-options"] == "nosniff"
             assert response.headers["referrer-policy"] == "no-referrer"
             assert "permissions-policy" in response.headers

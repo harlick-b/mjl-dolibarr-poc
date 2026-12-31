@@ -1,11 +1,5 @@
 # Note de migration et d’absence de reprise de données
 
-Mise à jour de périmètre du 14 décembre 2026 : aucune reprise historique n’est
-requise. La livraison actuelle permet de copier les images Docker avec les
-services arrêtés ; les étapes de mise en service ci-dessous restent futures,
-conditionnées au raccordement Vault, à l’authentification et aux vérifications.
-Voir le [guide VM](../deploy/vm/README.md).
-
 Document établi le 8 décembre 2026.
 
 ## 1. Objet et décision retenue
@@ -94,8 +88,9 @@ Sur une base déjà initialisée, conserver le contexte et les comptes existants
 L’invitation du premier administrateur n’est pas une procédure de réinitialisation
 des accès ni de remplacement d’un administrateur actif.
 
-La VM est accessible, mais le SSO attend encore son raccordement au service
-d’identité du MJL et sa vérification. La connexion actuellement prévue repose sur les
+Le raccordement SSO reste différé. La [note Keycloak](sso-keycloak.md) reprend
+la configuration et le travail local disponibles sur `preprod`, sans les
+présenter comme opérationnels ni les importer dans `main`. La connexion standard repose sur les
 invitations SIGRE, le mot de passe et l’OTP ; aucune importation d’annuaire n’est
 incluse dans cette installation.
 
@@ -126,18 +121,16 @@ spécifiques prévus pour cette opération.
 Après les premières saisies, la base contient des informations à protéger, même
 si aucun historique n’a été importé. Les sauvegardes doivent couvrir les dossiers,
 les comptes, les révisions approuvées, les décisions, l’audit et les pièces jointes.
-Staging conserve les contenus des pièces et logos dans PostgreSQL. Pour la VM,
-MinIO conserve les fichiers et PostgreSQL leurs références de versions exactes ;
-la sauvegarde doit donc couvrir les deux ensembles de manière cohérente. Leur restauration doit être contrôlée, pas déduite de la seule
+Dans SIGRE, les contenus des pièces et logos sont actuellement stockés dans
+PostgreSQL. Leur restauration doit être contrôlée, pas déduite de la seule
 présence des lignes de métadonnées. La configuration privée et les clés nécessaires
 au fonctionnement doivent aussi être protégées, avec un accès séparément contrôlé.
 
 Une empreinte de contrôle permet de détecter une archive altérée ; elle ne prouve
 pas à elle seule qu’une restauration aboutit. Prévoir une démonstration de
-restauration sur une cible isolée. Les objectifs retenus sont une perte maximale de 24 heures, 30 jours de
-conservation et une restauration sous quatre heures. Les sauvegardes restent
-sur la VM pour le moment : sa perte peut donc détruire aussi les sauvegardes.
-Le dispositif combinant PostgreSQL et MinIO reste à intégrer et à vérifier. Aucun résultat de restauration n’est déclaré
+restauration sur une cible isolée. La fréquence, la conservation, le stockage
+hors VM et les délais de récupération doivent être configurés et vérifiés dans
+le dispositif d’exploitation retenu. Aucun résultat de restauration n’est déclaré
 par cette note.
 
 En cas d’échec d’une mise à niveau :

@@ -47,16 +47,18 @@ export function ReversementRequestReview({
           </p>
         </div>
       )}
-      {request.attachment && (
-        <a
-          className="text-primary underline"
-          href={ApiUrls.activityReversementAttachment(detail.id, request.id)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Télécharger la pièce jointe
-        </a>
-      )}
+      {request.attachment &&
+        (!Array.isArray(detail.permissions) ||
+          detail.permissions.includes('document.download')) && (
+          <a
+            className="text-primary underline"
+            href={ApiUrls.activityReversementAttachment(detail.id, request.id)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Télécharger la pièce jointe
+          </a>
+        )}
       {(request.decisions?.length > 0 || request.cancellation?.reason) && (
         <section className="grid gap-3 border-t border-border pt-4">
           <h3 className="font-medium text-navy">{strings.decisions}</h3>
@@ -134,6 +136,10 @@ export function ReversementStep({
   onPage: onReversementPage,
   suppressDeclaration = false,
 }) {
+  const canUpload =
+    !Array.isArray(detail.permissions) ||
+    detail.permissions.includes('document.upload')
+  const selectedFile = canUpload ? reversementFile : null
   const reversementRequestId =
     current.reversement.current_declaration?.request_id || current.id
   const [reversementDate, setReversementDate] = useState(
@@ -354,15 +360,15 @@ export function ReversementStep({
               onSubmit={async (event) => {
                 event.preventDefault()
                 const data = new FormData(event.currentTarget)
-                const nextFileError = attachmentError(reversementFile)
+                const nextFileError = attachmentError(selectedFile)
                 setFileError(nextFileError)
                 if (nextFileError) return false
                 const observation = String(data.get('observation') || '')
-                const saved = reversementFile
+                const saved = selectedFile
                   ? await (() => {
                       const metadata = new TextEncoder().encode(
                         JSON.stringify({
-                          name: reversementFile.name,
+                          name: selectedFile.name,
                           observation: observation || null,
                         }),
                       )
@@ -370,11 +376,11 @@ export function ReversementStep({
                         ApiUrls.activityReversementWithAttachment(detail.id),
                         undefined,
                         {
-                          rawBody: new Blob([metadata, reversementFile], {
-                            type: reversementFile.type,
+                          rawBody: new Blob([metadata, selectedFile], {
+                            type: selectedFile.type,
                           }),
                           headers: {
-                            'Content-Type': reversementFile.type,
+                            'Content-Type': selectedFile.type,
                             'X-Request-Metadata-Length': String(
                               metadata.byteLength,
                             ),
@@ -409,17 +415,19 @@ export function ReversementStep({
                 Observation
                 <textarea name="observation" maxLength="4000" />
               </label>
-              <FileSelection
-                label="Pièce justificative de la demande (facultative)"
-                chooseLabel={strings.chooseFile}
-                emptyLabel="Aucun fichier sélectionné"
-                accept="application/pdf,image/jpeg,image/png"
-                file={reversementFile}
-                error={fileError}
-                onChange={(event) =>
-                  setReversementFile(event.target.files?.[0] || null)
-                }
-              />
+              {canUpload && (
+                <FileSelection
+                  label="Pièce justificative de la demande (facultative)"
+                  chooseLabel={strings.chooseFile}
+                  emptyLabel="Aucun fichier sélectionné"
+                  accept="application/pdf,image/jpeg,image/png"
+                  file={selectedFile}
+                  error={fileError}
+                  onChange={(event) =>
+                    setReversementFile(event.target.files?.[0] || null)
+                  }
+                />
+              )}
               <div data-ui="modal-actions">
                 <Button type="button" variant="outline" onClick={close}>
                   Annuler
@@ -442,7 +450,7 @@ export function ReversementStep({
               {strings.reversementDeclaration}
             </p>
           </div>
-          {reversementUploadError && reversementFile && (
+          {reversementUploadError && selectedFile && (
             <div
               role="alert"
               className="grid gap-3 border-l-4 border-l-danger p-3"
@@ -461,7 +469,7 @@ export function ReversementStep({
                   disabled={pending || !navigator.onLine}
                   onClick={async () => {
                     try {
-                      await uploadReversementEvidence(reversementFile)
+                      await uploadReversementEvidence(selectedFile)
                       setReversementUploadError(null)
                       setReversementFile(null)
                       toast.success(strings.evidenceAdded)
@@ -560,7 +568,7 @@ export function ReversementStep({
                   data.get('reversement_reason') || '',
                 ).trim()
                 const nextErrors = {}
-                const nextFileError = attachmentError(reversementFile)
+                const nextFileError = attachmentError(selectedFile)
                 setFileError(nextFileError)
                 if (nextFileError) nextErrors.attachment = nextFileError
                 if (!returnDate)
@@ -601,9 +609,9 @@ export function ReversementStep({
                 if (!saved) {
                   return false
                 }
-                if (reversementFile) {
+                if (selectedFile) {
                   try {
-                    await uploadReversementEvidence(reversementFile)
+                    await uploadReversementEvidence(selectedFile)
                     toast.success(strings.reversementWithEvidenceSaved)
                     setReversementFile(null)
                   } catch (error) {
@@ -689,18 +697,20 @@ export function ReversementStep({
                   )}
                 </label>
               )}
-              <FileSelection
-                label={strings.reversementAttachment}
-                chooseLabel={strings.chooseFile}
-                emptyLabel={strings.noFileSelected}
-                file={reversementFile}
-                error={fileError}
-                accept="application/pdf,image/jpeg,image/png"
-                onChange={(event) => {
-                  setReversementFile(event.target.files?.[0] || null)
-                  setReversementUploadError(null)
-                }}
-              />
+              {canUpload && (
+                <FileSelection
+                  label={strings.reversementAttachment}
+                  chooseLabel={strings.chooseFile}
+                  emptyLabel={strings.noFileSelected}
+                  file={selectedFile}
+                  error={fileError}
+                  accept="application/pdf,image/jpeg,image/png"
+                  onChange={(event) => {
+                    setReversementFile(event.target.files?.[0] || null)
+                    setReversementUploadError(null)
+                  }}
+                />
+              )}
               <label className="grid grid-cols-[auto_1fr] items-center gap-2 [&_input]:size-5">
                 <input
                   type="checkbox"

@@ -19,7 +19,7 @@ class PTAActivityRead(BaseModel):
     name: str
     allocation: str | None
     approved_revision_id: str | None
-    review_action: Literal["prevalidate", "approve"] | None
+    review_action: Literal["prevalidate", "approve", "return"] | None
 
 
 class PTAActivityList(BaseModel):

@@ -10,13 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.authorization import permission_condition
 from app.auth.models import User
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthService
 from app.core.database import make_engine
-from app.core.vm_runtime import open_vm_runtime
-from app.core.vm_settings import VMSettings
-from app.planning.core.models import OwnershipContext, ReviewerSummaryDelivery
+from app.planning.core.models import ReviewerSummaryDelivery
 from app.planning.core.service import CONTEXT, locked_mutation
 from app.planning.notifications.notification_delivery import (
     attempt_notification_email,
@@ -86,12 +85,10 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
     with Session(auth.engine) as db, db.begin():
         auth.environment_verified(db)
         locked_mutation(db)
-        context = db.get(OwnershipContext, CONTEXT)
         users = list(
             db.scalars(
                 select(User).where(
-                    User.state == "active",
-                    User.role.in_(("AGENT_VERIFICATEUR", "VALIDATEUR_DEFINITIF")),
+                    permission_condition("activity.read"),
                 )
             )
         )
@@ -104,10 +101,6 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
         )
         for recipient in users:
             if recipient.id in attempted:
-                continue
-            if recipient.role == "VALIDATEUR_DEFINITIF" and (
-                not context or context.validator_recipient_id != recipient.id
-            ):
                 continue
             rows = candidate_rows(db, auth, recipient)
             if not rows:
@@ -141,9 +134,7 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
                     recipient.email,
                     {
                         "recipient_name": recipient.full_name,
-                        "reviewer_role": "Superviseur"
-                        if recipient.role == "AGENT_VERIFICATEUR"
-                        else "Validateur",
+                        "reviewer_role": "Examen des dossiers",
                         "summary_date": local_date.strftime("%d/%m/%Y"),
                         "total_count": len(rows),
                         "items": visible_rows,
@@ -154,6 +145,23 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
                 )
             )
     for email, mail_context, identifier in deliveries:
+        # A previous delivery may have taken time. Recheck current authority and
+        # every listed record after the durable claim, before contacting mail.
+        with Session(auth.engine) as db, db.begin():
+            locked_mutation(db)
+            delivery = db.get(ReviewerSummaryDelivery, identifier, with_for_update=True)
+            if delivery is None:
+                continue
+            current_recipient = db.get(User, delivery.recipient_id)
+            current_ids = (
+                {row["id"] for row in candidate_rows(db, auth, current_recipient)}
+                if current_recipient
+                else set()
+            )
+            if not set(delivery.item_ids).issubset(current_ids):
+                delivery.status = "skipped"
+                delivery.completed_at = auth.now(db)
+                continue
         status, _provider_id = attempt_notification_email(
             auth, email, "reviewer_summary", mail_context
         )
@@ -163,14 +171,6 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
                 delivery.status = status
                 delivery.completed_at = auth.now(db)
     return len(deliveries)
-
-
-def dispatch_reviewer_summaries_from_settings(
-    settings: VMSettings, now: datetime | None = None
-) -> int:
-    """Run the VM job from settings retrieved by its caller from Vault."""
-    with open_vm_runtime(settings) as auth:
-        return dispatch_reviewer_summaries(auth, now)
 
 
 def main() -> None:

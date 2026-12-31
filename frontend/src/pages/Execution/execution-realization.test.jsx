@@ -1237,7 +1237,10 @@ test('Agent records an Operation and its start in one submission', async () => {
           }),
         ),
       )
-    if (path.endsWith('/disbursement-requests/'))
+    if (
+      path.endsWith('/disbursement-requests/') ||
+      path.endsWith('/zero-spending-declarations/')
+    )
       return Promise.resolve(
         new Response(
           JSON.stringify({
@@ -1287,7 +1290,7 @@ test('Agent records an Operation and its start in one submission', async () => {
   expect(screen.queryByRole('button', { name: 'Démarrer' })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
   expect(
-    screen.getByText(
+    await screen.findByText(
       'Renseignez l’avancement ou la dépense avant d’enregistrer.',
     ),
   ).toBeVisible()
@@ -1318,4 +1321,141 @@ test('Agent records an Operation and its start in one submission', async () => {
       }),
     ),
   )
+})
+
+test.each([
+  [
+    'execution.progress',
+    'Avancement physique (%)',
+    'Dépense enregistrée (F CFA)',
+  ],
+  ['expense.correct', 'Dépense enregistrée (F CFA)', 'Avancement physique (%)'],
+])('the editor limits changes to %s', async (permission, editable, locked) => {
+  const user = userEvent.setup()
+  const mutate = vi.fn().mockResolvedValue({})
+  const activity = { ...detail({ started: true }), permissions: [permission] }
+  const task = {
+    ...activity.tasks[0],
+    weight: '100',
+    progress: '50.00',
+    actual_spent: '1000',
+    execution_completed: false,
+  }
+  render(
+    <TaskEditor
+      activity={activity}
+      task={task}
+      target={task}
+      isSubtask={false}
+      pending={false}
+      mutate={mutate}
+    />,
+  )
+  expect(screen.getByLabelText(locked)).toBeDisabled()
+  const input = screen.getByLabelText(editable)
+  expect(input).toBeEnabled()
+  await user.clear(input)
+  await user.type(input, permission === 'expense.correct' ? '2000' : '60')
+  await user.type(
+    screen.getByLabelText('Motif de la correction *'),
+    'Valeur mise à jour',
+  )
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(mutate).toHaveBeenCalledWith(
+    task.id,
+    null,
+    expect.objectContaining({
+      progress: permission === 'execution.progress' ? '60' : '50',
+      ...(permission === 'expense.correct' ? { actual_spent: '2000' } : {}),
+    }),
+  )
+})
+
+test('finance access opens requests without physical execution access', async () => {
+  const current = {
+    ...detail({ started: true }),
+    readable_sections: ['finance'],
+    progress: null,
+    completed_tasks: null,
+    works_completed: null,
+    spending_total: null,
+    balance: null,
+    realization_status: null,
+    permissions: [],
+    allowed_actions: [],
+  }
+  const fetch = vi.fn((url) => {
+    const path = String(url)
+    if (path.includes('/auth/session'))
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            state: 'verified',
+            csrf: 'csrf',
+            expires_at: new Date(Date.now() + 60000).toISOString(),
+            user: {
+              id: 'agent',
+              email: 'user@example.test',
+              role: 'AGENT_SAISIE',
+              permissions: [
+                'partner.read',
+                'project.read',
+                'pta.read',
+                'activity.read',
+                'finance.read',
+              ],
+            },
+          }),
+        ),
+      )
+    if (path.endsWith('/activities/activity-1/execution/'))
+      return Promise.resolve(new Response(JSON.stringify(current)))
+    if (
+      /\/(funding|disbursement|virement|reversement)-requests\//.test(path) ||
+      path.endsWith('/zero-spending-declarations/')
+    )
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            object: 'list',
+            count: 0,
+            data: [],
+            next: null,
+            previous: null,
+            pending: [],
+            allowed_actions: [],
+            activity_version: current.version,
+            approved_revision_id: current.approved_revision_id,
+          }),
+        ),
+      )
+    return Promise.resolve(new Response('{}', { status: 404 }))
+  })
+  vi.stubGlobal('fetch', fetch)
+  render(
+    <App
+      router={makeExecutionRouter(
+        createMemoryHistory({
+          initialEntries: ['/execution/activities/activity-1'],
+        }),
+      )}
+    />,
+  )
+  expect(
+    await screen.findByRole('region', { name: 'Demandes financières' }),
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Renseigner Préparer la session' }),
+  ).not.toBeInTheDocument()
+  expect(screen.queryByText('Avancement physique')).not.toBeInTheDocument()
+  expect(
+    fetch.mock.calls.some(([url]) =>
+      String(url).includes('/disbursement-requests/'),
+    ),
+  ).toBe(true)
+  expect(
+    fetch.mock.calls.some(([url]) =>
+      String(url).includes('/execution/history/'),
+    ),
+  ).toBe(false)
 })

@@ -8,17 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthError, AuthService
 from app.core.database import make_engine
-from app.core.vm_runtime import open_vm_runtime
-from app.core.vm_settings import VMSettings
 from AppMain.settings import database_url
-
-
-def provision_context_from_settings(
-    settings: VMSettings, reason: str, operator: str
-) -> None:
-    """Provision context from settings retrieved by an explicit operator."""
-    with open_vm_runtime(settings) as auth:
-        auth.provision_context(operator, reason)
 
 
 def main() -> None:

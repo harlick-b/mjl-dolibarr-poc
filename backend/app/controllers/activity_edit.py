@@ -37,9 +37,11 @@ def edit_activity(
     payload = planning_payload(body)
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
-        actor = principal(db, auth, *credentials, roles={"AGENT_SAISIE"}, mutation=True)
+        actor = principal(
+            db, auth, *credentials, permission="planning.edit", mutation=True
+        )
         item = get_activity(db, identifier, actor=actor, lock=True)
-        require_agent_assignment(db, item.id, actor)
+        require_agent_assignment(db, item.id, actor, required=True)
         pta = db.get(AnnualPTA, item.pta_id)
         assert pta
         if item.version != body.expected_version:

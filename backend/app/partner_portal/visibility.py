@@ -15,6 +15,7 @@ from app.planning.core.models import (
     Project,
 )
 from app.planning.core.service import CONTEXT
+from app.planning.operations.document_visibility import published_document_condition
 
 
 def visible_pta(pta_id: Any) -> Any:
@@ -76,7 +77,7 @@ def shared_document_conditions(activity_id: str) -> tuple[Any, ...]:
     return (
         ActivityDocument.context_id == CONTEXT,
         ActivityDocument.activity_id == activity_id,
-        ActivityDocument.partner_shared.is_(True),
+        published_document_condition(approved=True),
         ~select(ActivityDocumentWithdrawal.document_id)
         .where(ActivityDocumentWithdrawal.document_id == ActivityDocument.id)
         .exists(),

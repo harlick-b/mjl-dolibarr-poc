@@ -21,8 +21,8 @@ from app.planning.operations.document_storage import (
     PostgresPartnerLogoStore,
 )
 from app.xlib.mail import SMTPMailer
-from AppMain.asgi import create_app
-from AppMain.vm import load_settings_from_vault
+from AppMain.asgi import create_app as build_app
+from AppMain.vm import create_app, load_settings_from_vault
 
 
 def settings_payload():
@@ -69,7 +69,7 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
     assert policy.email_from == "SIGRE <noreply@example.com>"
     assert policy.mailbox is None and policy.resend_api_key is None
     assert policy.lifecycle_database == "mjl_test_settings"
-    assert policy.vm_gateway_address == "192.168.240.254"
+    assert policy.trusted_proxy_address == "192.168.240.254"
     assert make_url(settings.database_url.get_secret_value()).query == {
         "sslmode": "disable"
     }
@@ -87,7 +87,7 @@ def test_vault_values_supply_existing_auth_and_smtp_policy(monkeypatch):
         }
     )
     assert (
-        client_address(request, policy.fixture, policy.vm_gateway_address)
+        client_address(request, policy.fixture, policy.trusted_proxy_address)
         == "192.0.2.10"
     )
     # Engine construction and mailer selection do not connect or send mail.
@@ -221,7 +221,7 @@ def test_vault_loader_maps_keycloak_record_without_exposing_secret(
             load_vm_settings_from_vault(client_factory=lambda **_kwargs: FakeVault())
         return
     settings = load_vm_settings_from_vault(client_factory=lambda **_kwargs: FakeVault())
-    assert settings.auth_policy().vm_gateway_address == "192.168.240.254"
+    assert settings.auth_policy().trusted_proxy_address == "192.168.240.254"
     assert settings.auth_policy().smtp_security == expected_security
     assert settings.keycloak.url == "https://authenticate.justice.bj"
     assert settings.keycloak.client_id == "sigre_backend"
@@ -375,9 +375,9 @@ def test_application_selects_shared_minio_storage_without_changing_default(monke
         "secret_key": "disposable-secret",
     }
     settings = load_vm_settings(payload)
-    app = create_app(
+    app = build_app(
         database_url=settings.database_url.get_secret_value(),
-        storage_settings=settings.storage,
+        storage_settings=settings.storage.minio_settings(),
     )
     # Startup constructs clients but neither connects to storage nor queries the DB.
     with TestClient(app):
@@ -388,7 +388,7 @@ def test_application_selects_shared_minio_storage_without_changing_default(monke
         assert documents.objects is logos.objects
     assert PostgresActivityDocumentStore not in app.dependency_overrides
     assert PostgresPartnerLogoStore not in app.dependency_overrides
-    default = create_app(database_url=settings.database_url.get_secret_value())
+    default = build_app(database_url=settings.database_url.get_secret_value())
     with TestClient(default):
         assert PostgresActivityDocumentStore not in default.dependency_overrides
         assert PostgresPartnerLogoStore not in default.dependency_overrides
@@ -412,7 +412,8 @@ def test_vm_factory_uses_explicit_settings_and_never_environment(monkeypatch):
         raise AssertionError("VM factory read frontend environment")
 
     monkeypatch.setattr("AppMain.asgi.FrontendFiles", reject_frontend_environment)
-    app = create_app(vm_settings=settings)
+    monkeypatch.setattr("AppMain.vm.load_settings_from_vault", lambda: settings)
+    app = create_app()
 
     async def exercise_lifespan():
         async with app.router.lifespan_context(app):
@@ -435,10 +436,11 @@ def test_vm_factory_uses_explicit_settings_and_never_environment(monkeypatch):
         load_settings_from_vault()
 
 
-def test_vm_factory_rejects_postgres_file_storage():
+def test_vm_factory_rejects_postgres_file_storage(monkeypatch):
     settings = load_vm_settings(settings_payload())
+    monkeypatch.setattr("AppMain.vm.load_settings_from_vault", lambda: settings)
     with pytest.raises(ValueError, match="VM settings require MinIO storage"):
-        create_app(vm_settings=settings)
+        create_app()
 
 
 def test_vm_runtime_ignores_security_log_environment(monkeypatch):

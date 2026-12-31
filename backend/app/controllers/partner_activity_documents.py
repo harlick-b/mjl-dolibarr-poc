@@ -35,7 +35,9 @@ def read_partner_activity_document(
     if isinstance(storage, MinioActivityDocumentStore):
         with Session(auth.engine) as db, db.begin():
             locked_read(db)
-            actor, partner = partner_principal(db, auth, secret)
+            actor, partner = partner_principal(
+                db, auth, secret, permission="document.download"
+            )
             visible_activity(db, partner, activity_id)
             item = db.scalar(
                 select(ActivityDocument)
@@ -73,7 +75,9 @@ def read_partner_activity_document(
             )
         with Session(auth.engine) as db, db.begin():
             locked_read(db)
-            actor, partner = partner_principal(db, auth, secret)
+            actor, partner = partner_principal(
+                db, auth, secret, permission="document.download"
+            )
             visible_activity(db, partner, activity_id)
             current = db.scalar(
                 select(ActivityDocument)
@@ -113,7 +117,9 @@ def read_partner_activity_document(
 
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
-        actor, partner = partner_principal(db, auth, secret)
+        actor, partner = partner_principal(
+            db, auth, secret, permission="document.download"
+        )
         visible_activity(db, partner, activity_id)
         item = db.scalar(
             select(ActivityDocument)

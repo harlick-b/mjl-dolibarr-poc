@@ -88,11 +88,11 @@ class ExecutionSubtaskOutput(Output):
     weight: str
     planned_start: str
     planned_end: str
-    progress: str
+    progress: str | None
     execution_started_at: str | None
-    execution_completed: bool
+    execution_completed: bool | None
     actual_spent: str | None
-    execution_observation: str
+    execution_observation: str | None
     allowed_actions: list[str]
 
 
@@ -109,9 +109,9 @@ class ExecutionTaskOutput(Output):
     progress: str | None
     position: int = Field(exclude=True)
     execution_started_at: str | None
-    execution_completed: bool
+    execution_completed: bool | None
     actual_spent: str | None
-    execution_observation: str
+    execution_observation: str | None
     variance: str | None = Field(exclude=True)
     allowed_actions: list[str]
     subtasks: list[ExecutionSubtaskOutput]
@@ -142,23 +142,27 @@ class ExecutionDetailOutput(Output):
     version: int
     state: str
     closure: ClosureOutput | None
-    closure_blockers: list[str]
+    readable_sections: list[str]
+    closure_blockers: list[str] | None
     execution_paused: bool
     pause_reason: str | None
     mutation_unavailable_reason: str | None
-    completed_tasks: int
+    completed_tasks: int | None
     task_count: int
     progress: str | None
-    works_completed: bool
+    works_completed: bool | None
     spending_total: str | None
     disbursement_remaining_amount: str | None
     disbursement_can_submit: bool
     balance: str | None
     required_reversement: str | None
     reversement_status: Literal["not_required", "required", "declared"] | None
-    realization_status: Literal[
-        "not_started", "in_progress", "completed_pending_validation", "validated"
-    ]
+    realization_status: (
+        Literal[
+            "not_started", "in_progress", "completed_pending_validation", "validated"
+        ]
+        | None
+    )
     tasks: list[ExecutionTaskOutput]
-    virement_context: VirementContextOutput
+    virement_context: VirementContextOutput | None
     allowed_actions: list[str]

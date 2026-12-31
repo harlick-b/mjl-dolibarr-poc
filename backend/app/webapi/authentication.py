@@ -230,7 +230,7 @@ def request_password_reset(
         auth.guard(db, *evidence(request, auth))
     normalized, allowed = auth.recovery_request_allowed(
         body.email,
-        client_address(request, auth.policy.fixture, auth.policy.vm_gateway_address),
+        client_address(request, auth.policy.fixture, auth.policy.trusted_proxy_address),
         endpoint_allowed=not getattr(request.state, "endpoint_limited", False),
     )
     if allowed:
@@ -271,7 +271,7 @@ def login(body: Login, request: Request, auth: StandardAuth) -> dict[str, object
         *evidence(request, auth),
         body.email,
         body.password,
-        client_address(request, auth.policy.fixture, auth.policy.vm_gateway_address),
+        client_address(request, auth.policy.fixture, auth.policy.trusted_proxy_address),
     )
 
 

@@ -8,12 +8,11 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.authorization import permission_condition, permissions_for
+from app.auth.models import RoleDefinition, User
 from app.auth.policy import load_policy
 from app.controllers.authentication import AuthError, AuthService
 from app.core.database import make_engine
-from app.core.vm_runtime import open_vm_runtime
-from app.core.vm_settings import VMSettings
 from app.planning.core.models import (
     Activity,
     ActivityAssignment,
@@ -80,7 +79,12 @@ def dispatch_due_reminders(auth: AuthService, today: date) -> int:
             .where(
                 Activity.context_id == CONTEXT,
                 Activity.state.not_in({"closed", "withdrawn"}),
-                User.role == "AGENT_SAISIE",
+                User.role.in_(
+                    select(RoleDefinition.id).where(
+                        RoleDefinition.profile == "AGENT_SAISIE"
+                    )
+                ),
+                permission_condition("execution.read"),
                 User.state == "active",
             )
         )
@@ -132,12 +136,6 @@ def dispatch_due_reminders(auth: AuthService, today: date) -> int:
     return len(created_ids)
 
 
-def dispatch_due_reminders_from_settings(settings: VMSettings, today: date) -> int:
-    """Run the VM job from settings retrieved by its caller from Vault."""
-    with open_vm_runtime(settings) as auth:
-        return dispatch_due_reminders(auth, today)
-
-
 def deliver_reminder(auth: AuthService, reminder_id: str) -> str | None:
     """Claim once under the lifecycle lock, then send outside transactions."""
     try:
@@ -168,7 +166,8 @@ def deliver_reminder(auth: AuthService, reminder_id: str) -> str | None:
             if (
                 recipient is not None
                 and recipient.state == "active"
-                and recipient.role == "AGENT_SAISIE"
+                and recipient.role_profile == "AGENT_SAISIE"
+                and permissions_for(db, recipient).allows("execution.read")
                 and activity is not None
                 and activity.state not in {"closed", "withdrawn"}
                 and revision is not None
