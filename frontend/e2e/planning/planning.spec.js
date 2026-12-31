@@ -1,3 +1,8 @@
+// Historical fixture-dependent monolith: several controls below predate the
+// current UI. Initial return/resubmit/approval coverage now lives in
+// activity-submission.spec.js (required by CI). This file is not current proof
+// of the additional amendment, transfer or withdrawal journeys.
+
 import { test, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'

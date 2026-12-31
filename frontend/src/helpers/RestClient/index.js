@@ -226,7 +226,9 @@ export class RestClient {
       if (response.status === 204) {
         checkGeneration()
         if (access === 'protected') accessCoordinator?.requestSucceeded(path)
-        return null
+        return returnResponse
+          ? { data: null, status: response.status, headers: response.headers }
+          : null
       }
       if (responseType === 'blob') {
         const disposition =

@@ -1,60 +1,5 @@
 import { test, expect } from '@playwright/test'
 
-test('invitation Select supports keyboard, required validation and FormData inside the dialog', async ({
-  page,
-}) => {
-  await adminFixture(page)
-  let sent
-  let finish
-  await page.route('**/api/v1/partners/**', (route) =>
-    route.fulfill({
-      json: {
-        object: 'list',
-        data: [{ id: 'partner', name: 'Partenaire test', active: true }],
-        count: 1,
-        next: null,
-        previous: null,
-      },
-    }),
-  )
-  await page.route('**/api/v1/access/invitations', async (route) => {
-    sent = route.request().postDataJSON()
-    await new Promise((resolve) => {
-      finish = resolve
-    })
-    await route.fulfill({ status: 201, json: { id: 'invitation', version: 1 } })
-  })
-  await page.goto('/access/users')
-  await expect(page.getByRole('table')).toHaveCount(1)
-  await page
-    .getByRole('button', { name: 'Inviter un utilisateur', exact: true })
-    .click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Prénom *', { exact: true }).fill('Anne')
-  await dialog.getByLabel('Nom de famille').fill('Martin')
-  await dialog.getByLabel('Adresse e-mail').fill('anne@example.test')
-  await dialog.getByRole('combobox', { name: 'Rôle', exact: true }).focus()
-  await page.keyboard.press('ArrowDown')
-  await page.getByRole('option', { name: 'Partenaire', exact: true }).click()
-  const submit = dialog.getByRole('button', { name: 'Envoyer l’invitation' })
-  const partner = dialog.getByRole('combobox', { name: /^Partenaire \*/ })
-  await expect(partner).toBeEnabled()
-  await submit.click()
-  expect(sent).toBeUndefined()
-  await expect(dialog.getByRole('alert')).toHaveCount(1)
-  await partner.click()
-  await page
-    .getByRole('option', { name: 'Partenaire test', exact: true })
-    .click()
-  await submit.click()
-  await expect.poll(() => sent?.partner_id).toBe('partner')
-  expect(sent.role).toBe('PARTENAIRE')
-  await expect(submit).toBeDisabled()
-  await expect(submit.locator('svg')).toBeVisible()
-  finish()
-  await expect(dialog).toHaveCount(0)
-})
-
 async function adminFixture(page) {
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
@@ -110,8 +55,13 @@ async function adminFixture(page) {
         page: 1,
         size: 20,
       }
-    if (url.pathname === '/api/v1/access/invitations')
-      body = { items: [], total: 0, page: 1, size: 20 }
+    if (url.pathname === '/api/v1/access/roles/')
+      body = {
+        ...body,
+        count: 1,
+        data: [{ id: 'AGENT_SAISIE', name: 'Agent de saisie', active: true }],
+      }
+
     await route.fulfill({ json: body })
   })
 }
@@ -137,13 +87,13 @@ test('Admin lands on a clean URL and filters remain shareable with browser histo
     page.getByRole('link', { name: 'Utilisateurs', exact: true }),
   ).toHaveAttribute('aria-current', 'page')
   await expect(
-    page.getByRole('columnheader', { name: 'Rattachement' }),
+    page.getByRole('columnheader', { name: 'Accès à SIGRE' }),
   ).toBeVisible()
   await expect(page).toHaveTitle('Utilisateurs - SIGRE')
   await page.setViewportSize({ width: 1850, height: 969 })
   await page.screenshot({ path: '/tmp/mjl-admin-users.png', fullPage: true })
   await page
-    .getByPlaceholder('Rechercher un utilisateur…')
+    .getByRole('searchbox', { name: 'Rechercher un utilisateur…' })
     .fill('absent@example.test')
   await expect(page).toHaveURL(
     (url) =>
@@ -154,21 +104,20 @@ test('Admin lands on a clean URL and filters remain shareable with browser histo
   await expect(
     page.getByRole('heading', { name: 'Aucun résultat' }),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Effacer les filtres' }).click()
+  await page.getByRole('button', { name: 'Réinitialiser' }).click()
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === '/access/users' && url.search === '' && url.hash === '',
   )
   await page.goBack()
-  await expect(page.getByPlaceholder('Rechercher un utilisateur…')).toHaveValue(
-    'absent@example.test',
-  )
+  await expect(
+    page.getByRole('searchbox', { name: 'Rechercher un utilisateur…' }),
+  ).toHaveValue('absent@example.test')
   await page.goForward()
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === '/access/users' && url.search === '' && url.hash === '',
   )
-  await page.getByRole('button', { name: 'Filtres' }).click()
   await expect(page.getByRole('combobox', { name: 'Rôle' })).toBeVisible()
   await expect(page.getByLabel('État du compte')).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Rôle' }).click()
@@ -176,26 +125,18 @@ test('Admin lands on a clean URL and filters remain shareable with browser histo
     .getByRole('option', { name: 'Agent de saisie', exact: true })
     .click()
   await expect(page).toHaveURL(/role=AGENT_SAISIE/)
-  await expect(
-    page.getByRole('button', { name: 'Agent de saisie' }),
-  ).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Rôle' })).toBeVisible()
   await page.screenshot({
     path: '/tmp/mjl-admin-users-filter.png',
     fullPage: true,
   })
 })
 
-test('Admin account and history retain the same navigation and invitation dialog reflows', async ({
+test('Admin account and history retain the same navigation and Users fits a narrow viewport', async ({
   page,
 }) => {
   await adminFixture(page)
   await page.goto('/access/users')
-  await page
-    .getByRole('button', { name: 'Inviter un utilisateur', exact: true })
-    .click()
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await page.screenshot({ path: '/tmp/mjl-admin-invite.png', fullPage: true })
-  await page.getByRole('button', { name: 'Fermer', exact: true }).click()
   await page.getByRole('button', { name: 'Mon compte', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Mon profil', exact: true }).click()
   await expect(
@@ -215,7 +156,10 @@ test('Admin account and history retain the same navigation and invitation dialog
   await expect(
     page.getByRole('link', { name: 'Planification', exact: true }),
   ).toHaveCount(0)
-  await page.getByRole('link', { name: 'Utilisateurs', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Administration' })
+    .getByRole('link', { name: 'Administration', exact: true })
+    .click()
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(
     page.getByRole('table', { name: 'Comptes utilisateurs' }),
@@ -225,19 +169,6 @@ test('Admin account and history retain the same navigation and invitation dialog
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true)
-  await page
-    .getByRole('button', { name: 'Inviter un utilisateur', exact: true })
-    .click()
-  await expect(page.getByRole('dialog').getByLabel('Prénom')).toBeVisible()
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true)
-  await page.screenshot({
-    path: '/tmp/mjl-admin-invite-mobile.png',
-    fullPage: true,
-  })
 })
 
 test('Admin history masks the sidebar identity on offline and cross-tab invalidation', async ({
@@ -343,14 +274,23 @@ test('history shows the minimal page loader while its data loads', async ({
 }) => {
   await adminFixture(page)
   let finish
-  await page.route('**/api/v1/audit-events*', async (route) => {
-    await new Promise((resolve) => {
-      finish = resolve
-    })
-    await route.fulfill({
-      json: { count: 0, data: [], next: null, previous: null },
-    })
-  })
+  await page.route(
+    /\/api\/v1\/audit-(events|groups)\/?(\?|$)/,
+    async (route) => {
+      await new Promise((resolve) => {
+        finish = resolve
+      })
+      await route.fulfill({
+        json: {
+          object: 'list',
+          count: 0,
+          data: [],
+          next: null,
+          previous: null,
+        },
+      })
+    },
+  )
   await page.goto('/history')
   await expect(
     page.getByRole('status', { name: 'Chargement : Historique' }),
@@ -398,61 +338,4 @@ test('account hides identity behind access verification during its session check
   await expect(
     page.getByRole('heading', { name: 'Mon profil', exact: true }),
   ).toBeVisible()
-})
-
-test('hiding a protected tab preserves the invitation draft and sidebar', async ({
-  page,
-}) => {
-  await adminFixture(page)
-  await page.goto('/access/users')
-  await page
-    .getByRole('button', { name: 'Inviter un utilisateur', exact: true })
-    .click()
-  await page.getByRole('dialog').getByLabel('Prénom').fill('Brouillon conservé')
-  let reads = 0
-  await page.route('**/api/v1/auth/session', (route) => {
-    reads++
-    return route.abort()
-  })
-  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
-  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
-  await expect(page.getByRole('dialog').getByLabel('Prénom')).toHaveValue(
-    'Brouillon conservé',
-  )
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Administration' })
-      .getByRole('link', { name: 'Historique' }),
-  ).toBeVisible()
-  expect(reads).toBe(0)
-})
-
-test('correcting the first name clears combined-name validation', async ({
-  page,
-}) => {
-  await adminFixture(page)
-  let sent
-  await page.route('**/api/v1/access/invitations', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
-    sent = route.request().postDataJSON()
-    await route.fulfill({ status: 201, json: { id: 'invitation', version: 1 } })
-  })
-  await page.goto('/access/users')
-  await page
-    .getByRole('button', { name: 'Inviter un utilisateur', exact: true })
-    .click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Prénom *', { exact: true }).fill('   ')
-  await dialog.getByLabel('Nom de famille *', { exact: true }).fill('Martin')
-  await dialog.getByLabel('Adresse e-mail').fill('new@example.test')
-  await dialog.getByRole('button', { name: 'Envoyer l’invitation' }).click()
-  expect(sent).toBeUndefined()
-  expect(
-    await dialog
-      .getByLabel('Nom de famille')
-      .evaluate((node) => node.validity.customError),
-  ).toBe(true)
-  await dialog.getByLabel('Prénom *', { exact: true }).fill('Anne')
-  await dialog.getByRole('button', { name: 'Envoyer l’invitation' }).click()
-  await expect.poll(() => sent?.full_name).toBe('Anne Martin')
 })

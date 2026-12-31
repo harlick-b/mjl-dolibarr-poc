@@ -1,0 +1,101 @@
+// Controlled-browser data only; authentication and server enforcement are not
+// exercised by these fixtures. Every call returns a separate mutable scenario.
+export const emptyExecutionList = {
+  object: 'list',
+  count: 0,
+  data: [],
+  next: null,
+  previous: null,
+}
+
+export function executionFixture() {
+  return {
+    id: 'activity-1',
+    pta_id: 'pta-1',
+    project_id: 'project-1',
+    project_name: 'Justice des mineurs',
+    partner_name: 'UNICEF',
+    pta_name: 'PTA 2026',
+    reference: 'ACT-000001',
+    name: 'Former les équipes',
+    planned_start: '2026-10-28',
+    planned_end: '2026-12-31',
+    approved_allocation: '100000',
+    approved_revision_id: '11111111-1111-4111-8111-111111111111',
+    approved_revision_number: 1,
+    agents: ['Agent de test'],
+    version: 5,
+    state: 'approved',
+    closure: null,
+    closure_blockers: ['execution_incomplete'],
+    execution_paused: false,
+    pause_reason: null,
+    mutation_unavailable_reason: null,
+    completed_tasks: 0,
+    task_count: 1,
+    works_completed: false,
+    progress: null,
+    spending_total: null,
+    balance: null,
+    required_reversement: null,
+    reversement_status: null,
+    realization_status: 'not_started',
+    disbursement_can_submit: false,
+    virement_context: {
+      disbursement_request_id: null,
+      amount: null,
+      current_request_id: null,
+      current_state: null,
+      can_submit: false,
+      unavailable_reason: 'disbursement_required',
+    },
+    allowed_actions: ['read'],
+    tasks: [
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        type_id: 'type-1',
+        type_label: 'Formation',
+        name: 'Préparer la session',
+        description: '',
+        planned_start: '2026-10-28',
+        planned_end: '2026-12-31',
+        approved_allocation: '100000',
+        weight: '100.00',
+        progress: null,
+        position: 1,
+        execution_started_at: null,
+        execution_completed: false,
+        actual_spent: null,
+        execution_observation: '',
+        variance: null,
+        allowed_actions: ['record'],
+        subtasks: [],
+      },
+    ],
+  }
+}
+
+export function planningFixture(execution) {
+  return {
+    ...execution,
+    placement_year: 2026,
+    allocation: execution.approved_allocation,
+    current_revision_id: execution.approved_revision_id,
+    agents: [
+      { id: 'agent', full_name: 'Agent de test', email: 'agent@example.test' },
+    ],
+    agent_ids: ['agent'],
+    tasks: execution.tasks.map((task) => ({
+      ...task,
+      allocation: task.approved_allocation,
+    })),
+    approved: null,
+    candidate: null,
+    amendment: null,
+    withdrawal: null,
+    transfer: null,
+    correction: null,
+    creator: { id: 'agent', full_name: 'Agent de test' },
+    allowed_actions: ['read'],
+  }
+}

@@ -34,7 +34,8 @@ for (const width of [390, 1280]) {
             : {
                 state: 'anonymous',
                 csrf: 'synthetic-new-csrf',
-                sso: 'disabled',
+                sso: 'ready',
+                standard_login_enabled: false,
               },
         })
       }
@@ -54,8 +55,16 @@ for (const width of [390, 1280]) {
     await page.getByRole('link', { name: 'Se déconnecter' }).click()
     await expect(page).toHaveURL(/\/login$/)
     await expect(
-      page.getByRole('textbox', { name: 'Adresse e-mail *', exact: true }),
+      page
+        .getByRole('region', { name: 'Connexion ministère' })
+        .getByRole('button', { name: 'Se connecter', exact: true }),
     ).toBeVisible()
+    await expect(
+      page.getByLabel('Mot de passe *', { exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('textbox', { name: 'Adresse e-mail *', exact: true }),
+    ).toHaveCount(0)
     expect(signedIn).toBe(false)
     expect(unexpected).toEqual([])
   })

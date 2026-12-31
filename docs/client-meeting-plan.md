@@ -2590,3 +2590,323 @@ le contenu destiné au commit ; pas de nouvelle suite runtime pour ces seules
 corrections documentaires. Les résultats S1 ci-dessus restent ceux du candidat
 applicatif inchangé. La possibilité d’avancer le SSO est une proposition discutée,
 pas un changement du séquencement approuvé ni une autorisation de déploiement.
+
+### Corrections de l’administration des rôles — 31 décembre 2026
+
+Périmètre autorisé après recette UI : trois corrections, sans changement d’API,
+identifiant de rôle, règle métier ou configuration de déploiement.
+
+- Une création dont la réponse est incertaine conserve le brouillon et bloque
+  une nouvelle soumission, même après modification de ses informations. Le
+  message invite à consulter les rôles. Un refus de validation explicite reste
+  corrigeable. Cette protection UI ne garantit pas l’unicité entre onglets ou
+  nouvelles sessions ; une API idempotente reste une proposition distincte.
+- Un échec temporaire du rechargement du rôle ou du catalogue conserve l’éditeur.
+  Après conflit, les écritures restent bloquées jusqu’au rechargement réussi,
+  annoncé comme remplaçant les modifications. Les refus d’accès restent appliqués.
+  La création recharge aussi son catalogue pour permettre la reprise.
+- Une soumission avec prérequis manquant révèle et focalise la permission concernée,
+  en retirant le filtre de recherche si nécessaire. Aucun droit n’est ajouté
+  automatiquement.
+
+Candidat : arbre de travail sur `2fefe6c5`. Vérification locale : 12 parcours
+Chromium contre FastAPI/PostgreSQL jetable réussis, dont les trois défauts
+reproduits avant correction, sans erreur JavaScript capturée. Commande backend :
+`.venv/bin/python -m pytest -p tests.conftest /tmp/test_permission_fixed.py -s -q --confcutdir=/tmp`,
+avec base jetable fournie par `TEST_DATABASE_URL` ; résultats détaillés dans
+`/tmp/permission-ui-fixed-results.json` (le succès du harnais seul ne suffit pas).
+Frontend : `vitest run src/pages/Access/roles.test.jsx` : 7 réussis après correction
+du test de reprise du catalogue. Le passage précédent incluant `access.test.jsx`
+et `user-permissions.test.jsx` avait 32 réussis et ce test en échec ; les 26 tests
+adjacents avaient réussi. ESLint des fichiers modifiés et `git diff --check` réussis.
+Revue indépendante finale : aucun constat bloquant restant pour ces corrections.
+La vérification mobile ciblée à 390 × 844 a aussi réussi : contrôle invalide focalisé
+et prérequis dans la zone visible (`/tmp/permission-mobile-focus-results.json`,
+2 assertions réussies). Empreinte SHA-256 du diff frontend testé :
+`fd03daacb0452f80dd9c4f8df1bd048d1de35c7b50c775e3cec3ec2d71e4be43`.
+
+Recette UI SSO distincte : `/tmp/test_sso_ui.py`, même commande pytest et base
+jetable, déclenche Chromium sans simuler les réponses de l’application. Seul le
+fournisseur est synthétique ; ses jetons signés sont vérifiés par le vrai client
+OIDC. L’adresse de retour HTTP locale est une adaptation du harnais, pas une
+configuration de déploiement. Le premier passage avait une mauvaise attente sur
+le libellé du bouton SSO ; il n’est pas une preuve de réussite. Le passage corrigé
+comptait 8 scénarios réussis et 1 échoué (déconnexion fournisseur). Le contrôle ciblé
+avec attente de navigation a reproduit cet échec, confirmé indépendamment : réponse
+204 privée de ses en-têtes par RestClient. Correction autorisée : conserver
+l’enveloppe demandée pour 204, sans changer le `null` des appels ordinaires.
+Le test de régression a échoué avant correction, puis les 49 tests ciblés ont réussi :
+`vitest run src/helpers/RestClient/rest-client.test.js src/helpers/RestClient/rest-client-adapter.test.js src/pages/Auth/index.test.jsx src/App/sso-navigation.test.jsx`.
+Le nouveau passage Chromium compte 9 scénarios réussis (`/tmp/sso-ui-results.json`,
+`/tmp/sso-ui-fixed-run.log`), dont logout fournisseur et refus de navigation protégée
+après logout. Revue indépendante : aucun constat bloquant. Les refus
+GS/Observateur/PTF/personnalisé restent des limites attendues du mapper actuel,
+pas des connexions réussies. Aucun compte client ni réglage Keycloak modifié.
+
+L’intégration des rôles ne nécessite pas de nouvelle décision métier : ajouter
+`sigre_gs`, `sigre_obs`, `sigre_ptf` et résoudre les identifiants des rôles
+personnalisés actifs depuis le catalogue SIGRE. Conserver le refus des rôles
+inconnus/inactifs ou multiples, les plafonds protégés, la portée partenaire,
+l’effacement des exceptions lors d’un changement de rôle et la cohérence entre
+callback et renouvellement. La DSI crée/affecte les clés correspondantes dans
+Keycloak. Cette intégration reste distincte du correctif logout.
+
+### Recette UI des demandes financières — 31 décembre 2026
+
+Candidat : même arbre de travail sur `2fefe6c5`, incluant le correctif logout ;
+aucun code financier modifié. Chromium utilise FastAPI et PostgreSQL jetable,
+avec comptes et activités synthétiques supprimés en fin de passage. Les mutations
+financières sont effectuées par l’interface ; les lectures API vérifient la
+persistance. Commande : `.venv/bin/python -m pytest -p tests.conftest /tmp/test_finance_ui.py -s -q --confcutdir=/tmp`,
+avec `TEST_DATABASE_URL` jetable. Le passage final (`/tmp/finance-ui-run6.log`,
+`/tmp/finance-ui-results.json`) réussit les 7 scénarios, sans erreur JavaScript capturée :
+
+- Montants nuls/hors plafond refusés, pièce dépassant 30 MiB refusée, création puis
+  annulation motivée persistée.
+- Retour du Superviseur avec motif obligatoire, motif consultable par l’Agent,
+  nouvelle demande après retour.
+- Décaissement partiel prévalidé et autorisé par deux intervenants distincts ;
+  l’Agent ne dispose pas des actions de revue.
+- Réponse de création perdue après enregistrement réel : interception attestée,
+  récupération de la demande, une seule demande en attente et total final exact.
+- Virement plafonné au reliquat d’un décaissement approuvé, puis les deux étapes
+  de revue. Deux décaissements de 100 000 ne permettent pas de rattacher un
+  virement de 200 000 à un seul d’entre eux.
+- Confirmation du virement externe de 100 000 : date et confirmation explicite
+  obligatoires, déclaration persistée après rechargement.
+- Déclaration sans dépense à 390 px : absence de débordement horizontal, motif
+  obligatoire, soumission et deux étapes de revue, état approuvé persisté sans
+  décaissement artificiel. Capture examinée : `/tmp/finance-mobile.png`.
+
+Les passages précédents ne sont pas déclarés réussis. Les attentes ont été
+corrigées pour la récupération de demande et le plafond par décaissement.
+L’audit ultérieur constate toutefois que les navigations directes et rechargements
+systématiques contournent le parcours naturel : ils ne permettent pas d’exclure
+un défaut de mise à jour de l’interface. L’attribution antérieure de tous ces
+échecs au harnais était trop large.
+Aucun défaut fonctionnel confirmé sur les parcours ci-dessus. Limites : règlement
+partiel seulement ; reversement, financement complémentaire, clôture complète,
+téléchargement d’une pièce valide et vraie configuration client restent à tester.
+Observation UX mineure : la modale sans dépense répète son titre dans un surtitre
+et un second titre ; simplification à prévoir, sans modifier ici l’interface.
+La première revue a confirmé les résultats consignés. L’audit indépendant de la
+fidélité des parcours a ensuite identifié des limites : résultats souvent vérifiés
+par API plutôt que sur l’écran, sélection du premier élément à examiner, sélection
+de fichier sans passer par le bouton et harnais qui ne propage pas les scénarios
+en échec à son code de sortie. Le JSON du passage 6 confirme bien sept réussites,
+mais celles-ci restent des contrôles d’intégration ciblés, pas une recette complète
+d’usage réel. Ces limites doivent guider une future correction des tests.
+
+### Corrections ciblées des tests rôles/permissions et SSO — 31 décembre 2026
+
+Périmètre : tests uniquement sur `a79206a8` + modifications locales. Aucun
+changement applicatif, de contrat API ou de configuration SSO. Application de
+`skills/confidence-review-loop/SKILL.md` : inspection statique avant exécution,
+correction de la couche responsable, puis contrôles ciblés et revue indépendante.
+
+- Les parcours d’invitation, attribution locale de rôle et retrait local d’accès
+  sont retirés : leurs boutons ont été supprimés par la décision SSO unique.
+  Le parcours PTF actuel conserve sélection au clavier, focus de retour,
+  confirmation séparée, annulation, reprise après refus 503, verrou pendant la
+  requête et résultat visible dans la ligne sans rechargement, à 390 et 1280 px.
+  Le serveur est simulé avec réponse 204 conforme ; cela ne prouve ni persistance
+  réelle ni provisionnement Keycloak. Les contrôles API de refus restent en place.
+- Les tests voisins conservent refus d’accès (`navigation-transitions.spec.js`,
+  `access.test.jsx`), hors ligne/invalidation (`admin-presentation.spec.js`),
+  cache (`auth.spec.js`) et maintien du workspace (`dashboard-profile.spec.js`).
+  Les validations propres aux invitations retirées ne sont pas transposées
+  artificiellement à d’autres formulaires. Les scénarios connectés qui dépendent
+  d’un environnement isolé ne sont pas déclarés exécutés ici.
+- La copie d’un rôle est modifiée avec succès puis les deux rôles sont relus ;
+  un refus de permission PTF préserve le refus de téléchargement et sa version.
+  Le compte SSO est créé directement dans le jeu de données, sans conversion
+  interdite. Ce test ne vérifie pas la connexion des rôles PTF/personnalisés.
+- Le test logout exige l’enveloppe HTTP demandée par l’appelant ; le parcours
+  d’attente revient à la connexion ministère sans champs d’identifiants locaux.
+
+Les premières exécutions ont révélé des attentes/fixtures anciennes : lien
+sidebar renommé, endpoint d’historique groupé avec slash final, libellé du bouton
+SSO seul, conversion de compte interdite et refus `409 account_ineligible` déjà
+établi pour une modification locale du rôle SSO. Les tests sont alignés sur ces
+contrats existants ; aucun comportement applicatif n’est modifié pour les faire
+réussir. Le montage PostgreSQL temporaire a aussi nécessité UTF-8 et une URL
+complète ; ces erreurs de préparation ne sont pas des défauts produit.
+
+Vérification de ce candidat (aucune suite générale rejouée) :
+
+- Frontend : `vitest run src/App/sso-navigation.test.jsx src/helpers/RestClient/rest-client-adapter.test.js`
+  — 9 réussites ; build Vite réussi (avertissement de taille de bundle existant).
+- Chromium : `playwright test e2e/auth/access.spec.js e2e/auth/admin-presentation.spec.js e2e/auth/application-access.spec.js e2e/auth/sso-waiting.spec.js --reporter=line`
+  — premier passage : 7 réussites, 4 échecs, aucun skip. Après corrections, reprise
+  ciblée des six scénarios concernés (`--grep 'links the intended|account and history|history shows|admitted ministry'`)
+  — 5 réussites, 1 échec de fixture slash final. Dernière reprise uniquement
+  `admin-presentation.spec.js --grep 'history shows'` — 1 réussite.
+  Les cinq autres scénarios ont donc une dernière preuve ciblée réussie ; cela
+  ne transforme pas le premier passage de onze tests en passage complet réussi.
+  Artifacts : `/tmp/sigre-test-corrections-browser-final` et
+  `/tmp/sigre-test-corrections-history-final`.
+- Backend PostgreSQL 14 jetable :
+  `pytest -q tests/webapi/test_roles.py::test_roles_pagination_copy_and_inactive_lifecycle tests/webapi/test_user_permissions.py::test_sso_exceptions_and_ptf_link_preserve_source_boundary`
+  — copie réussie ; fixture/refus SSO échoué puis corrigé. Dernière reprise de
+  `test_sso_exceptions_and_ptf_link_preserve_source_boundary` seule — 1 réussite.
+  Journaux : `/tmp/sigre-test-corrections-backend-final.log` (1 réussite, 1 échec)
+  et `/tmp/sigre-test-corrections-backend-ptf-final.log` (1 réussite).
+  Les clusters temporaires sont arrêtés après chaque passage. Les migrations
+  sont exécutées jusqu’à la tête pour ces tests, sans prétendre à une nouvelle
+  validation de toutes les trajectoires de migration.
+- ESLint/Prettier ciblés, Ruff/format ciblés et `git diff --check` vérifiés.
+
+La revue indépendante a demandé de remplacer la réponse JSON simulée de liaison
+PTF par le vrai contrat 204 ; correction appliquée et parcours rejoué avec succès.
+Aucun défaut applicatif déduit des attentes anciennes. Les limites de mapping SSO,
+la validation client/VM et l’audit financier restent hors de cette correction.
+Leçons déjà intégrées au skill : relire contrat/fixture avant de modifier le produit,
+préserver les contrôles utiles et ne rejouer que le périmètre affecté.
+
+### Correction ciblée des tests de demandes financières — 31 décembre 2026
+
+Premier lot accepté après l’audit des tests financiers, du cycle d’activité et de
+l’exécution/clôture. Candidat : `cecca4ae` + modifications de
+`frontend/src/pages/Execution/execution-finance.test.jsx`. Tests uniquement ;
+aucun changement produit, API, SSO ou déploiement.
+
+- Après prévalidation, la liste affiche « À valider » ; rouvrir la demande via
+  « Consulter » montre cet état sans nouvelle action de prévalidation.
+- Après refus puis reprise de l’annulation, la liste et la demande rouverte
+  affichent « Annulée », sans nouvelle action d’annulation.
+- La perte de réponse distingue absence d’enregistrement et enregistrement
+  simulé réussi : le bouton reste bloqué pendant la réconciliation. Dans le
+  second cas, la demande récupérée est consultable avec son observation, sans
+  rechargement forcé ni seconde soumission (un seul POST).
+
+Les premiers essais ont révélé des fixtures incomplètes (collections annexes),
+un blocage simulé de toutes les lectures au lieu de la seule réconciliation et
+une assertion de motif non affiché par les détails existants. Ces attentes ont
+été corrigées sans changer l’application. Le motif saisi reste conservé après le refus ;
+ce lot n’affirme pas vérifier son affichage dans l’historique.
+
+Vérification ciblée, sans suite générale :
+
+- `npx vitest run src/pages/Execution/execution-finance.test.jsx -t 'Agent submits finalized spending|uncertain virement submission'`
+  — dernier passage : 3 réussites, 35 non sélectionnés ; journal
+  `/tmp/financial-corrections-final.log`. Les passages précédents ont échoué
+  sur les fixtures/attentes décrites ci-dessus ; le résultat ne vaut pas passage
+  complet des 38 tests du fichier.
+- `npx vitest run src/pages/Execution/execution-finance.test.jsx -t 'virement review uses the shared decision composition'`
+  — 1 réussite, 37 non sélectionnés ; `/tmp/financial-review-final.log`.
+- Prettier et ESLint ciblés réussis. Revue indépendante du diff et du résultat
+  des trois scénarios : aucun blocage.
+
+Ces interactions utilisent les contrôles rendus avec serveur simulé ; elles ne
+prouvent ni persistance réelle ni parcours navigateur connecté. Les tests API
+existants restent inchangés. Le skill `confidence-review-loop` couvre déjà les
+leçons de fixture et de portée des preuves ; aucune nouvelle règle ajoutée.
+
+Restent les lots séparés : actualiser le parcours connecté du cycle d’activité,
+puis les tests d’exécution/financement et clôture identifiés par l’audit. Pas de
+commit, push, intégration préproduction ou extension applicative dans ce lot.
+
+### Correction ciblée du parcours connecté d’activité — 31 décembre 2026
+
+Lot suivant autorisé : tests uniquement. Le scénario CI existant
+`frontend/e2e/planning/activity-submission.spec.js` est prolongé jusqu’au retour
+motivé du Superviseur, à la modification et nouvelle soumission par l’Agent,
+puis à la prévalidation et à l’approbation par deux personnes distinctes.
+Chaque mutation utilise les boutons/formulaires réels ; son résultat visible et
+la disparition de l’action devenue indisponible sont vérifiés avant de continuer.
+Les lectures API complémentaires vérifient les deux révisions, la conservation
+exacte de la première et l’approbation de la description corrigée dans la seconde.
+
+Le montage existant prépare les comptes et le plan via les helpers synthétiques
+isolés. Les entrées par URL directe ne prouvent pas la recherche/navigation ;
+ce parcours n’est pas une validation SSO. Aucune mise à jour temps réel entre
+utilisateurs n’est supposée : chaque relecteur ouvre le dossier au début de son
+intervention, sans recharger artificiellement après sa propre mutation.
+
+Le monolithe historique `planning.spec.js` est explicitement signalé comme
+non représentatif de l’interface actuelle ; il n’est pas supprimé, car ses autres
+scénarios dépassent ce lot. Les tests récents dédiés aux avenants, transferts et
+retraits restent inchangés. Le nom du scénario connecté conserve le préfixe
+utilisé par CI pour éviter de l’exécuter deux fois.
+
+Vérification du candidat `cecca4ae` + diff local de ce scénario :
+
+- Build Vite réussi ; ESLint/Prettier ciblés et `git diff --check` réussis.
+- PostgreSQL 17 jetable, backend construit depuis ce candidat et migrations
+  jusqu’à la tête appliquées dans cette base seulement. Aucun test de compatibilité
+  de toutes les trajectoires de migration n’est revendiqué.
+- `npx playwright test e2e/planning/activity-submission.spec.js --reporter=line --output=/tmp/sigre-activity-lifecycle/browser-final`
+  avec `MJL_REQUIRE_CONNECTED_PLANNING=1`, conteneur
+  `mjl-activity-lifecycle-backend-1`, base `mjl_test_activity_lifecycle`, port
+  navigateur 4186 et proxy API 8016 : **1 réussite, aucun skip, 50,6 s**.
+  Journal : `/tmp/sigre-activity-lifecycle/browser-final.log`.
+- Premier passage : échec par timeout sur un ancien libellé de bouton ajouté au
+  test (« Enregistrer »). Correction vers le contrôle réel « Enregistrer le
+  brouillon », relecture des autres sélecteurs puis reprise sur données neuves.
+  Journal initial conservé : `/tmp/sigre-activity-lifecycle/browser.log`.
+  Aucun changement applicatif pour obtenir la réussite ; aucune suite générale
+  ni matrice API déjà couverte rejouée.
+- Revue indépendante du diff, des règles, des contrats et des journaux finaux :
+  aucun blocage restant. Les services et données jetables sont
+  supprimés après vérification. La leçon sur les sélecteurs/fixtures est déjà
+  couverte par le skill ; pas de nouvelle règle redondante.
+
+Le prochain lot demeure l’exécution, le financement et la clôture. Aucun commit,
+push, merge ou changement applicatif dans ce lot.
+
+### Correction ciblée des tests d’exécution, financement et clôture — 31 décembre 2026
+
+Lot autorisé : tests uniquement, sans modification applicative. Le parcours
+navigateur de réalisation utilise désormais les tâches actuelles : saisie de
+40 %, achèvement à 100 %, puis correction motivée de 100 000 à 90 000 F CFA.
+Il vérifie les résultats dans la liste et à la réouverture du formulaire, les
+versions transmises et l’absence de nouvelle écriture après reconnexion.
+Le clavier sélectionne/remplace les montants déjà formatés comme un utilisateur.
+
+Les trois actions de financement (soumission, prévalidation, approbation) utilisent
+les URL et corps exacts, affichent le résultat et rouvrent le dossier. La consigne
+de pause reste visible avant approbation, puis disparaît : la vérification couvre
+aussi la réconciliation de l’exécution, pas seulement le nombre de requêtes.
+La clôture utilise une réalisation validée et une chaîne financière cohérente,
+avec virement approuvé et confirmé. Le test conserve confirmation, clavier,
+résultat terminal et absence d’action de clôture pour le relecteur.
+Les fixtures communes restent des données de tests ; les appels inattendus ne
+sont plus acceptés par un serveur simulé permissif.
+
+Preuves sur `cecca4ae` + diff local des tests, frontend construit au lot précédent
+(application inchangée). Commandes exécutées depuis `frontend`, port Playwright
+4186, serveur API simulé et service workers bloqués pour ces scénarios :
+
+- `npx vitest run src/pages/Execution/execution-finance.test.jsx -t 'funding .* uses the exact basis'` :
+  **3 réussites, 35 non sélectionnés** ; `/tmp/sigre-funding-unit-final.log`.
+- `npx playwright test e2e/execution/funding.spec.js e2e/execution/execution.spec.js --grep 'funding .*reconciles|Agent records Task progress|PTA-3F eligible' --reporter=line` :
+  premier passage interrompu après erreurs de fixtures (3 échecs, 1 interrompu,
+  4 non exécutés, `/tmp/sigre-execution-browser-initial.log`). Après correction,
+  **3 réussites desktop financement, 5 échecs** (fixtures/sélecteurs et largeur
+  mobile), `/tmp/sigre-execution-browser-corrected.log`.
+- Reprise ciblée avec `--grep 'funding .*390px|Agent records Task progress|PTA-3F eligible'` :
+  **clôture réussie, 4 échecs** (attente de format numérique du parcours tâche
+  et 3 débordements mobiles), `/tmp/sigre-execution-browser-final.log`.
+- Reprises de la seule tâche : échec de remplacement du champ numérique formaté
+  (`/tmp/sigre-task-browser-final.log`), lancement supplémentaire interrompu
+  avant correction effective (`/tmp/sigre-task-browser-keyboard.log`), puis
+  `npx playwright test e2e/execution/execution.spec.js --grep 'Agent records Task progress' --reporter=line` :
+  **1 réussite, 3,6 s**, `/tmp/sigre-task-browser-keyboard-final.log`.
+- ESLint et Prettier ciblés, `git diff --check` : réussis. Aucun nouveau passage
+  général, test backend ou preuve SSO/persistance réelle revendiqué. Les anciens
+  scénarios non touchés du fichier d’exécution restent hors de cette validation.
+
+**Constat applicatif ouvert :** les trois parcours financement à 390 px passent
+leurs interactions et assertions métier, mais échouent sur la largeur du document
+mesurée à **618–620 px**. Les assertions restent actives ; ce lot n’est pas un
+passage entièrement vert. Le défilement interne du tableau ne constitue pas à lui
+seul le défaut : l’origine du débordement du document reste à diagnostiquer dans
+un lot applicatif distinct. Captures et traces de contexte :
+`/tmp/sigre-execution-browser-final/`. Ces artefacts locaux ne sont pas archivés
+par Git ; les commandes et le constat sont conservés ici.
+
+La revue indépendante a fait corriger la preuve de réconciliation après financement
+et les prérequis financiers de clôture, puis a levé les blocages du lot de tests.
+Le constat applicatif mobile reste ouvert. Le skill couvre déjà les leçons sur les
+fixtures et les limites des preuves ; aucune règle supplémentaire redondante.
+Aucun commit, push ou changement applicatif dans ce lot.

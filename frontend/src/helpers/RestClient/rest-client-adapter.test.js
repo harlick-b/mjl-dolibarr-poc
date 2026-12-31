@@ -93,3 +93,25 @@ test('caller cancellation stays silent while an error response body is pending',
   await expect(request).rejects.toMatchObject({ name: 'AbortError' })
   expect(requestFailed).not.toHaveBeenCalled()
 })
+
+test('logout preserves provider redirect headers when an empty response envelope is requested', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(null, {
+        status: 204,
+        headers: { 'X-MJL-Logout-URL': 'https://sso.example.test/logout' },
+      }),
+    ),
+  )
+  const response = await new RestClient().auth('logout', {
+    body: {},
+    csrf: 'synthetic-csrf',
+    returnResponse: true,
+  })
+  expect(response?.status).toBe(204)
+  expect(response?.data).toBeNull()
+  expect(response?.headers.get('X-MJL-Logout-URL')).toBe(
+    'https://sso.example.test/logout',
+  )
+})

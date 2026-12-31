@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { executionFixture, planningFixture } from '../support/execution-fixture'
+
+// Controlled API scenarios; service-worker/offline caching is covered separately.
+test.use({ serviceWorkers: 'block' })
 
 const emptyCollection = {
   object: 'list',
@@ -209,20 +213,27 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
     execution_paused: closed,
     pause_reason: closed ? 'activity_closed' : null,
     mutation_unavailable_reason: closed ? 'activity_closed' : null,
-    completed_operations: 1,
-    operation_count: 1,
+    completed_tasks: 1,
+    task_count: 1,
     works_completed: true,
     spending_total: '100000',
+    realization_status: 'validated',
+    progress: '100.00',
+    disbursement_can_submit: false,
+    disbursement_remaining_amount: '0',
+    required_reversement: '0',
     virement_context: {
       disbursement_request_id: 'disbursement-1',
       amount: '100000',
-      current_request_id: null,
-      current_state: null,
+      current_request_id: 'virement-1',
+      current_state: 'approved',
+      authorized_amount: '100000',
+      transferred_amount: '100000',
       can_submit: false,
       unavailable_reason: 'virement_exists',
     },
     allowed_actions: closed ? ['read'] : ['read', 'close'],
-    operations: [
+    tasks: [
       {
         id: 'operation-1',
         type_id: 'type-1',
@@ -232,6 +243,9 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
         position: 1,
         execution_started_at: '2026-10-01T09:00:00Z',
         execution_completed: true,
+        weight: '100.00',
+        progress: '100.00',
+        subtasks: [],
         actual_spent: '100000',
         execution_observation: 'Terminée.',
         variance: '0',
@@ -239,6 +253,57 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
       },
     ],
   })
+  const decisions = [
+    {
+      id: 'review-1',
+      stage: 'supervisor',
+      outcome: 'prevalidated',
+      decided_at: '2026-10-29T09:00:00Z',
+      reason: null,
+    },
+    {
+      id: 'review-2',
+      stage: 'validator',
+      outcome: 'approved',
+      decided_at: '2026-10-29T10:00:00Z',
+      reason: null,
+    },
+  ]
+  const disbursement = {
+    id: 'disbursement-1',
+    activity_id: 'activity-close',
+    approved_revision_id: detail().approved_revision_id,
+    amount: '100000',
+    state: 'approved',
+    submitted_at: '2026-10-28T09:00:00Z',
+    submitter_id: 'agent',
+    observation: 'Session terminée.',
+    decisions,
+    cancellation: null,
+    allowed_actions: ['read'],
+  }
+  const virement = {
+    ...disbursement,
+    id: 'virement-1',
+    disbursement_request_id: disbursement.id,
+    submitted_at: '2026-10-29T11:00:00Z',
+    decisions: decisions.map((decision, index) => ({
+      ...decision,
+      id: `virement-review-${index}`,
+      decided_at: `2026-10-30T${index === 0 ? '09' : '10'}:00:00Z`,
+    })),
+    current_confirmation: {
+      id: 'confirmation-1',
+      amount: '100000',
+      revision: 1,
+      transfer_date: '2026-10-30',
+      note: 'BANQUE-001',
+      recorded_at: '2026-10-30T12:00:00Z',
+      actor_id: 'agent',
+      actor_name: 'Agent de test',
+      correction_reason: null,
+    },
+  }
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const path = new URL(route.request().url()).pathname
@@ -255,7 +320,10 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path.endsWith('/closure/') && request.method() === 'POST') {
+    if (
+      path === '/api/v1/activities/activity-close/closure/' &&
+      request.method() === 'POST'
+    ) {
       closureMutations += 1
       expect(request.postDataJSON()).toEqual({ expected_version: 12 })
       closed = true
@@ -263,35 +331,24 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
     }
     if (path.endsWith('/activities/activity-close/execution/'))
       return route.fulfill({ json: detail() })
-    if (path.endsWith('/activities/activity-close/'))
-      return route.fulfill({
-        json: {
-          ...detail(),
-          placement_year: 2026,
-          allocation: '100000',
-          current_revision_id: detail().approved_revision_id,
-          approved: {
-            planned_start: '2026-10-01',
-            planned_end: '2026-10-30',
-          },
-          candidate: null,
-          amendment: null,
-          withdrawal: null,
-          transfer: null,
-          correction: null,
-          tasks: [],
-          agent_ids: ['agent'],
-          creator: {
-            id: 'agent',
-            email: 'actor@example.test',
-            full_name: 'Agent de test',
-          },
-        },
-      })
+    if (path === '/api/v1/activities/activity-close/')
+      return route.fulfill({ json: planningFixture(detail()) })
     if (
-      path.endsWith('/execution/history/') ||
-      path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests/')
+      path === '/api/v1/activities/activity-close/virement-requests/virement-1/'
+    )
+      return route.fulfill({
+        json: { ...virement, activity_version: detail().version },
+      })
+    if (path === '/api/v1/activities/activity-close/disbursement-requests/')
+      return route.fulfill({
+        json: { ...empty, count: 1, data: [disbursement] },
+      })
+    if (path === '/api/v1/activities/activity-close/virement-requests/')
+      return route.fulfill({ json: { ...empty, count: 1, data: [virement] } })
+    if (
+      path === '/api/v1/notifications/' ||
+      path.endsWith('/reversement-requests/') ||
+      path.endsWith('/execution/history/')
     )
       return route.fulfill({ json: empty })
     if (path.endsWith('/funding-requests/'))
@@ -305,19 +362,11 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
     return route.fulfill({ status: 404, json: {} })
   })
   await page.goto('/execution/activities/activity-close')
-  await page.context().setOffline(true)
-  await expect(
-    page.getByRole('heading', { name: 'Connexion indisponible' }),
-  ).toBeVisible()
-  expect(closureMutations).toBe(0)
-  await page.context().setOffline(false)
-  await page.reload()
   await page.getByRole('link', { name: 'Finance' }).click()
   const closureOpener = page.getByRole('button', {
     name: 'Clôturer l’activité',
   })
   await expect(closureOpener).toBeVisible()
-  await page.waitForTimeout(100)
   expect(closureMutations).toBe(0)
   await closureOpener.click()
   let closureDialog = page.getByRole('dialog', {
@@ -365,145 +414,88 @@ test('PTA-3F eligible Agent closes and keeps terminal evidence', async ({
   expect(closureMutations).toBe(1)
 })
 
-test('PTA-3A start, spending, completion and correction browser journey', async ({
+test('Agent records Task progress, completion and a reasoned spending correction', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  let version = 5
-  let started = false
-  let completed = false
-  let corrected = false
-  let mutationCount = 0
-  const operation = () => ({
-    id: '22222222-2222-4222-8222-222222222222',
-    type_id: 'type-1',
-    type_label: 'Formation',
-    name: 'Préparer la session',
-    approved_allocation: '100000',
-    position: 1,
-    execution_started_at: started ? '2026-10-28T09:00:00Z' : null,
-    execution_completed: completed,
-    actual_spent: completed ? '120000' : null,
-    execution_observation: completed ? 'Écart expliqué.' : '',
-    variance: completed ? '20000' : null,
-    allowed_actions: started ? ['record'] : ['start'],
-  })
-  const detail = () => ({
-    id: 'activity-1',
-    pta_id: 'pta-1',
-    project_id: 'project-1',
-    project_name: 'Justice des mineurs',
-    partner_name: 'UNICEF',
-    pta_name: 'PTA 2026',
-    approved_revision_number: 1,
-    agents: ['Agent de test'],
-    reference: 'ACT-000001',
-    name: 'Former les équipes',
-    planned_start: '2026-10-28',
-    planned_end: '2026-12-31',
-    approved_allocation: '100000',
-    approved_revision_id: '11111111-1111-4111-8111-111111111111',
-    version,
-    execution_paused: false,
-    pause_reason: null,
-    mutation_unavailable_reason: null,
-    completed_operations: completed ? 1 : 0,
-    operation_count: 1,
-    works_completed: completed,
-    spending_total: completed ? '120000' : null,
-    virement_context: {
-      disbursement_request_id: null,
-      amount: null,
-      current_request_id: null,
-      current_state: null,
-      can_submit: false,
-      unavailable_reason: 'disbursement_required',
-    },
-    allowed_actions: ['read'],
-    operations: [operation()],
-  })
+  let current = executionFixture()
+  const writes = []
+  const unexpected = []
+  const taskId = current.tasks[0].id
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
-    const path = new URL(route.request().url()).pathname
-    if (path === '/api/v1/auth/session')
+    const path = new URL(request.url()).pathname
+    if (path === '/api/v1/auth/session' && request.method() === 'GET')
       return route.fulfill({
         json: {
           state: 'verified',
           csrf: 'csrf',
           user: {
             id: 'agent',
-            email: 'user@example.test',
+            email: 'agent@example.test',
             role: 'AGENT_SAISIE',
           },
           expires_at: new Date(Date.now() + 60000).toISOString(),
         },
       })
-    if (path.endsWith('/execution/history/'))
-      return route.fulfill({
-        json: {
-          object: 'list',
-          count: corrected ? 3 : 0,
-          data: corrected
-            ? [
-                {
-                  id: '3',
-                  action: 'operation.execution_corrected',
-                  actor_id: 'agent',
-                  occurred_at: '2026-10-28T10:00:00Z',
-                  operation_id: operation().id,
-                  approved_revision_id: '11111111-1111-4111-8111-111111111111',
-                  approved_allocation: '100000',
-                  before: {},
-                  after: {},
-                  correction_reason: 'Fin enregistrée trop tôt.',
-                },
-              ]
-            : [],
-          next: null,
-          previous: null,
-        },
-      })
-    if (path.endsWith('/disbursement-requests/'))
-      return route.fulfill({
-        json: {
-          object: 'list',
-          count: 0,
-          data: [],
-          next: null,
-          previous: null,
-        },
-      })
-    if (path.endsWith('/virement-requests'))
-      return route.fulfill({
-        json: {
-          object: 'list',
-          count: 0,
-          data: [],
-          next: null,
-          previous: null,
-        },
-      })
-    if (path.includes('/tasks/') && request.method() === 'PATCH') {
-      mutationCount += 1
-      const body = request.postDataJSON()
-      version += 1
-      if (body.action === 'start') started = true
-      else if (body.correction_reason) {
-        completed = false
-        corrected = true
-      } else completed = true
-      return route.fulfill({ json: detail() })
-    }
-    if (path.endsWith('/activities/activity-1/execution/'))
-      return route.fulfill({ json: detail() })
-    if (new URL(route.request().url()).pathname.endsWith('/funding-requests'))
-      return route.fulfill({ json: emptyFunding })
     if (
-      new URL(route.request().url()).pathname.endsWith(
-        '/zero-spending-declarations/',
+      path === `/api/v1/activities/activity-1/tasks/${taskId}/execution/` &&
+      request.method() === 'PATCH'
+    ) {
+      const body = request.postDataJSON()
+      writes.push(body)
+      const task = {
+        ...current.tasks[0],
+        progress: `${body.progress}.00`,
+        execution_started_at: '2026-10-28T09:00:00Z',
+        execution_completed: body.execution_completed,
+        actual_spent: body.actual_spent,
+        execution_observation: body.execution_observation,
+        variance: String(Number(body.actual_spent) - 100000),
+      }
+      current = {
+        ...current,
+        version: current.version + 1,
+        tasks: [task],
+        progress: task.progress,
+        spending_total: task.actual_spent,
+        works_completed: task.execution_completed,
+        completed_tasks: task.execution_completed ? 1 : 0,
+        realization_status: task.execution_completed
+          ? 'completed_pending_validation'
+          : 'in_progress',
+        closure_blockers: task.execution_completed
+          ? ['disbursement_not_approved']
+          : ['execution_incomplete'],
+        disbursement_can_submit: task.execution_completed,
+        disbursement_remaining_amount: task.execution_completed
+          ? task.actual_spent
+          : null,
+      }
+      return route.fulfill({ json: current })
+    }
+    if (request.method() === 'GET') {
+      if (path === '/api/v1/activities/activity-1/')
+        return route.fulfill({ json: planningFixture(current) })
+      if (path === '/api/v1/activities/activity-1/execution/')
+        return route.fulfill({ json: current })
+      if (path === '/api/v1/activities/activity-1/funding-requests/')
+        return route.fulfill({ json: emptyFunding })
+      if (
+        [
+          '/api/v1/notifications/',
+          ...[
+            'execution/history',
+            'disbursement-requests',
+            'virement-requests',
+            'reversement-requests',
+            'zero-spending-declarations',
+          ].map((name) => `/api/v1/activities/activity-1/${name}/`),
+        ].includes(path)
       )
-    )
-      return route.fulfill({ json: emptyCollection })
+        return route.fulfill({ json: emptyCollection })
+    }
+    unexpected.push(`${request.method()} ${path}`)
     return route.fulfill({ status: 404, json: {} })
   })
   await page.goto('/execution/activities/activity-1')
@@ -511,38 +503,118 @@ test('PTA-3A start, spending, completion and correction browser journey', async 
     page.getByRole('heading', { name: 'Former les équipes' }),
   ).toBeVisible()
   await page
-    .getByRole('button', { name: 'Consulter Préparer la session' })
+    .getByRole('navigation', { name: 'Rubriques de l’activité' })
+    .getByRole('link', { name: 'Réalisation', exact: true })
     .click()
+  const row = page.getByRole('row').filter({ hasText: 'Préparer la session' })
+  await row
+    .getByRole('button', { name: 'Renseigner Préparer la session' })
+    .click()
+  const dialog = page.getByRole('dialog', { name: 'Préparer la session' })
+  await dialog.getByLabel('Avancement physique (%)').fill('40')
+  await dialog.getByLabel('Dépense enregistrée (F CFA)').fill('40000')
+  await dialog
+    .getByRole('textbox', { name: 'Observation', exact: true })
+    .fill('Préparation en cours.')
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(row).toContainText('40 %')
+  await expect(row).toContainText('40 000 F CFA')
+
+  await row
+    .getByRole('button', {
+      name: 'Modifier la réalisation Préparer la session',
+    })
+    .click()
+  await expect(dialog.getByLabel('Avancement physique (%)')).toHaveValue('40')
+  await expect(dialog.getByLabel('Dépense enregistrée (F CFA)')).toHaveValue(
+    /^40[\s\u202f]?000$/,
+  )
+  await dialog.getByLabel('Avancement physique (%)').fill('100')
+  await dialog.getByLabel('Dépense enregistrée (F CFA)').focus()
+  await dialog
+    .getByLabel('Dépense enregistrée (F CFA)')
+    .press('ControlOrMeta+A')
+  await dialog
+    .getByLabel('Dépense enregistrée (F CFA)')
+    .pressSequentially('100000')
+  await dialog
+    .getByRole('textbox', { name: 'Observation', exact: true })
+    .fill('Session terminée.')
+  await dialog
+    .getByLabel('Motif de la correction *')
+    .fill('Travaux et paiements finalisés.')
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(row).toContainText('100 %')
+  await expect(row).toContainText('100 000 F CFA')
+
+  await row
+    .getByRole('button', {
+      name: 'Modifier la réalisation Préparer la session',
+    })
+    .click()
+  await dialog.getByLabel('Dépense enregistrée (F CFA)').focus()
+  await dialog
+    .getByLabel('Dépense enregistrée (F CFA)')
+    .press('ControlOrMeta+A')
+  await dialog
+    .getByLabel('Dépense enregistrée (F CFA)')
+    .pressSequentially('90000')
+  await dialog
+    .getByLabel('Motif de la correction *')
+    .fill('Facture corrigée après vérification.')
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(row).toContainText('90 000 F CFA')
+  await expect(row).toContainText('100 %')
+  await row
+    .getByRole('button', {
+      name: 'Modifier la réalisation Préparer la session',
+    })
+    .click()
+  await expect(dialog.getByLabel('Dépense enregistrée (F CFA)')).toHaveValue(
+    /^90[\s\u202f]?000$/,
+  )
+  await expect(dialog.getByLabel('Avancement physique (%)')).toHaveValue('100')
   await expect(
-    page.getByRole('dialog', { name: 'Préparer la session' }),
-  ).toBeVisible()
-  await page.getByRole('button', { name: 'Démarrer' }).click()
-  await page.getByLabel('Montant dépensé (F CFA)').fill('120000')
-  await page.getByLabel('Observation').fill('Écart expliqué.')
-  await page.getByLabel('Opération terminée').check()
-  await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(
-    page
-      .getByRole('button', { name: 'Consulter Préparer la session' })
-      .locator('xpath=ancestor::tr')
-      .getByText('Terminée'),
-  ).toBeVisible()
-  await page.getByLabel('Opération terminée').uncheck()
-  await page.getByLabel('Montant dépensé (F CFA)').fill('')
-  await page.getByLabel('Observation').fill('')
-  await page
-    .getByLabel('Motif de la correction')
-    .fill('Fin enregistrée trop tôt.')
-  await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(page.getByText('Fin enregistrée trop tôt.')).toBeVisible()
-  expect(mutationCount).toBe(3)
+    dialog.getByRole('textbox', { name: 'Observation', exact: true }),
+  ).toHaveValue('Session terminée.')
+  expect(writes).toEqual([
+    expect.objectContaining({
+      action: 'record',
+      expected_version: 5,
+      progress: '40',
+      actual_spent: '40000',
+      execution_completed: false,
+    }),
+    expect.objectContaining({
+      action: 'record',
+      expected_version: 6,
+      progress: '100',
+      actual_spent: '100000',
+      execution_completed: true,
+      correction_reason: 'Travaux et paiements finalisés.',
+    }),
+    expect.objectContaining({
+      action: 'record',
+      expected_version: 7,
+      progress: '100',
+      actual_spent: '90000',
+      execution_completed: true,
+      correction_reason: 'Facture corrigée après vérification.',
+    }),
+  ])
   await page.context().setOffline(true)
   await expect(
     page.getByRole('heading', { name: 'Connexion indisponible' }),
   ).toBeVisible()
-  await page.waitForTimeout(100)
-  expect(mutationCount).toBe(3)
   await page.context().setOffline(false)
+  await expect(
+    page.getByRole('heading', { name: 'Former les équipes' }),
+  ).toBeVisible()
+  expect(writes).toHaveLength(3)
+  expect(unexpected).toEqual([])
 })
 
 test('reviewer sees pause, resume and paginated history without mutation controls', async ({

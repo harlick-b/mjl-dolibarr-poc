@@ -79,10 +79,11 @@ function RolesWorkspace({ session }) {
   }
   const activeQuery = selected ? details : roles
   const failed =
-    activeQuery.isError || ((selected || creating) && catalogue.isError)
+    (activeQuery.isError && !activeQuery.data) ||
+    ((selected || creating) && catalogue.isError && !catalogue.data)
   const denied =
-    [403, 404].includes(activeQuery.error?.status) ||
-    [403, 404].includes(catalogue.error?.status)
+    [401, 403, 404].includes(activeQuery.error?.status) ||
+    [401, 403, 404].includes(catalogue.error?.status)
   const pending = creating
     ? catalogue.isPending
     : activeQuery.isPending || (selected && catalogue.isPending)
@@ -118,6 +119,9 @@ function RolesWorkspace({ session }) {
               catalogue={catalogue.data.permissions}
               creating={creating}
               session={session}
+              refreshError={
+                selected || creating ? details.error || catalogue.error : null
+              }
               onBack={back}
               onEditInfo={(value) => {
                 setDraft(value)
@@ -128,11 +132,15 @@ function RolesWorkspace({ session }) {
                 if (creating) {
                   setDraft(value)
                   setCreateOpen(true)
-                  await sources.refetch()
+                  await Promise.all([sources.refetch(), catalogue.refetch()])
                   return
                 }
-                await details.refetch()
-                setEditorVersion((value) => value + 1)
+                const [currentRole, currentCatalogue] = await Promise.all([
+                  details.refetch(),
+                  catalogue.refetch(),
+                ])
+                if (!currentRole.isError && !currentCatalogue.isError)
+                  setEditorVersion((value) => value + 1)
               }}
             />
           ) : (
