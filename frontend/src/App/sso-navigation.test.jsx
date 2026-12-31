@@ -122,6 +122,14 @@ test.each([null, 'https://sso.example.test/logout?client_id=sigre'])(
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Déconnexion' })).toBeEnabled(),
     )
+    expect(mocks.auth).toHaveBeenCalledWith(
+      'logout',
+      expect.objectContaining({
+        body: {},
+        csrf: 'synthetic-csrf',
+        returnResponse: true,
+      }),
+    )
     expect(mocks.access.verify).toHaveBeenCalledWith({
       manual: true,
       reason: 'logout-complete',

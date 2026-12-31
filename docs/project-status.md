@@ -30,6 +30,15 @@ four-role ministry mapper. UI tests confirmed this documented integration limit;
 it is not compatible with claiming the full modular-role SSO rollout complete.
 Actual client Keycloak/VM acceptance remains unverified.
 
+The subsequent static test audit led to test-only corrections: retired local-account
+browser actions are replaced with the current PTF-link journey; role-copy isolation,
+refused exception preservation and logout caller contracts have stronger assertions.
+SSO waiting/logout now checks the SSO-only landing screen. Focused final checks passed;
+the initial browser/backend failures and separate reruns are recorded in the
+[meeting plan](client-meeting-plan.md#corrections-ciblées-des-tests-rôlespermissions-et-sso--31-décembre-2026).
+These controlled browser checks do not establish real Keycloak integration. No
+application behavior changed, and no broad suite was rerun.
+
 ## Financial-request UI checks — 31 December 2026
 
 Seven local browser scenarios passed against actual FastAPI/disposable PostgreSQL:

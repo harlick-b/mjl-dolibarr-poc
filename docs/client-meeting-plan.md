@@ -2696,3 +2696,69 @@ de fichier sans passer par le bouton et harnais qui ne propage pas les scénario
 en échec à son code de sortie. Le JSON du passage 6 confirme bien sept réussites,
 mais celles-ci restent des contrôles d’intégration ciblés, pas une recette complète
 d’usage réel. Ces limites doivent guider une future correction des tests.
+
+### Corrections ciblées des tests rôles/permissions et SSO — 31 décembre 2026
+
+Périmètre : tests uniquement sur `a79206a8` + modifications locales. Aucun
+changement applicatif, de contrat API ou de configuration SSO. Application de
+`skills/confidence-review-loop/SKILL.md` : inspection statique avant exécution,
+correction de la couche responsable, puis contrôles ciblés et revue indépendante.
+
+- Les parcours d’invitation, attribution locale de rôle et retrait local d’accès
+  sont retirés : leurs boutons ont été supprimés par la décision SSO unique.
+  Le parcours PTF actuel conserve sélection au clavier, focus de retour,
+  confirmation séparée, annulation, reprise après refus 503, verrou pendant la
+  requête et résultat visible dans la ligne sans rechargement, à 390 et 1280 px.
+  Le serveur est simulé avec réponse 204 conforme ; cela ne prouve ni persistance
+  réelle ni provisionnement Keycloak. Les contrôles API de refus restent en place.
+- Les tests voisins conservent refus d’accès (`navigation-transitions.spec.js`,
+  `access.test.jsx`), hors ligne/invalidation (`admin-presentation.spec.js`),
+  cache (`auth.spec.js`) et maintien du workspace (`dashboard-profile.spec.js`).
+  Les validations propres aux invitations retirées ne sont pas transposées
+  artificiellement à d’autres formulaires. Les scénarios connectés qui dépendent
+  d’un environnement isolé ne sont pas déclarés exécutés ici.
+- La copie d’un rôle est modifiée avec succès puis les deux rôles sont relus ;
+  un refus de permission PTF préserve le refus de téléchargement et sa version.
+  Le compte SSO est créé directement dans le jeu de données, sans conversion
+  interdite. Ce test ne vérifie pas la connexion des rôles PTF/personnalisés.
+- Le test logout exige l’enveloppe HTTP demandée par l’appelant ; le parcours
+  d’attente revient à la connexion ministère sans champs d’identifiants locaux.
+
+Les premières exécutions ont révélé des attentes/fixtures anciennes : lien
+sidebar renommé, endpoint d’historique groupé avec slash final, libellé du bouton
+SSO seul, conversion de compte interdite et refus `409 account_ineligible` déjà
+établi pour une modification locale du rôle SSO. Les tests sont alignés sur ces
+contrats existants ; aucun comportement applicatif n’est modifié pour les faire
+réussir. Le montage PostgreSQL temporaire a aussi nécessité UTF-8 et une URL
+complète ; ces erreurs de préparation ne sont pas des défauts produit.
+
+Vérification de ce candidat (aucune suite générale rejouée) :
+
+- Frontend : `vitest run src/App/sso-navigation.test.jsx src/helpers/RestClient/rest-client-adapter.test.js`
+  — 9 réussites ; build Vite réussi (avertissement de taille de bundle existant).
+- Chromium : `playwright test e2e/auth/access.spec.js e2e/auth/admin-presentation.spec.js e2e/auth/application-access.spec.js e2e/auth/sso-waiting.spec.js --reporter=line`
+  — premier passage : 7 réussites, 4 échecs, aucun skip. Après corrections, reprise
+  ciblée des six scénarios concernés (`--grep 'links the intended|account and history|history shows|admitted ministry'`)
+  — 5 réussites, 1 échec de fixture slash final. Dernière reprise uniquement
+  `admin-presentation.spec.js --grep 'history shows'` — 1 réussite.
+  Les cinq autres scénarios ont donc une dernière preuve ciblée réussie ; cela
+  ne transforme pas le premier passage de onze tests en passage complet réussi.
+  Artifacts : `/tmp/sigre-test-corrections-browser-final` et
+  `/tmp/sigre-test-corrections-history-final`.
+- Backend PostgreSQL 14 jetable :
+  `pytest -q tests/webapi/test_roles.py::test_roles_pagination_copy_and_inactive_lifecycle tests/webapi/test_user_permissions.py::test_sso_exceptions_and_ptf_link_preserve_source_boundary`
+  — copie réussie ; fixture/refus SSO échoué puis corrigé. Dernière reprise de
+  `test_sso_exceptions_and_ptf_link_preserve_source_boundary` seule — 1 réussite.
+  Journaux : `/tmp/sigre-test-corrections-backend-final.log` (1 réussite, 1 échec)
+  et `/tmp/sigre-test-corrections-backend-ptf-final.log` (1 réussite).
+  Les clusters temporaires sont arrêtés après chaque passage. Les migrations
+  sont exécutées jusqu’à la tête pour ces tests, sans prétendre à une nouvelle
+  validation de toutes les trajectoires de migration.
+- ESLint/Prettier ciblés, Ruff/format ciblés et `git diff --check` vérifiés.
+
+La revue indépendante a demandé de remplacer la réponse JSON simulée de liaison
+PTF par le vrai contrat 204 ; correction appliquée et parcours rejoué avec succès.
+Aucun défaut applicatif déduit des attentes anciennes. Les limites de mapping SSO,
+la validation client/VM et l’audit financier restent hors de cette correction.
+Leçons déjà intégrées au skill : relire contrat/fixture avant de modifier le produit,
+préserver les contrôles utiles et ne rejouer que le périmètre affecté.

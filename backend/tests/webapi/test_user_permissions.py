@@ -152,26 +152,33 @@ def test_sso_exceptions_and_ptf_link_preserve_source_boundary(planning):
             "permissions": source["permissions"],
         },
     ).json()
-    user_id = planning["agent2"].get("/api/v1/auth/session").json()["user"]["id"]
+    # Seed an SSO account directly; identity-source conversion is forbidden.
+    # This tests local permission ownership, not provider provisioning/mapping.
     with Session(client.app.state.auth.engine) as db, db.begin():
-        user = db.get(User, user_id)
-        user.identity_source = "keycloak"
-        user.role = role["id"]
-        user.version += 1
+        user = User(
+            email="ptf-sso@example.test",
+            full_name="PTF Test",
+            identity_source="keycloak",
+            state="active",
+            role=role["id"],
+            application_access=True,
+        )
+        db.add(user)
+        db.flush()
+        user_id = user.id
     result = client.get(
         "/api/v1/access/users?identity_source=keycloak&application_access=true"
     ).json()
     assert result["total"] == 1 and result["items"][0]["id"] == user_id
     target = result["items"][0]
     path = f"/api/v1/access/users/{user_id}"
-    assert (
-        patch(
-            client,
-            path,
-            {"expected_version": target["version"], "role": "AGENT_SAISIE"},
-        ).status_code
-        == 403
+    denied_role = patch(
+        client,
+        path,
+        {"expected_version": target["version"], "role": "AGENT_SAISIE"},
     )
+    assert denied_role.status_code == 409
+    assert denied_role.json()["code"] == "account_ineligible"
     assert (
         patch(
             client,
@@ -204,6 +211,9 @@ def test_sso_exceptions_and_ptf_link_preserve_source_boundary(planning):
         ).status_code
         == 422
     )
+    retained = client.get(path + "/permissions").json()
+    assert retained["exceptions"] == {"document.download": "deny"}
+    assert retained["version"] == changed.json()["version"]
     partner = post(
         planning["validator"], "/api/v1/partners/", {"name": "Organisme lié"}
     ).json()

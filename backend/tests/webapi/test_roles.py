@@ -152,6 +152,13 @@ def test_roles_pagination_copy_and_inactive_lifecycle(planning):
         ).status_code
         == 422
     )
+    updated = patch(
+        client, path, {"expected_version": role["version"], "permissions": []}
+    )
+    assert updated.status_code == 200, updated.text
+    role = client.get(path).json()
+    assert role["permissions"] == []
+    assert client.get("/api/v1/access/roles/OBSERVATEUR/").json() == source
     inactive = patch(
         client, path + "status/", {"expected_version": role["version"], "active": False}
     )
