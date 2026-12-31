@@ -2762,3 +2762,151 @@ Aucun défaut applicatif déduit des attentes anciennes. Les limites de mapping 
 la validation client/VM et l’audit financier restent hors de cette correction.
 Leçons déjà intégrées au skill : relire contrat/fixture avant de modifier le produit,
 préserver les contrôles utiles et ne rejouer que le périmètre affecté.
+
+### Correction ciblée des tests de demandes financières — 31 décembre 2026
+
+Premier lot accepté après l’audit des tests financiers, du cycle d’activité et de
+l’exécution/clôture. Candidat : `cecca4ae` + modifications de
+`frontend/src/pages/Execution/execution-finance.test.jsx`. Tests uniquement ;
+aucun changement produit, API, SSO ou déploiement.
+
+- Après prévalidation, la liste affiche « À valider » ; rouvrir la demande via
+  « Consulter » montre cet état sans nouvelle action de prévalidation.
+- Après refus puis reprise de l’annulation, la liste et la demande rouverte
+  affichent « Annulée », sans nouvelle action d’annulation.
+- La perte de réponse distingue absence d’enregistrement et enregistrement
+  simulé réussi : le bouton reste bloqué pendant la réconciliation. Dans le
+  second cas, la demande récupérée est consultable avec son observation, sans
+  rechargement forcé ni seconde soumission (un seul POST).
+
+Les premiers essais ont révélé des fixtures incomplètes (collections annexes),
+un blocage simulé de toutes les lectures au lieu de la seule réconciliation et
+une assertion de motif non affiché par les détails existants. Ces attentes ont
+été corrigées sans changer l’application. Le motif saisi reste conservé après le refus ;
+ce lot n’affirme pas vérifier son affichage dans l’historique.
+
+Vérification ciblée, sans suite générale :
+
+- `npx vitest run src/pages/Execution/execution-finance.test.jsx -t 'Agent submits finalized spending|uncertain virement submission'`
+  — dernier passage : 3 réussites, 35 non sélectionnés ; journal
+  `/tmp/financial-corrections-final.log`. Les passages précédents ont échoué
+  sur les fixtures/attentes décrites ci-dessus ; le résultat ne vaut pas passage
+  complet des 38 tests du fichier.
+- `npx vitest run src/pages/Execution/execution-finance.test.jsx -t 'virement review uses the shared decision composition'`
+  — 1 réussite, 37 non sélectionnés ; `/tmp/financial-review-final.log`.
+- Prettier et ESLint ciblés réussis. Revue indépendante du diff et du résultat
+  des trois scénarios : aucun blocage.
+
+Ces interactions utilisent les contrôles rendus avec serveur simulé ; elles ne
+prouvent ni persistance réelle ni parcours navigateur connecté. Les tests API
+existants restent inchangés. Le skill `confidence-review-loop` couvre déjà les
+leçons de fixture et de portée des preuves ; aucune nouvelle règle ajoutée.
+
+Restent les lots séparés : actualiser le parcours connecté du cycle d’activité,
+puis les tests d’exécution/financement et clôture identifiés par l’audit. Pas de
+commit, push, intégration préproduction ou extension applicative dans ce lot.
+
+### Correction ciblée du parcours connecté d’activité — 31 décembre 2026
+
+Lot suivant autorisé : tests uniquement. Le scénario CI existant
+`frontend/e2e/planning/activity-submission.spec.js` est prolongé jusqu’au retour
+motivé du Superviseur, à la modification et nouvelle soumission par l’Agent,
+puis à la prévalidation et à l’approbation par deux personnes distinctes.
+Chaque mutation utilise les boutons/formulaires réels ; son résultat visible et
+la disparition de l’action devenue indisponible sont vérifiés avant de continuer.
+Les lectures API complémentaires vérifient les deux révisions, la conservation
+exacte de la première et l’approbation de la description corrigée dans la seconde.
+
+Le montage existant prépare les comptes et le plan via les helpers synthétiques
+isolés. Les entrées par URL directe ne prouvent pas la recherche/navigation ;
+ce parcours n’est pas une validation SSO. Aucune mise à jour temps réel entre
+utilisateurs n’est supposée : chaque relecteur ouvre le dossier au début de son
+intervention, sans recharger artificiellement après sa propre mutation.
+
+Le monolithe historique `planning.spec.js` est explicitement signalé comme
+non représentatif de l’interface actuelle ; il n’est pas supprimé, car ses autres
+scénarios dépassent ce lot. Les tests récents dédiés aux avenants, transferts et
+retraits restent inchangés. Le nom du scénario connecté conserve le préfixe
+utilisé par CI pour éviter de l’exécuter deux fois.
+
+Vérification du candidat `cecca4ae` + diff local de ce scénario :
+
+- Build Vite réussi ; ESLint/Prettier ciblés et `git diff --check` réussis.
+- PostgreSQL 17 jetable, backend construit depuis ce candidat et migrations
+  jusqu’à la tête appliquées dans cette base seulement. Aucun test de compatibilité
+  de toutes les trajectoires de migration n’est revendiqué.
+- `npx playwright test e2e/planning/activity-submission.spec.js --reporter=line --output=/tmp/sigre-activity-lifecycle/browser-final`
+  avec `MJL_REQUIRE_CONNECTED_PLANNING=1`, conteneur
+  `mjl-activity-lifecycle-backend-1`, base `mjl_test_activity_lifecycle`, port
+  navigateur 4186 et proxy API 8016 : **1 réussite, aucun skip, 50,6 s**.
+  Journal : `/tmp/sigre-activity-lifecycle/browser-final.log`.
+- Premier passage : échec par timeout sur un ancien libellé de bouton ajouté au
+  test (« Enregistrer »). Correction vers le contrôle réel « Enregistrer le
+  brouillon », relecture des autres sélecteurs puis reprise sur données neuves.
+  Journal initial conservé : `/tmp/sigre-activity-lifecycle/browser.log`.
+  Aucun changement applicatif pour obtenir la réussite ; aucune suite générale
+  ni matrice API déjà couverte rejouée.
+- Revue indépendante du diff, des règles, des contrats et des journaux finaux :
+  aucun blocage restant. Les services et données jetables sont
+  supprimés après vérification. La leçon sur les sélecteurs/fixtures est déjà
+  couverte par le skill ; pas de nouvelle règle redondante.
+
+Le prochain lot demeure l’exécution, le financement et la clôture. Aucun commit,
+push, merge ou changement applicatif dans ce lot.
+
+### Correction ciblée des tests d’exécution, financement et clôture — 31 décembre 2026
+
+Lot autorisé : tests uniquement, sans modification applicative. Le parcours
+navigateur de réalisation utilise désormais les tâches actuelles : saisie de
+40 %, achèvement à 100 %, puis correction motivée de 100 000 à 90 000 F CFA.
+Il vérifie les résultats dans la liste et à la réouverture du formulaire, les
+versions transmises et l’absence de nouvelle écriture après reconnexion.
+Le clavier sélectionne/remplace les montants déjà formatés comme un utilisateur.
+
+Les trois actions de financement (soumission, prévalidation, approbation) utilisent
+les URL et corps exacts, affichent le résultat et rouvrent le dossier. La consigne
+de pause reste visible avant approbation, puis disparaît : la vérification couvre
+aussi la réconciliation de l’exécution, pas seulement le nombre de requêtes.
+La clôture utilise une réalisation validée et une chaîne financière cohérente,
+avec virement approuvé et confirmé. Le test conserve confirmation, clavier,
+résultat terminal et absence d’action de clôture pour le relecteur.
+Les fixtures communes restent des données de tests ; les appels inattendus ne
+sont plus acceptés par un serveur simulé permissif.
+
+Preuves sur `cecca4ae` + diff local des tests, frontend construit au lot précédent
+(application inchangée). Commandes exécutées depuis `frontend`, port Playwright
+4186, serveur API simulé et service workers bloqués pour ces scénarios :
+
+- `npx vitest run src/pages/Execution/execution-finance.test.jsx -t 'funding .* uses the exact basis'` :
+  **3 réussites, 35 non sélectionnés** ; `/tmp/sigre-funding-unit-final.log`.
+- `npx playwright test e2e/execution/funding.spec.js e2e/execution/execution.spec.js --grep 'funding .*reconciles|Agent records Task progress|PTA-3F eligible' --reporter=line` :
+  premier passage interrompu après erreurs de fixtures (3 échecs, 1 interrompu,
+  4 non exécutés, `/tmp/sigre-execution-browser-initial.log`). Après correction,
+  **3 réussites desktop financement, 5 échecs** (fixtures/sélecteurs et largeur
+  mobile), `/tmp/sigre-execution-browser-corrected.log`.
+- Reprise ciblée avec `--grep 'funding .*390px|Agent records Task progress|PTA-3F eligible'` :
+  **clôture réussie, 4 échecs** (attente de format numérique du parcours tâche
+  et 3 débordements mobiles), `/tmp/sigre-execution-browser-final.log`.
+- Reprises de la seule tâche : échec de remplacement du champ numérique formaté
+  (`/tmp/sigre-task-browser-final.log`), lancement supplémentaire interrompu
+  avant correction effective (`/tmp/sigre-task-browser-keyboard.log`), puis
+  `npx playwright test e2e/execution/execution.spec.js --grep 'Agent records Task progress' --reporter=line` :
+  **1 réussite, 3,6 s**, `/tmp/sigre-task-browser-keyboard-final.log`.
+- ESLint et Prettier ciblés, `git diff --check` : réussis. Aucun nouveau passage
+  général, test backend ou preuve SSO/persistance réelle revendiqué. Les anciens
+  scénarios non touchés du fichier d’exécution restent hors de cette validation.
+
+**Constat applicatif ouvert :** les trois parcours financement à 390 px passent
+leurs interactions et assertions métier, mais échouent sur la largeur du document
+mesurée à **618–620 px**. Les assertions restent actives ; ce lot n’est pas un
+passage entièrement vert. Le défilement interne du tableau ne constitue pas à lui
+seul le défaut : l’origine du débordement du document reste à diagnostiquer dans
+un lot applicatif distinct. Captures et traces de contexte :
+`/tmp/sigre-execution-browser-final/`. Ces artefacts locaux ne sont pas archivés
+par Git ; les commandes et le constat sont conservés ici.
+
+La revue indépendante a fait corriger la preuve de réconciliation après financement
+et les prérequis financiers de clôture, puis a levé les blocages du lot de tests.
+Le constat applicatif mobile reste ouvert. Le skill couvre déjà les leçons sur les
+fixtures et les limites des preuves ; aucune règle supplémentaire redondante.
+Aucun commit, push ou changement applicatif dans ce lot.

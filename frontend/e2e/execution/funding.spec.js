@@ -1,4 +1,12 @@
 import { expect, test } from '@playwright/test'
+import {
+  executionFixture,
+  planningFixture,
+  emptyExecutionList,
+} from '../support/execution-fixture'
+
+// API interception must not be bypassed by a service worker. PWA tests live separately.
+test.use({ serviceWorkers: 'block', screenshot: 'only-on-failure' })
 
 for (const width of [1280, 390]) {
   for (const [role, action, label] of [
@@ -10,41 +18,18 @@ for (const width of [1280, 390]) {
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 })
-      const empty = {
-        object: 'list',
-        count: 0,
-        data: [],
-        next: null,
-        previous: null,
-      }
+      const empty = emptyExecutionList
       let detail = {
-        id: 'activity-1',
-        pta_id: 'pta-1',
-        project_id: 'project-1',
-        reference: 'ACT-000001',
+        ...executionFixture(),
         name: 'Activité à financer',
-        planned_start: '2026-11-01',
-        planned_end: '2027-02-01',
         approved_allocation: '120000',
-        approved_revision_id: '11111111-1111-4111-8111-111111111111',
-        version: 5,
-        state: 'approved',
-        closure: null,
-        closure_blockers: ['funding_required'],
+        closure_blockers: ['execution_incomplete', 'funding_required'],
         execution_paused: true,
         pause_reason: 'funding_required',
         mutation_unavailable_reason: 'funding_required',
-        completed_operations: 0,
-        operation_count: 1,
-        works_completed: false,
-        spending_total: null,
-        virement_context: {
-          can_submit: false,
-          unavailable_reason: 'disbursement_required',
-        },
-        allowed_actions: ['read'],
-        operations: [],
       }
+      detail.tasks[0].approved_allocation = '120000'
+      detail.tasks[0].allowed_actions = []
       const basis = {
         base_revision_id: 'old',
         approved_revision_id: detail.approved_revision_id,
@@ -54,6 +39,7 @@ for (const width of [1280, 390]) {
       }
       const request = {
         id: 'request-1',
+        activity_id: detail.id,
         amount: '20000',
         snapshot: basis,
         submitted_at: '2026-11-04T09:00:00Z',
@@ -72,7 +58,11 @@ for (const width of [1280, 390]) {
         approved_revision_id: detail.approved_revision_id,
       }
       const writes = []
-      let refreshed = 0
+      const mutationPath =
+        action === 'submit'
+          ? '/api/v1/activities/activity-1/funding-requests/'
+          : '/api/v1/activities/activity-1/funding-requests/request-1/decisions/'
+      const unexpected = []
       await page.route('**/api/v1/**', async (route) => {
         const http = route.request()
         const path = new URL(http.url()).pathname
@@ -85,17 +75,24 @@ for (const width of [1280, 390]) {
               expires_at: new Date(Date.now() + 60000).toISOString(),
             },
           })
-        if (http.method() === 'POST') {
-          writes.push(http.postDataJSON())
+        if (http.method() === 'POST' && path === mutationPath) {
+          writes.push({ path, body: http.postDataJSON() })
           detail = {
             ...detail,
             version: 6,
             execution_paused: action !== 'approve',
             pause_reason: action === 'approve' ? null : 'funding_required',
+            mutation_unavailable_reason:
+              action === 'approve' ? null : 'funding_required',
+            closure_blockers:
+              action === 'approve'
+                ? ['execution_incomplete']
+                : detail.closure_blockers,
           }
           funding = {
             ...funding,
             activity_version: 6,
+            pending: action === 'approve' ? [] : [basis],
             allowed_actions: [],
             data: [
               {
@@ -113,39 +110,99 @@ for (const width of [1280, 390]) {
           }
           return route.fulfill({
             status: 201,
-            json: { ...request, activity_version: 6 },
+            json: { ...funding.data[0], activity_version: 6 },
           })
         }
-        if (path.endsWith('/funding-requests'))
-          return route.fulfill({ json: funding })
-        if (path.endsWith('/execution')) {
-          refreshed++
-          return route.fulfill({ json: detail })
+        if (http.method() === 'GET') {
+          if (path === '/api/v1/activities/activity-1/funding-requests/')
+            return route.fulfill({ json: funding })
+          if (
+            path === '/api/v1/activities/activity-1/funding-requests/request-1/'
+          )
+            return route.fulfill({ json: funding.data[0] })
+          if (path === '/api/v1/activities/activity-1/')
+            return route.fulfill({ json: planningFixture(detail) })
+          if (path === '/api/v1/activities/activity-1/execution/')
+            return route.fulfill({ json: detail })
+          if (
+            [
+              '/api/v1/notifications/',
+              ...[
+                'execution/history',
+                'disbursement-requests',
+                'virement-requests',
+                'reversement-requests',
+                'zero-spending-declarations',
+              ].map((name) => `/api/v1/activities/activity-1/${name}/`),
+            ].includes(path)
+          )
+            return route.fulfill({ json: empty })
         }
-        return route.fulfill({ json: empty })
+        unexpected.push(`${http.method()} ${path}`)
+        return route.fulfill({ status: 404, json: {} })
       })
       await page.goto('/execution/activities/activity-1')
-      const section = page.getByRole('region', {
+      await page.getByRole('link', { name: 'Finance', exact: true }).click()
+      const section = page.getByRole('region', { name: 'Demandes financières' })
+      if (action === 'submit') {
+        await section.getByRole('button', { name: 'Nouvelle demande' }).click()
+        await page
+          .getByRole('dialog', { name: 'Nouvelle demande' })
+          .getByRole('button', { name: 'Créer - Financement complémentaire' })
+          .click()
+      } else {
+        await section.getByRole('button', { name: 'Examiner' }).click()
+      }
+      const dialog = page.getByRole('dialog', {
         name: 'Financement complémentaire',
       })
-      await expect(section).toContainText('20 000 XOF')
-      await section.getByRole('button', { name: label }).click()
-      await expect.poll(() => writes.length).toBe(1)
-      expect(writes[0]).not.toHaveProperty('amount')
-      expect(writes[0].expected_version).toBe(5)
-      await expect.poll(() => refreshed).toBeGreaterThan(1)
-      if (action === 'approve')
-        await expect(
-          page.getByText('La réalisation est suspendue', { exact: false }),
-        ).toHaveCount(0)
+      await expect(dialog).toContainText('20 000 F CFA')
+      await expect(dialog).toContainText('100 000 F CFA')
+      await expect(dialog).toContainText('120 000 F CFA')
+      const pauseGuidance = dialog.getByText(
+        'Corrigez une erreur de saisie ou faites valider une modification du budget avant de poursuivre.',
+        { exact: true },
+      )
+      await expect(pauseGuidance).toBeVisible()
+      await dialog.getByRole('button', { name: label }).click()
+      await expect(dialog).toHaveCount(0)
+      const stateLabel =
+        action === 'submit'
+          ? 'À prévalider'
+          : action === 'prevalidate'
+            ? 'À valider'
+            : 'Approuvée'
+      const row = section
+        .getByRole('row')
+        .filter({ hasText: 'Financement complémentaire' })
+      await expect(row).toContainText(stateLabel)
+      await expect(row).toContainText('20 000 F CFA')
+      await row.getByRole('button', { name: 'Consulter' }).click()
+      await expect(dialog).toContainText('20 000 F CFA')
+      await expect(dialog.getByRole('button', { name: label })).toHaveCount(0)
+      if (action === 'approve') await expect(pauseGuidance).toHaveCount(0)
+      else await expect(pauseGuidance).toBeVisible()
+      await dialog.getByRole('button', { name: 'Fermer' }).click()
+      expect(writes).toEqual([
+        {
+          path: mutationPath,
+          body:
+            action === 'submit'
+              ? {
+                  expected_version: 5,
+                  expected_approved_revision_id: detail.approved_revision_id,
+                }
+              : { expected_version: 5, decision: action },
+        },
+      ])
+      expect(unexpected).toEqual([])
+      const pageWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      )
       expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBeTruthy()
-      await page.evaluate(() => window.dispatchEvent(new Event('offline')))
-      await expect(page.getByRole('button', { name: label })).toHaveCount(0)
-      expect(writes).toHaveLength(1)
+        pageWidth,
+        'The funding page must fit the viewport',
+      ).toBeLessThanOrEqual(width)
     })
   }
 }

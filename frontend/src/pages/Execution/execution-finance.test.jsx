@@ -655,6 +655,24 @@ test('Agent submits finalized spending for disbursement authorization', async ()
   let cancellationAttempts = 0
   const fetch = vi.fn((url, options = {}) => {
     const path = String(url)
+    if (
+      [
+        '/api/v1/activities/activity-1/reversement-requests/',
+        '/api/v1/activities/activity-1/zero-spending-declarations/',
+      ].includes(path) ||
+      path.startsWith('/api/v1/notifications/')
+    )
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            object: 'list',
+            count: 0,
+            data: [],
+            next: null,
+            previous: null,
+          }),
+        ),
+      )
     if (path.includes('/funding-requests'))
       return new Response(
         JSON.stringify({
@@ -843,9 +861,25 @@ test('Agent submits finalized spending for disbursement authorization', async ()
       screen.queryByRole('dialog', { name: 'Demande de décaissement' }),
     ).toBeNull(),
   )
+  const requestsRegion = screen.getByRole('region', {
+    name: 'Demandes financières',
+  })
   expect(
-    screen.getByRole('region', { name: 'Demandes financières' }),
+    await within(requestsRegion).findByText('Annulée', { exact: true }),
   ).toBeVisible()
+  expect(
+    within(requestsRegion).queryByText('À prévalider'),
+  ).not.toBeInTheDocument()
+  await user.click(
+    within(requestsRegion).getByRole('button', { name: 'Consulter' }),
+  )
+  const cancelled = await screen.findByRole('dialog', {
+    name: 'Demande de décaissement',
+  })
+  expect(within(cancelled).getByText('Annulée', { exact: true })).toBeVisible()
+  expect(
+    within(cancelled).queryByRole('button', { name: 'Annuler la demande' }),
+  ).not.toBeInTheDocument()
 })
 
 test('financial review opens as a local modal without replacing the Activity page', async () => {
@@ -1194,6 +1228,28 @@ test('virement review uses the shared decision composition and submits its obser
       reason: 'Virement vérifié.',
     }),
   )
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  )
+  const requestsRegion = screen.getByRole('region', {
+    name: 'Demandes financières',
+  })
+  expect(
+    await within(requestsRegion).findByText('À valider', { exact: true }),
+  ).toBeVisible()
+  expect(
+    within(requestsRegion).queryByText('À prévalider'),
+  ).not.toBeInTheDocument()
+  await user.click(
+    within(requestsRegion).getByRole('button', { name: 'Consulter' }),
+  )
+  const reviewed = await screen.findByRole('dialog', {
+    name: 'Demande de virement',
+  })
+  expect(within(reviewed).getByText('À valider', { exact: true })).toBeVisible()
+  expect(
+    within(reviewed).queryByRole('button', { name: 'Prévalider' }),
+  ).not.toBeInTheDocument()
 })
 
 test('virement review displays the total of previously authorized virements', async () => {
@@ -1456,98 +1512,211 @@ test('Agent sees the next partial-virement form while the approved one remains c
   )
 })
 
-test('an uncertain virement submission stays blocked until reconciliation succeeds', async () => {
-  const user = userEvent.setup()
-  const execution = detail({ started: true, completed: true })
-  execution.virement_context = {
-    disbursement_request_id: '33333333-3333-4333-8333-333333333333',
-    amount: '100000',
-    current_request_id: null,
-    current_state: null,
-    can_submit: true,
-    unavailable_reason: null,
-  }
-  let executionCalls = 0
-  let finishReconciliation
-  const list = new Response(
-    JSON.stringify({
-      object: 'list',
-      count: 0,
-      data: [],
-      next: null,
-      previous: null,
-    }),
-  )
-  const fetch = vi.fn((url, options = {}) => {
-    const path = String(url)
-    if (path.includes('/funding-requests'))
-      return new Response(
-        JSON.stringify({
-          object: 'list',
-          count: 0,
-          data: [],
-          next: null,
-          previous: null,
-          pending: [],
-          allowed_actions: [],
-          activity_version: 0,
-          approved_revision_id: null,
-        }),
-      )
-    if (path.includes('/auth/session'))
-      return Promise.resolve(
-        new Response(
-          JSON.stringify({
-            state: 'verified',
-            csrf: 'csrf',
-            user: {
-              id: 'agent',
-              email: 'user@example.test',
-              role: 'AGENT_SAISIE',
-            },
-            expires_at: new Date(Date.now() + 60000).toISOString(),
-          }),
-        ),
-      )
-    if (path.endsWith('/virement-requests/') && options.method === 'POST')
-      return Promise.reject(new TypeError('Synthetic uncertain response'))
-    if (path.endsWith('/activities/activity-1/execution/')) {
-      executionCalls += 1
-      if (executionCalls === 1)
-        return Promise.resolve(new Response(JSON.stringify(execution)))
-      return new Promise((resolve) => {
-        finishReconciliation = () =>
-          resolve(new Response(JSON.stringify(execution)))
-      })
+test.each([false, true])(
+  'an uncertain virement submission reconciles before retry (committed: %s)',
+  async (committed) => {
+    const user = userEvent.setup()
+    const execution = detail({ started: true, completed: true })
+    execution.virement_context = {
+      disbursement_request_id: '33333333-3333-4333-8333-333333333333',
+      amount: '100000',
+      current_request_id: null,
+      current_state: null,
+      can_submit: true,
+      unavailable_reason: null,
     }
-    if (
-      path.endsWith('/execution/history/') ||
-      path.endsWith('/disbursement-requests/') ||
-      path.endsWith('/virement-requests/')
+    let recoveredRequest = null
+    let posts = 0
+    let executionCalls = 0
+    let finishReconciliation
+    const list = new Response(
+      JSON.stringify({
+        object: 'list',
+        count: 0,
+        data: [],
+        next: null,
+        previous: null,
+      }),
     )
-      return Promise.resolve(list.clone())
-    return Promise.resolve(new Response('{}', { status: 404 }))
-  })
-  vi.stubGlobal('fetch', fetch)
-  render(
-    <App
-      router={makeExecutionRouter(
-        createMemoryHistory({
-          initialEntries: ['/execution/activities/activity-1'],
+    const fetch = vi.fn((url, options = {}) => {
+      const path = String(url)
+      if (
+        [
+          '/api/v1/activities/activity-1/reversement-requests/',
+          '/api/v1/activities/activity-1/zero-spending-declarations/',
+        ].includes(path) ||
+        path.startsWith('/api/v1/notifications/')
+      )
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              object: 'list',
+              count: 0,
+              data: [],
+              next: null,
+              previous: null,
+            }),
+          ),
+        )
+      if (path.includes('/funding-requests'))
+        return new Response(
+          JSON.stringify({
+            object: 'list',
+            count: 0,
+            data: [],
+            next: null,
+            previous: null,
+            pending: [],
+            allowed_actions: [],
+            activity_version: 0,
+            approved_revision_id: null,
+          }),
+        )
+      if (path.includes('/auth/session'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              state: 'verified',
+              csrf: 'csrf',
+              user: {
+                id: 'agent',
+                email: 'user@example.test',
+                role: 'AGENT_SAISIE',
+              },
+              expires_at: new Date(Date.now() + 60000).toISOString(),
+            }),
+          ),
+        )
+      if (
+        path === '/api/v1/activities/activity-1/virement-requests/' &&
+        options.method === 'POST'
+      ) {
+        posts += 1
+        if (committed) {
+          recoveredRequest = {
+            id: '44444444-4444-4444-8444-444444444444',
+            activity_id: execution.id,
+            disbursement_request_id:
+              execution.virement_context.disbursement_request_id,
+            approved_revision_id: execution.approved_revision_id,
+            amount: '100000',
+            observation: 'Paiement de la session',
+            state: 'submitted',
+            submitted_at: '2026-10-29T09:00:00Z',
+            activity_version: 8,
+            decisions: [],
+            cancellation: null,
+            allowed_actions: ['read', 'cancel'],
+          }
+          execution.version = 8
+          execution.virement_context = {
+            ...execution.virement_context,
+            current_request_id: recoveredRequest.id,
+            current_state: 'submitted',
+            can_submit: false,
+            unavailable_reason: 'virement_exists',
+          }
+        }
+        return Promise.reject(new TypeError('Synthetic uncertain response'))
+      }
+      if (recoveredRequest && path.endsWith('/virement-requests/'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              object: 'list',
+              count: 1,
+              data: [recoveredRequest],
+              next: null,
+              previous: null,
+            }),
+          ),
+        )
+      if (
+        recoveredRequest &&
+        path.endsWith(`/virement-requests/${recoveredRequest.id}/`)
+      )
+        return Promise.resolve(new Response(JSON.stringify(recoveredRequest)))
+      if (path.endsWith('/activities/activity-1/execution/')) {
+        executionCalls += 1
+        if (executionCalls !== 2)
+          return Promise.resolve(new Response(JSON.stringify(execution)))
+        return new Promise((resolve) => {
+          finishReconciliation = () =>
+            resolve(new Response(JSON.stringify(execution)))
+        })
+      }
+      if (
+        path.endsWith('/execution/history/') ||
+        path.endsWith('/disbursement-requests/') ||
+        path.endsWith('/virement-requests/')
+      )
+        return Promise.resolve(list.clone())
+      return Promise.resolve(new Response('{}', { status: 404 }))
+    })
+    vi.stubGlobal('fetch', fetch)
+    render(
+      <App
+        router={makeExecutionRouter(
+          createMemoryHistory({
+            initialEntries: ['/execution/activities/activity-1'],
+          }),
+        )}
+      />,
+    )
+    await openFinancialDrawer(user)
+    const submit = await screen.findByRole('button', {
+      name: 'Faire la demande',
+    })
+    await user.type(
+      screen.getByLabelText('Observation'),
+      'Paiement de la session',
+    )
+    await user.click(submit)
+    await waitFor(() => expect(finishReconciliation).toBeDefined())
+    expect(submit).toBeDisabled()
+    finishReconciliation()
+    if (!committed) {
+      await waitFor(() => expect(submit).toBeEnabled())
+    } else {
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Faire la demande' }),
+        ).not.toBeInTheDocument(),
+      )
+      // Leave the uncertain form through its visible control, then inspect the
+      // recovered request in the naturally refreshed list (no reload/cache injection).
+      const openDialog = screen.queryByRole('dialog')
+      if (openDialog)
+        await user.click(
+          within(openDialog).getByRole('button', {
+            name: 'Annuler',
+            exact: true,
+          }),
+        )
+      const requestsRegion = await screen.findByRole('region', {
+        name: 'Demandes financières',
+      })
+      expect(
+        await within(requestsRegion).findByText('À prévalider', {
+          exact: true,
         }),
-      )}
-    />,
-  )
-  await openFinancialDrawer(user)
-  const submit = await screen.findByRole('button', {
-    name: 'Faire la demande',
-  })
-  await user.click(submit)
-  await waitFor(() => expect(finishReconciliation).toBeDefined())
-  expect(submit).toBeDisabled()
-  finishReconciliation()
-  await waitFor(() => expect(submit).toBeEnabled())
-})
+      ).toBeVisible()
+      await user.click(
+        within(requestsRegion).getByRole('button', { name: 'Consulter' }),
+      )
+      const recovered = await screen.findByRole('dialog', {
+        name: 'Demande de virement',
+      })
+      expect(
+        within(recovered).getByText('Paiement de la session'),
+      ).toBeVisible()
+      expect(
+        within(recovered).queryByRole('button', { name: 'Faire la demande' }),
+      ).not.toBeInTheDocument()
+    }
+    expect(posts).toBe(1)
+  },
+)
 
 test('a funding review can cancel and keeps a rejected return reason for retry', async () => {
   const user = userEvent.setup()
@@ -2193,11 +2362,13 @@ test.each([
     const user = userEvent.setup()
     let current = {
       ...detail(),
+      approved_allocation: '120000',
       execution_paused: true,
       pause_reason: 'funding_required',
       mutation_unavailable_reason: 'funding_required',
       tasks: detail().tasks.map((row) => ({
         ...row,
+        approved_allocation: '120000',
         allowed_actions: [],
       })),
     }
@@ -2210,6 +2381,7 @@ test.each([
     }
     const row = {
       id: 'funding-1',
+      activity_id: current.id,
       amount: '20000',
       snapshot: basis,
       submitted_at: '2026-11-04T09:00:00Z',
@@ -2230,7 +2402,11 @@ test.each([
       approved_revision_id: current.approved_revision_id,
     }
     const writes = []
-    let refreshes = 0
+    const mutationPath =
+      action === 'submit'
+        ? '/api/v1/activities/activity-1/funding-requests/'
+        : '/api/v1/activities/activity-1/funding-requests/funding-1/decisions/'
+    const unexpected = []
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url, options = {}) => {
@@ -2244,17 +2420,20 @@ test.each([
               expires_at: new Date(Date.now() + 60000).toISOString(),
             }),
           )
-        if (options.method === 'POST') {
+        if (options.method === 'POST' && path === mutationPath) {
           writes.push({ path, body: JSON.parse(options.body) })
           current = {
             ...current,
             version: 6,
             execution_paused: action !== 'approve',
             pause_reason: action === 'approve' ? null : 'funding_required',
+            mutation_unavailable_reason:
+              action === 'approve' ? null : 'funding_required',
           }
           funding = {
             ...funding,
             activity_version: 6,
+            pending: action === 'approve' ? [] : [basis],
             allowed_actions: [],
             data: [
               {
@@ -2270,25 +2449,46 @@ test.each([
             ],
             count: 1,
           }
-          return new Response(JSON.stringify({ ...row, activity_version: 6 }), {
-            status: 201,
-          })
+          return new Response(
+            JSON.stringify({ ...funding.data[0], activity_version: 6 }),
+            {
+              status: 201,
+            },
+          )
         }
-        if (path.includes('/funding-requests'))
-          return new Response(JSON.stringify(funding))
-        if (path.endsWith('/execution/')) {
-          refreshes++
-          return new Response(JSON.stringify(current))
+        if (!options.method || options.method === 'GET') {
+          if (path === '/api/v1/activities/activity-1/funding-requests/')
+            return new Response(JSON.stringify(funding))
+          if (
+            path === '/api/v1/activities/activity-1/funding-requests/funding-1/'
+          )
+            return new Response(JSON.stringify(funding.data[0]))
+          if (path === '/api/v1/activities/activity-1/execution/')
+            return new Response(JSON.stringify(current))
+          if (
+            [
+              '/api/v1/notifications/',
+              ...[
+                'execution/history',
+                'disbursement-requests',
+                'virement-requests',
+                'reversement-requests',
+                'zero-spending-declarations',
+              ].map((name) => `/api/v1/activities/activity-1/${name}/`),
+            ].includes(path.split('?')[0])
+          )
+            return new Response(
+              JSON.stringify({
+                object: 'list',
+                count: 0,
+                data: [],
+                next: null,
+                previous: null,
+              }),
+            )
         }
-        return new Response(
-          JSON.stringify({
-            object: 'list',
-            count: 0,
-            data: [],
-            next: null,
-            previous: null,
-          }),
-        )
+        unexpected.push(`${options.method || 'GET'} ${path}`)
+        return new Response('{}', { status: 404 })
       }),
     )
     render(
@@ -2304,6 +2504,9 @@ test.each([
       user,
       action === 'submit' ? 'Nouvelle demande' : 'Examiner',
     )
+    const pauseGuidance =
+      'Corrigez une erreur de saisie ou faites valider une modification du budget avant de poursuivre.'
+    expect(screen.getByText(pauseGuidance, { exact: true })).toBeVisible()
     await user.click(await screen.findByRole('button', { name: label }))
     await waitFor(() => expect(writes).toHaveLength(1))
     expect(writes[0].body.expected_version).toBe(5)
@@ -2313,7 +2516,38 @@ test.each([
         current.approved_revision_id,
       )
     else expect(writes[0].body.decision).toBe(action)
-    await waitFor(() => expect(refreshes).toBeGreaterThan(1))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    const requests = screen.getByRole('region', {
+      name: 'Demandes financières',
+    })
+    const stateLabel =
+      action === 'submit'
+        ? 'À prévalider'
+        : action === 'prevalidate'
+          ? 'À valider'
+          : 'Approuvée'
+    expect(
+      await within(requests).findByText(stateLabel, { exact: true }),
+    ).toBeVisible()
+    await user.click(
+      within(requests).getByRole('button', { name: 'Consulter' }),
+    )
+    const saved = await screen.findByRole('dialog', {
+      name: 'Financement complémentaire',
+    })
+    expect(within(saved).getByRole('heading', { level: 3 })).toHaveTextContent(
+      '20 000 F CFA',
+    )
+    expect(
+      within(saved).queryByRole('button', { name: label }),
+    ).not.toBeInTheDocument()
+    if (action === 'approve')
+      expect(within(saved).queryByText(pauseGuidance)).not.toBeInTheDocument()
+    else expect(within(saved).getByText(pauseGuidance)).toBeVisible()
+    expect(writes[0].path).toBe(mutationPath)
+    expect(unexpected).toEqual([])
     await act(async () => window.dispatchEvent(new Event('offline')))
     expect(
       screen.queryByRole('button', { name: label }),

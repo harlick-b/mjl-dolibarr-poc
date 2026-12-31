@@ -5,6 +5,27 @@ itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
 
+## Activity lifecycle test follow-up — 31 December 2026
+
+The required connected CI submission journey now continues through Supervisor
+return, Agent correction/resubmission and distinct Supervisor/Validator approval.
+One focused Chromium journey passed against the real API and disposable PostgreSQL,
+including unchanged original revision and corrected approved revision checks.
+This uses synthetic authentication and direct record URLs; it does not establish
+SSO readiness or record discovery. Tests only: the
+[meeting plan](client-meeting-plan.md#correction-ciblée-du-parcours-connecté-dactivité--31-décembre-2026)
+records the initial selector failure and final run.
+
+Execution/funding/closure test corrections now cover Task progress, completion,
+reasoned expense correction, funding reconciliation and terminal closure through
+rendered controls. Focused Task/closure, desktop funding and three component
+funding checks pass. All three funding journeys at 390px complete their business
+interactions but fail document-width assertions (618–620px): diagnosis and an
+application fix remain a separate slice. These controlled-API journeys do not
+prove real persistence; no all-suite pass is claimed. See the
+[execution test evidence](client-meeting-plan.md#correction-ciblée-des-tests-dexécution-financement-et-clôture--31-décembre-2026)
+for interrupted runs, focused reruns and the remaining layout finding.
+
 ## Role administration follow-up — 31 December 2026
 
 Three UI findings are corrected: uncertain creation cannot
