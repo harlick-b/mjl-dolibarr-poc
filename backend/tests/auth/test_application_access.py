@@ -12,6 +12,7 @@ def configured_access(admin):
     auth.policy = auth.policy.model_copy(
         update={"lifecycle_database": auth.engine.url.database}
     )
+    auth.provision_context("test-operator", "Application access tests")
 
 
 def test_access_without_role_waits_and_access_revocation_ends_session(admin, auth_env):
@@ -212,7 +213,6 @@ def test_local_admin_cannot_override_keycloak_access_or_own_access(admin, auth_e
             role="AGENT_SAISIE",
             state="active",
             identity_source="keycloak",
-            password_hash=auth.hasher.hash(PASSWORD),
         )
         db.add(target)
         db.flush()
@@ -390,19 +390,27 @@ def test_admin_assigns_waiting_account_without_changing_admission(
             "after": "Agent de saisie",
         } in history.json()["data"][0]["changes"]
         with Session(admin.app.state.auth.engine) as db, db.begin():
-            db.get(User, item["id"]).identity_source = "keycloak"
+            sso = User(
+                email="sso-role@example.test",
+                role="AGENT_SAISIE",
+                state="active",
+                identity_source="keycloak",
+            )
+            db.add(sso)
+            db.flush()
+            sso_id = sso.id
         denied = admin.patch(
-            f"/api/v1/access/users/{item['id']}",
+            f"/api/v1/access/users/{sso_id}",
             headers=headers(admin),
             json={
-                "expected_version": stored["version"],
+                "expected_version": 1,
                 "role": "VALIDATEUR_DEFINITIF",
             },
         )
-        assert denied.status_code == 403
+        assert denied.status_code == 409
         current = next(
             x
             for x in admin.get("/api/v1/access/users").json()["items"]
-            if x["id"] == item["id"]
+            if x["id"] == sso_id
         )
         assert current["role"] == "AGENT_SAISIE"

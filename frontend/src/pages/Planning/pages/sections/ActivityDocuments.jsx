@@ -1,3 +1,4 @@
+import { FormErrorSummary } from '@/components/shared/FormErrorSummary'
 import { attachmentError } from '@/helpers/attachments'
 import { BusinessForm } from '@/components/shared/BusinessForm'
 import { Modal } from '@/components/shared/BusinessModal'
@@ -626,11 +627,7 @@ export function ActivityDocuments({
           }}
         >
           {uploadNotice}
-          {uploadError && (
-            <p role="alert" className="text-sm text-destructive">
-              {uploadError}
-            </p>
-          )}
+          <FormErrorSummary show={Boolean(uploadError)} />
           <FileSelection
             label={`${strings.chooseAttachment} *`}
             chooseLabel={strings.chooseFile}

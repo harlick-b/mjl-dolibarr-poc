@@ -21,6 +21,10 @@ if not logger.handlers:
     logger.addHandler(handler)
 
 ROUTINE = {
+    "sso_start",
+    "sso_callback",
+    "sso_login",
+    "sso_renew",
     "login",
     "otp_prepare",
     "otp_delivery",
@@ -64,8 +68,12 @@ def identity(value: str | None) -> str | None:
 
 
 class SecurityLog:
-    def __init__(self) -> None:
-        self.limit = int(os.environ.get("MJL_SECURITY_LOG_MAX_PER_MINUTE", "120"))
+    def __init__(self, *, limit: int | None = None) -> None:
+        self.limit = (
+            limit
+            if limit is not None
+            else int(os.environ.get("MJL_SECURITY_LOG_MAX_PER_MINUTE", "120"))
+        )
         if not 1 <= self.limit <= 10000:
             raise ValueError(
                 "MJL_SECURITY_LOG_MAX_PER_MINUTE must be between 1 and 10000"
@@ -160,6 +168,10 @@ class SecurityLog:
             kind, actor = "authentication_failure", identity(target) or "anonymous"
         elif action == "otp_delivery" and outcome == "failed":
             kind, outcome = "authentication_failure", "otp_delivery_failed"
+        elif action == "sso_login":
+            kind = "authentication_success"
+        elif action == "sso_renew" and outcome != "ok":
+            kind = "authentication_failure"
         elif action == "otp_verify":
             kind = (
                 "authentication_success"

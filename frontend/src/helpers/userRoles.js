@@ -121,9 +121,12 @@ const pages = [
     matches: /^\/(?:profile|identity)$/,
   },
 ]
-export const roleLabels = Object.fromEntries(
-  Object.entries(roles).map(([role, value]) => [role, value.label]),
-)
+export const roleLabels = {
+  ...Object.fromEntries(
+    Object.entries(roles).map(([role, value]) => [role, value.label]),
+  ),
+  PARTENAIRE: 'Partenaire', // Existing account/history label; no navigation authority.
+}
 export const isKnownRole = (role) => Object.hasOwn(roles, role)
 export const workspacePath = (role) =>
   role === null ? Urls.profile : (roles[role]?.home ?? Urls.login)

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
+from app.controllers.financial_attachments import prepare_attachment
 from app.planning.core.models import (
     ReversementDecision,
     ReversementDeclaration,
@@ -18,6 +19,7 @@ from app.planning.core.service import (
     locked_mutation,
     principal,
 )
+from app.planning.finance.attachment_storage import PostgresRequestAttachmentStore
 from app.planning.finance.disbursement import verified_financial_basis
 from app.planning.finance.request_attachments import (
     RequestAttachment,
@@ -51,11 +53,21 @@ class Result:
 
 def submit(
     auth: AuthService,
-    credentials,
+    credentials: tuple[str | None, str | None],
     identifier: str,
     body: Submit,
     attachment: RequestAttachment | None = None,
+    storage: PostgresRequestAttachmentStore | None = None,
 ) -> Result:
+    attachment = prepare_attachment(
+        auth,
+        credentials,
+        identifier,
+        attachment,
+        storage,
+        permission="repayment.request",
+        reversement=True,
+    )
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -140,7 +152,11 @@ def submit(
 
 
 def decide(
-    auth: AuthService, credentials, identifier: str, request_id: str, body: Decision
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    request_id: str,
+    body: Decision,
 ) -> Result:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
@@ -260,7 +276,11 @@ def decide(
 
 
 def cancel(
-    auth: AuthService, credentials, identifier: str, request_id: str, body: Cancellation
+    auth: AuthService,
+    credentials: tuple[str | None, str | None],
+    identifier: str,
+    request_id: str,
+    body: Cancellation,
 ) -> Result:
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)

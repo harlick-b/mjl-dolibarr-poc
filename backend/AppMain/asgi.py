@@ -1,37 +1,230 @@
+import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
-from starlette.middleware.base import RequestResponseEndpoint
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth.client_address import client_address
+from app.auth.keycloak_settings import KeycloakSettings
 from app.auth.models import Context
-from app.auth.policy import load_policy
+from app.auth.policy import Policy, load_policy
 from app.controllers.authentication import AuthError, AuthService, digest, request_id
 from app.core.branding import APP_NAME
 from app.core.database import make_engine
 from app.core.frontend import FrontendFiles
 from app.core.health import router
 from app.core.security_headers import security_headers
+from app.planning.finance.attachment_storage import (
+    MinioRequestAttachmentStore,
+    PostgresRequestAttachmentStore,
+)
+from app.planning.operations.document_storage import (
+    DocumentStorageError,
+    MinioActivityDocumentStore,
+    MinioObjectStore,
+    MinioPartnerLogoStore,
+    MinioSettings,
+    PostgresActivityDocumentStore,
+    PostgresPartnerLogoStore,
+)
 from app.webapi import router as webapi_router
 from AppMain.settings import database_url as read_database_url
 
+SENSITIVE_PREFIXES = (
+    "/api/v1/auth",
+    "/api/v1/access",
+    "/api/v1/partners",
+    "/api/v1/task-categories",
+    "/api/v1/projects",
+    "/api/v1/ptas",
+    "/api/v1/activities",
+    "/api/v1/assignment-agents",
+    "/api/v1/notifications",
+    "/api/v1/audit-events",
+    "/api/v1/audit-groups",
+    "/api/v1/reports",
+    "/api/v1/partner-portal",
+)
+
+
+class SecurityHeadersMiddleware:
+    """Apply request limits and security headers without buffering responses."""
+
+    def __init__(self, app: ASGIApp, *, secure: bool) -> None:
+        self.app = app
+        self.secure = secure
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        token = request_id.set(str(uuid4()))
+        request = Request(scope, receive=receive)
+        sensitive = request.url.path.startswith(SENSITIVE_PREFIXES)
+        recovery_request = (
+            request.url.path == "/api/v1/auth/password-reset/requests"
+            and request.method == "POST"
+        )
+        if sensitive:
+            try:
+                allowed, retry_after = await asyncio.to_thread(endpoint_limit, request)
+            except SQLAlchemyError as error:
+                logging.getLogger(__name__).warning(
+                    "Database request failed: type=%s sqlstate=%s request_id=%s",
+                    type(error).__name__,
+                    getattr(getattr(error, "orig", None), "sqlstate", None),
+                    request_id.get(),
+                )
+                await self.error(scope, receive, send, 503, "service_unavailable")
+                request_id.reset(token)
+                return
+
+            if recovery_request and not allowed:
+                request.state.endpoint_limited = True
+            elif not allowed:
+                await self.error(
+                    scope,
+                    receive,
+                    send,
+                    429,
+                    "endpoint_limited",
+                    retry_after=retry_after,
+                )
+                request_id.reset(token)
+                return
+
+        auth = getattr(request.app.state, "auth", None)
+        if (
+            sensitive
+            and auth
+            and auth.sso
+            and request.url.path != "/api/v1/auth/logout"
+        ):
+            try:
+                await asyncio.to_thread(
+                    auth.sso.renew, request.cookies.get(auth.policy.cookie_name)
+                )
+            except AuthError as error:
+                await self.error(
+                    scope,
+                    receive,
+                    send,
+                    error.status,
+                    error.code,
+                    retry_after=error.retry_after,
+                )
+                request_id.reset(token)
+                return
+            except SQLAlchemyError:
+                await self.error(scope, receive, send, 503, "service_unavailable")
+                request_id.reset(token)
+                return
+
+        started = False
+
+        async def tracked_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                headers = MutableHeaders(scope=message)
+                if sensitive:
+                    headers["Cache-Control"] = "no-store"
+                for name, value in security_headers(secure=self.secure).items():
+                    headers[name] = value
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracked_send)
+        except Exception as error:
+            if started:
+                raise
+            logging.getLogger(__name__).error(
+                "Unhandled request failure: type=%s request_id=%s",
+                type(error).__name__,
+                request_id.get(),
+            )
+            await self.error(scope, receive, send, 500, "service_unavailable")
+        finally:
+            request_id.reset(token)
+
+    async def error(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        status: int,
+        code: str,
+        *,
+        retry_after: int | None = None,
+    ) -> None:
+        response = JSONResponse(
+            {
+                "code": code,
+                "message": "Service indisponible."
+                if status >= 500
+                else "Vérification refusée. Vérifiez votre demande et réessayez.",
+            },
+            status_code=status,
+            headers=security_headers(secure=self.secure),
+        )
+        if correlation := request_id.get():
+            response.headers["X-Request-ID"] = correlation
+        if str(scope.get("path", "")).startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        if retry_after is not None:
+            response.headers["Retry-After"] = str(retry_after)
+        auth = getattr(scope["app"].state, "auth", None)
+        if code == "session_expired" and auth:
+            response.delete_cookie(
+                auth.policy.cookie_name,
+                httponly=True,
+                secure=auth.policy.secure,
+                samesite="lax",
+                path="/",
+            )
+        await response(scope, receive, send)
+
+
+def endpoint_limit(request: Request) -> tuple[bool, int | None]:
+    auth: AuthService | None = request.app.state.auth
+    if not auth:
+        return True, None
+    address = client_address(
+        request, auth.policy.fixture, auth.policy.trusted_proxy_address
+    )
+    with Session(auth.engine) as db, db.begin():
+        key = "endpoint:" + address
+        allowed = auth.limit(
+            db,
+            key,
+            auth.policy.ip_window_seconds,
+            auth.policy.ip_limit,
+        )
+        return (
+            allowed,
+            None
+            if allowed
+            else auth.limit_retry_after(db, key, auth.policy.ip_window_seconds),
+        )
+
 
 def validation_fields(
-    errors: list[dict[str, object]],
+    errors: Sequence[Mapping[str, object]],
 ) -> list[dict[str, object]] | None:
     fields: list[dict[str, object]] = []
     for issue in errors:
-        location = list(issue.get("loc", ()))
+        location = list(cast(Sequence[str | int], issue.get("loc", ())))
         if location and location[0] == "body":
             location = location[1:]
         if not location:
@@ -56,7 +249,7 @@ def validation_fields(
         }
         if issue_type in constraints:
             key, template = constraints[issue_type]
-            limit = (issue.get("ctx") or {}).get(key)
+            limit = cast(dict[str, object], issue.get("ctx") or {}).get(key)
             if isinstance(limit, (int, float)) and not isinstance(limit, bool):
                 message = template.format(limit)
         fields.append(
@@ -80,22 +273,63 @@ def public_form_fields(
 
 
 def create_app(
-    database_url: str | None = None, frontend_directory: Path | None = None
+    database_url: str | None = None,
+    frontend_directory: Path | None = None,
+    storage_settings: MinioSettings | None = None,
+    *,
+    auth_policy: Policy | None = None,
+    keycloak_settings: KeycloakSettings | None = None,
 ) -> FastAPI:
     url = read_database_url(database_url)
-    policy = load_policy(url)
-    configured_frontend = os.environ.get("MJL_FRONTEND_DIRECTORY")
-    frontend_directory = frontend_directory or (
-        Path(configured_frontend) if configured_frontend else None
-    )
+    policy = auth_policy if auth_policy is not None else load_policy(url)
+    if auth_policy is None:
+        configured_frontend = os.environ.get("MJL_FRONTEND_DIRECTORY")
+        frontend_directory = frontend_directory or (
+            Path(configured_frontend) if configured_frontend else None
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = make_engine(url)
+        app.state.keycloak = keycloak_settings
+        storage_overrides: list[type[object]] = []
         try:
+            if storage_settings is not None:
+                objects = MinioObjectStore(storage_settings)
+                app.dependency_overrides[PostgresActivityDocumentStore] = lambda: (
+                    MinioActivityDocumentStore(objects)
+                )
+                app.dependency_overrides[PostgresPartnerLogoStore] = lambda: (
+                    MinioPartnerLogoStore(objects)
+                )
+                app.dependency_overrides[PostgresRequestAttachmentStore] = lambda: (
+                    MinioRequestAttachmentStore(objects)
+                )
+                storage_overrides.extend(
+                    [
+                        PostgresActivityDocumentStore,
+                        PostgresPartnerLogoStore,
+                        PostgresRequestAttachmentStore,
+                    ]
+                )
             app.state.auth = AuthService(app.state.engine, policy) if policy else None
+            if app.state.auth and keycloak_settings:
+                from functools import partial
+
+                from app.auth.ministry_identity import ministry_identity
+                from app.controllers.keycloak_login import KeycloakLogin
+
+                app.state.auth.sso = KeycloakLogin(
+                    app.state.auth,
+                    keycloak_settings,
+                    resolve_identity=partial(
+                        ministry_identity, client_id=keycloak_settings.client_id
+                    ),
+                )
             yield
         finally:
+            for dependency in storage_overrides:
+                app.dependency_overrides.pop(dependency, None)
             app.state.engine.dispose()
 
     app = FastAPI(
@@ -137,13 +371,15 @@ def create_app(
         code: str,
         message: str | None = None,
         fields: list[dict[str, object]] | None = None,
+        *,
+        retry_after: int | None = None,
     ) -> JSONResponse:
         payload: dict[str, object] = {
             "code": code,
             "message": message
             or (
                 "Service indisponible."
-                if status == 503
+                if status >= 500
                 else "Vérification refusée. Vérifiez votre demande et réessayez."
             ),
         }
@@ -153,6 +389,10 @@ def create_app(
             payload,
             status_code=status,
         )
+        if correlation := request_id.get():
+            response.headers["X-Request-ID"] = correlation
+        if retry_after is not None:
+            response.headers["Retry-After"] = str(retry_after)
         if code == "session_expired" and policy:
             response.delete_cookie(
                 policy.cookie_name,
@@ -162,69 +402,6 @@ def create_app(
                 path="/",
             )
         return response
-
-    def endpoint_limit(request: Request) -> bool:
-        auth: AuthService | None = request.app.state.auth
-        if not auth:
-            return True
-        ip = client_address(request, auth.policy.fixture)
-        with Session(auth.engine) as db, db.begin():
-            return (
-                auth.limit(
-                    db, "endpoint:" + ip, policy.ip_window_seconds, policy.ip_limit
-                )
-                if policy
-                else False
-            )
-
-    @app.middleware("http")
-    async def sensitive_headers(
-        request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
-        token = request_id.set(str(uuid4()))
-        try:
-            sensitive = request.url.path.startswith(
-                (
-                    "/api/v1/auth",
-                    "/api/v1/access",
-                    "/api/v1/partners",
-                    "/api/v1/task-categories",
-                    "/api/v1/projects",
-                    "/api/v1/ptas",
-                    "/api/v1/activities",
-                    "/api/v1/assignment-agents",
-                    "/api/v1/notifications",
-                    "/api/v1/audit-events",
-                    "/api/v1/reports",
-                    "/api/v1/partner-portal",
-                )
-            )
-            if sensitive:
-                try:
-                    allowed = await run_in_threadpool(endpoint_limit, request)
-                    recovery_request = (
-                        request.url.path == "/api/v1/auth/password-reset/requests"
-                        and request.method == "POST"
-                    )
-                    if recovery_request and not allowed:
-                        request.state.endpoint_limited = True
-                    response = (
-                        await call_next(request)
-                        if allowed or recovery_request
-                        else failure(request, 429, "endpoint_limited")
-                    )
-                except SQLAlchemyError as error:
-                    log_database_failure(error)
-                    response = failure(request, 503, "service_unavailable")
-                response.headers["Cache-Control"] = "no-store"
-            else:
-                response = await call_next(request)
-            response.headers.update(
-                security_headers(secure=bool(policy and policy.secure))
-            )
-            return response
-        finally:
-            request_id.reset(token)
 
     @app.exception_handler(AuthError)
     def auth_error(request: Request, error: AuthError) -> JSONResponse:
@@ -268,6 +445,7 @@ def create_app(
             error.code,
             error.message,
             public_form_fields(request, error.fields),
+            retry_after=error.retry_after,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -276,12 +454,29 @@ def create_app(
             request,
             422,
             "input_invalid",
-            fields=public_form_fields(request, validation_fields(error.errors())),
+            fields=public_form_fields(
+                request,
+                validation_fields(error.errors()),
+            ),
         )
 
     @app.exception_handler(SQLAlchemyError)
     def database_failure(request: Request, error: SQLAlchemyError) -> JSONResponse:
         log_database_failure(error)
         return failure(request, 503, "service_unavailable")
+
+    @app.exception_handler(DocumentStorageError)
+    def document_storage_failure(
+        request: Request, error: DocumentStorageError
+    ) -> JSONResponse:
+        return failure(
+            request,
+            503,
+            "document_storage_unavailable",
+            "Le stockage des documents est temporairement indisponible. "
+            "Réessayez plus tard.",
+        )
+
+    app.add_middleware(SecurityHeadersMiddleware, secure=bool(policy and policy.secure))
 
     return app

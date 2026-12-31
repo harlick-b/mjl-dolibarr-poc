@@ -29,28 +29,21 @@ Chaque compte interne possède un seul rôle : Agent de saisie, Agent superviseu
 
 Avant chaque opération, le backend contrôle le rôle, l’accès au dossier, l’affectation courante et l’état du traitement. Les validations tiennent également compte des contributions antérieures pour empêcher l’auto-validation. L’Admin technique gère les accès sans disposer de droits de validation métier.
 
-Le frontend adapte les écrans et les actions affichés au profil. Cette adaptation ne remplace jamais les contrôles du serveur, qui s’appliquent aussi aux accès directs. La modification du rôle d’un compte existant est désactivée. Une désactivation ou un changement de mot de passe invalide les sessions existantes.
+Le frontend adapte les écrans et les actions affichés au profil. Cette adaptation ne remplace jamais les contrôles du serveur, qui s’appliquent aussi aux accès directs. Les changements de rôle restent soumis aux autorisations et aux règles de cycle de vie. Une désactivation ou un changement de mot de passe invalide les sessions existantes.
 
 Les [décisions de la réunion client](business-rules.md#client-meeting-decisions--2026-12-24)
 prévoient un droit d’entrée distinct, des rôles métier configurables et des
-exceptions individuelles. Ces changements ne sont pas encore implémentés sur
-`main` ; la description ci-dessus reste celle de son fonctionnement actuel.
+exceptions individuelles. Le socle des rôles et permissions est implémenté sur `main` ; le raccordement
+SSO de leur administration reste un lot distinct.
 
-### 3.3. Raccordement SSO différé
+### 3.3. Connexion SSO
 
-Le service d’identité du MJL est Keycloak. La branche `preprod` contient déjà
-un parcours local de connexion, de renouvellement de session et de déconnexion,
-mais la connexion réelle au ministère reste désactivée. La
-[note de configuration SSO](sso-keycloak.md) reprend les paramètres connus,
-les limites des vérifications et les informations encore attendues. Cette
-mise à jour documentaire n’importe pas le code de `preprod` dans `main`.
-
-Le parcours prévu confie les échanges avec Keycloak au backend ; le navigateur
-conserve le cookie de session SIGRE, sans jetons du fournisseur. La connexion
-standard par mot de passe et OTP reste indépendante. La DSI gère les comptes SSO,
-leurs accès et leurs rôles dans Keycloak ; la gestion des permissions fines
-dépend des possibilités de sa configuration. Les Admins SIGRE gèrent les comptes
-standard dans l’application et ne peuvent pas remplacer les droits des comptes SSO.
+Le candidat partagé intègre la connexion, le renouvellement et la déconnexion
+Keycloak. Le navigateur conserve le cookie SIGRE ; les jetons du fournisseur
+restent côté serveur. Le raccordement Vault et l’activation VM restent sur
+`preprod`. Le moteur de permissions de `main` reste la référence. La gestion
+SSO des comptes et l’évolution des rôles restent un lot distinct. Une connexion
+réelle réussie reste à vérifier après déploiement.
 
 ## 4. Diagramme d’Architecture
 

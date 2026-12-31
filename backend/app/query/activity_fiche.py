@@ -993,6 +993,23 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
             }
         )
     events.sort(key=lambda row: row["date"])
+    document_names = {row.id: row.display_name for row in data["documents"]}
+    documents = []
+    for row in data["documents"]:
+        withdrawal = data["document_withdrawals"].get(row.id)
+        if withdrawal is None:
+            detail = f"Pièce actuelle · {row.media_type} · {day(row.uploaded_at)}"
+        else:
+            detail = (
+                f"Pièce retirée · {row.media_type} · {day(row.uploaded_at)} · "
+                f"{withdrawal.reason}"
+            )
+            replacement_name = document_names.get(withdrawal.replacement_document_id)
+            if replacement_name:
+                detail += f" · Remplacée par {replacement_name}"
+
+        documents.append({"name": row.display_name, "detail": detail})
+
     return {
         "reference": activity.reference,
         "name": str(snapshot.get("name") or ""),
@@ -1044,14 +1061,7 @@ def template_projection(data: dict[str, Any]) -> dict[str, Any]:
         ],
         "requests": requests,
         "events": events,
-        "documents": [
-            {
-                "name": row.display_name,
-                "detail": f"{row.media_type} · {day(row.uploaded_at)}",
-            }
-            for row in data["documents"]
-            if row.id not in data["document_withdrawals"]
-        ],
+        "documents": documents,
         "signatories": {
             "Agent de saisie": actor_facts.get(agent_id, {}).get("name")
             if agent_id

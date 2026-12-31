@@ -22,6 +22,17 @@ class AuthEnvironment(NamedTuple):
         return "AuthEnvironment(<isolated credentials redacted>)"
 
 
+def reset_database_to_revision(url: str, revision: str) -> None:
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA public CASCADE"))
+            connection.execute(text("CREATE SCHEMA public"))
+        command.upgrade(Config("alembic.ini"), revision)
+    finally:
+        engine.dispose()
+
+
 @pytest.fixture(scope="session")
 def alembic_head() -> str:
     return ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
@@ -39,7 +50,7 @@ def auth_env(monkeypatch, tmp_path):
     mailbox = Path("/tmp/mjl-a1-mail-" + uuid.uuid4().hex)
     config = {
         "fixture": "a1-synthetic-v1",
-        "password_min": 8,
+        "password_min": 12,
         "invitation_seconds": 604800,
         "otp_seconds": 600,
         "otp_attempts": 5,

@@ -80,6 +80,7 @@ def deliver_assignment_notification(auth: AuthService, identifier: str) -> str |
         rights = permissions_for(db, recipient) if recipient else None
         if (
             recipient
+            and rights
             and any(rights.allows(action) for action in RESPONSIBILITY_ACTIONS)
             and assigner
             and activity

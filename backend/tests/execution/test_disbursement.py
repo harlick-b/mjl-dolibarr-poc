@@ -217,7 +217,9 @@ def test_agent_can_submit_disbursement_with_optional_execution_observation(plann
     assert submitted.json()["amount"] == "90000"
 
 
-def test_agent_enters_bounded_disbursement_details_and_optional_attachment(planning):
+def test_agent_enters_bounded_disbursement_details_and_optional_attachment(
+    planning, financial_attachment_store
+):
     from tests.execution.test_documents import png
 
     activity = finish_activity(planning)
@@ -268,6 +270,18 @@ def test_agent_enters_bounded_disbursement_details_and_optional_attachment(plann
     )
     assert downloaded.status_code == 200
     assert downloaded.content == content
+    if financial_attachment_store is not None:
+        from tests.webapi.test_programming_permissions import grant
+
+        objects = financial_attachment_store
+        objects.on_read = lambda: grant(
+            planning, "supervisor", "document.download", "deny"
+        )
+        path = str(downloaded.request.url)
+        assert planning["supervisor"].get(path).status_code == 403
+        reads = objects.reads
+        assert planning["supervisor"].get(path).status_code == 403
+        assert objects.reads == reads
 
 
 @pytest.mark.parametrize("release", ["cancel", "supervisor", "validator"])
@@ -473,6 +487,7 @@ def test_submission_rejects_pending_amendment_and_inactive_project(planning):
 def test_duplicate_submission_is_serialized_and_planning_is_frozen(planning):
     activity = finish_activity(planning)
     body = {
+        "amount": activity["spending_total"],
         "expected_version": activity["version"],
         "expected_approved_revision_id": activity["approved_revision_id"],
     }
@@ -707,16 +722,18 @@ def test_audit_failure_rolls_back_each_mutation_and_activity_version(
         return original(db, action, actor, target, business)
 
     monkeypatch.setattr(planning["auth"], "business_audit", fail)
-    with pytest.raises(RuntimeError, match="synthetic audit failure"):
-        post(
-            planning["agent"],
-            collection(activity),
-            {
-                "expected_version": activity["version"],
-                "expected_approved_revision_id": activity["approved_revision_id"],
-                "amount": str(activity.get("spending_total") or 1),
-            },
-        )
+    response = post(
+        planning["agent"],
+        collection(activity),
+        {
+            "expected_version": activity["version"],
+            "expected_approved_revision_id": activity["approved_revision_id"],
+            "amount": str(activity.get("spending_total") or 1),
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "synthetic" not in response.text
     assert planning["validator"].get(collection(activity)).json()["count"] == 0
     assert (
         planning["agent"]
@@ -736,30 +753,34 @@ def test_audit_failure_rolls_back_each_mutation_and_activity_version(
         },
     ).json()
     detail_path = f"{collection(activity)}{submitted['id']}/"
-    with pytest.raises(RuntimeError, match="synthetic audit failure"):
-        post(
-            planning["supervisor"],
-            f"{detail_path}decisions/",
-            {
-                "expected_version": submitted["activity_version"],
-                "decision": "prevalidate",
-            },
-        )
+    response = post(
+        planning["supervisor"],
+        f"{detail_path}decisions/",
+        {
+            "expected_version": submitted["activity_version"],
+            "decision": "prevalidate",
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "synthetic" not in response.text
     unchanged = planning["validator"].get(detail_path).json()
     assert unchanged["state"] == "submitted"
     assert unchanged["decisions"] == []
     assert unchanged["activity_version"] == submitted["activity_version"]
 
     failed_action[0] = "disbursement.cancel"
-    with pytest.raises(RuntimeError, match="synthetic audit failure"):
-        post(
-            planning["agent"],
-            f"{detail_path}cancellation/",
-            {
-                "expected_version": submitted["activity_version"],
-                "reason": "Échec d’audit synthétique.",
-            },
-        )
+    response = post(
+        planning["agent"],
+        f"{detail_path}cancellation/",
+        {
+            "expected_version": submitted["activity_version"],
+            "reason": "Échec d’audit synthétique.",
+        },
+    )
+    assert response.status_code == 500
+    assert response.json()["code"] == "service_unavailable"
+    assert "synthetic" not in response.text
     unchanged = planning["validator"].get(detail_path).json()
     assert unchanged["state"] == "submitted"
     assert unchanged["cancellation"] is None
@@ -878,7 +899,9 @@ def test_financial_evidence_refuses_destructive_downgrade(planning, auth_env):
     with planning["auth"].engine.connect() as db:
         original_head = db.scalar(text("SELECT version_num FROM alembic_version"))
     planning["auth"].engine.dispose()
-    with pytest.raises(Exception, match="Refusing destructive PTA-3B downgrade"):
+    with pytest.raises(
+        Exception, match="Refusing to discard reversement approval history"
+    ):
         command.downgrade(Config("alembic.ini"), "0010_pta3a")
     engine = create_engine(auth_env.url)
     try:
@@ -1080,7 +1103,11 @@ def test_submission_serializes_with_execution_correction_and_amendment(planning)
     }
     submitted, correction = ordered_advisory_race(
         planning["auth"],
-        lambda: post(planning["agent"], collection(correction_activity), body),
+        lambda: post(
+            planning["agent"],
+            collection(correction_activity),
+            {**body, "amount": correction_activity["spending_total"]},
+        ),
         lambda: patch(
             planning["agent2"],
             execution_path(correction_activity, operation),

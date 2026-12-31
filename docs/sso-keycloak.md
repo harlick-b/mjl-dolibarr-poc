@@ -1,19 +1,37 @@
 # Configuration et reprise du SSO Keycloak
 
-Mise à jour : 28 décembre 2026. Cette note transfère dans la documentation de
-`main` les informations SSO de la branche locale `preprod`, au commit
-`566957b293c9c661787f5d64bdae3e3152e0dff0` du 17 décembre 2026. Elle ne transfère
-aucun code, n’active aucune connexion et ne constitue pas une procédure de
-déploiement pour `main`. Le démarrage local reste décrit dans le [README](../README.md).
+Décision ultérieure du 30 décembre 2026 : dans les déploiements VM, le SSO
+ministère est l’unique méthode de connexion. Cette décision remplace les passages
+ci-dessous qui décrivent une connexion locale parallèle pour `preprod`. Le
+périmètre courant concerne l’authentification seulement ; les permissions et la
+refonte des rôles sont suivies séparément.
 
-## Nouvelle cible — 30 décembre 2026
+Mise à jour du candidat d’intégration : 31 décembre 2026. Le code partagé inclut
+le parcours SSO, les sessions, les diagnostics et l’écran de connexion unique.
+Les paramètres Vault, adresses de déploiement et l’activation sur la VM restent
+sur `preprod`. Le démarrage local est décrit dans le [README](../README.md).
 
-Le SSO est désormais le seul mode de connexion demandé, Admin/PTF inclus. Les
-mentions de coexistence standard/SSO dans cette note décrivent le contrat historique.
-SIGRE conserve les permissions détaillées et exceptions locales ; Keycloak garde
-identité, admission et rôle affecté. Le [plan d’impact SSO unique](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
-détaille les retraits UI/API et la bascule à réaliser dans la session `preprod`.
-Cette note ne prouve ni leur implémentation ni une activation réelle.
+Le modèle de `main` reste la référence : `identity_source`, rôles configurables,
+permissions et exceptions individuelles. Les migrations partagées suivent
+`0068_user_permissions` : `0069_object_storage_references`,
+`0070_financial_storage`, `0071_sso_credentials`, `0072_keycloak_sessions`.
+Le `0065_vm_attachment_limit` observé sur la VM appartient à l’ancienne lignée.
+Son remplacement utilise la réinitialisation de validation autorisée, jamais
+une réinitialisation automatique lors des prochaines mises à jour.
+
+Le périmètre actuel couvre la connexion et l’authentification. La correspondance
+SSO des rôles supplémentaires et la bascule de l’administration des comptes
+restent un chantier distinct. Le mapper existant accepte les quatre rôles
+ministère déjà pris en charge ; il ne reconnaît pas encore tous les lecteurs
+et rôles personnalisés de `main`. Aucun rôle externe supplémentaire n’est inventé.
+L’intégration du code ne prouve pas une connexion réussie sur la VM.
+
+## Historique et informations de raccordement
+
+Les sections suivantes conservent les observations et décisions antérieures.
+Les mentions de code absent de main ou d’import à réaliser sont historiques ;
+le périmètre du candidat actuel est celui décrit ci-dessus. Les adresses citées
+ne configurent pas l’application et ne remplacent pas l’adaptateur de déploiement.
 
 ## Sources et portée
 
@@ -85,6 +103,24 @@ ne remplace pas une vérification réelle du retrait d’accès et de la déconn
 Aucun contrôle périodique distinct toutes les cinq minutes ni déconnexion globale
 immédiate n’est promis. Les résultats de tests consignés sur `preprod` restent
 des preuves historiques de cette branche, pas des tests exécutés sur `main`.
+
+### Comprendre un échec de connexion
+
+Les échecs connus sont présentés avec une explication courte en français : accès
+SIGRE non accordé, droits non compatibles, identité non vérifiée, compte SIGRE
+désactivé, compte configuré pour un autre mode de connexion, adresse déjà
+associée, demande expirée, refus ou échec du fournisseur. Les journaux gardent
+un code de cause prédéfini et un identifiant de suivi. Pour une demande de retour
+invalide, le journal distingue notamment une session invalide, un parcours absent,
+un état différent et une demande expirée. Pour les informations d’identité, il
+conserve séparément les causes connues comme l’accès absent, les rôles multiples,
+un rôle non pris en charge ou des informations mal formées, tout en gardant un
+message simple côté écran. La page affiche l’identifiant afin de retrouver la
+tentative ; les échecs du départ et du retour SSO sont différenciés. Aucun jeton,
+code de connexion, adresse e-mail, nom de rôle reçu ni texte brut du fournisseur
+n’est ajouté au journal. Ces codes aident à cibler l’investigation mais ne
+prouvent pas à eux seuls la cause côté ministère ; un nouvel essai réel reste
+nécessaire.
 
 ## Droits d’entrée, rôles et responsabilités
 

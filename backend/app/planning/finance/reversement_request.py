@@ -12,7 +12,7 @@ from app.planning.finance.request_attachments import attachment_output
 from app.planning.finance.reviewer_eligibility import financial_actions
 
 
-def decisions(db: Session, request_id: str):
+def decisions(db: Session, request_id: str) -> list[ReversementDecision]:
     return list(
         db.scalars(
             select(ReversementDecision)
@@ -56,13 +56,21 @@ def output(
     *,
     can_manage: bool = False,
     processing: bool = True,
-):
+) -> dict[str, object]:
     return outputs(
         db, [request], role, actor_id, can_manage=can_manage, processing=processing
     )[0]
 
 
-def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
+def outputs(
+    db: Session,
+    requests: list[ReversementRequest],
+    role: str,
+    actor_id: str,
+    *,
+    can_manage: bool = False,
+    processing: bool = True,
+) -> list[dict[str, object]]:
     rights = permissions_for(db, db.get_one(User, actor_id))
     if not requests:
         return []
@@ -78,7 +86,7 @@ def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
         {r.actor_id for r in rows}
         | {r.cancelled_by_id for r in requests if r.cancelled_by_id},
     )
-    by_request = {}
+    by_request: dict[str, list[ReversementDecision]] = {}
     for row in rows:
         by_request.setdefault(row.request_id, []).append(row)
     return [
@@ -95,7 +103,16 @@ def outputs(db, requests, role, actor_id, *, can_manage=False, processing=True):
     ]
 
 
-def request_output(request, rows, names, rights, actor_id, *, can_manage, processing):
+def request_output(
+    request: ReversementRequest,
+    rows: list[ReversementDecision],
+    names: dict[str, str],
+    rights: EffectivePermissions,
+    actor_id: str,
+    *,
+    can_manage: bool,
+    processing: bool,
+) -> dict[str, object]:
     return {
         "id": request.id,
         "activity_id": request.activity_id,
@@ -116,7 +133,7 @@ def request_output(request, rows, names, rights, actor_id, *, can_manage, proces
         "cancellation": {
             "actor_id": request.cancelled_by_id,
             "actor_name": names.get(
-                request.cancelled_by_id, "Utilisateur indisponible"
+                request.cancelled_by_id or "", "Utilisateur indisponible"
             ),
             "occurred_at": request.cancelled_at.isoformat()
             if request.cancelled_at

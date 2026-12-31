@@ -126,3 +126,38 @@ def test_https_staging_adds_transport_security_to_frontend_and_api(
     assert root.headers["content-security-policy"].endswith(
         "; upgrade-insecure-requests"
     )
+
+
+def test_unexpected_api_failure_is_sanitized_and_keeps_security_headers(
+    monkeypatch,
+):
+    monkeypatch.setenv("MJL_AUTH_MODE", "off")
+
+    app = create_app(
+        "postgresql+psycopg://unused:secret@127.0.0.1:1/absent",
+    )
+    app.state.auth = None
+
+    async def fail():
+        raise RuntimeError("private diagnostic")
+
+    app.add_api_route("/api/failure", fail)
+
+    async def request():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+            base_url="http://testserver",
+        ) as client:
+            return await client.get("/api/failure")
+
+    response = asyncio.run(request())
+    assert response.status_code == 500
+    assert response.json() == {
+        "code": "service_unavailable",
+        "message": "Service indisponible.",
+    }
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert "permissions-policy" in response.headers
+    assert "private diagnostic" not in response.text

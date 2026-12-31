@@ -38,6 +38,12 @@ def review(clients, path, request, role, decision):
     return response.json()
 
 
+def approve_reversement(clients, activity, version):
+    path, request = submit_request(clients, activity, version)
+    request = review(clients, path, request, "supervisor", "prevalidate")
+    return review(clients, path, request, "validator", "approve")
+
+
 @pytest.mark.parametrize("view", ["list", "detail"])
 def test_confirmed_virement_reads_follow_reversement_review(planning, view):
     activity, _source, virement, confirmation, _ = confirmed_virement(planning)
@@ -209,7 +215,9 @@ def test_reversement_database_preserves_approval_and_requires_reviewed_declarati
     )
 
 
-def test_reversement_attachment_accepts_30_mib_and_rejects_oversize(planning):
+def test_reversement_attachment_accepts_30_mib_and_rejects_oversize(
+    planning, financial_attachment_store
+):
     import json
 
     from tests.auth.test_access import headers
@@ -239,3 +247,15 @@ def test_reversement_attachment_accepts_30_mib_and_rejects_oversize(planning):
     document = planning["validator"].get(f"{path}{accepted.json()['id']}/attachment/")
     assert document.status_code == 200
     assert document.content == content
+    if financial_attachment_store is not None:
+        from tests.webapi.test_programming_permissions import grant
+
+        objects = financial_attachment_store
+        objects.on_read = lambda: grant(
+            planning, "validator", "document.download", "deny"
+        )
+        path = str(document.request.url)
+        assert planning["validator"].get(path).status_code == 403
+        reads = objects.reads
+        assert planning["validator"].get(path).status_code == 403
+        assert objects.reads == reads

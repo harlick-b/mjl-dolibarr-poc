@@ -11,10 +11,10 @@ a PWA, but business operations require an internet connection. It is currently
 under development; see [project status](docs/project-status.md) for available
 features and remaining limits.
 
-The [Keycloak configuration handoff](docs/sso-keycloak.md) summarizes the SSO
-work present on `preprod`, its known ministry settings and remaining inputs.
-It is documentation for a later connection, not an SSO setup procedure supported
-by the current `main` code. Local startup below remains unchanged.
+The [Keycloak integration guide](docs/sso-keycloak.md) describes the shared SSO
+login and session support. Runtime adapters supply provider settings explicitly;
+local startup below remains unchanged. Ministry deployment configuration remains
+on `preprod`. Source integration does not establish successful ministry login.
 
 ## Engineering standards
 
@@ -294,7 +294,7 @@ the database user must be able to create and drop test databases. Never point
 tests at your development data. From `backend/`, run `uv run pytest -q`, or a
 focused group such as `uv run pytest tests/auth -q`.
 
-For a disabled Partner access browser check using mocked API responses, build the frontend
+For Partner access browser checks using mocked API responses, build the frontend
 first, then run:
 
 ```bash
@@ -332,7 +332,7 @@ changing a rule, interface or setup requirement:
   each internal role.
 - [Technical architecture](docs/document-technique-architecture.md): UI, API,
   database and intended production topology.
-- [VM operations runbook](docs/vm-operations-runbook.md): intended release,
+- VM operations runbook maintained on `preprod`: intended release,
   backup and restore procedures for production operators.
 
 Include a short explanation of the change and the checks you ran in your pull
@@ -353,11 +353,8 @@ Activate scheduling once after deploying the updated application:
   `staging`. It creates `mjl-staging-reviewer-summaries` and inherits the existing
   web service's settings; no manual copying of credentials is needed. Check the
   job's execution log after its first run. The cron job is billed separately.
-- **Production VM:** from the compatible release's repository directory, run
-  `sudo python3 scripts/install_reviewer_summaries.py`. It reuses
-  `/etc/mjl/vm-deploy.conf` and enables the timer. See the
-  [VM runbook](docs/vm-operations-runbook.md#reviewer-summary-schedule) for
-  prerequisites and verification.
+- **Production VM:** use the installer and VM operations runbook maintained on
+  `preprod`, alongside the matching release configuration.
 
 Both schedules run Monday through Friday at 08:00 Africa/Porto-Novo
 (07:00 UTC). Select each project's Supervisor recipient and the global Validator

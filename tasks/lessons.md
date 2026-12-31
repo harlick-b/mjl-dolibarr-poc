@@ -35,6 +35,11 @@ implementation boundaries; [README](../README.md) owns setup.
 - Distinguish full runs, focused reruns, skips and interruptions. Record actual
   commands and tested source/artifact. A focused pass cannot make an unfinished
   broad run pass. After fixes rerun affected checks, not unrelated suites.
+- Deployment rollback state must describe the application images and database
+  schema that are actually running. Validate and preserve recovery material before
+  maintenance so a bookkeeping or configuration error leaves the working service
+  available.
+
 - For cross-year Activity fixtures, create every PTA year covered by the approved
   period before submitting. Where an amendment has different draft dates, check
   the strict API response and the list, detail, calendar and date filter against
@@ -225,6 +230,10 @@ implementation boundaries; [README](../README.md) owns setup.
 
 ## Reliable verification and local operation
 
+- Compose syntax validation does not prove network reachability. A backend using
+  external services needs an outbound network; a loopback-published gateway also
+  needs a non-internal network. Verify both with the actual candidate containers.
+
 - A raw SQL expanding bind can infer the wrong type for an empty collection.
   Return the neutral empty projection before executing the query, or bind an
   explicit database type when empty input must still reach SQL. Exercise the
@@ -256,6 +265,10 @@ implementation boundaries; [README](../README.md) owns setup.
 - Before launching an existing app, identify its configured database and runtime.
   Compose can override .env and a new project name selects another volume.
   Healthy endpoints alone do not prove that existing accounts are being served.
+- Review Docker build exclusions against every Dockerfile sharing that context.
+  If CI runs tests inside the image, verify collection there; local test passes
+  do not prove the tests were packaged. Keep runtime-only exclusions in the
+  relevant Dockerfile-specific ignore file.
 - When CI generates a host file for a non-root container bind mount, verify its
   mode with the actual image user. A protective runner `umask` can make the file
   unreadable inside the container even though the same mount works locally.
@@ -330,6 +343,21 @@ implementation boundaries; [README](../README.md) owns setup.
 - A backend milestone does not complete an approved UI feature. Keep remaining
   screens explicit, connect the actual frontend to the new API, and compare the
   rendered role journeys with supplied designs before reporting feature completion.
+
+- Synthetic mail files use random identifiers. Tests that need the newest message
+  must use delivery order, never filename order; UUID sorting can select an old
+  invitation or login code and create intermittent authentication failures.
+- Storage-adapter tests do not establish controller correctness across database
+  commits. Exercise remote-storage upload and download through the real API with
+  disposable PostgreSQL; capture scalar references before closing sessions and
+  recheck authorization/current references before delivering remote bytes.
+- Keep one-off deployment verification tests and disposable service build/setup
+  artifacts local, outside commits. Record their results with the implementation;
+  the user explicitly excludes this temporary tooling from committed deliverables.
+- Verify configuration isolation through real downstream constructors: a factory
+  that accepts explicit settings can still read environment values through a
+  logger or another helper. Mocks at that boundary can conceal the dependency.
+  Missing local test infrastructure is setup work, not a client-information gate.
 - An automatic table still needs browser verification with long text and reachable
   actions on narrow screens. Max-content minimums defeat wrapping; unconstrained
   text cells can collapse to a few characters. An absolutely positioned screen-reader

@@ -1,11 +1,43 @@
 # ruff: noqa: F401, F811
+import pytest
+
+from app.planning.operations.document_storage import (
+    MinioActivityDocumentStore,
+    ObjectReference,
+    PostgresActivityDocumentStore,
+)
 from tests.execution.test_documents import activity, upload, withdraw
 from tests.planning.test_planning import admin, planning
 from tests.webapi.test_programming_permissions import grant
 
 
+@pytest.fixture(params=["postgres", "minio"])
+def document_backend(request, planning, monkeypatch):
+    if request.param == "postgres":
+        return
+
+    class Objects:
+        def __init__(self):
+            self.data = {}
+
+        def write(self, key, content, media_type):
+            self.data[key] = content
+            return ObjectReference(key, "isolated-version")
+
+        def read(self, key, version, size, digest):
+            return self.data[key]
+
+    store = MinioActivityDocumentStore(Objects())
+    monkeypatch.setitem(
+        planning["agent"].app.dependency_overrides,
+        PostgresActivityDocumentStore,
+        lambda: store,
+    )
+
+
 def test_document_permissions_apply_to_delivery_and_withdrawal_in_same_session(
     planning,
+    document_backend,
 ):
     item = activity(planning)
     path = f"/api/v1/activities/{item['id']}/documents/"
@@ -33,7 +65,7 @@ def test_document_permissions_apply_to_delivery_and_withdrawal_in_same_session(
 
 
 def test_oversight_documents_require_publication_and_hide_withdrawal(
-    planning, monkeypatch
+    planning, monkeypatch, document_backend
 ):
     from sqlalchemy import text
 

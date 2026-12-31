@@ -5,14 +5,16 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.auth.authorization import permissions_for
-from app.controllers.authentication import AuthError
+from app.controllers.authentication import AuthError, AuthService
 from app.planning.core.models import ReversementDeclaration, ReversementRequest
 from app.planning.core.service import (
     Cursor,
     can_manage_reversement,
     get_activity,
+    locked_read,
     principal,
 )
+from app.planning.finance.attachment_storage import PostgresRequestAttachmentStore
 from app.planning.finance.disbursement import verified_financial_basis
 from app.planning.finance.request_attachments import (
     AttachmentDownload,
@@ -20,9 +22,12 @@ from app.planning.finance.request_attachments import (
 )
 from app.planning.finance.reversement_request import output, outputs, processing_allowed
 from app.planning.finance.virement import settlement_ready_for_reversement
+from app.planning.operations.document_storage import DocumentStorageError
 
 
-def retrieve(auth, session_id, identifier, request_id):
+def retrieve(
+    auth: AuthService, session_id: str | None, identifier: str, request_id: str
+) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
@@ -46,7 +51,14 @@ def retrieve(auth, session_id, identifier, request_id):
         return result
 
 
-def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentDownload:
+def retrieve_attachment(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    request_id: str,
+    storage: PostgresRequestAttachmentStore | None = None,
+) -> AttachmentDownload:
+    storage = storage or PostgresRequestAttachmentStore()
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id, permission="document.download")
         if not permissions_for(db, actor).allows("finance.read"):
@@ -60,10 +72,39 @@ def retrieve_attachment(auth, session_id, identifier, request_id) -> AttachmentD
         )
         if not row:
             raise AuthError(404, "reversement_not_found")
-        return attachment_download(row)
+        snapshot = attachment_download(row)
+
+        if snapshot.attachment_storage_backend == "postgres":
+            return storage.read(snapshot)
+    content = storage.read(snapshot)
+    with Session(auth.engine) as db, db.begin():
+        locked_read(db)
+        actor = principal(db, auth, session_id, permission="document.download")
+        if not permissions_for(db, actor).allows("finance.read"):
+            raise AuthError(403, "business_forbidden")
+        item = get_activity(db, identifier, actor=actor, shared=False)
+        row = db.scalar(
+            select(ReversementRequest).where(
+                ReversementRequest.id == request_id,
+                ReversementRequest.activity_id == item.id,
+            )
+        )
+        if not row:
+            raise AuthError(404, "reversement_not_found")
+        current = attachment_download(row)
+
+        if current != snapshot:
+            raise DocumentStorageError
+        return content
 
 
-def listing(auth, session_id, identifier, limit, token):
+def listing(
+    auth: AuthService,
+    session_id: str | None,
+    identifier: str,
+    limit: int,
+    token: str | None,
+) -> dict[str, object]:
     with Session(auth.engine) as db, db.begin():
         actor = principal(db, auth, session_id, permission="finance.read")
         item = get_activity(db, identifier, actor=actor, shared=False)
@@ -138,7 +179,7 @@ def listing(auth, session_id, identifier, limit, token):
             except AuthError:
                 can_submit = False
 
-        def link(row, move):
+        def link(row: ReversementRequest, move: str) -> str:
             marker_value = f"{row.submitted_at.isoformat()}|{row.id}"
             query = urlencode(
                 {"limit": limit, "cursor": cursor.encode(marker_value, move)}

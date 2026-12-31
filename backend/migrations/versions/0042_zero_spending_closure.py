@@ -158,4 +158,20 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        """
+        DO $$ BEGIN
+          IF EXISTS (
+            SELECT 1 FROM pta_activity a
+            JOIN pta_zero_spending_declaration z ON z.activity_id=a.id
+             AND z.approved_revision_id=a.approved_revision_id
+             AND z.state='approved'
+            WHERE a.state='closed'
+          ) THEN
+            RAISE EXCEPTION
+              'Refusing destructive zero-spending closure downgrade';
+          END IF;
+        END $$;
+        """
+    )
     op.execute(_closure_function(allow_zero=False))

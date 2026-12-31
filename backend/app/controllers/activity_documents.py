@@ -1,9 +1,8 @@
-import hashlib
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.auth.authorization import permissions_for
 from app.controllers.authentication import AuthError, AuthService
@@ -11,6 +10,7 @@ from app.planning.core.models import (
     ActivityDocument,
     ActivityDocumentWithdrawal,
     DocumentPublication,
+    identifier,
 )
 from app.planning.core.service import (
     CONTEXT,
@@ -19,6 +19,12 @@ from app.planning.core.service import (
     locked_mutation,
     locked_read,
     principal,
+)
+from app.planning.operations.document_storage import (
+    DocumentStorageError,
+    MinioActivityDocumentStore,
+    PostgresActivityDocumentStore,
+    read_activity_document_bytes,
 )
 from app.planning.operations.document_visibility import (
     OVERSIGHT,
@@ -97,7 +103,15 @@ def store_activity_document(
     media_type: str,
     body: bytes,
     purpose: str | None = None,
+    *,
+    storage: PostgresActivityDocumentStore,
 ) -> StoredActivityDocument:
+    prepared = None
+    prepared_item = None
+    if isinstance(storage, MinioActivityDocumentStore):
+        authorize_activity_document_upload(auth, credentials, activity_id, purpose)
+        prepared_item = ActivityDocument(id=identifier(), media_type=media_type)
+        prepared = storage.prepare(prepared_item, body)
     with Session(auth.engine) as db, db.begin():
         locked_mutation(db)
         actor = principal(
@@ -110,17 +124,20 @@ def store_activity_document(
         parent = activity_parent(db, activity_id, actor)
         _require_upload_access(db, parent, actor, purpose)
         item = ActivityDocument(
+            id=prepared_item.id if prepared_item else identifier(),
             context_id=CONTEXT,
             activity_id=activity_id,
             origin_key=origin_key(parent),
             display_name=name,
             media_type=media_type,
-            byte_size=len(body),
-            sha256=hashlib.sha256(body).hexdigest(),
-            content=body,
             uploaded_by_id=actor.id,
             uploaded_at=auth.now(db),
         )
+        if prepared is not None:
+            assert isinstance(storage, MinioActivityDocumentStore)
+            storage.attach(item, body, prepared)
+        else:
+            storage.write(item, body)
         db.add(item)
         db.flush()
         if (
@@ -236,6 +253,15 @@ def withdraw_activity_document(
         )
 
 
+def _require_document_publication(db: Session, actor: Any, document_id: str) -> None:
+    if actor.role_profile in OVERSIGHT and not db.scalar(
+        select(ActivityDocument.id).where(
+            ActivityDocument.id == document_id, published_document_condition()
+        )
+    ):
+        raise AuthError(404, "document_not_found")
+
+
 def read_activity_document_content(
     auth: AuthService,
     session_id: str | None,
@@ -243,24 +269,109 @@ def read_activity_document_content(
     document_id: str,
     *,
     preview: bool,
+    storage: PostgresActivityDocumentStore,
 ) -> ActivityDocumentContent:
+    if isinstance(storage, MinioActivityDocumentStore):
+        with Session(auth.engine) as db, db.begin():
+            locked_read(db)
+            actor = principal(db, auth, session_id, permission="document.download")
+            activity_parent(db, activity_id, actor)
+            item = db.get(
+                ActivityDocument, document_id, options=[defer(ActivityDocument.content)]
+            )
+            if (
+                not item
+                or item.activity_id != activity_id
+                or item.context_id != CONTEXT
+            ):
+                raise AuthError(404, "document_not_found")
+            _require_document_publication(db, actor, item.id)
+            if db.get(ActivityDocumentWithdrawal, item.id):
+                raise AuthError(409, "document_withdrawn")
+            if preview and item.media_type not in {"image/jpeg", "image/png"}:
+                raise AuthError(422, "document_preview_unsupported")
+            reference = (
+                item.storage_backend,
+                item.storage_key,
+                item.storage_version,
+                item.byte_size,
+                item.sha256,
+                item.media_type,
+                item.display_name,
+            )
+            postgres_content = (
+                read_activity_document_bytes(storage, item)
+                if item.storage_backend in {None, "postgres"}
+                else None
+            )
+        if postgres_content is not None:
+            content = postgres_content
+        else:
+            if reference[0] != "minio" or not reference[1] or not reference[2]:
+                raise DocumentStorageError
+            content = storage.objects.read(
+                reference[1], reference[2], reference[3], reference[4]
+            )
+        with Session(auth.engine) as db, db.begin():
+            locked_read(db)
+            actor = principal(db, auth, session_id, permission="document.download")
+            activity_parent(db, activity_id, actor)
+            current = db.get(
+                ActivityDocument, document_id, options=[defer(ActivityDocument.content)]
+            )
+            current_reference = (
+                (
+                    current.storage_backend,
+                    current.storage_key,
+                    current.storage_version,
+                    current.byte_size,
+                    current.sha256,
+                    current.media_type,
+                    current.display_name,
+                )
+                if current
+                else None
+            )
+            withdrawn = (
+                db.get(ActivityDocumentWithdrawal, current.id) is not None
+                if current
+                else False
+            )
+            if (
+                not current
+                or current.activity_id != activity_id
+                or current.context_id != CONTEXT
+                or withdrawn
+                or current_reference != reference
+            ):
+                raise AuthError(409, "document_changed")
+            _require_document_publication(db, actor, current.id)
+            auth.audit(
+                db,
+                "document.preview" if preview else "document.download",
+                actor.id,
+                current.id,
+                details={"activity_id": activity_id},
+            )
+            return ActivityDocumentContent(
+                content, current.media_type, current.display_name
+            )
+
     with Session(auth.engine) as db, db.begin():
         locked_read(db)
         actor = principal(db, auth, session_id, permission="document.download")
         activity_parent(db, activity_id, actor)
-        item = db.get(ActivityDocument, document_id)
+        item = db.get(
+            ActivityDocument, document_id, options=[defer(ActivityDocument.content)]
+        )
         if not item or item.activity_id != activity_id or item.context_id != CONTEXT:
             raise AuthError(404, "document_not_found")
-        if actor.role_profile in OVERSIGHT and not db.scalar(
-            select(ActivityDocument.id).where(
-                ActivityDocument.id == item.id, published_document_condition()
-            )
-        ):
-            raise AuthError(404, "document_not_found")
+        _require_document_publication(db, actor, item.id)
         if db.get(ActivityDocumentWithdrawal, item.id):
             raise AuthError(409, "document_withdrawn")
         if preview and item.media_type not in {"image/jpeg", "image/png"}:
             raise AuthError(422, "document_preview_unsupported")
+        content = read_activity_document_bytes(storage, item)
         auth.audit(
             db,
             "document.preview" if preview else "document.download",
@@ -268,7 +379,7 @@ def read_activity_document_content(
             item.id,
             details={"activity_id": activity_id},
         )
-        return ActivityDocumentContent(item.content, item.media_type, item.display_name)
+        return ActivityDocumentContent(content, item.media_type, item.display_name)
 
 
 def share_activity_document(

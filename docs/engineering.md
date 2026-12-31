@@ -493,20 +493,12 @@ is coordinated by `LogoutProvider`, outside the protected tree: one page loader
 covers the request and fresh anonymous-session check. Failure keeps access masked
 and offers deliberate retry; it does not silently restore the previous workspace.
 
-Current sidebar page matrix (phase 3):
-
-| Role                 | Pages                                                                            |
-| -------------------- | -------------------------------------------------------------------------------- |
-| Agent / Superviseur  | Tableau de bord, Prévisions (PTA), Réalisation                                   |
-| Validateur définitif | Tableau de bord, Prévisions (PTA), Réalisation, Partenaires, Projets, Historique |
-| Admin                | Tableau de bord, Utilisateurs, Historique                                        |
-| Partenaire           | Disabled: no authorized workspace                                                |
-
-Internal notifications open in a modal from the sidebar; they are not an extra page.
-Prévisions owns PTA navigation and creation; Agents add Activities to an existing
-PTA without needing catalog-management access. See project status for the staged
-explicit-creation cutover while its supplied screens are being integrated. Partner portal routes and exports remain in the source but are inaccessible
-while the role is disabled; internal Partner/Project catalogues remain available.
+Sidebar pages and actions follow the current capabilities supplied by the server.
+Protected readers and Partners retain their approved resource scope; the older
+phase-3 fixed-role matrix and blanket Partner denial no longer describe current
+behavior. Internal notifications open in a sidebar modal. Prévisions owns PTA
+navigation and creation; Activity creation follows its granted permission and
+resource assignment. See business rules for the authoritative scope.
 
 ## Business History and security output
 
@@ -560,3 +552,15 @@ and suppression are WARNING. Only event/outcome, UTC time, valid UUID actor/targ
 and correlation identifiers are emitted—no email, IP, cookie, proof, token, OTP,
 password, request body or exception text. Provider collection/access/expiration
 is a deployment responsibility, not an application retention guarantee.
+
+## Shared SSO and private-storage runtime boundary
+
+The application factory accepts resolved authentication policy, Keycloak client
+settings and optional MinIO settings. Shared login, storage and SMTP code must not
+read Vault or deployment configuration. Environment-specific adapters own those
+inputs. Proxy-derived visitor addresses are accepted only from the explicitly
+configured trusted peer; arbitrary forwarded headers do not establish identity.
+Storage-backed operations enforce the same current permissions and resource scope
+as database-backed operations, including rechecking access after remote I/O.
+Main retains its configurable roles, individual exceptions and protected readers;
+older phase-specific fixed-role descriptions are historical implementation records.

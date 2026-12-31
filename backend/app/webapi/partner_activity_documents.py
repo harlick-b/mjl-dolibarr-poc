@@ -10,6 +10,7 @@ from app.core.pagination import list_args
 from app.query.partner_activity_documents import list_partner_activity_documents
 from app.serializers.authentication import ErrorResponse
 from app.serializers.partner_activity_documents import PartnerActivityDocumentList
+from app.webapi.activity_documents import DocumentStore
 from app.webapi.authentication import Auth, evidence
 
 router = APIRouter(
@@ -51,6 +52,7 @@ def document_response(
     auth: Auth,
     *,
     inline: bool,
+    storage: DocumentStore,
 ) -> Response:
     artifact = read_partner_activity_document(
         auth,
@@ -58,6 +60,7 @@ def document_response(
         activity_id,
         document_id,
         inline=inline,
+        storage=storage,
     )
     fallback = re.sub(r"[^A-Za-z0-9._-]", "_", artifact.name) or "document"
     disposition = "inline" if inline else "attachment"
@@ -83,9 +86,15 @@ def document_response(
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
 def download(
-    activity_id: str, document_id: str, request: Request, auth: Auth
+    activity_id: str,
+    document_id: str,
+    request: Request,
+    auth: Auth,
+    storage: DocumentStore,
 ) -> Response:
-    return document_response(activity_id, document_id, request, auth, inline=False)
+    return document_response(
+        activity_id, document_id, request, auth, inline=False, storage=storage
+    )
 
 
 @router.get(
@@ -94,6 +103,12 @@ def download(
     responses={200: {"content": {"image/png": {}, "image/jpeg": {}}}},
 )
 def preview(
-    activity_id: str, document_id: str, request: Request, auth: Auth
+    activity_id: str,
+    document_id: str,
+    request: Request,
+    auth: Auth,
+    storage: DocumentStore,
 ) -> Response:
-    return document_response(activity_id, document_id, request, auth, inline=True)
+    return document_response(
+        activity_id, document_id, request, auth, inline=True, storage=storage
+    )

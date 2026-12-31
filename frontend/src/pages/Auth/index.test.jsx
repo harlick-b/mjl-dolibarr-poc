@@ -649,3 +649,171 @@ test('a valid reset proof survives an offline and online transition', async () =
     screen.queryByText('Lien de réinitialisation invalide ou expiré'),
   ).not.toBeInTheDocument()
 })
+
+test.each(['/login', '/login?sso=unavailable'])(
+  'unavailable ministry login shows one notice and keeps local login usable at %s',
+  async (path) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              state: 'anonymous',
+              csrf: 'fixture',
+              sso: 'unavailable',
+            }),
+          ),
+      ),
+    )
+    render(
+      <App
+        router={makeRouter(createMemoryHistory({ initialEntries: [path] }))}
+      />,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Connexion ministère' }),
+    ).toBeDisabled()
+    expect(screen.getByLabelText('Adresse e-mail *')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled()
+    expect(
+      screen.getAllByText(/La connexion avec le ministère n’a pas abouti/),
+    ).toHaveLength(1)
+  },
+)
+
+test('SSO access denial explains the circumstance and shows its support reference', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: 'anonymous',
+            csrf: 'fixture',
+            sso: 'ready',
+          }),
+        ),
+    ),
+  )
+  render(
+    <App
+      router={makeRouter(
+        createMemoryHistory({
+          initialEntries: [
+            '/login?sso=access_missing&sso_ref=11111111-1111-4111-8111-111111111111',
+          ],
+        }),
+      )}
+    />,
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Votre compte ministère n’a pas encore accès à SIGRE',
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Référence de suivi : 11111111-1111-4111-8111-111111111111',
+  )
+  expect(
+    screen.getByRole('button', { name: 'Connexion ministère' }),
+  ).toBeEnabled()
+})
+
+test('SSO login-method mismatch keeps its explanation and support reference', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: 'anonymous',
+            csrf: 'fixture',
+            sso: 'ready',
+            standard_login_enabled: false,
+          }),
+        ),
+    ),
+  )
+  render(
+    <App
+      router={makeRouter(
+        createMemoryHistory({
+          initialEntries: [
+            '/login?sso=account_login_method_mismatch&sso_ref=22222222-2222-4222-8222-222222222222',
+          ],
+        }),
+      )}
+    />,
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Ce compte SIGRE n’est pas configuré pour la connexion du ministère',
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Référence de suivi : 22222222-2222-4222-8222-222222222222',
+  )
+})
+
+test('SSO-only login hides local credentials and remains explicit when SSO is unavailable', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: 'anonymous',
+            csrf: 'fixture',
+            sso: 'unavailable',
+            standard_login_enabled: false,
+          }),
+        ),
+    ),
+  )
+  render(
+    <App
+      router={makeRouter(createMemoryHistory({ initialEntries: ['/login'] }))}
+    />,
+  )
+
+  expect(
+    await screen.findByRole('button', { name: 'Se connecter' }),
+  ).toBeDisabled()
+  expect(screen.queryByLabelText('Adresse e-mail *')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Mot de passe *')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Mot de passe oublié ?' }),
+  ).not.toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'La connexion avec le ministère n’a pas abouti.',
+  )
+  expect(screen.getByRole('img', { name: 'SIGRE' })).toBeVisible()
+  expect(
+    document.querySelector('[data-ui="ministry-only-login"]'),
+  ).toBeVisible()
+  expect(
+    document.querySelector('[data-ui="auth-card"]'),
+  ).not.toBeInTheDocument()
+})
+
+test('SSO-only redirects local password recovery to Ministry login', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: 'anonymous',
+            csrf: 'fixture',
+            sso: 'ready',
+            standard_login_enabled: false,
+          }),
+        ),
+    ),
+  )
+  const router = makeRouter(
+    createMemoryHistory({ initialEntries: ['/forgot-password'] }),
+  )
+  render(<App router={router} />)
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  expect(screen.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+  expect(screen.queryByLabelText('Adresse e-mail *')).not.toBeInTheDocument()
+})

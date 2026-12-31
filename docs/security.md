@@ -10,7 +10,41 @@ OTP or operator-created login accounts describe the existing/historical baseline
 not a fallback authorized for the SSO-only target. Keep session, authorization,
 MFA assurance and business-mail requirements; the
 [impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
-defines the future cutover. No runtime security changes have been implemented.
+defines the complete target. The shared integration candidate includes SSO authentication and safe diagnostics;
+preprod owns VM activation and deployment configuration.
+This documentation reconciliation changes no runtime behavior.
+
+## Shared SSO integration contract
+
+Keep main's permission engine and immutable business safeguards. Keycloak is
+responsible for verified identity, admission, assigned role and professional
+lifecycle; SIGRE remains responsible for detailed permissions and resource scope.
+The earlier four-role preprod release is an implementation limit, not a new
+restriction on the agreed shared product. No directory import, account linking,
+local override of external admission, or standard-to-SSO conversion is introduced.
+
+SSO accounts have no local password. Email uniqueness and verified issuer/subject
+binding remain enforced. The user accepts the ministry email without a separate
+email-verification confirmation; the backend must still verify the OIDC response
+before trusting identity claims. Keep token exchange and provider credentials on
+the server, preserve browser-flow binding, PKCE, cookie/CSRF protections and reject
+expired provider authority. Respect the configured provider/session lifetimes;
+no separate five-minute polling or instantaneous global logout is promised.
+
+User-facing failures may explain a known circumstance in simple French and show
+an opaque support reference. Logs use bounded predefined causes and that reference.
+Do not disclose tokens, authorization codes, cookies, credentials, identity claims,
+received role names, email addresses or raw provider errors. Unknown failures stay
+generic; clearer feedback is not permission to reveal account existence or secrets.
+Shared diagnostics are implemented in the integration candidate; they do not
+prove a successful live SSO login.
+
+Ministry deployment settings and approved environment-specific exceptions remain
+in preprod's deployment documentation. They are not silently generalized to main.
+The user explicitly authorizes one validation-database reset without backup,
+because no operations have occurred. Limit it to the SIGRE validation database;
+preserve other environments, ministry services and future operational data.
+Routine deployments continue to use forward migrations, never automatic resets.
 
 ## Authority and source register
 
@@ -41,15 +75,12 @@ Trust boundaries are browser to API, API to PostgreSQL/private storage, and
 application to email/hosting operators. The Ministry of Justice and Legislation owns the application; organizational
 and Partner scopes are authorization inputs, not a generic SaaS tenancy model.
 
-Standard authentication on `main` remains Admin invitation, password definition,
-email/password, email OTP, then authenticated session. No public registration or
-remembered device. Standard login does not depend on LDAP/SSO. The separately
-developed `preprod` Keycloak journey and its unresolved live-connection requirements
-are documented in [the SSO handoff](sso-keycloak.md); this documentation update
-neither imports that implementation nor enables ministry login. Maximum idle and absolute session
-lifetimes are both 24 hours; expiry requires password and OTP again. Email OTP
-is the approved mechanism, not a claim that independent evaluators accepted its
-assurance level. Actual delivery and security acceptance remain required.
+The shared candidate supports Keycloak SSO login, renewal and logout. Standard
+invitation/password/OTP code remains for the explicitly retained compatibility
+boundary; it is not a fallback for the SSO-only ministry deployment. Provider
+settings and VM activation remain on preprod. Live SSO verification and wider
+SSO account management remain separate from this integration.
+
 
 The [client meeting decisions](business-rules.md#client-meeting-decisions--2026-12-24)
 add application-access control, configurable action permissions and protected
@@ -390,17 +421,19 @@ Confirmed project clarification:
 
 - The Ministry identity service is Keycloak; its known configuration and source
   evidence are recorded in [the SSO handoff](sso-keycloak.md).
-- Standard SIGRE accounts retain invitation, password and email OTP independently
-  of Keycloak. A Keycloak outage or disablement does not disable an otherwise
-  authorized standard account.
-- The `preprod` branch contains a separate SSO implementation; live connection
-  remains deferred. DSI owns SSO provisioning, access and roles in Keycloak;
+- The retained standard-account implementation uses invitation, password and email
+  OTP independently of Keycloak; it is not the approved SSO-only target. A
+  Keycloak outage or disablement does not disable an otherwise authorized
+  standard account in that retained implementation.
+- The shared candidate includes SSO authentication; preprod owns its activation. The public URL
+  is available but successful user login remains unverified. DSI owns SSO
+  provisioning, access and roles in Keycloak;
   SIGRE owns the shared role definitions and detailed permissions, including local
   individual exceptions for both standard and SSO users. SIGRE Admins cannot
   override SSO identity, admission, assigned role or professional lifecycle.
-  Authorization Services is not required. S1 is complete; remaining slices await
-  separate authorization;
-  see the revised meeting plan for protected profiles and verification gates.
+  Authorization Services is not required. Main contains the permission foundation
+  and administration work; broader SSO account management remains separately owned. See the revised
+  meeting plan for protected profiles and verification gates.
 - No directory import, ministry configuration change, account linking or
   deployment is authorized by this documentation update.
 

@@ -1,5 +1,6 @@
 from alembic import context
 
+from app.auth import sso_models  # noqa: F401
 from app.auth.models import Base
 from app.core.database import make_engine
 from app.planning.core import models as planning_models  # noqa: F401

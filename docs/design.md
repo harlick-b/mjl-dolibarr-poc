@@ -126,6 +126,11 @@ root, the type sizes above are 12, 13, 14, 16, 20, 24 and 32px.
 | Image preview        | Bounded modal, loading/offline/failure states, keyboard close and focus return; mobile containment.     |
 | Report               | Filters/export controls on screen; preserve evidence in print.                                          |
 
+The VM login, where Ministry SSO is the only sign-in method, follows the
+composition in `docs/inspiration/auth/login-page.png`. This applies only to the
+login screen; local development and staging keep their local-login form, and the
+other authentication screens keep their own supplied references.
+
 Do not add a standalone loading sentence beneath or beside action buttons.
 Keep the existing disabled and accessible busy states while a request is pending.
 Initial access checks use the two-column authentication frame with a restrained

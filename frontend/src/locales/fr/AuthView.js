@@ -21,6 +21,31 @@ export const strings = new LocalizedStrings({
     verificationMessage: 'Nous vérifions votre session avant de poursuivre.',
     accountLoading: 'Chargement du compte',
     loginHeading: 'Connexion',
+    ssoLogin: 'Connexion ministère',
+    standardLogin: 'Connexion avec un compte local',
+    ssoAccessMissing:
+      'Votre compte ministère n’a pas encore accès à SIGRE. Contactez l’équipe qui gère vos accès.',
+    ssoRoleIncompatible:
+      'Votre compte ministère a des droits que SIGRE ne peut pas utiliser. Contactez l’équipe qui gère vos accès.',
+    ssoIdentityUnverified:
+      'SIGRE n’a pas pu confirmer votre identité auprès du ministère. Recommencez. Si le problème persiste, communiquez la référence à l’assistance.',
+    ssoAccountInactive:
+      'Votre compte SIGRE est désactivé. Contactez l’équipe qui gère vos accès.',
+    ssoAccountLoginMethodMismatch:
+      'Ce compte SIGRE n’est pas configuré pour la connexion du ministère. Contactez l’équipe qui gère vos accès.',
+    ssoConflict:
+      'Votre adresse e-mail est déjà associée à un autre compte SIGRE. Contactez l’assistance.',
+    ssoCancelled:
+      'La connexion a été annulée ou refusée sur la page du ministère. Vous pouvez recommencer.',
+    ssoProviderRejected:
+      'Le service du ministère n’a pas terminé la connexion. Réessayez. Si le problème persiste, communiquez la référence à l’assistance.',
+    ssoProviderFailure:
+      'La connexion avec le ministère n’a pas abouti. Réessayez dans quelques minutes.',
+    ssoApplicationUnavailable:
+      'SIGRE ne peut pas terminer la connexion pour le moment. Réessayez plus tard.',
+    ssoRequestExpired:
+      'Cette demande de connexion a expiré ou n’est plus valable. Recommencez depuis SIGRE.',
+    ssoReference: 'Référence de suivi :',
     loginSubmit: 'Se connecter',
     otpHeading: 'Vérification',
     otpPrompt: 'Saisissez le code envoyé à',

@@ -1,3 +1,4 @@
+from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -17,6 +18,7 @@ from app.controllers.partner_logo import (
 )
 from app.controllers.partners import create_partner, update_partner
 from app.core.pagination import list_args
+from app.planning.operations.document_storage import PostgresPartnerLogoStore
 from app.query.partners import list_partners
 from app.serializers.authentication import ErrorResponse
 from app.serializers.partners import (
@@ -27,6 +29,8 @@ from app.serializers.partners import (
 )
 from app.webapi.authentication import Auth, evidence
 from app.webapi.contracts import MUTATION_HEADERS
+
+LogoStore = Annotated[PostgresPartnerLogoStore, Depends(PostgresPartnerLogoStore)]
 
 router = APIRouter(
     prefix="/api/v1/partners",
@@ -102,8 +106,9 @@ async def upload_logo(
     identifier: str,
     request: Request,
     auth: Auth,
+    storage: LogoStore,
     expected_version: int = Query(..., ge=1),
-):
+) -> dict[str, object]:
     credentials = evidence(request, auth)
     await run_in_threadpool(
         authorize_partner_logo_upload, auth, credentials, identifier
@@ -115,7 +120,7 @@ async def upload_logo(
             raise AuthError(422, "partner_logo_size_invalid")
         chunks.extend(chunk)
 
-    async def content():
+    async def content() -> AsyncGenerator[bytes, None]:
         yield bytes(chunks)
 
     try:
@@ -140,6 +145,7 @@ async def upload_logo(
         media_type,
         body,
         expected_version,
+        storage=storage,
     )
 
 
@@ -149,13 +155,15 @@ def remove_logo(
     request: Request,
     auth: Auth,
     expected_version: int = Query(..., ge=1),
-):
+) -> None:
     delete_partner_logo(auth, evidence(request, auth), identifier, expected_version)
 
 
 @router.get("/{identifier}/logo/", response_class=Response)
-def logo(identifier: str, request: Request, auth: Auth):
-    body, media_type = read_partner_logo(auth, evidence(request, auth)[0], identifier)
+def logo(identifier: str, request: Request, auth: Auth, storage: LogoStore) -> Response:
+    body, media_type = read_partner_logo(
+        auth, evidence(request, auth)[0], identifier, storage=storage
+    )
     return Response(
         body,
         media_type=media_type,

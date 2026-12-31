@@ -165,7 +165,9 @@ def users(db: Session, filters: UserFilters) -> Users:
                 else None,
                 allowed_actions=account_actions(user),
                 application_access=user.application_access,
-                identity_source=user.identity_source,
+                identity_source=cast(
+                    Literal["standard", "keycloak"], user.identity_source
+                ),
                 partner_id=user.partner_id,
                 state=cast(Literal["pending", "active", "inactive"], user.state),
                 version=user.version,
@@ -234,7 +236,12 @@ def invitations(db: Session, filters: InvitationFilters) -> Invitations:
     )
     return Invitations(
         items=[
-            invitation_item(db, user, invitation, was_bootstrap_admin)
+            invitation_item(
+                db,
+                cast(User, user),
+                cast(Invitation, invitation),
+                cast(bool | None, was_bootstrap_admin),
+            )
             for user, invitation, was_bootstrap_admin in rows
         ],
         total=total,

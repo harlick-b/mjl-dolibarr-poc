@@ -11,7 +11,7 @@ from app.auth.models import (
     User,
 )
 from app.controllers.authentication import AuthError, AuthService
-from app.query.account_administration import invitation_item
+from app.query.account_administration import account_actions, invitation_item
 from app.serializers.account_administration import (
     ApplicationAccess,
     Deactivation,
@@ -155,13 +155,11 @@ def change_lifecycle(
         user = db.get(User, identifier, with_for_update=True)
         if not user:
             raise AuthError(404, "account_not_found")
-        if (
-            user.identity_source != "standard"
-            or user.id == actor.id
-            or user.role == "ADMIN_PLATEFORME"
-        ):
+        if user.id == actor.id or user.role == "ADMIN_PLATEFORME":
             raise AuthError(403, "admin_target_forbidden")
-        if isinstance(body, RoleChange) and user.partner_id is not None:
+        if user.identity_source != "standard" or (
+            isinstance(body, RoleChange) and user.partner_id is not None
+        ):
             raise AuthError(409, "account_ineligible")
         auth.lifecycle_eligible(db, user.id)
         if user.state != "active":
@@ -198,6 +196,7 @@ def change_lifecycle(
                 )
                 user.permissions_version += 1
                 user.role = body.role
+                user.role_definition = target_role
                 action = "account_role_change"
             else:
                 user.state = "inactive"
@@ -263,11 +262,14 @@ def change_lifecycle(
         return UserItem(
             partner_id=user.partner_id,
             application_access=user.application_access,
-            identity_source=user.identity_source,
+            identity_source=cast(Literal["standard", "keycloak"], user.identity_source),
             id=user.id,
             email=user.email,
             full_name=user.full_name,
             role=cast(Role, user.role),
+            role_name=user.role_definition.name if user.role_definition else None,
+            role_profile=user.role_profile,
+            allowed_actions=account_actions(user),
             state=cast(Literal["pending", "active", "inactive"], user.state),
             version=user.version,
         )
@@ -319,7 +321,7 @@ def change_application_access(
             state=cast(Literal["pending", "active", "inactive"], user.state),
             version=user.version,
             application_access=user.application_access,
-            identity_source=user.identity_source,
+            identity_source=cast(Literal["standard", "keycloak"], user.identity_source),
         )
 
 

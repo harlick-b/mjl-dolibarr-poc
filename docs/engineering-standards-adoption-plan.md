@@ -1,6 +1,6 @@
 # Engineering standards adoption
 
-Updated 2026-12-24. This page records current project adaptations and remaining
+Updated 2026-12-30. This page records current project adaptations and remaining
 adoption work. Historical implementation logs and test transcripts belong in
 Git history or the relevant review record.
 
@@ -15,7 +15,7 @@ Git history or the relevant review record.
   introduced.
 - Controlled forms use submit-time validation, inline French field errors and a
   plain summary. API messages are preserved when safe; authentication failures
-  stay generic. See the reusable
+  use bounded, non-sensitive explanations and otherwise remain generic. See the reusable
   [form-error skill](../skills/form-error-experience/SKILL.md).
 - Planning and execution lists use actor-scoped reads, bounded pagination and
   separate temporary form state. Browser-local selection memory does not change
@@ -222,3 +222,36 @@ SSO source restrictions enforced on server and UI. Custom roles use their profil
 for protected visibility/routing and their name for display, retaining their own ID
 for assignment. The Users table locally keeps words intact and scrolls when its
 content cannot fit; no fixed cell widths or shared table redesign are introduced.
+
+### Shared SSO/storage integration — 30 December 2026
+
+The existing S1–S5 adaptations above remain the main baseline. Preprod's
+historical choice to exclude the permission framework is superseded for this
+integration; its implementation is not copied over main's evaluator.
+
+The reusable SSO flow keeps verified provider responses on the backend and uses
+the existing authentication transactions, session owner, cookie/CSRF protections,
+Router/Query and localized UI. The login screen and safe diagnostics reuse those
+seams. Support references connect public failures to predefined log outcomes;
+no tokens or raw provider data reach the browser or logs. These adaptations are
+implemented in the shared integration candidate; live acceptance remains separate.
+
+The stored identity source uses main's `identity_source`, preserving
+preprod's immutable login-origin/passwordless constraints. Do not retain two
+independent truth fields or mistake a projected field for migrated storage.
+Forward revisions 0069–0072 extend the existing main migration chain.
+
+Reusable storage adapters retain use-case authorization, transactions and atomic
+audit. Preserve captured object references, reauthorization after remote I/O,
+private delivery and the 30 MiB file limit while integrating main's granular
+permissions. Normal upgrades preserve PostgreSQL content and MinIO version
+references; the explicit one-time validation-database reset is the scoped exception.
+SMTP remains a transport implementation behind the existing mail boundary.
+No new provider framework, permission engine or public API exception is needed.
+
+Deployment wiring and operator settings stay on preprod. The shared target schema
+and its integrity manifest must be verified from a fresh database and main's
+existing head; the old validation VM schema may be reset under explicit authorization;
+preprod's old fingerprints cannot validate main's new permission schema. See the
+[integration plan](main-preprod-integration-plan.md). Existing adaptation records
+retain their original phase scope; they do not assert combined-release readiness.

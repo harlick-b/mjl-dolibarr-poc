@@ -1,3 +1,4 @@
+import { KeycloakLogin } from './components/KeycloakLogin'
 import { AuthFrame, AuthLoading } from './components/AuthFrame'
 import { authTitle } from './auth-title'
 import { Urls } from '@/data/Urls'
@@ -379,6 +380,17 @@ function AuthPage({ path }) {
   const verified =
     !transition && !revalidation && !session.isFetching && state === 'verified'
   const disabled = !online || busy || !session.data?.csrf
+  const ssoOffered = Boolean(
+    displaySession?.sso && displaySession.sso !== 'disabled',
+  )
+  const standardLoginEnabled = displaySession?.standard_login_enabled !== false
+  const ministryOnlyLogin = path === Urls.login && !standardLoginEnabled
+  const standardAuthPaths = [
+    Urls.invitation,
+    Urls.verification,
+    Urls.forgotPassword,
+    Urls.resetPassword,
+  ]
   const criteria = criteriaFor(password)
   let content
   if (!online)
@@ -428,6 +440,8 @@ function AuthPage({ path }) {
         </Button>
       </>
     )
+  else if (!standardLoginEnabled && standardAuthPaths.includes(path))
+    return <Navigate to={Urls.login} replace />
   else if (
     verified &&
     [Urls.home, Urls.login, Urls.verification].includes(path)
@@ -727,63 +741,90 @@ function AuthPage({ path }) {
     content = (
       <>
         <h1>{strings.loginHeading}</h1>
-        <form
-          noValidate
-          onSubmit={(e) =>
-            submit(e, 'login', { email, password }, Urls.verification)
-          }
-        >
-          <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
-          <label>
-            Adresse e-mail *
-            <input
-              name="email"
-              disabled={busy}
-              type="email"
-              autoComplete="username"
-              required
-              maxLength={254}
-              value={email}
-              aria-invalid={Boolean(fieldErrors.email)}
-              aria-describedby={
-                fieldErrors.email ? 'auth-error-email' : undefined
-              }
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <FieldError id="auth-error-email">{fieldErrors.email}</FieldError>
-          <Password
-            disabled={busy}
-            label="Mot de passe"
-            name="loginPassword"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            error={fieldErrors.loginPassword}
-          />
-          <Link
-            to={Urls.forgotPassword}
-            className="inline-flex justify-center items-center text-primary min-h-11 text-[0.8125rem] leading-5 -mt-5 justify-self-end"
-          >
-            {strings.forgotLink}
-          </Link>
-          <Button
-            variant="auth"
-            data-ui="auth-primary"
-            disabled={disabled}
-            loading={
-              busy &&
-              (transition?.endpoint || mutation.variables?.endpoint) === 'login'
+        <KeycloakLogin session={displaySession} disabled={disabled} />
+        {standardLoginEnabled && (
+          <form
+            noValidate
+            onSubmit={(e) =>
+              submit(e, 'login', { email, password }, Urls.verification)
             }
           >
-            {strings.loginSubmit}
-          </Button>
-        </form>
+            <FormErrorSummary show={Object.keys(fieldErrors).length > 0} />
+            <label>
+              Adresse e-mail *
+              <input
+                name="email"
+                disabled={busy}
+                type="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                value={email}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={
+                  fieldErrors.email ? 'auth-error-email' : undefined
+                }
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <FieldError id="auth-error-email">{fieldErrors.email}</FieldError>
+            <Password
+              disabled={busy}
+              label="Mot de passe"
+              name="loginPassword"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={fieldErrors.loginPassword}
+            />
+            <Link
+              to={Urls.forgotPassword}
+              className="inline-flex justify-center items-center text-primary min-h-11 text-[0.8125rem] leading-5 -mt-5 justify-self-end"
+            >
+              {strings.forgotLink}
+            </Link>
+            <Button
+              variant={ssoOffered ? 'outline' : 'auth'}
+              className={ssoOffered ? 'min-h-11 w-full' : undefined}
+              data-ui="auth-primary"
+              disabled={disabled}
+              loading={
+                busy &&
+                (transition?.endpoint || mutation.variables?.endpoint) ===
+                  'login'
+              }
+            >
+              {strings.loginSubmit}
+            </Button>
+          </form>
+        )}
       </>
+    )
+
+  if (ministryOnlyLogin && online && !session.isError && state === 'anonymous')
+    content = (
+      <section
+        data-ui="ministry-only-login"
+        className="grid w-full max-w-75 justify-items-center gap-9 min-[762px]:-translate-y-6"
+      >
+        <h1 className="sr-only">{strings.loginHeading}</h1>
+        <img
+          className="h-24 w-24 rounded-3xl"
+          src="/logo-192.png"
+          alt="SIGRE"
+          width="96"
+          height="96"
+        />
+        <KeycloakLogin session={displaySession} disabled={disabled} />
+      </section>
     )
 
   if (session.isPending && !transition) return <AuthLoading path={path} />
   return (
-    <AuthFrame title={authTitle(path)} busy={busy}>
+    <AuthFrame
+      title={authTitle(path)}
+      busy={busy}
+      ministryOnly={ministryOnlyLogin && online && !session.isError}
+    >
       {content}
       {online && notice && <p role="alert">{notice}</p>}
     </AuthFrame>

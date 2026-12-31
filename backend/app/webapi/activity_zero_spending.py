@@ -67,8 +67,7 @@ def mutation_response(
     payload = ZeroSpendingMutationRead.model_validate(result.payload).model_dump()
     return created(
         request,
-        f"/api/v1/activities/{activity_id}"
-        f"/zero-spending-declarations/{payload['id']}/",
+        f"/api/v1/activities/{activity_id}/zero-spending-declarations/{payload['id']}/",
         payload,
     )
 

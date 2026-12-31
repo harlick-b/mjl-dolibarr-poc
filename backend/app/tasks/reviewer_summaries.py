@@ -150,10 +150,12 @@ def dispatch_reviewer_summaries(auth: AuthService, now: datetime | None = None) 
         with Session(auth.engine) as db, db.begin():
             locked_mutation(db)
             delivery = db.get(ReviewerSummaryDelivery, identifier, with_for_update=True)
-            recipient = db.get(User, delivery.recipient_id)
+            if delivery is None:
+                continue
+            current_recipient = db.get(User, delivery.recipient_id)
             current_ids = (
-                {row["id"] for row in candidate_rows(db, auth, recipient)}
-                if recipient
+                {row["id"] for row in candidate_rows(db, auth, current_recipient)}
+                if current_recipient
                 else set()
             )
             if not set(delivery.item_ids).issubset(current_ids):

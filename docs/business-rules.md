@@ -11,11 +11,40 @@ business choices; do not invent exception workflows.
 
 SSO through Keycloak is the sole target connection mode for all users, including
 Admins and PTF. This supersedes the standard-account delivery target below;
-implementation has not changed yet. Keycloak owns identity, authentication,
-admission and assigned role; SIGRE retains role definitions, detailed permissions,
+the branches do not yet implement the complete target. Keycloak owns identity,
+authentication, admission and assigned role; SIGRE retains role definitions, detailed permissions,
 individual exceptions and partner scope. No implicit local-login fallback or
 account conversion is added. The [SSO-only impact plan](client-meeting-plan.md#passage-au-sso-unique--impact-et-plan-30-décembre)
 records required changes and branch ownership; planning is not deployment authority.
+
+## Integration scope — 2026-12-30
+
+Main owns the shared product baseline, including configurable roles, detailed
+permissions, individual exceptions and protected reader scopes. Preprod's earlier
+four-role release and blanket Partner denial describe its bounded implementation;
+they do not replace the latest approved product rules below.
+
+Preprod `9988e525` implements the authentication-only slice: VM local password
+login, OTP, invitation acceptance and password recovery are disabled, with an
+SSO-only login page and safe failure references. Its retained local/staging
+standard-login behavior is a compatibility boundary of that slice, not a reversal
+of the all-user SSO target. Account administration and role/permission integration
+remain separately owned. The shared integration candidate includes login/authentication support; the broader account and role work remains separately owned.
+
+Keycloak owns identity, admission, assigned role and professional lifecycle;
+SIGRE owns role definitions, detailed permissions, exceptions, Partner linkage
+and business safeguards. An admitted person with no role sees waiting/logout
+only. No local grant can restore withdrawn admission. Verified issuer/subject
+identify an SSO account; normalized email conflicts must not link or convert
+accounts, and SSO accounts cannot acquire a local password. The approved ministry
+email-trust decision does not waive verification of the provider's response.
+
+The user confirms no validation operations have occurred and authorizes a one-time
+reset of the SIGRE validation database without backup. Other environments and
+future operational data must be preserved; reset is not a routine deployment step. See the
+[integration plan](main-preprod-integration-plan.md) for migration paths and
+[project status](project-status.md) for branch-specific implementation evidence.
+Deployment-specific values, configuration and operator procedures stay on preprod.
 
 ## Domain and roles
 

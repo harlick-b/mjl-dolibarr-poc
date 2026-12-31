@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -73,7 +73,12 @@ class User(Base):
             name="auth_user_identity_source",
         ),
         CheckConstraint("state IN ('pending','active','inactive')"),
-        CheckConstraint("state = 'pending' OR password_hash IS NOT NULL"),
+        CheckConstraint(
+            "(identity_source = 'standard' AND "
+            "(state = 'pending' OR password_hash IS NOT NULL)) OR "
+            "(identity_source = 'keycloak' AND password_hash IS NULL)",
+            name="auth_user_login_credentials",
+        ),
         CheckConstraint("email = lower(email)"),
         CheckConstraint(
             "email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'",
@@ -102,17 +107,16 @@ class User(Base):
     application_access: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true")
     )
-    identity_source: Mapped[Literal["standard", "keycloak"]] = mapped_column(
-        String(16), default="standard", server_default="standard"
-    )
     state: Mapped[str] = mapped_column(String(16), default="pending")
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    identity_source: Mapped[str] = mapped_column(
+        String(16), default="standard", server_default="standard"
+    )
     version: Mapped[int] = mapped_column(default=1)
     partner_id: Mapped[str | None] = mapped_column(ForeignKey("pta_partner.id"))
 
 
-# AuthService.principal checks role assignment before returning the same ORM user.
-# The narrowed type is static only; it must not create another SQLAlchemy mapping.
+# The principal guard proves a non-null role. This static type adds no ORM mapping.
 if TYPE_CHECKING:
 
     class AuthorizedUser(User):

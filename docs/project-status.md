@@ -1,9 +1,27 @@
 # Project status
 
-Updated 2026-12-30. SIGRE is under development. Implemented code is not, by
+Updated 2026-12-31. SIGRE is under development. Implemented code is not, by
 itself, production acceptance. [Business rules](business-rules.md) define
 product behavior; [engineering](engineering.md), [security](security.md) and
 [design](design.md) own their subjects. [README](../README.md) owns setup.
+
+## Main / preprod integration candidate
+
+The [integration plan](main-preprod-integration-plan.md) records the candidate
+based on published main `bbca5fb9` and preprod `9988e525`. Conflicting source
+content has been reconciled locally; focused validation and independent review
+passed for the prepared candidates. Local squash merges into both branches are authorized on 31 December.
+Follow-up CI packaging and formatting findings are fixed and independently
+reviewed: the built CI image discovers 1,285 tests and passes Ruff/formatting;
+preprod discovers 1,332 tests. These collection checks do not execute the suite.
+Push and deployment remain outside this integration step.
+The shared migration sequence preserves main through `0068_user_permissions`
+and adds storage/SSO migrations through `0072_keycloak_sessions`.
+
+The VM still runs the earlier package `2eedf35b` at `0065_vm_attachment_limit`.
+The user authorizes a one-time reset of this unused validation database without
+backup. No reset, deployment or account activation has been performed here.
+Subsequent releases use ordinary forward migrations, preserving data.
 
 ## Latest target change
 
@@ -17,14 +35,16 @@ Users, corrects its table states/layout and retained capability labels, and hide
 Lot 2 removes the drawer Authentication section, corrects its composition and
 protected Admin view, and preserves exception editing and failure recovery.
 This UI work does not implement the SSO-only authentication cutover.
-The current session is limited to Users/Roles/Permissions/PTF corrections and
-obsolete UI removal. Authentication, professional profile, local-entrypoint
-retirement and SSO cutover belong to the separate `preprod` session. No new
-visuals are required; removed controls will not receive further visual polish.
+Users/Roles/Permissions/PTF corrections and authentication integration have separate
+owners. Preprod `9988e525` contains the new SSO-only VM login and failure references;
+the local integration candidate now includes that slice. The complete account-administration cutover is
+still separate work.
 
-## Current product boundary
+## Main implementation boundary
 
-- Authentication uses Admin invitations, password credentials and email OTP.
+- Shared authentication supports SSO-only login through an explicit runtime policy.
+  Local/staging compatibility retains password and email OTP; account administration
+  and expanded SSO role mapping remain separately owned work.
 - Planning follows Partner, Project, annual PTA, Activity, Task and Subtask.
 - Activities use immutable revisions and two-stage Supervisor/Validator review.
 - Execution, financial requests, withdrawals, annual transfers, closure and
@@ -32,11 +52,10 @@ visuals are required; removed controls will not receive further visual polish.
 - Admins can invite additional Admins, who use standard password recovery;
   the one-time bootstrap Admin remains protected from application recovery and
   invitation reissue. Admin role changes and deactivation remain disabled.
-- External Partner access is disabled (phase 3, `f936eb3b`): invitations,
-  sign-in, existing sessions, portal routes and sharing actions are blocked.
-  Internal Partner/Project catalogues and historical evidence remain available.
-  This is the delivered state; the updated phase 4 target will replace blanket
-  denial with read-only PTF access scoped to its Admin-linked Partner.
+- Phase 3's blanket Partner denial is historical. Main's S4/S5 work supplies
+  protected reader scopes and Partner linkage; this does not establish live SSO
+  access for those profiles. Preprod's early four-role release has not integrated
+  that permission model yet.
 - Activity and financial attachments accept up to 30 MiB per file with migration
   `0060_attachment_limit`; existing content and access checks remain in force.
 - Internal reports include the Activity fiche in PDF and Excel formats.
@@ -45,7 +64,7 @@ visuals are required; removed controls will not receive further visual polish.
   all responsible Agents’ in-app notices. Legacy reviewer mail is suppressed.
 - Form validation runs on submit, then displays all detected errors together
   inline in French and preserves the editor after a failed save. Authentication
-  errors remain deliberately generic.
+  failures remain secret-safe; preprod adds bounded explanations and support references.
 
 ## Delivery boundary
 
@@ -56,10 +75,26 @@ in [the technical architecture](document-technique-architecture.md). The
 configuration is not evidence that a live deployment, client access, email
 delivery or external acceptance has completed.
 
-The environment branches `main`, `staging` and `preprod` must carry the same
-documentation set. New feature branches start from `main` and update their
-documentation with code before promotion. Existing stale branches are not
-maintained.
+Main owns shared product documentation; promoted application changes must keep
+those requirements consistent across branches. Preprod additionally owns its
+ministry deployment configuration and operational evidence. Do not require
+identical deployment documentation or overwrite shared rules with an older
+release's restricted scope. New feature branches start from main; stale branches
+are not maintained by this integration.
+
+### Preprod evidence retained for integration
+
+The VM runs package `2eedf35b`, migrated through `0065_vm_attachment_limit`.
+The user reported both containers healthy and HTTP 200 on port 8080; the ministry
+confirmed public HTTPS availability. No successful user login has been reported.
+The later source `9988e525` has not been deployed. Its authentication candidate
+passed 102 focused backend and 30 frontend tests; those results do not validate
+the combined branch or prove live sign-in. The user supplied a failed-login
+screenshot and backend callback logs with `invalid` and `denied` outcomes. Their
+root cause is not established; a live retry after release remains necessary.
+MinIO object operations remain untested
+under the user's read-only diagnostic limit. Detailed release procedures and
+ministry configuration stay with preprod.
 
 ## Client meeting and SSO documentation
 
@@ -84,9 +119,10 @@ and admitted accounts without a role see the shared waiting screen. This step
 has passed focused verification and independent review. Commit `cfb1977c` also
 restores guarded assignment of the three existing business roles to eligible standard
 accounts, including waiting accounts, through the shared modal. Admission remains
-independent; sessions are revoked and the change is audited. Configurable roles, individual
-exceptions, GS and the now-approved Observateur/PTF categories remain to be
-implemented within phase 4, including the shared Admin Partner-linking modal.
+independent; sessions are revoked and the change is audited. At that phase, configurable roles, individual
+exceptions, GS/Observateur/PTF and the shared Admin Partner-linking modal remained
+to be implemented. The subsequent S4/S5 work below supplies those capabilities
+on main; integration with preprod SSO remains pending.
 Role/exception management screens stay in scope; no new PTF-specific page,
 portal or business action is requested. The
 oversight role is **Garde des Sceaux (GS)**, the Minister of Justice. DSI owns
@@ -200,7 +236,7 @@ reviewer summaries.
 - Confirm security-log retention and the provider, plan and region that will
   host production data.
 - Rehearse the VM release, backup monitoring and restore procedure with
-  disposable data using the [VM operations runbook](vm-operations-runbook.md),
+  disposable data using the VM operations runbook maintained on `preprod`,
   then record the evidence separately from this status page.
 - Activate and verify the provided Render cron job and VM systemd timer after
   deployment. Reviewer summaries are standard behavior, with no opt-in flag;

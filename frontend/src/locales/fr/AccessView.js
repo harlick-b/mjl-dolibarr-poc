@@ -16,6 +16,7 @@ export const strings = new LocalizedStrings({
     userSearchHint: 'Rechercher par nom ou adresse e-mail',
     actions: 'Actions',
     linkPartner: 'Associer un partenaire',
+    waitingLogout: 'Se déconnecter',
     manageRole: 'Modifier le rôle',
     newRole: 'Nouveau rôle',
     chooseRole: 'Choisir un rôle',

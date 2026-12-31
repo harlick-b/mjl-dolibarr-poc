@@ -47,7 +47,7 @@ def test_user_permissions_upgrade_preserves_identity_and_guards_downgrade(auth_e
             )
             assert (
                 db.scalar(text("SELECT version_num FROM alembic_version"))
-                == "0068_user_permissions"
+                == "0072_keycloak_sessions"
             )
     finally:
         engine.dispose()

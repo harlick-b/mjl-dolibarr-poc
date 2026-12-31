@@ -14,7 +14,7 @@ def partner_item(
     include_logo_metadata: bool = False,
     permissions: EffectivePermissions | None = None,
 ) -> dict[str, object]:
-    payload = {
+    payload: dict[str, object] = {
         "description": item.description,
         "id": item.id,
         "name": item.name,

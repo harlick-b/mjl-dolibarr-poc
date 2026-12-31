@@ -43,7 +43,12 @@ def approved_execution_activity(
     with_subtasks=False,
 ):
     _partner, operation_type, project = references(clients)
-    today = datetime.now(ZoneInfo("Africa/Porto-Novo")).date()
+    clock = clients["auth"].clock
+    today = (
+        clock().astimezone(ZoneInfo("Africa/Porto-Novo"))
+        if clock
+        else datetime.now(ZoneInfo("Africa/Porto-Novo"))
+    ).date()
     if today.year != 2027:
         created_pta = post(
             clients["supervisor"],

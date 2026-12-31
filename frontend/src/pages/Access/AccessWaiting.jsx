@@ -16,7 +16,7 @@ export function AccessWaiting() {
         title={strings.waitingTitle}
         action={
           <Button asChild>
-            <Link to={Urls.logout}>Se déconnecter</Link>
+            <Link to={Urls.logout}>{strings.waitingLogout}</Link>
           </Button>
         }
       >

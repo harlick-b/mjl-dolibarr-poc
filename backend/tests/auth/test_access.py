@@ -850,9 +850,10 @@ def test_upgrade_existing_a1_pending_proof_requires_deliberate_reissue(auth_env)
 
     from app.controllers.authentication import digest
     from app.core.database import make_engine
+    from tests.conftest import reset_database_to_revision
 
     config = Config("alembic.ini")
-    command.downgrade(config, "0002_a1")
+    reset_database_to_revision(auth_env.url, "0002_a1")
     engine = make_engine(auth_env.url)
     user, invitation, generation = map(str, [uuid4(), uuid4(), uuid4()])
     with engine.begin() as db:
@@ -914,7 +915,7 @@ def test_upgrade_existing_a1_pending_proof_requires_deliberate_reissue(auth_env)
                     "WHERE table_schema='public' AND table_name LIKE 'auth_%'"
                 )
             )
-            == 7
+            == 10
         )
     engine.dispose()
 
